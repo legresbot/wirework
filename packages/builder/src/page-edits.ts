@@ -326,19 +326,54 @@ export const removeCellOp = (ctx: EditContext, cellId: string): Op => {
 };
 
 /**
+ * What went with a cell that was taken out, brought back with the cell: on the shared page its template and those of
+ * the cells inside it, in an overlay its entry — as they are `saved`, and only where nothing stands in their place.
+ */
+function broughtBack(ctx: EditContext, template: PageViewModel, saved: EditableTrees, source: EditableTrees) {
+  const { registry, layoutEngines, page, at, target } = ctx;
+  const overlay = overlayTargetOf(target);
+  if (overlay === undefined) {
+    return cellsWithin(registry, layoutEngines, saved.viewModels, template).reduce((next, { model }) => {
+      const was = getPath(saved.viewModels, model);
+      return was === undefined || getPath(next.viewModels, model) !== undefined
+        ? next
+        : { ...next, viewModels: setPath(next.viewModels, model, was) };
+    }, source);
+  }
+  const shown = new Set(resolveTemplate(layoutEngines, template).cells?.map(({ id }) => chained(at, id)));
+  const entries = Object.entries(overlay.read(saved).pages?.[page]?.cells ?? {}).filter(([key]) => shown.has(key));
+  if (entries.length === 0) return source;
+  return overlay.write(source, ({ pages, ...entry }) => {
+    const cells = { ...Object.fromEntries(entries), ...pages?.[page]?.cells };
+    return { ...entry, pages: { ...pages, [page]: { ...pages?.[page], cells } } };
+  });
+}
+
+/**
  * The shown layout REPLACED whole by one its engine has validated — the page's structure edited as text
  * (doc/ADR/0033-page-structure-as-text.md). A cell that is `gone` from it goes as a removed one does: in an
- * overlay's view with its entry, on the shared page with the templates nobody uses any more.
+ * overlay's view with its entry, on the shared page with the templates nobody uses any more. One that the edit had
+ * taken out before, and the text puts back, is as it was `saved`.
  */
-export const replaceLayoutOp = (ctx: EditContext, template: PageViewModel, gone: readonly string[]): Op => {
+export const replaceLayoutOp = (
+  ctx: EditContext,
+  template: PageViewModel,
+  gone: readonly string[],
+  saved: EditableTrees,
+): Op => {
   const overlay = overlayTargetOf(ctx.target);
   const replace = pageOp(ctx, () => template);
   return (source) =>
-    overlay === undefined
-      ? withoutOrphans(ctx, source, replace(source))
-      : overlay.write(replace(source), (entry) =>
-          gone.reduce((kept, cellId) => removeUserCell(kept, ctx.page, chained(ctx.at, cellId)), entry),
-        );
+    broughtBack(
+      ctx,
+      template,
+      saved,
+      overlay === undefined
+        ? withoutOrphans(ctx, source, replace(source))
+        : overlay.write(replace(source), (entry) =>
+            gone.reduce((kept, cellId) => removeUserCell(kept, ctx.page, chained(ctx.at, cellId)), entry),
+          ),
+    );
 };
 
 /** The PAGE's view an edit at a location belongs to — the plan's on the page, the page's own from inside a container. */
@@ -369,8 +404,10 @@ export function resetLayoutOp(ctx: EditContext, cellId: string, widget: string):
   const contains = ctx.registry.get(widget)?.contains ?? [];
   if (overlay === undefined || contains.length === 0) return undefined;
   const key = chained(ctx.at, cellId);
+  // The view shown in the trees it is given: one of the overlay's own that an edit before made may be undone by then.
+  const viewIn = (source: EditableTrees) => shownView(source.viewModels, layersOf(ctx, source), ctx.page);
   return (source) =>
-    overlay.write(source, (entry) => resetUserCellSettings(entry, ctx.page, pageViewOf(ctx, source), key, contains));
+    overlay.write(source, (entry) => resetUserCellSettings(entry, ctx.page, viewIn(source), key, contains));
 }
 
 /**

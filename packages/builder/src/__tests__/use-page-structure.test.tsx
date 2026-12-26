@@ -356,6 +356,160 @@ describe("usePageStructure — the saved text, which a changed one is compared w
   });
 });
 
+describe("usePageStructure — a text that is the saved layout again", () => {
+  const two = listOf(cell(), cell({ id: "custom-9", model: "widgets.custom.custom-9" }));
+  const template = { default: { inputs: { value: "demo.count" }, on: { changed: [{ set: "demo.count" }] } } };
+  /** A page of two widgets, each over a template a builder made for it. */
+  const treesWithTwo = (): EditableTrees => ({
+    viewModels: {
+      pages: { demo: { default: two } },
+      widgets: { custom: { "custom-1": template, "custom-9": template } },
+    },
+    userViewModels: {},
+  });
+  const rewired = { inputs: { value: "demo.other" }, on: { changed: [{ set: "demo.other" }] } };
+  /** The widget editor's form taken into the edit: what the widget reads, and its settings. */
+  const giveSettings = (hook: Hook, settings: Record<string, unknown>) => {
+    act(() => hook.result.current.editing.selectCell("custom-1"));
+    const { editingCell } = hook.result.current.editing;
+    if (editingCell === undefined) throw new Error("no cell selected");
+    act(() => hook.result.current.editing.saveWidget(editingCell, rewired, settings));
+  };
+  /** A widget taken out on the page, and then in the text every group of lines put back. */
+  const removedAndPutBack = (props: Partial<Props> = {}) => {
+    const hook = setup(props);
+    act(() => hook.result.current.structure.edit());
+    act(() => hook.result.current.structure.goBack());
+    act(() => hook.result.current.editing.removeCellById("custom-1"));
+    act(() => hook.result.current.structure.show());
+    act(() => hook.result.current.structure.change(hook.result.current.structure.savedText));
+    return hook;
+  };
+
+  it.each<[string, Partial<Props>]>([
+    ["everyone", { target: "base" }],
+    ["the person", { target: "user" }],
+    ["a role", { target: { role: "qa" }, roles: ["qa"] }],
+  ])(
+    "regression: is no change, whatever was done on the page before — nothing to discard, nothing saved: for %s",
+    (_who, props) => {
+      const hook = removedAndPutBack(props);
+      expect(hook.result.current.structure.differs).toBe(false);
+      expect(hook.result.current.structure.pendingChanges).toBe(0);
+      expect(hook.result.current.structure.problem).toBeUndefined();
+      let outcome;
+      act(() => {
+        outcome = hook.result.current.structure.save();
+      });
+      expect(outcome).toBe("unchanged");
+      expect(hook.commit).not.toHaveBeenCalled();
+      expect(hook.result.current.editing.editing).toBe(false);
+    },
+  );
+
+  it("takes the page back to what is saved, and a change after that is the only one", () => {
+    const hook = removedAndPutBack();
+    act(() => hook.result.current.structure.goBack());
+    expect(hook.result.current.editing.cells.map(({ key }) => key)).toEqual(["custom-1"]);
+    expect(hook.result.current.editing.cells[0]?.problem).toBeUndefined();
+    expect(hook.result.current.structure.pendingChanges).toBe(0);
+    act(() => hook.result.current.editing.removeCellById("custom-1"));
+    expect(hook.result.current.structure.pendingChanges).toBe(1);
+  });
+
+  it("is still the text it was before the last Undo, which the editor can bring back", () => {
+    const hook = removedAndPutBack();
+    act(() => hook.result.current.structure.change(JSON.stringify(EMPTY, null, 2)));
+    expect(hook.result.current.structure.differs).toBe(true);
+    expect(hook.result.current.structure.pendingChanges).toBe(1);
+  });
+
+  it("leaves what the edit changed beside the layout: a widget's own settings are a change still, and are saved", () => {
+    const hook = setup({ target: "user" });
+    act(() => hook.result.current.structure.edit());
+    act(() => hook.result.current.structure.goBack());
+    giveSettings(hook, { label: "Mine" });
+    act(() => hook.result.current.editing.changeLayout(EMPTY));
+    act(() => hook.result.current.structure.show());
+    act(() => hook.result.current.structure.change(hook.result.current.structure.savedText));
+    expect(hook.result.current.structure.pendingChanges).toBe(1);
+    act(() => void hook.result.current.structure.save());
+    // The settings alone: no view of the person's own that is the shared one over again.
+    expect(committed(hook)?.userViewModels).toEqual({
+      pages: { demo: { cells: { "custom-1": { settings: { default: { label: "Mine" } } } } } },
+    });
+  });
+
+  it("leaves what a widget reads, changed in the same edit, to be saved — though the widget was taken out after that", () => {
+    const hook = setup();
+    act(() => hook.result.current.editing.startEditing());
+    giveSettings(hook, { label: "Total" });
+    act(() => hook.result.current.editing.removeCellById("custom-1"));
+    act(() => hook.result.current.structure.show());
+    act(() => hook.result.current.structure.change(hook.result.current.structure.savedText));
+    expect(hook.result.current.structure.pendingChanges).toBe(1);
+    act(() => hook.result.current.structure.goBack());
+    expect(hook.result.current.structure.pendingChanges).toBe(1);
+    act(() => void hook.result.current.structure.save());
+    expect(committed(hook)?.viewModels).toEqual({
+      pages: { demo: { default: listOf(cell()) } },
+      widgets: { custom: { "custom-1": { default: { ...rewired, label: "Total" } } } },
+    });
+  });
+
+  it("is no change though somebody else saved the page meanwhile, and it is their layout that is met", () => {
+    const hook = setup();
+    act(() => hook.result.current.structure.edit());
+    act(() => hook.result.current.structure.goBack());
+    act(() => hook.result.current.editing.removeCellById("custom-1"));
+    act(() => hook.result.current.structure.show());
+    act(() => hook.result.current.structure.change("{ not json"));
+    hook.rerender({ ...hook.initialProps, trees: treesWithTwo() });
+    expect(hook.result.current.structure.problem).toEqual({ kind: "page-changed" });
+    act(() => hook.result.current.structure.change(hook.result.current.structure.savedText));
+    expect(hook.result.current.structure.problem).toBeUndefined();
+    expect(hook.result.current.structure.pendingChanges).toBe(0);
+  });
+
+  it("gives a copy of the shown view the layout as it is saved", () => {
+    const hook = removedAndPutBack();
+    const { viewModels } = hook.result.current.structure.shownTrees;
+    expect(viewModels.pages["demo"]?.["default"]).toEqual(listOf(cell()));
+    expect(viewModels.widgets["custom"]).toHaveProperty("custom-1");
+  });
+
+  it("regression: brings a widget taken out on the page back whole, though another change stays", () => {
+    const hook = setup({ trees: treesWithTwo() });
+    act(() => hook.result.current.editing.startEditing());
+    act(() => hook.result.current.editing.removeCellById("custom-1"));
+    act(() => hook.result.current.editing.removeCellById("custom-9"));
+    act(() => hook.result.current.structure.show());
+    act(() => hook.result.current.structure.change(JSON.stringify(listOf(cell()), null, 2)));
+    expect(hook.result.current.structure.problem).toBeUndefined();
+    act(() => void hook.result.current.structure.save());
+    expect(committed(hook)?.viewModels.widgets).toEqual({ custom: { "custom-1": template } });
+  });
+
+  it.each([
+    ["saved before", { cells: { "custom-1": { settings: { default: { label: "Mine" } } } } }],
+    ["given in the same edit", undefined],
+  ])("regression: brings a widget back with the settings a person had given it, %s", (_when, demo) => {
+    const { viewModels } = treesWithTwo();
+    const userViewModels = demo === undefined ? {} : { pages: { demo } };
+    const hook = setup({ target: "user", trees: { viewModels, userViewModels } });
+    act(() => hook.result.current.editing.startEditing());
+    if (demo === undefined) giveSettings(hook, { label: "Mine" });
+    act(() => hook.result.current.editing.removeCellById("custom-1"));
+    act(() => hook.result.current.editing.removeCellById("custom-9"));
+    act(() => hook.result.current.structure.show());
+    act(() => hook.result.current.structure.change(JSON.stringify(listOf(cell()), null, 2)));
+    act(() => hook.result.current.structure.goBack());
+    expect(hook.result.current.editing.cells.map(({ key, viewModel }) => [key, viewModel])).toEqual([
+      ["custom-1", expect.objectContaining({ label: "Mine" })],
+    ]);
+  });
+});
+
 describe("usePageStructure — the text side by side with the saved one", () => {
   const edited = () => {
     const hook = setup();

@@ -34,6 +34,8 @@ export interface StructureInput {
   ctx: EditContext;
   /** The trees as the session shows them: what the text is an edit of. */
   shown: EditableTrees;
+  /** The trees without the layout's changes: what a cell the session took out, and the text puts back, comes back with. */
+  saved: EditableTrees;
   /** The shown layout, resolved. */
   plan: ResolvedPage;
   /** What a cell is checked against — the registries the plan was made with. */
@@ -119,7 +121,7 @@ export function structureIn(
 }
 
 export function readStructure(text: string, input: StructureInput): StructureReading {
-  const { ctx, shown, plan, checks } = input;
+  const { ctx, shown, saved, plan, checks } = input;
   const { registry, layoutEngines } = ctx;
   const parsed = parse(text);
   if ("problem" in parsed) return parsed;
@@ -138,7 +140,7 @@ export function readStructure(text: string, input: StructureInput): StructureRea
 
   const kept = new Set(read.cells.map((cell) => cell.id));
   const gone = plan.cells.map((cell) => cell.key).filter((id) => !kept.has(id));
-  const op = replaceLayoutOp(ctx, read.template, gone);
+  const op = replaceLayoutOp(ctx, read.template, gone, saved);
   // The page as it would be: a cell that is broken today may stay so, and no other may become it.
   const next = resolvePage({ ...plannedInput(ctx, op(shown)), registry, layoutEngines, ...checks });
   if (next.problem !== undefined) return { problem: { kind: "invalid-layout", detail: next.problem } };

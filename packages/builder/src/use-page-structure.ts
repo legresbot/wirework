@@ -18,6 +18,7 @@ export type StructureSession = Pick<
   | "editing"
   | "session"
   | "pendingChanges"
+  | "changesBeside"
   | "startEditing"
   | "save"
   | "clearCell"
@@ -43,6 +44,7 @@ export function usePageStructure({
   editing,
   session,
   pendingChanges,
+  changesBeside,
   startEditing,
   save: saveSession,
   clearCell,
@@ -71,12 +73,14 @@ export function usePageStructure({
   const open = editing && wanted && layoutText !== undefined;
   // Without the text there is nothing to compare — and when it is back, nobody has asked for it again.
   if (!open && compared) setCompared(false);
+  // The saved layout again, to the letter — every change undone: whatever this edit did to the layout, nothing is left of it.
+  const restored = draft !== undefined && draft.text === savedLayoutText;
   const reading = useMemo<StructureReading | undefined>(() => {
     if (!open || draft === undefined) return undefined;
     // The whole layout is replaced: over a page that is not the one the text was begun on, it would undo what came since.
-    return draft.from === layoutText ? readLayout(draft.text) : { problem: { kind: "page-changed" } };
-  }, [open, draft, layoutText, readLayout]);
-  const problem = reading?.problem;
+    return restored || draft.from === layoutText ? readLayout(draft.text) : { problem: { kind: "page-changed" } };
+  }, [open, draft, restored, layoutText, readLayout]);
+  const problem = restored ? undefined : reading?.problem;
   const op = reading === undefined || reading.problem !== undefined || reading.same ? undefined : reading.op;
 
   /** "Edit layout": the session opens on the text. */
@@ -99,16 +103,18 @@ export function usePageStructure({
   );
   /** To the page itself: what the text changed is a change of the session. A text with a problem is dropped — ask first. */
   const goBack = useCallback(() => {
-    if (op !== undefined) changeWhole(op);
+    if (restored) changeWhole(undefined);
+    else if (op !== undefined) changeWhole(op);
     setDraft(undefined);
     setWanted(false);
-  }, [op, changeWhole]);
+  }, [op, restored, changeWhole]);
   const compare = useCallback(() => setCompared(true), []);
   const stopComparing = useCallback(() => setCompared(false), []);
   const save = useCallback((): StructureSaveOutcome => {
     if (problem !== undefined) return "invalid";
+    if (restored) return saveWith(undefined);
     return op === undefined ? saveSession() : saveWith(op);
-  }, [problem, op, saveSession, saveWith]);
+  }, [problem, op, restored, saveSession, saveWith]);
 
   const text = draft?.text ?? layoutText ?? "";
   const savedText = savedLayoutText ?? "";
@@ -128,8 +134,8 @@ export function usePageStructure({
     problem,
     /** The id of the element that says it: the bar's words, the editor's description. */
     problemId,
-    /** The session's unsaved changes, the text's among them. */
-    pendingChanges: pendingChanges + (op === undefined && problem === undefined ? 0 : 1),
+    /** The session's unsaved changes, the text's among them: none of the layout's once the text is the saved one again. */
+    pendingChanges: restored ? changesBeside : pendingChanges + (op === undefined && problem === undefined ? 0 : 1),
     /** The trees with the text's change in them: what a copy of the shown view is made of (usePageViews' `shownTrees`). */
     shownTrees: useMemo(() => (op === undefined ? shownTrees : op(shownTrees)), [op, shownTrees]),
     edit,
