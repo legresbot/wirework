@@ -40,6 +40,8 @@ export type ViewProblem =
   | { kind: "dotted-name" }
   /** A view of either kind already has the name: a user view would shadow a prebuilt one, or the other way round. */
   | { kind: "name-taken"; name: string }
+  /** The name an edit gives a user's own version nobody named ("my-own"): "Back to the original" would take it away. */
+  | { kind: "reserved-name"; name: string }
   /** The text is not a Wirework page-view file: unparsable, another kind or version, a field missing. */
   | { kind: "not-a-view"; detail: string }
   | { kind: "other-page"; page: string }

@@ -3,8 +3,11 @@
  * codes, in one place a host translates or rewords. No jargon: a view is "Shared", "Personal" or a role's; edits
  * go to "Only me", "Everyone" or a role; a locked control says why in a sentence.
  */
+import { isPlainObject } from "@wirework/schema";
+import { isUnnamedView } from "@wirework/builder";
 import type {
   AudienceOption,
+  CustomizedPage,
   EditLock,
   OverlayLock,
   PageViewChoice,
@@ -44,6 +47,25 @@ export interface CustomizeTexts {
   /** Every other word on the bar, in its dialogs and in its questions; `{…}` slots are filled in. */
   labels: {
     view: string;
+    /** The views nobody named, by what they are to a person: the page everybody starts from, one's own, a role's. */
+    originalView: string;
+    ownView: string;
+    ownViewNumbered: string;
+    roleView: string;
+    /** The name offered for a copy of a view. */
+    copyName: string;
+    /** Beside a view that is not one's own while its widgets show what one set in them. */
+    changedWidgets: string;
+    /** The way back to the page as it was, and its question: a sentence for each thing that goes, or stays. */
+    backToOriginal: string;
+    originalTitle: string;
+    originalLayout: string;
+    originalLayouts: string;
+    originalSettings: string;
+    originalNamed: string;
+    originalNamedSettings: string;
+    originalOthers: string;
+    originalKeep: string;
     chooseView: string;
     /** The three dots beside the view — its name for a screen reader; no word is shown. */
     viewActions: string;
@@ -144,7 +166,7 @@ export const AI_HAND_BACK =
 
 export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
   kinds: { base: "Shared", role: "Role: {role}", user: "Personal" },
-  groups: { base: "Shared views", role: "Role views", user: "Your views" },
+  groups: { base: "For everyone", role: "For a role", user: "Only yours" },
   audiences: { me: "Only me", everyone: "Everyone", role: "Role: {role}" },
   audienceHints: {
     me: "Your own layout — nobody else sees it",
@@ -166,6 +188,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     "empty-name": "Give the view a name",
     "dotted-name": "A view's name cannot contain a dot",
     "name-taken": 'There is already a view named "{name}"',
+    "reserved-name": "“{name}” is what a view is called that nobody named. Give it another name",
     "not-a-view": "This is not a Wirework page view: {detail}",
     "other-page": 'This view is for the page "{page}"',
     "invalid-template": "The layout cannot be used here: {detail}",
@@ -193,6 +216,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     rename: "Renamed the view to “{name}”",
     import: "Imported the view “{name}”",
     delete: "Deleted the view “{name}”",
+    original: "This is the original page again",
   },
   copied: "Copied to the clipboard",
   notes: {
@@ -209,6 +233,22 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
   addRole: "Add a role…",
   labels: {
     view: "View",
+    originalView: "Original page",
+    ownView: "My version",
+    ownViewNumbered: "My version {number}",
+    roleView: "Page of the {role} role",
+    copyName: "{name} copy",
+    changedWidgets: "with your changes to its widgets",
+    backToOriginal: "Back to the original",
+    originalTitle: "Go back to the original page?",
+    originalLayout: "What you moved, resized or hid on this page is taken away.",
+    originalLayouts: "Your versions without a name are deleted: {names}.",
+    originalSettings: "What you set in its widgets is taken away.",
+    originalNamed: "What you saved under a name stays in the list: {names}.",
+    originalNamedSettings:
+      "What you saved under a name stays in the list and keeps its layout, but loses what you set in its widgets: {names}.",
+    originalOthers: "Nobody else is affected.",
+    originalKeep: "Keep my version",
     chooseView: "Choose a view…",
     viewActions: "More actions",
     admin: "Admin",
@@ -291,17 +331,24 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
   },
 };
 
-/** What a host may give: any of the texts, and any of the labels one by one. */
-export type CustomizeTextsInput = Partial<Omit<CustomizeTexts, "labels">> & {
-  labels?: Partial<CustomizeTexts["labels"]>;
+/** What a host may give: any of the texts — and of a group of them, as the labels, any one by one. */
+export type CustomizeTextsInput = {
+  [Key in keyof CustomizeTexts]?: CustomizeTexts[Key] extends string ? string : Partial<CustomizeTexts[Key]>;
 };
 
-/** The texts, with a host's own laid over the defaults — the labels one by one. */
-export const textsOf = (own: CustomizeTextsInput | undefined): CustomizeTexts => ({
-  ...DEFAULT_CUSTOMIZE_TEXTS,
-  ...own,
-  labels: { ...DEFAULT_CUSTOMIZE_TEXTS.labels, ...own?.labels },
-});
+/**
+ * The texts, with a host's own laid over the defaults, each group word by word: a host that worded a group before
+ * the bar had a word more keeps its own and says that one as the default does.
+ */
+export function textsOf(own: CustomizeTextsInput | undefined): CustomizeTexts {
+  const given: Record<string, unknown> = own ?? {};
+  const laid = Object.entries(DEFAULT_CUSTOMIZE_TEXTS).map(([key, words]: [string, unknown]) => {
+    const mine = given[key];
+    return [key, isPlainObject(words) && isPlainObject(mine) ? { ...words, ...mine } : (mine ?? words)];
+  });
+  // Every key is the defaults', and what is laid over a word is a word: the input's type says so.
+  return Object.fromEntries(laid) as CustomizeTexts;
+}
 
 /** A count's words: "1 unsaved change", "3 unsaved changes". */
 export const counted = (count: number, one: string, many: string): string =>
@@ -310,6 +357,33 @@ export const counted = (count: number, one: string, many: string): string =>
 /** The words for a view's kind: "Role: admin" for a role's. */
 export const kindText = (view: PageViewChoice, texts: CustomizeTexts): string =>
   texts.kinds[view.kind].replace("{role}", view.kind === "role" ? view.role : "");
+
+/**
+ * A view by what it is to a person. The names an edit gives — "default", "my-own", a role's — are the application's
+ * own words; a name somebody typed is said as they typed it.
+ */
+export function viewTitle(view: PageViewChoice, { labels }: CustomizeTexts): string {
+  if (view.kind === "base" && view.name === "default") return labels.originalView;
+  if (view.kind === "role" && view.name === view.role) return filled(labels.roleView, { role: view.role });
+  if (view.kind !== "user" || !isUnnamedView(view.name)) return view.name;
+  const number = /-(\d+)$/.exec(view.name)?.[1];
+  return number === undefined ? labels.ownView : filled(labels.ownViewNumbered, { number });
+}
+
+/** What "Back to the original" takes away and what it leaves, a sentence each. */
+export function originalTexts({ settings, unnamed, named }: CustomizedPage, texts: CustomizeTexts): string[] {
+  const { labels } = texts;
+  const names = (views: readonly string[]) => views.map((name) => viewTitle({ name, kind: "user" }, texts)).join(", ");
+  return [
+    ...(unnamed.length === 0 ? [] : [labels.originalLayout]),
+    ...(unnamed.length < 2 ? [] : [filled(labels.originalLayouts, { names: names(unnamed) })]),
+    ...(settings ? [labels.originalSettings] : []),
+    ...(named.length === 0
+      ? []
+      : [filled(settings ? labels.originalNamedSettings : labels.originalNamed, { names: names(named) })]),
+    labels.originalOthers,
+  ];
+}
 
 /** The words for an audience. */
 export const audienceText = (option: AudienceOption, texts: CustomizeTexts): string =>

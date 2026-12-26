@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { EditLock } from "../locks";
 import type { Commit, EditableTrees } from "../use-commit";
 import type { EditTarget } from "../page-edits";
+import { exportPageView, pageViewFile } from "../page-views";
 import { usePageViews } from "../use-page-views";
 import {
   box,
@@ -81,6 +82,15 @@ describe("usePageViews — the list", () => {
     const trees = treesWithCounter();
     trees.viewModels.pages = {};
     expect(setup({ trees, shown: undefined }).result.current.viewsLock).toBe("no-page");
+  });
+
+  it("regression: an open edit that makes a version not kept yet is of the view it began with", () => {
+    // The session's first change made "my-own"; the page as it is stored has no such view.
+    const trees = treesWithViews();
+    trees.userViewModels = {};
+    const { result } = setup({ trees, shown: "my-own" });
+    expect(result.current.shown).toEqual({ name: "default", kind: "base" });
+    expect(result.current.canRename).toBe(false);
   });
 
   it("chooses a view without any permission, ending an open session", () => {
@@ -238,6 +248,86 @@ describe("usePageViews — Rename and Delete", () => {
     act(() => result.current.remove());
     expect(cancelEditing).toHaveBeenCalledTimes(1);
     expect(committedUser(commit)).toEqual({ templates: {} });
+  });
+});
+
+describe("usePageViews — the original page (doc/ADR/0026-customization-ux.md)", () => {
+  const settings = { "custom-1": { settings: { default: { label: "Mine" } } } };
+  const withOwn = (page: NonNullable<EditableTrees["userViewModels"]["pages"]>[string]): EditableTrees => ({
+    ...treesWithViews(),
+    userViewModels: { pages: { demo: page } },
+  });
+
+  it("is what somebody sees who changed nothing, and nothing is offered to give back", () => {
+    const { result, commit } = setup({ shown: "default", trees: { ...treesWithViews(), userViewModels: {} } });
+    expect(result.current.customized).toBeUndefined();
+    act(() => result.current.backToOriginal());
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it("comes back whole: the version nobody named goes, the widgets' settings go, a named version stays", () => {
+    const { result, commit, cancelEditing } = setup({
+      shown: "my-own",
+      trees: withOwn({
+        view: "my-own",
+        templates: { "my-own": compact, "my-own-2": compact, mine: compact },
+        cells: settings,
+        viewCells: { "my-own": settings, mine: settings },
+      }),
+    });
+    expect(result.current.customized).toEqual({ settings: true, unnamed: ["my-own", "my-own-2"], named: ["mine"] });
+    act(() => result.current.backToOriginal());
+    expect(cancelEditing).toHaveBeenCalledTimes(1);
+    expect(committedUser(commit)).toEqual({ templates: { mine: compact }, viewCells: { mine: settings } });
+    expect(result.current.done).toMatchObject({ kind: "original" });
+  });
+
+  it("is not what somebody sees who only changed a widget: that comes back too", () => {
+    const { result, commit } = setup({ shown: "default", trees: withOwn({ cells: settings }) });
+    expect(result.current.customized).toEqual({ settings: true, unnamed: [], named: [] });
+    act(() => result.current.backToOriginal());
+    expect(committedUser(commit)).toEqual({});
+  });
+
+  it("is the user's own to go back to: not a role's, not everyone's, and not without the permission", () => {
+    const trees = withOwn({ view: "mine", templates: { mine: compact } });
+    expect(setup({ target: "base", trees }).result.current.customized).toBeUndefined();
+    expect(setup({ target: { role: "qa" }, trees }).result.current.customized).toBeUndefined();
+    const locked = setup({ editLock: "permission", trees });
+    act(() => locked.result.current.backToOriginal());
+    expect(locked.commit).not.toHaveBeenCalled();
+  });
+
+  it("regression: nobody names a version as an edit does — Back to the original would take it for an unnamed one", () => {
+    const { result, commit } = setup({ shown: "compact" });
+    act(() => result.current.openSaveAs());
+    act(() => result.current.setName("my-own"));
+    act(() => result.current.submit());
+    expect(result.current.panel?.problem).toEqual({ kind: "reserved-name", name: "my-own" });
+
+    act(() => result.current.openImport());
+    act(() => result.current.setText(exportPageView(pageViewFile("demo", "my-own-3", compact))));
+    act(() => result.current.submit());
+    expect(result.current.panel?.problem).toEqual({ kind: "reserved-name", name: "my-own-3" });
+    expect(commit).not.toHaveBeenCalled();
+    act(() => result.current.setName("from Ann"));
+    act(() => result.current.submit());
+    expect(committedUser(commit)?.view).toBe("from Ann");
+  });
+
+  it("gives a version without a name its first one: the field is empty, and the edit's name is refused", () => {
+    const { result, commit } = setup({
+      shown: "my-own",
+      trees: withOwn({ view: "my-own", templates: { "my-own": compact } }),
+    });
+    act(() => result.current.openRename());
+    expect(result.current.panel).toEqual({ kind: "rename", name: "", text: "" });
+    act(() => result.current.setName("my-own-2"));
+    act(() => result.current.submit());
+    expect(result.current.panel?.problem).toEqual({ kind: "reserved-name", name: "my-own-2" });
+    act(() => result.current.setName("Monday"));
+    act(() => result.current.submit());
+    expect(committedUser(commit)).toEqual({ view: "Monday", templates: { Monday: compact } });
   });
 });
 

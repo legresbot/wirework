@@ -48,7 +48,7 @@ import {
   type ViewFileDoor,
 } from "./page-views";
 import type { Commit, EditableTrees, TreesChange } from "./use-commit";
-import { overlayTargetOf, roleOf, type EditTarget } from "./page-edits";
+import { isUnnamedView, originalUserPage, overlayTargetOf, roleOf, type EditTarget } from "./page-edits";
 
 /** What the panel under the list is for. */
 export type PageViewPanelKind = "save-as" | "rename" | "import" | "share";
@@ -68,9 +68,19 @@ export interface PageViewPanel {
  * name, and a number that grows with every success — the same action twice is two confirmations.
  */
 export interface PageViewDone {
-  kind: "save-as" | "rename" | "import" | "delete";
+  kind: "save-as" | "rename" | "import" | "delete" | "original";
   name: string;
   seq: number;
+}
+
+/** What a person has of their own on a page, as "Back to the original" takes it away — or leaves it. */
+export interface CustomizedPage {
+  /** They set something in the page's widgets: their versions share it, so it goes for all of them. */
+  settings: boolean;
+  /** Their versions without a name, which go. */
+  unnamed: readonly string[];
+  /** Their versions saved under a name, which stay — with their layout. */
+  named: readonly string[];
 }
 
 export interface PageViewsInput {
@@ -128,7 +138,13 @@ export function usePageViews({
   /** The overlay the target writes (use-page-editing's): none for the shared page. */
   const overlay = useMemo(() => overlayTargetOf(target), [target]);
   const views = useMemo(() => pageViews(trees, page, roles), [trees, page, roles]);
-  const shownView = useMemo(() => views.find((view) => view.name === shown), [views, shown]);
+  /** The view on screen, as the list has it — in an edit that makes a version not kept yet, the one it began with. */
+  const shownView = useMemo(() => {
+    if (shown === undefined) return undefined;
+    const overlays = overlayLayers(trees.viewModels, roles, target === "user" ? trees.userViewModels : undefined);
+    const listed = (name: string | undefined) => views.find((view) => view.name === name);
+    return listed(shown) ?? listed(viewShownBy(trees.viewModels, overlays, page));
+  }, [views, shown, trees, roles, target, page]);
   const taken = useMemo(() => views.map((view) => view.name), [views]);
   /**
    * The shown view AS IT IS ON SCREEN — an open session's changes included:
@@ -215,8 +231,9 @@ export function usePageViews({
   }, [canManage, shown, taken]);
   const openRename = useCallback(() => {
     if (!canRename || shown === undefined) return;
-    setPanel({ kind: "rename", name: shown, text: "" });
-  }, [canRename, shown]);
+    // A version without a name is given its first one: there is none to begin with.
+    setPanel({ kind: "rename", name: target === "user" && isUnnamedView(shown) ? "" : shown, text: "" });
+  }, [canRename, shown, target]);
   const openImport = useCallback(() => {
     if (!canManage) return;
     setPanel({ kind: "import", name: "", text: "" });
@@ -234,6 +251,13 @@ export function usePageViews({
     setPanel((current) => (current ? { kind: current.kind, name: current.name, text } : current));
   }, []);
 
+  /** What is wrong with a name: of the user's own views also one an edit gives, which says "nobody named this". */
+  const nameProblem = useCallback(
+    (name: string): ViewProblem | undefined =>
+      target === "user" && isUnnamedView(name) ? { kind: "reserved-name", name } : templateNameProblem(name, taken),
+    [target, taken],
+  );
+
   /** What the open panel asks for, checked; a refusal stays on the panel, a success closes it. */
   const submit = useCallback(() => {
     if (!panel) return;
@@ -243,14 +267,14 @@ export function usePageViews({
     const name = panel.name.trim();
     if (panel.kind === "rename") {
       if (shown === undefined || !canRename) return refuse({ kind: "no-view" });
-      const problem = templateNameProblem(name, taken);
+      const problem = nameProblem(name);
       if (problem) return refuse(problem);
       commitOverlay((entry) => renameUserPageTemplate(entry, page, shown, name));
       return succeeded("rename", name);
     }
     if (panel.kind === "save-as") {
       if (shownTemplate === undefined) return refuse({ kind: "no-view" });
-      const problem = templateNameProblem(name, taken);
+      const problem = nameProblem(name);
       if (problem) return refuse(problem);
       cancelEditing();
       commit(put(name, shownTemplate, shownCells));
@@ -276,7 +300,7 @@ export function usePageViews({
       return refuse({ kind: "inner-layouts", containers: Object.keys(inside.cells) });
     }
     const imported = name === "" ? parsed.file.name : name;
-    const problem = templateNameProblem(imported, taken);
+    const problem = nameProblem(imported);
     if (problem) return refuse(problem);
     cancelEditing();
     commit(put(imported, parsed.file.template, inside.cells));
@@ -290,7 +314,7 @@ export function usePageViews({
     shown,
     shownTemplate,
     shownCells,
-    taken,
+    nameProblem,
     commit,
     commitOverlay,
     page,
@@ -313,8 +337,32 @@ export function usePageViews({
     succeeded("delete", shown);
   }, [canRemove, shown, commitOverlay, page, cancelEditing, succeeded]);
 
+  /** What the user changed on this page for themselves — for nobody else there is a page of one's own to give back. */
+  const customized = useMemo((): CustomizedPage | undefined => {
+    const own = target === "user" ? overlay?.read(trees).pages?.[page] : undefined;
+    const settings = Object.keys(own?.cells ?? {}).length > 0;
+    if (own === undefined || (shownView?.kind !== "user" && !settings)) return undefined;
+    const names = Object.keys(own.templates ?? {});
+    return {
+      settings,
+      unnamed: names.filter(isUnnamedView),
+      named: names.filter((name) => !isUnnamedView(name)),
+    };
+  }, [target, overlay, trees, page, shownView]);
+
+  /** "Back to the original": the page as everybody — or everybody with the user's roles — has it. */
+  const backToOriginal = useCallback(() => {
+    if (!canManage || customized === undefined) return;
+    cancelEditing();
+    commitOverlay((entry) => originalUserPage(entry, page));
+    succeeded("original", page);
+  }, [canManage, customized, cancelEditing, commitOverlay, page, succeeded]);
+
   return {
     views,
+    /** What is the user's own on this page, while they see any of it; undefined on the original page. */
+    customized,
+    backToOriginal,
     shown: shownView,
     viewsLock,
     editLock,

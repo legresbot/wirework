@@ -1,9 +1,10 @@
 /**
- * The words for a refusal: a problem is a code with its facts, and the text's slots are filled from them — a word as
- * it is, a list with commas between.
+ * The bar's words made from facts: a refusal is a code with its facts, and the text's slots are filled from them — a
+ * word as it is, a list with commas between —; a view is called what it is to a person, never the name an edit gave
+ * it; and "Back to the original" says a sentence for each thing that goes.
  */
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CUSTOMIZE_TEXTS, viewProblemText } from "../customize-texts";
+import { DEFAULT_CUSTOMIZE_TEXTS, originalTexts, textsOf, viewProblemText, viewTitle } from "../customize-texts";
 
 describe("viewProblemText", () => {
   it("fills a problem's facts into its words", () => {
@@ -23,5 +24,56 @@ describe("viewProblemText", () => {
 
   it("says a problem without facts as it is", () => {
     expect(viewProblemText({ kind: "empty-name" }, DEFAULT_CUSTOMIZE_TEXTS)).toBe("Give the view a name");
+  });
+});
+
+describe("textsOf", () => {
+  it("lays a host's words over the defaults, one by one in every group", () => {
+    const texts = textsOf({ addRole: "Neue Rolle…", labels: { edit: "Anpassen" }, done: { rename: "Umbenannt" } });
+    expect(texts.addRole).toBe("Neue Rolle…");
+    expect(texts.labels.edit).toBe("Anpassen");
+    expect(texts.labels.discard).toBe(DEFAULT_CUSTOMIZE_TEXTS.labels.discard);
+    expect(texts.done.rename).toBe("Umbenannt");
+    // A host that worded what is done before there was "Back to the original" still says that one.
+    expect(texts.done.original).toBe(DEFAULT_CUSTOMIZE_TEXTS.done.original);
+    expect(textsOf(undefined)).toEqual(DEFAULT_CUSTOMIZE_TEXTS);
+  });
+});
+
+describe("viewTitle", () => {
+  it("says what a view is to a person, and a name somebody typed as they typed it", () => {
+    const title = (view: Parameters<typeof viewTitle>[0]) => viewTitle(view, DEFAULT_CUSTOMIZE_TEXTS);
+    expect(title({ kind: "base", name: "default" })).toBe("Original page");
+    expect(title({ kind: "base", name: "compact" })).toBe("compact");
+    expect(title({ kind: "user", name: "my-own" })).toBe("My version");
+    expect(title({ kind: "user", name: "my-own-2" })).toBe("My version 2");
+    expect(title({ kind: "user", name: "Q4-2" })).toBe("Q4-2");
+    expect(title({ kind: "role", role: "admin", name: "admin" })).toBe("Page of the admin role");
+    expect(title({ kind: "role", role: "admin", name: "night-shift" })).toBe("night-shift");
+  });
+});
+
+describe("originalTexts", () => {
+  const say = (own: Parameters<typeof originalTexts>[0]) => originalTexts(own, DEFAULT_CUSTOMIZE_TEXTS).join(" ");
+
+  it("says only what goes: a layout, a widget's settings, or both", () => {
+    expect(say({ settings: false, unnamed: ["my-own"], named: [] })).toBe(
+      "What you moved, resized or hid on this page is taken away. Nobody else is affected.",
+    );
+    expect(say({ settings: true, unnamed: [], named: [] })).toBe(
+      "What you set in its widgets is taken away. Nobody else is affected.",
+    );
+  });
+
+  it("names every version that goes when there is more than one", () => {
+    expect(say({ settings: false, unnamed: ["my-own", "my-own-2"], named: [] })).toContain(
+      "Your versions without a name are deleted: My version, My version 2.",
+    );
+  });
+
+  it("regression: a version saved under a name stays, but loses what was set in its widgets — and it is said", () => {
+    const text = say({ settings: true, unnamed: ["my-own"], named: ["mine", "Monday"] });
+    expect(text).toContain("keeps its layout, but loses what you set in its widgets: mine, Monday.");
+    expect(say({ settings: false, unnamed: ["my-own"], named: ["mine"] })).toContain("stays in the list: mine.");
   });
 });

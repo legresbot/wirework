@@ -37,6 +37,8 @@ export {
   changeLayoutOp,
   overlayTargetOf,
   plannedInput,
+  isUnnamedView,
+  originalUserPage,
   removeCellOp,
   replaceLayoutOp,
   roleOf,
@@ -76,7 +78,14 @@ export {
 } from "./page-views";
 export type { PageViewChoice, PageViewFile, PageViewKind, ViewFileDoor } from "./page-views";
 export { usePageViews } from "./use-page-views";
-export type { PageViewDone, PageViewPanel, PageViewPanelKind, PageViewsInput, PageViewsState } from "./use-page-views";
+export type {
+  CustomizedPage,
+  PageViewDone,
+  PageViewPanel,
+  PageViewPanelKind,
+  PageViewsInput,
+  PageViewsState,
+} from "./use-page-views";
 
 export { downloadTextFile, usePageExport } from "./use-page-export";
 export type { PageExportInput, PageExportPanel, PageExportState } from "./use-page-export";

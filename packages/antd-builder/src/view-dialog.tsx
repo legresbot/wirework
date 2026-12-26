@@ -6,7 +6,7 @@
 import { CopyOutlined, DownloadOutlined, InboxOutlined } from "@ant-design/icons";
 import { Alert, Button, Flex, Input, Modal, Typography, Upload } from "antd";
 import { downloadTextFile, type PageViewsState } from "@wirework/builder";
-import { filled, viewProblemText, type CustomizeTexts } from "./customize-texts";
+import { filled, viewProblemText, viewTitle, type CustomizeTexts } from "./customize-texts";
 import type { CustomizeUi } from "./use-customize-ui";
 
 export interface ViewDialogProps {
@@ -27,7 +27,9 @@ export function ViewDialog({ views, audience, texts, ui }: ViewDialogProps) {
     "save-as": labels.saveAsTitle,
     rename: labels.renameTitle,
     import: labels.importViewTitle,
-    share: filled(labels.shareTitle, { name: panel?.name ?? "" }),
+    share: filled(labels.shareTitle, {
+      name: views.shown === undefined ? (panel?.name ?? "") : viewTitle(views.shown, texts),
+    }),
   }[kind];
   const apply = {
     "save-as": labels.saveView,

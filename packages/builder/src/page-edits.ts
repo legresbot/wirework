@@ -62,6 +62,7 @@ import {
   pageTemplates,
   putUserViewCells,
   removeUserCell,
+  removeUserPageTemplate,
   resetUserCellSettings,
   resolveTemplate,
   selectUserCellView,
@@ -89,6 +90,23 @@ export type EditTarget = "user" | "base" | { role: string };
 
 /** Name of the user's own copy of a prebuilt page template (the sketch's "my own" pill); numbered when taken. */
 export const USER_PAGE_TEMPLATE = "my-own";
+
+/**
+ * Whether a view of the user's own carries a name an edit gave it — "my-own", "my-own-2" — and not one they chose.
+ * Nobody can choose such a name (`use-page-views` refuses it), so this tells the two apart.
+ */
+export const isUnnamedView = (name: string): boolean => new RegExp(`^${USER_PAGE_TEMPLATE}(-\\d+)?$`).test(name);
+
+/**
+ * A page as it was before this user changed it: the views their edits made and what they set in its widgets are
+ * gone, and no view is chosen. The views they saved under a name stay, with the layouts inside their containers.
+ */
+export function originalUserPage(entry: UserViewModels, page: string): UserViewModels {
+  const unnamed = Object.keys(entry.pages?.[page]?.templates ?? {}).filter(isUnnamedView);
+  const without = unnamed.reduce((left, name) => removeUserPageTemplate(left, page, name), entry);
+  const { cells: _settings, view: _chosen, ...kept } = without.pages?.[page] ?? {};
+  return { ...without, pages: { ...without.pages, [page]: kept } };
+}
 
 /** The role a target edits for, if it is one. */
 export const roleOf = (target: EditTarget): string | undefined =>

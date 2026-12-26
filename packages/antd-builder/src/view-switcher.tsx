@@ -13,10 +13,11 @@ import {
   SaveOutlined,
   ShareAltOutlined,
   ToolOutlined,
+  UndoOutlined,
 } from "@ant-design/icons";
 import { Button, Dropdown, Select, Tag, Tooltip, type MenuProps } from "antd";
 import type { PageViewChoice, PageViewKind, PageViewsState } from "@wirework/builder";
-import { kindText, type CustomizeTexts } from "./customize-texts";
+import { kindText, viewTitle, type CustomizeTexts } from "./customize-texts";
 import type { CustomizeUi } from "./use-customize-ui";
 
 const KIND_COLORS: Record<PageViewKind, string> = { base: "default", role: "purple", user: "blue" };
@@ -63,7 +64,7 @@ export function ViewSwitcher({ views, texts, ui, admin }: ViewSwitcherProps) {
   const id = useId();
   const reasonId = useId();
   const { labels } = texts;
-  const { shown, viewsLock, editLock, canManage, canRename, canRemove, canShare } = views;
+  const { shown, customized, viewsLock, editLock, canManage, canRename, canRemove, canShare } = views;
   const choiceLock = viewsLock === undefined ? undefined : texts.viewsLocks[viewsLock];
   const manageLock = editLock === undefined ? undefined : texts.editLocks[editLock];
   /** Rename and Delete: the permission first; then whether the view is the audience's own. */
@@ -78,10 +79,10 @@ export function ViewSwitcher({ views, texts, ui, admin }: ViewSwitcherProps) {
       .map((view) => ({
         value: view.name,
         // antd puts a string label into the option's title; a node needs the name given as one.
-        title: view.name,
+        title: viewTitle(view, texts),
         label: (
           <span className="ww-customize-option">
-            <span>{view.name}</span>
+            <span>{viewTitle(view, texts)}</span>
             <KindTag view={view} texts={texts} />
           </span>
         ),
@@ -95,7 +96,7 @@ export function ViewSwitcher({ views, texts, ui, admin }: ViewSwitcherProps) {
       disabled: !canManage || !canShare,
       label: <ActionLabel testId="view-save-as" text={labels.saveAs} reason={manageLock ?? noView} />,
       // The copy takes along what was changed — and an open edit then ends.
-      onClick: () => ui.keepingEdit(views.openSaveAs),
+      onClick: () => ui.keepingEdit(ui.saveAs),
     },
     {
       key: "rename",
@@ -172,6 +173,19 @@ export function ViewSwitcher({ views, texts, ui, admin }: ViewSwitcherProps) {
         </span>
       )}
       {shown === undefined ? null : <KindTag view={shown} texts={texts} testId="page-view-kind" />}
+      {customized !== undefined && shown?.kind !== "user" ? <span>{labels.changedWidgets}</span> : null}
+      {customized === undefined ? null : (
+        <Button
+          type="link"
+          className="ww-customize-link"
+          icon={<UndoOutlined />}
+          data-testid="page-original"
+          disabled={!canManage}
+          onClick={ui.confirmOriginal}
+        >
+          {labels.backToOriginal}
+        </Button>
+      )}
       <Dropdown menu={{ items }} trigger={["click"]} placement="bottomLeft">
         {/* Three dots and no word: its name is for a screen reader. */}
         <Button icon={<EllipsisOutlined />} data-testid="view-actions" aria-label={labels.viewActions} />

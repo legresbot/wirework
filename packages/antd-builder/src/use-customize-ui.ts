@@ -7,10 +7,18 @@
  * `useDiscardGuard` is exported on its own: what ends an edit from OUTSIDE the bar — the host's "Sign in as", its
  * router leaving the page — asks the same question with it.
  */
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createElement, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { message, Modal } from "antd";
-import type { PageStructureState, PageToolbarState, PageViewsState } from "@wirework/builder";
-import { counted, filled, structureProblemText, type CustomizeTexts } from "./customize-texts";
+import { freeTemplateName, roleOf } from "@wirework/builder";
+import type { PageStructureState, PageToolbarState, PageViewChoice, PageViewsState } from "@wirework/builder";
+import {
+  counted,
+  filled,
+  originalTexts,
+  structureProblemText,
+  viewTitle,
+  type CustomizeTexts,
+} from "./customize-texts";
 import { TOAST } from "./widget-words";
 
 /** The text onto the clipboard; false where the browser refuses (a page not served over https, a denied permission). */
@@ -93,8 +101,12 @@ export interface CustomizeUi {
   keepingEdit: (action: () => void) => void;
   /** From the page's structure as text to the page — asking first when the text has a problem and is dropped. */
   leaveStructure: () => void;
+  /** Ask for the name of a copy of the shown view, offering one made from what the view is called on screen. */
+  saveAs: () => void;
   /** Delete the shown view, once the person has confirmed it — told, too, of the unsaved changes it ends. */
   confirmDelete: () => void;
+  /** Give the page back as it was before the person changed it — asking first when anything of theirs goes with it. */
+  confirmOriginal: () => void;
   copy: (text: string) => void;
   /** A dropped or chosen file's text, handed to `take`; false keeps antd's upload from sending it anywhere. */
   readFile: (file: File, take: (text: string) => void) => false;
@@ -126,13 +138,20 @@ export function useCustomizeUi(
   const { labels } = texts;
 
   // What succeeded is said once, when it happens — not again on a later render.
+  const { target } = toolbar;
   const done = views?.done;
   const said = useRef(done?.seq ?? 0);
   useEffect(() => {
     if (done === undefined || done.seq === said.current) return;
     said.current = done.seq;
-    void toast.success({ content: filled(texts.done[done.kind], { name: done.name }), className: TOAST });
-  }, [done, toast, texts]);
+    // What is made, renamed, imported or deleted is the target's own — called what the list calls it.
+    const role = roleOf(target);
+    const view: PageViewChoice =
+      role === undefined
+        ? { kind: target === "user" ? "user" : "base", name: done.name }
+        : { kind: "role", role, name: done.name };
+    void toast.success({ content: filled(texts.done[done.kind], { name: viewTitle(view, texts) }), className: TOAST });
+  }, [done, target, toast, texts]);
 
   // The keyboard's place: Edit layout goes away when pressed and comes back when the edit ends — the focus goes to
   // the banner that replaced it, and back to Edit layout after Save or Discard, never to the page's top. Within an
@@ -182,7 +201,17 @@ export function useCustomizeUi(
   }, [goBack, problem, modal, labels, texts]);
 
   const unsaved = toolbar.editing ? toolbar.pendingChanges : 0;
-  const name = views?.shown?.name;
+  const name = views?.shown === undefined ? undefined : viewTitle(views.shown, texts);
+  const openSaveAs = views?.openSaveAs;
+  const setName = views?.setName;
+  const taken = views?.views;
+  const saveAs = useCallback(() => {
+    if (openSaveAs === undefined || setName === undefined || name === undefined) return;
+    openSaveAs();
+    const names = (taken ?? []).map((view) => view.name);
+    setName(freeTemplateName(filled(labels.copyName, { name }), names));
+  }, [openSaveAs, setName, taken, name, labels]);
+
   const remove = views?.remove;
   const confirmDelete = useCallback(() => {
     if (remove === undefined || name === undefined) return;
@@ -196,6 +225,22 @@ export function useCustomizeUi(
       onOk: remove,
     });
   }, [remove, name, modal, labels, unsaved]);
+
+  const customized = views?.customized;
+  const backToOriginal = views?.backToOriginal;
+  const confirmOriginal = useCallback(() => {
+    if (customized === undefined || backToOriginal === undefined) return;
+    // Only versions with a name, and they stay: another view is chosen, nothing is lost.
+    if (!customized.settings && customized.unnamed.length === 0) return guarded(backToOriginal);
+    void modal.confirm({
+      title: labels.originalTitle,
+      content: originalTexts(customized, texts).map((sentence) => createElement("p", { key: sentence }, sentence)),
+      okText: labels.backToOriginal,
+      okButtonProps: { danger: true },
+      cancelText: labels.originalKeep,
+      onOk: backToOriginal,
+    });
+  }, [customized, backToOriginal, modal, labels, texts, guarded]);
 
   const copy = useCallback(
     (text: string) => {
@@ -224,7 +269,9 @@ export function useCustomizeUi(
     endingEdit,
     keepingEdit,
     leaveStructure,
+    saveAs,
     confirmDelete,
+    confirmOriginal,
     copy,
     readFile,
     bannerId,

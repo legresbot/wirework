@@ -7,6 +7,8 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_BUILDER_NAMING } from "../use-builder";
 import {
   changeLayoutOp,
+  isUnnamedView,
+  originalUserPage,
   plannedInput,
   removeCellOp,
   saveWidgetOp,
@@ -37,6 +39,21 @@ const context = (overrides: Partial<EditContext> = {}): EditContext => ({
   ...overrides,
 });
 const emptyList = { engine: "list", cells: [] };
+
+describe("isUnnamedView", () => {
+  it("knows the names an edit gives from those somebody chose", () => {
+    expect(["my-own", "my-own-2", "my-own-17"].every(isUnnamedView)).toBe(true);
+    expect(["mine", "my-own-copy", "my-own-", "not-my-own", "my-owner", ""].some(isUnnamedView)).toBe(false);
+  });
+});
+
+describe("originalUserPage", () => {
+  it("leaves the user's other pages alone", () => {
+    const other = { view: "my-own", templates: { "my-own": emptyList }, cells: { a: { view: "x" } } };
+    const entry = { pages: { demo: { view: "default", templates: { "my-own": emptyList } }, other } };
+    expect(originalUserPage(entry, "demo")).toEqual({ pages: { demo: { templates: {} }, other } });
+  });
+});
 
 describe("plannedInput", () => {
   it("is the page with the user's overlay and roles, or the layout at a chain with the layers ready-made", () => {
