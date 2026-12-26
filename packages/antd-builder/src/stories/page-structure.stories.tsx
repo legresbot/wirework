@@ -16,6 +16,8 @@ import { actions, counter, layoutEngines, registryWith, treesWithViews } from ".
 interface Args {
   onCommit: (change: unknown) => void;
   trees?: () => EditableTrees;
+  /** What somebody else saves while the edit is open, at the press of a button. */
+  theirs?: () => EditableTrees;
 }
 
 const registry = registryWith(counter);
@@ -23,7 +25,7 @@ const engines = layoutEngines();
 const noActions = actions();
 
 /** The bar and the page on live hooks, the shared page edited: a commit lands in local state, as it would in a store. */
-function Customized({ onCommit, trees: start = treesWithViews }: Args) {
+function Customized({ onCommit, trees: start = treesWithViews, theirs }: Args) {
   const [trees, setTrees] = useState<EditableTrees>(start);
   const commit: Commit = (change) => {
     onCommit(change);
@@ -61,6 +63,11 @@ function Customized({ onCommit, trees: start = treesWithViews }: Args) {
   return (
     <>
       <CustomizeBar toolbar={toolbar} structure={structure} />
+      {theirs === undefined ? null : (
+        <button type="button" onClick={() => setTrees(theirs)}>
+          Somebody else saves
+        </button>
+      )}
       <PageStructure structure={structure}>
         <p>The page: {editing.cells.length} cell(s)</p>
       </PageStructure>
@@ -68,7 +75,7 @@ function Customized({ onCommit, trees: start = treesWithViews }: Args) {
   );
 }
 
-/** The page's structure as text: what Edit layout opens on, with Copy and Edit by drag and drop in the banner. */
+/** The page's structure as text: what Edit layout opens on, with Copy, Compare side by side and Edit by drag and drop in the banner. */
 const meta = {
   title: "Builder/PageStructure",
   args: { onCommit: fn() },
@@ -136,6 +143,11 @@ const CHANGED = textOf("uno", "three", "new", "four");
 type Canvas = Pick<ReturnType<typeof within>, "findByRole" | "queryAllByRole">;
 const field = (canvas: Canvas) => canvas.findByRole("textbox", { name: "The page's structure" });
 const undoButtons = (canvas: Canvas): HTMLElement[] => canvas.queryAllByRole("button", { name: /^Undo / });
+function lastUndo(canvas: Canvas): HTMLElement {
+  const button = undoButtons(canvas).at(-1);
+  if (button === undefined) throw new Error("there is no change to undo");
+  return button;
+}
 /** The lines marked as a kind of change, as a person reads them. */
 const marked = (text: HTMLElement, kind: string) =>
   [...text.querySelectorAll(`[data-change="${kind}"]`)].map((line) => line.textContent);
@@ -208,6 +220,26 @@ export const WhatChangedIsMarked: Story = {
   },
 };
 
+/** In a window narrower than the lines they are wrapped: the undo button stays in sight while a line's end is written. */
+export const InANarrowWindow: Story = {
+  args: { trees: fourCells },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    const text = await field(canvas);
+    const section: unknown = text.closest(".ww-structure");
+    const scroller: unknown = text.closest(".cm-scroller");
+    if (!(section instanceof HTMLElement && scroller instanceof HTMLElement)) throw new Error("no editor");
+    section.style.width = "16rem";
+    await write(text, textOf("one", "two", "three", "a cell of a very long name"));
+    await waitFor(() => expect(undoButtons(canvas)).toHaveLength(1));
+    await userEvent.click(canvas.getByRole("button", { name: /Next difference/ }));
+    await userEvent.keyboard("{End}{End}x");
+    const numbers = scroller.querySelector(".cm-gutters")?.getBoundingClientRect();
+    await expect(lastUndo(canvas).getBoundingClientRect().left).toBeGreaterThanOrEqual(numbers?.right ?? Infinity);
+    await expect(scroller.scrollWidth).toBe(scroller.clientWidth);
+  },
+};
+
 /** What was changed on the page before is marked in the text too, and a text that is no JSON is compared as any other. */
 export const ChangesBeforeTheText: Story = {
   args: { trees: fourCells },
@@ -232,5 +264,136 @@ export const ChangesBeforeTheText: Story = {
     await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
     await expect((await field(canvas)).querySelectorAll("[data-change]")).toHaveLength(0);
     await expect(undoButtons(canvas)).toHaveLength(0);
+  },
+};
+
+/* ---- the two side by side ---- */
+
+const compareButton = (canvas: Pick<ReturnType<typeof within>, "getByRole">) =>
+  canvas.getByRole("button", { name: /Compare side by side/ });
+/** The dialog, once its sides are drawn: it, the saved text, the text as it is now. */
+async function comparison() {
+  const dialog = await within(document.body).findByRole("dialog");
+  const inside = within(dialog);
+  const saved = await inside.findByRole("textbox", { name: "The saved layout" });
+  return { inside, saved, now: inside.getByRole("textbox", { name: "The text as it is now" }) };
+}
+const closed = () => waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull());
+
+/** The saved layout and the text beside each other: the same marks, the same undo — and one text, one Undo with the editor. */
+export const SideBySide: Story = {
+  args: { trees: fourCells },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    const text = await field(canvas);
+    // Nothing to compare yet; the button is there, and says so.
+    await expect(compareButton(canvas)).toBeDisabled();
+    await write(text, CHANGED);
+    await userEvent.click(compareButton(canvas));
+    const { inside, saved, now } = await comparison();
+    await waitFor(() =>
+      expect(undoButtons(inside).map((button) => button.getAttribute("aria-label"))).toEqual([
+        "Undo the change in line 5",
+        "Undo what was removed before line 10",
+        "Undo what was added in lines 16–21",
+      ]),
+    );
+    await expect(marked(saved, "changed")).toEqual(['      "id": "one",']);
+    await expect(characters(saved)).toEqual(["one"]);
+    await expect(marked(now, "changed")).toEqual(['      "id": "uno",']);
+    await expect(characters(now)).toEqual(["uno"]);
+    await expect(marked(saved, "removed").join()).toContain('"id": "two"');
+    await expect(marked(now, "added").join()).toContain('"id": "new"');
+    await expect(saved).toHaveAttribute("aria-readonly", "true");
+
+    // The second one back: here and in the editor under the dialog, and the undo key takes it back in both.
+    await userEvent.click(inside.getByRole("button", { name: /^Undo what was removed/ }));
+    await waitFor(() => expect(undoButtons(inside)).toHaveLength(2));
+    await expect(now).toHaveFocus();
+    await expect(await copied(now)).toBe(textOf("uno", "two", "three", "new", "four"));
+    // The keyboard stays where the mouse put it, though the editor under the dialog is told of it.
+    await expect(now).toHaveFocus();
+    await waitFor(() => expect(undoButtons(canvas)).toHaveLength(2));
+    await undoKey();
+    await waitFor(() => expect(undoButtons(inside)).toHaveLength(3));
+    await expect(await copied(now)).toBe(CHANGED);
+
+    // What is written on the right is the text, until it is no JSON: then the dialog says why, as the banner does.
+    await write(now, `${CHANGED}x`);
+    await waitFor(() =>
+      expect(inside.getByTestId("structure-compare-problem")).toHaveTextContent("The text is not valid JSON"),
+    );
+    await expect(now).toHaveAttribute("aria-invalid", "true");
+    await expect(canvas.getByTestId("page-structure-problem")).toHaveTextContent("The text is not valid JSON");
+    await waitFor(() => expect(undoButtons(inside)).toHaveLength(4));
+    await userEvent.click(lastUndo(inside));
+    await waitFor(() => expect(inside.getByTestId("structure-compare-problem")).toBeEmptyDOMElement());
+
+    // Escape closes it, the keyboard is on its button again, and the text is what was made of it there.
+    await userEvent.keyboard("{Escape}");
+    await closed();
+    await expect(compareButton(canvas)).toHaveFocus();
+    await expect(await copied(text)).toBe(CHANGED);
+    await undoKey();
+    await expect(await copied(text)).toBe(`${CHANGED}x`);
+  },
+};
+
+/** The dialog's corner takes the arrow keys, down to a smallest size; with every change undone the text has the focus after it. */
+export const SideBySideResized: Story = {
+  args: { trees: fourCells },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    const text = await field(canvas);
+    await write(text, textOf("uno", "two", "three", "four"));
+    await userEvent.click(compareButton(canvas));
+    const { inside } = await comparison();
+    const corner = inside.getByRole("button", { name: /^Resize/ });
+    const size = () => corner.closest("[data-resizable]")?.getBoundingClientRect() ?? new DOMRect();
+    const before = size();
+    corner.focus();
+    await userEvent.keyboard("{ArrowLeft}{ArrowLeft}{ArrowUp}");
+    await expect(size().width).toBeCloseTo(before.width - 64, 0);
+    await expect(size().height).toBeCloseTo(before.height - 32, 0);
+    await expect(size().left).toBeCloseTo(before.left, 0);
+    await userEvent.keyboard("{ArrowUp>40/}");
+    await expect(size().height).toBeCloseTo(320, 0);
+    await expect(inside.getByTestId("structure-compare-differences")).toBeVisible();
+
+    await waitFor(() => expect(undoButtons(inside)).toHaveLength(1));
+    await userEvent.click(lastUndo(inside));
+    await waitFor(() =>
+      expect(inside.getByTestId("structure-compare-differences")).toHaveTextContent("Nothing differs"),
+    );
+    await userEvent.click(inside.getByRole("button", { name: "Close" }));
+    await closed();
+    await expect(compareButton(canvas)).toBeDisabled();
+    await waitFor(() => expect(text).toHaveFocus());
+  },
+};
+
+/** Somebody else saves the page while the two stand side by side: the left side is what is saved now. */
+export const SavedMeanwhile: Story = {
+  args: {
+    trees: fourCells,
+    theirs: () => {
+      const { viewModels, userViewModels } = fourCells();
+      return {
+        viewModels: { ...viewModels, pages: { demo: { default: layoutOf("one", "two", "three", "last") } } },
+        userViewModels,
+      };
+    },
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    await write(await field(canvas), textOf("uno", "two", "three", "four"));
+    await userEvent.click(compareButton(canvas));
+    const { inside, saved, now } = await comparison();
+    await waitFor(() => expect(undoButtons(inside)).toHaveLength(1));
+    await events.click(canvas.getByText("Somebody else saves"));
+    await waitFor(() => expect(marked(saved, "changed").join()).toContain('"id": "last"'));
+    await expect(marked(now, "changed")).toEqual(['      "id": "uno",', '      "id": "four",']);
+    await waitFor(() => expect(undoButtons(inside)).toHaveLength(2));
+    await expect(inside.getByTestId("structure-compare-problem")).not.toBeEmptyDOMElement();
   },
 };

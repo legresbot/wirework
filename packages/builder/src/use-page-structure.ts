@@ -57,6 +57,8 @@ export function usePageStructure({
   const [wanted, setWanted] = useState(false);
   /** The text as changed; undefined while it is the page's own. */
   const [changed, setDraft] = useState<Draft | undefined>(undefined);
+  /** Whether the text is shown side by side with the saved one, over itself. */
+  const [compared, setCompared] = useState(false);
   // The session ended — saved, discarded, or because another view was chosen: the text went with it.
   if (!editing && (wanted || changed !== undefined)) {
     setWanted(false);
@@ -67,6 +69,8 @@ export function usePageStructure({
 
   const problemId = useId();
   const open = editing && wanted && layoutText !== undefined;
+  // Without the text there is nothing to compare — and when it is back, nobody has asked for it again.
+  if (!open && compared) setCompared(false);
   const reading = useMemo<StructureReading | undefined>(() => {
     if (!open || draft === undefined) return undefined;
     // The whole layout is replaced: over a page that is not the one the text was begun on, it would undo what came since.
@@ -99,17 +103,27 @@ export function usePageStructure({
     setDraft(undefined);
     setWanted(false);
   }, [op, changeWhole]);
+  const compare = useCallback(() => setCompared(true), []);
+  const stopComparing = useCallback(() => setCompared(false), []);
   const save = useCallback((): StructureSaveOutcome => {
     if (problem !== undefined) return "invalid";
     return op === undefined ? saveSession() : saveWith(op);
   }, [problem, op, saveSession, saveWith]);
 
+  const text = draft?.text ?? layoutText ?? "";
+  const savedText = savedLayoutText ?? "";
   return {
     /** The text is what the open session shows, in the page's place. */
     open,
-    text: draft?.text ?? layoutText ?? "",
+    text,
     /** The layout as it is saved, without anything this edit changed — in the text or on the page: what `text` is compared with. */
-    savedText: savedLayoutText ?? "",
+    savedText,
+    /** There is something to compare. */
+    differs: text !== savedText,
+    /** The two stand side by side, until somebody closes that. */
+    comparing: compared,
+    compare,
+    stopComparing,
     /** Why the page cannot take the text as it is. */
     problem,
     /** The id of the element that says it: the bar's words, the editor's description. */

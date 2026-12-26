@@ -14,6 +14,7 @@ import { useId, useMemo } from "react";
 import {
   CodeOutlined,
   CopyOutlined,
+  DiffOutlined,
   DragOutlined,
   EditOutlined,
   EllipsisOutlined,
@@ -71,9 +72,9 @@ export interface CustomizeBarProps {
   /** The instructions for an AI agent that is to change the page — offered beside the page's file when given. */
   instructing?: PageInstructionsState | undefined;
   /**
-   * The page's structure as text (doc/ADR/0033-page-structure-as-text.md): the banner's Copy and "Edit by drag and
-   * drop" while the edit shows it, "Edit as text" while it shows the page. The text itself is `PageStructure`'s,
-   * around the page.
+   * The page's structure as text (doc/ADR/0033-page-structure-as-text.md): the banner's Copy, "Compare side by
+   * side" and "Edit by drag and drop" while the edit shows it, "Edit as text" while it shows the page. The text
+   * itself, and the comparison, are `PageStructure`'s, around the page.
    */
   structure?: PageStructureState | undefined;
   /** The words, over the defaults (English) — the labels one by one. */
@@ -205,6 +206,15 @@ function EditBanner({
           <>
             <Button icon={<CopyOutlined />} data-testid="page-structure-copy" onClick={() => ui.copy(structure.text)}>
               {labels.copy}
+            </Button>
+            {/* Without a difference it stays in its place, disabled: the buttons do not move while somebody types. */}
+            <Button
+              icon={<DiffOutlined />}
+              data-testid="page-structure-compare"
+              disabled={!structure.differs}
+              onClick={structure.compare}
+            >
+              {labels.compare}
             </Button>
             {/* Outlined in the accent: seen before Copy and Discard, while Save stays the one filled button. */}
             <Button

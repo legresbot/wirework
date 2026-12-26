@@ -41,12 +41,14 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
 - `PageStructure` (doc/ADR/0033-page-structure-as-text.md) goes AROUND the
   page, and takes what `usePageStructure` returns (`structure`) — which the
   bar is given too. Edit layout then opens on the page's structure as text, a
-  CodeMirror editor in the page's place, with Copy and Edit by drag and drop
-  in the banner; the page, and whatever else is inside, stays mounted under
-  it, and Edit as text leads from there to the text again. What differs from
-  the saved layout is marked in the text — changed, added and removed lines,
+  CodeMirror editor in the page's place, with Copy, Compare side by side and
+  Edit by drag and drop in the banner; the page, and whatever else is
+  inside, stays mounted under it, and Edit as text leads from there to the
+  text again. What differs from the saved layout is marked in the text — changed, added and removed lines,
   and the characters inside a changed one —, each group of lines with a button
-  that undoes it alone. The editor's code is a chunk of its own, asked for
+  that undoes it alone. Compare side by side shows the saved layout and the
+  text beside each other in a dialog that is resized by its edges; the text
+  can be changed there too. The editor's code is a chunk of its own, asked for
   when it is first shown.
 - `useDiscardGuard(toolbar, texts)` is that question on its own, for what
   ends an edit from OUTSIDE the bar — a host's sign-in, its router leaving
@@ -85,12 +87,16 @@ through: `layout-toolbar` (with `data-mode`), `layout-crumbs`,
 (its reason when locked, the button's `aria-describedby`), `edit-banner`,
 `edit-banner-note`, `page-save`, `page-cancel`, `pending-changes`,
 `page-structure`, `page-structure-text` (the editor's text field),
-`page-structure-copy`, `page-structure-back`, `page-structure-show`,
-`page-structure-problem`, `page-structure-page` (what is under the text),
+`page-structure-copy`, `page-structure-compare`, `page-structure-back`,
+`page-structure-show`, `page-structure-problem`, `page-structure-page` (what is under the text),
 `structure-undo` (one for each group of changed lines, with `data-kind`:
 `changed`, `added` or `removed`; the lines themselves carry
 `data-change`), `structure-differences` (how many there are) and
-`structure-next`,
+`structure-next`, the dialog's `structure-compare` with
+`structure-compare-saved` and `structure-compare-now` (its two sides),
+`structure-compare-differences`, `structure-compare-problem` and
+`structure-compare-grip` (with `data-edge`: `n`, `e`, `se` …; the element
+they resize carries `data-resizable`),
 `edit-target` (with `data-audience`), `edit-audience`, `audience-option`
 (with `data-audience`), `add-role`, `add-role-problem`, `page-views`, `page-view-select` (with
 `data-kind`), `page-view-kind`, `view-actions` (three dots and no word) and

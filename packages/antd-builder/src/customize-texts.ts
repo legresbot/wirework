@@ -90,6 +90,13 @@ export interface CustomizeTexts {
     undoRemoved: string;
     atLine: string;
     atLines: string;
+    /** The comparison side by side: the banner's button, the dialog's title, its two sides, what it says when they are the same, and its corner to pull. */
+    compare: string;
+    compareTitle: string;
+    savedSide: string;
+    nowSide: string;
+    noDifferences: string;
+    resize: string;
     noChanges: string;
     unsaved: string;
     unsavedMany: string;
@@ -257,6 +264,12 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     undoRemoved: "Undo what was removed before {lines}",
     atLine: "line {from}",
     atLines: "lines {from}–{to}",
+    compare: "Compare side by side",
+    compareTitle: "The page's structure, compared with the saved layout",
+    savedSide: "The saved layout",
+    nowSide: "The text as it is now",
+    noDifferences: "Nothing differs from the saved layout",
+    resize: "Resize: drag, or press the arrow keys",
     noChanges: "No changes yet",
     unsaved: "{count} unsaved change",
     unsavedMany: "{count} unsaved changes",

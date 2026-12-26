@@ -10,9 +10,11 @@ JSON, in a CodeMirror editor where the page was. It is read, copied and
 changed there. **Edit by drag and drop** shows the page itself, to drag and
 resize in as before; **Edit as text** leads to the text again. What differs
 from the saved layout is marked in the text, line by line and character by
-character, and each group of changed lines has its own undo. **Discard**
-and **Save changes** are the edit's own. A text the page cannot take says why
-and is not saved. The editor's code is loaded when it is first shown.
+character, and each group of changed lines has its own undo. **Compare side
+by side** shows the saved layout and the text beside each other, in a dialog
+of any size. **Discard** and **Save changes** are the edit's own. A text the
+page cannot take says why and is not saved. The editor's code is loaded when
+it is first shown.
 
 ## 2. Problem
 
@@ -45,6 +47,8 @@ replaces the whole page. To set three widths, that is a long way round.
   changes the banner counts.
 - What was changed in this edit, in the text or by dragging, is seen in the
   text at once, and any one change of it can be taken back alone.
+- The saved layout and the text can be seen beside each other, as large as the
+  window allows.
 - Discard leaves the page as it was, and asks first.
 - A text the page cannot take is never saved, and says what is wrong.
 - Nobody can do more through the text than they could without it.
@@ -111,6 +115,8 @@ change.
   screen reader is also told what was saved there.
 - Under the text stands how many differences there are, and **Next
   difference**; without any, neither.
+- Long lines are wrapped: scrolled sideways, a line's sign and its undo would be
+  the first to go out of sight.
 - Unchanged lines are not folded away: the text is there to read the structure
   in, and a fold would hide it. Next difference is for the long ones.
 - The text is compared, not what it means: other spacing is marked, though it
@@ -120,6 +126,31 @@ change.
 (`compare-texts.ts`): by lines first, and by characters inside those that
 differ. Its own goes by characters alone; with every cell of a large layout
 moved it marks the whole text, or, without its limit, takes minutes.
+
+### Side by side
+
+**Compare side by side** opens a dialog over the text: the saved layout on the
+left, to read, and on the right the text as it is now, to change. Without a
+difference the button is disabled, not gone: the banner's buttons do not move
+while somebody types, and it is seen that there is such a thing.
+
+- The marks are the text's own, for lines and characters. Both sides scroll
+  together, lines that did not change stand level, and between the sides a band
+  leads from a group's lines on the left to its lines on the right. On it is
+  the group's undo, the same button as in the text.
+- There is ONE text, the editor's. The right side repeats what is done there,
+  and what is typed or undone in the dialog is done there at once, so Undo is
+  one too: it takes back in either what was changed in the other. Closing the
+  dialog neither keeps nor drops anything.
+- Under the sides stand the count and Next difference, and why the page cannot
+  take the text, as in the banner.
+- It opens on the first difference. Every edge and corner can be pulled; the
+  opposite one stays. It never leaves the window, and is no smaller than 480 by
+  320 pixels unless the window is. The lower right corner is also a button that
+  the arrow keys pull. The size is kept until the text is closed.
+- Escape and the close button close it. The keyboard's focus goes back to
+  Compare side by side, or into the text when nothing differs any more.
+- Folding and search are the editor's alone.
 
 ### What is checked
 
@@ -163,7 +194,8 @@ shared page are not held to it: whoever edits those may place widgets.
 ### On the screen
 
 - The banner holds the buttons, so there is one Discard and one Save:
-  **Copy** (`page-structure-copy`) and **Edit by drag and drop**
+  **Copy** (`page-structure-copy`), **Compare side by side**
+  (`page-structure-compare`) and **Edit by drag and drop**
   (`page-structure-back`) while the text is shown, **Edit as text**
   (`page-structure-show`) while the page is. Edit by drag and drop is outlined
   in the theme's accent: it is seen before Copy and Discard, and Save stays
@@ -180,9 +212,12 @@ shared page are not held to it: whoever edits those may place widgets.
 
 CodeMirror 6, its own packages and no wrapper: line numbers, folding,
 search, undo, JSON's colours, and the marks of what changed
-(`structure-marks.ts`). `structure-editor.tsx` is loaded by
+(`structure-marks.ts`). The dialog (`compare-dialog.tsx`) is the
+`MergeView` of `@codemirror/merge` with the same marks and the same
+comparison; it is resized by a small hook of our own (`use-resizable.ts`),
+since antd's dialog cannot be. `structure-editor.tsx` is loaded by
 `PageStructure` with the adapter's `lazyComponent`, so it is a chunk of its
-own; `pnpm check:bundle` fails when it gets into the entry.
+own, the dialog in it; `pnpm check:bundle` fails when it gets into the entry.
 
 ### Packages
 
@@ -194,8 +229,8 @@ own; `pnpm check:bundle` fails when it gets into the entry.
 - `@wirework/engine`: `cellProblemMessage`, the boot report's words for a
   cell's problem.
 
-Tested by `use-page-structure.test.tsx`, `compare-texts.test.ts`, the
-stories of `page-structure.stories.tsx` and
+Tested by `use-page-structure.test.tsx`, `compare-texts.test.ts`,
+`use-resizable.test.ts`, the stories of `page-structure.stories.tsx` and
 `e2e/features/page-structure.feature`.
 
 ### For the owner to decide
@@ -219,5 +254,6 @@ stories of `page-structure.stories.tsx` and
 | What an own view may hold       | Whatever the engine takes, as Import does; the page's cells | The page's cells: a text field is a shorter way to ADR-0019's finding 1 than a file.                                                        |
 | The editor                      | A plain text area; CodeMirror; Monaco                       | CodeMirror: folding, search and colours for a layout of hundreds of lines, at a fraction of Monaco's size and without its workers.          |
 | What the text is compared with  | The page's text when it was opened; the saved layout        | The saved layout: it is what Discard brings back and Save replaces, so what was dragged before the text was opened shows as well.           |
-| Where the change is seen        | A list of changes; beside the text; in the text             | In the text, without pressing anything: a person sees it where they made it.                                                                |
+| Where the change is seen        | A list of changes; beside the text; in the text             | In the text, without pressing anything: a person sees it where they made it. Beside it in a dialog, for who asks.                           |
+| The right side of the dialog    | To read, with the undo; to change as well                   | To change: a difference seen is put right where it is seen. It is a second view of the one text, not a second text.                         |
 | The page while the text is seen | Taken away; kept, unseen                                    | Kept: taken away, every widget would ask the server again on the way back.                                                                  |

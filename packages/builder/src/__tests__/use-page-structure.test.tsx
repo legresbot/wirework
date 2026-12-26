@@ -356,6 +356,52 @@ describe("usePageStructure — the saved text, which a changed one is compared w
   });
 });
 
+describe("usePageStructure — the text side by side with the saved one", () => {
+  const edited = () => {
+    const hook = setup();
+    act(() => hook.result.current.structure.edit());
+    act(() => hook.result.current.structure.change("{ not json"));
+    act(() => hook.result.current.structure.compare());
+    return hook;
+  };
+  const comparing = (hook: Hook) => hook.result.current.structure.comparing;
+
+  it("says whether there is a difference to compare — other spacing is one, to the eye", () => {
+    const { result } = setup();
+    act(() => result.current.structure.edit());
+    expect(result.current.structure.differs).toBe(false);
+    act(() => result.current.structure.change(`${result.current.structure.text}\n`));
+    expect(result.current.structure.differs).toBe(true);
+    act(() => result.current.structure.change(result.current.structure.savedText));
+    expect(result.current.structure.differs).toBe(false);
+  });
+
+  it("is open from when it is asked for until it is closed, whatever becomes of the text", () => {
+    const hook = setup();
+    act(() => hook.result.current.structure.edit());
+    expect(comparing(hook)).toBe(false);
+    act(() => hook.result.current.structure.compare());
+    expect(comparing(hook)).toBe(true);
+    act(() => hook.result.current.structure.change("{ not json"));
+    expect(comparing(hook)).toBe(true);
+    act(() => hook.result.current.structure.stopComparing());
+    expect(comparing(hook)).toBe(false);
+    expect(hook.result.current.structure.text).toBe("{ not json");
+  });
+
+  it("is over when the page is shown, and when the session ends: the text does not come back with it", () => {
+    const hook = edited();
+    act(() => hook.result.current.structure.goBack());
+    act(() => hook.result.current.structure.show());
+    expect(comparing(hook)).toBe(false);
+
+    const other = edited();
+    act(() => other.result.current.editing.cancel());
+    act(() => other.result.current.structure.edit());
+    expect(comparing(other)).toBe(false);
+  });
+});
+
 describe("usePageStructure — a text the page cannot take", () => {
   it.each([
     ["no JSON", "{ nope", "not-json"],

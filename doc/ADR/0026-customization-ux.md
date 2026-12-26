@@ -156,9 +156,9 @@ Its rules:
 and **Done** / **Save changes** (`page-save`) — Done while nothing changed —
 and, when the view is not the audience's own, a line of its own: "Saving
 keeps your changes as a new view of its own" (`edit-banner-note`). Before
-Discard stand the ways between the page and its structure as text: **Copy**
-and **Edit by drag and drop** while the text is shown, **Edit as text** while
-the page is (ADR-0033).
+Discard stand the ways between the page and its structure as text: **Copy**,
+**Compare side by side** and **Edit by drag and drop** while the text is
+shown, **Edit as text** while the page is (ADR-0033).
 
 ### The dialogs
 

@@ -508,13 +508,13 @@
  * the colours of the library.
  */
 .cm-editor.cm-editor .cm-line,
-.cm-editor.cm-editor .cm-deletedLine {
+.cm-editor.cm-editor .cm-deletedChunk .cm-deletedLine {
   position: relative;
   padding-left: 2.75rem;
 }
 
 .cm-editor .cm-line::before,
-.cm-editor .cm-deletedLine::before {
+.cm-editor .cm-deletedChunk .cm-deletedLine::before {
   position: absolute;
   left: 1.75rem;
   font-weight: 700;
@@ -537,7 +537,7 @@
 }
 
 .cm-editor.cm-editor .cm-line.ww-structure-removed,
-.cm-editor.cm-editor .cm-deletedLine {
+.cm-editor.cm-editor .cm-deletedChunk .cm-deletedLine {
   background: var(--ant-color-fill-secondary, rgba(0, 0, 0, 0.06));
 }
 
@@ -552,7 +552,7 @@
 }
 
 .cm-editor .cm-line.ww-structure-removed::before,
-.cm-editor .cm-deletedLine::before {
+.cm-editor .cm-deletedChunk .cm-deletedLine::before {
   content: "−";
   color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
 }
@@ -642,6 +642,206 @@
 .ww-structure-differences:has(button) {
   padding: 0.375rem 0.75rem;
   border-top: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+}
+
+/*
+ * The comparison side by side: a dialog as high and as wide as somebody pulls it. Its two sides share what room is
+ * left between the title and the count, and scroll together.
+ */
+.ww-compare-box.ww-compare-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: min(52rem, calc(100vh - 8rem));
+}
+
+.ww-compare-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.ww-compare-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* As wide as the sides under them, with the gap where the buttons stand. */
+.ww-compare-heads {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2.5rem;
+  padding-bottom: 0.25rem;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.ww-compare-sides {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  border-radius: 0.5rem;
+}
+
+.ww-compare-sides:focus-within {
+  border-color: var(--ant-color-primary, #1677ff);
+}
+
+.ww-compare-sides .cm-mergeView {
+  height: 100%;
+}
+
+.ww-compare-sides .cm-mergeViewEditors {
+  min-height: 100%;
+}
+
+.ww-compare-sides .cm-editor {
+  font-size: 0.8125rem;
+}
+
+.ww-compare-sides .cm-editor.cm-focused {
+  outline: none;
+}
+
+.ww-compare-sides .cm-scroller {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* The buttons stand between the sides: before a line there is only its sign. */
+.ww-compare-sides .cm-editor.cm-editor .cm-line {
+  padding-left: 1.25rem;
+}
+
+.ww-compare-sides .cm-editor .cm-line::before {
+  left: 0.25rem;
+}
+
+.ww-compare-sides .cm-merge-revert {
+  width: 2.5rem;
+  /* CodeMirror's room above its first line. */
+  margin-top: 4px;
+  overflow: hidden;
+  font-size: 0.8125rem;
+}
+
+.ww-compare-sides .ww-structure-undo.ww-structure-undo.ww-structure-undo {
+  z-index: 0;
+  width: 100%;
+}
+
+/* From a group's lines on the left to its lines on the right: as high at each end as the lines are there. */
+.ww-compare-sides .ww-structure-undo.ww-structure-undo::before {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: max(var(--ww-saved, 0px), var(--ww-now, 0px), 2px);
+  background: var(--ant-blue-2, #bae0ff);
+  clip-path: polygon(0 0, 100% 0, 100% max(var(--ww-now, 0px), 2px), 0 max(var(--ww-saved, 0px), 2px));
+  content: "";
+  pointer-events: none;
+}
+
+.ww-compare-sides .ww-structure-undo.ww-structure-undo[data-kind="added"]::before {
+  background: var(--ant-green-2, #d9f7be);
+}
+
+.ww-compare-sides .ww-structure-undo.ww-structure-undo[data-kind="removed"]::before {
+  background: var(--ant-color-fill, rgba(0, 0, 0, 0.15));
+}
+
+/* Of one height with and without its button: the sides above it do not move. */
+.ww-compare-panel .ww-structure-differences {
+  flex: none;
+  min-height: 2.25rem;
+  padding: 0;
+  border: 0;
+}
+
+.ww-compare-panel .ww-structure-problem {
+  flex: none;
+  margin: 0;
+}
+
+/* The edges and corners to pull: thin, over the dialog's own edge; the lower right corner is seen. */
+.ww-compare-grip {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  touch-action: none;
+}
+
+.ww-compare-grip[data-edge="n"],
+.ww-compare-grip[data-edge="s"] {
+  right: 0;
+  left: 0;
+  height: 0.5rem;
+  cursor: ns-resize;
+}
+
+.ww-compare-grip[data-edge="e"],
+.ww-compare-grip[data-edge="w"] {
+  top: 0;
+  bottom: 0;
+  width: 0.5rem;
+  cursor: ew-resize;
+}
+
+.ww-compare-grip[data-edge="ne"],
+.ww-compare-grip[data-edge="nw"],
+.ww-compare-grip[data-edge="se"],
+.ww-compare-grip[data-edge="sw"] {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.ww-compare-grip[data-edge="nw"],
+.ww-compare-grip[data-edge="se"] {
+  cursor: nwse-resize;
+}
+
+.ww-compare-grip[data-edge="ne"],
+.ww-compare-grip[data-edge="sw"] {
+  cursor: nesw-resize;
+}
+
+.ww-compare-grip[data-edge^="n"] {
+  top: -0.25rem;
+}
+
+.ww-compare-grip[data-edge^="s"] {
+  bottom: -0.25rem;
+}
+
+.ww-compare-grip[data-edge$="e"] {
+  right: -0.25rem;
+}
+
+.ww-compare-grip[data-edge$="w"] {
+  left: -0.25rem;
+}
+
+.ww-compare-grip[data-edge="se"] {
+  right: 0.125rem;
+  bottom: 0.125rem;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+  background: linear-gradient(
+    135deg,
+    transparent 50%,
+    currentColor 50% 56%,
+    transparent 56% 70%,
+    currentColor 70% 76%,
+    transparent 76%
+  );
+}
+
+.ww-compare-grip:focus-visible {
+  border-radius: 0.25rem;
+  outline: 2px solid var(--ant-color-primary, #1677ff);
 }
 
 /* The page under the text: unseen and out of the way, yet as wide as it was — a layout that measures itself has nothing to redo. */

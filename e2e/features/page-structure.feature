@@ -3,7 +3,8 @@ Feature: The page's structure as text — what Edit layout opens on
   an editor where the page was. It is there to read, to copy — for a
   colleague, a ticket, an AI assistant — and to change. "Edit by drag and
   drop" shows the page itself, to drag and resize in as before, with what was
-  changed in the text; "Edit as text" leads to the text again. Save changes
+  changed in the text; "Edit as text" leads to the text again. "Compare side
+  by side" shows the text beside the saved layout. Save changes
   and Discard are the edit's own. A text the page cannot take says why and is
   not saved. (doc/ADR/0033-page-structure-as-text.md)
 
@@ -104,6 +105,27 @@ Feature: The page's structure as text — what Edit layout opens on
     When I save the page
     And I open the page's structure with Edit layout
     Then the structure marks no change
+
+  Scenario: Side by side I see the saved layout and my text, undo one change there, and pull the dialog to my size
+    Given I open the "settings" page
+    When I open the page's structure with Edit layout
+    And I take the cell "echo-counter" out of the structure
+    And I make the cell "counter-main" 12 columns wide in the structure
+    And I press the button "Compare side by side" in the edit banner
+    Then the saved side of the comparison marks '"w": 6,' as changed
+    And the text's side of the comparison marks '"w": 12,' as changed
+    And the saved side of the comparison marks '"id": "echo-counter",' as removed
+    When I pull the lower right corner of the comparison 200 pixels in and 150 up
+    Then the comparison is 200 pixels narrower and 150 lower than before
+    When I pull the lower right corner of the comparison 3000 pixels in and 3000 up
+    Then the comparison is 480 pixels wide and 320 high
+    When I undo what was removed in the comparison
+    Then the structure marks 1 difference from the saved layout
+    When I close the comparison with Escape
+    Then the button "Compare side by side" in the edit banner holds the keyboard's focus
+    And the structure holds the cell "echo-counter"
+    When I go to the next difference in the structure
+    Then the structure marks '"w": 12,' as changed
 
   Scenario: A text that is no JSON says so, is not saved, and is dropped only when I say so
     Given I open the "settings" page

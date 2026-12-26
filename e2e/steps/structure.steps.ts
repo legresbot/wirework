@@ -1,7 +1,7 @@
 /**
  * The page's STRUCTURE as text (doc/ADR/0033-page-structure-as-text.md): what "Edit layout" opens on — a CodeMirror
- * editor in the page's place, with Copy and "Edit by drag and drop" in the banner beside the edit's Discard and
- * Save. The editor draws only the lines in sight, so the whole text is read the way a person takes it: with Copy.
+ * editor in the page's place, with Copy, "Compare side by side" and "Edit by drag and drop" in the banner beside the
+ * edit's Discard and Save. The editor draws only the lines in sight, so the whole text is read the way a person takes it: with Copy.
  */
 import { expect, type Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
@@ -132,6 +132,69 @@ When("I undo what was {word} in the structure", async ({ page }, kind: string) =
 When("I take the last step in the structure back", async ({ page }) => {
   await editor(page).focus();
   await page.keyboard.press("ControlOrMeta+z");
+});
+
+/* ------------------------- side by side with the saved layout ------------------------- */
+
+const comparison = (page: Page) => page.getByTestId("structure-compare");
+/** What of the window the dialog takes: the element its edges pull. */
+async function comparisonBox(page: Page): Promise<{ width: number; height: number }> {
+  const box = await page.locator("[data-resizable]").boundingBox();
+  if (box === null) throw new Error("the comparison is not shown");
+  return box;
+}
+const before = new WeakMap<Page, { width: number; height: number }>();
+
+Then(
+  /^the (saved|text's) side of the comparison marks '(.*)' as (\w+)$/,
+  async ({ page }, side: string, line: string, kind: string) => {
+    const text = comparison(page).getByTestId(side === "saved" ? "structure-compare-saved" : "structure-compare-now");
+    await expect(text.locator(`[data-change="${kind}"]`, { hasText: line }).first()).toBeVisible();
+  },
+);
+
+When(
+  "I pull the lower right corner of the comparison {int} pixels in and {int} up",
+  async ({ page }, across: number, up: number) => {
+    before.set(page, await comparisonBox(page));
+    const corner = await page.locator('[data-testid="structure-compare-grip"][data-edge="se"]').boundingBox();
+    if (corner === null) throw new Error("the comparison has no corner to pull");
+    const [x, y] = [corner.x + corner.width / 2, corner.y + corner.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - across, y - up, { steps: 5 });
+    await page.mouse.up();
+  },
+);
+
+Then(
+  "the comparison is {int} pixels narrower and {int} lower than before",
+  async ({ page }, narrower: number, lower: number) => {
+    const { width, height } = before.get(page) ?? { width: NaN, height: NaN };
+    await expect.poll(async () => Math.round(width - (await comparisonBox(page)).width)).toBe(narrower);
+    await expect.poll(async () => Math.round(height - (await comparisonBox(page)).height)).toBe(lower);
+  },
+);
+
+Then("the comparison is {int} pixels wide and {int} high", async ({ page }, width: number, height: number) => {
+  await expect.poll(async () => Math.round((await comparisonBox(page)).width)).toBe(width);
+  await expect.poll(async () => Math.round((await comparisonBox(page)).height)).toBe(height);
+});
+
+When("I undo what was {word} in the comparison", async ({ page }, kind: string) => {
+  await comparison(page)
+    .getByTestId("structure-undo")
+    .and(page.locator(`[data-kind="${kind}"]`))
+    .click();
+});
+
+When("I close the comparison with Escape", async ({ page }) => {
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+Then("the button {string} in the edit banner holds the keyboard's focus", async ({ page }, name: string) => {
+  await expect(page.getByTestId("edit-banner").getByRole("button", { name })).toBeFocused();
 });
 
 /** FlexLayout's own document is a tree of nodes, each with a `type` the library knows. */

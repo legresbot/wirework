@@ -1,0 +1,107 @@
+/**
+ * The page's structure SIDE BY SIDE with the saved layout, in a dialog — render-only
+ * (doc/ADR/0033-page-structure-as-text.md, "Side by side"): what is saved on the left, the text as it is now on the
+ * right, a button between them for each group of lines to put back. The dialog is as large as somebody pulls it.
+ * Logic in use-side-by-side and use-resizable.
+ */
+import { useId } from "react";
+import { Modal } from "antd";
+import { Differences } from "./structure-differences";
+import type { Labels } from "./structure-marks";
+import type { TextEditor } from "./use-code-mirror";
+import { EDGES, useResizable } from "./use-resizable";
+import { useSideBySide } from "./use-side-by-side";
+
+export interface CompareDialogProps {
+  open: boolean;
+  onClose: () => void;
+  /** The editor under the dialog, whose text this is. */
+  editor: TextEditor;
+  /** The text as it is saved. */
+  saved: string;
+  /** How many groups of lines differ. */
+  differences: number;
+  /** Why the page cannot take the text as it is, in words. */
+  problem: string | undefined;
+  labels: Labels;
+}
+
+function SideBySide({ editor, saved, differences, problem, labels }: Omit<CompareDialogProps, "open" | "onClose">) {
+  const problemId = useId();
+  const invalid = problem !== undefined;
+  const { parent, showNext } = useSideBySide({ editor, saved, labels, invalid, describedBy: problemId });
+  return (
+    <div className="ww-compare-panel" data-testid="structure-compare">
+      <div className="ww-compare-heads">
+        <span>{labels.savedSide}</span>
+        <span>{labels.nowSide}</span>
+      </div>
+      <div ref={parent} className="ww-compare-sides" />
+      <Differences
+        testId="structure-compare-differences"
+        differences={differences}
+        labels={labels}
+        none={labels.noDifferences}
+        onNext={showNext}
+      />
+      {/* Always there: a line that comes and goes is not announced when it comes. */}
+      <p id={problemId} className="ww-structure-problem" role="status" data-testid="structure-compare-problem">
+        {problem}
+      </p>
+    </div>
+  );
+}
+
+/** Where it is and how wide until somebody pulls it; how high is the stylesheet's to say. */
+const FIRST = { width: "min(90rem, calc(100vw - 2rem))", style: { top: "4rem", paddingBottom: 0 } };
+
+export function CompareDialog({ open, onClose, labels, ...comparison }: CompareDialogProps) {
+  const { box, grip } = useResizable();
+  return (
+    <Modal
+      open={open}
+      onCancel={onClose}
+      // The button that opened it takes no focus once nothing differs any more; the text does.
+      afterClose={comparison.editor.refocus}
+      title={labels.compareTitle}
+      footer={null}
+      destroyOnHidden
+      // It stands at once: lines are measured, and edges pulled, at the size they have.
+      transitionName=""
+      className="ww-compare"
+      classNames={{ container: "ww-compare-box", body: "ww-compare-body" }}
+      {...(box === undefined
+        ? FIRST
+        : {
+            width: box.width,
+            style: { top: box.top, left: box.left, margin: 0, maxWidth: "none", paddingBottom: 0 },
+            styles: { container: { height: box.height } },
+          })}
+      modalRender={(dialog) => <div data-resizable="">{dialog}</div>}
+    >
+      <SideBySide {...comparison} labels={labels} />
+      {EDGES.map((edge) =>
+        edge === "se" ? (
+          <button
+            key={edge}
+            type="button"
+            className="ww-compare-grip"
+            data-testid="structure-compare-grip"
+            data-edge={edge}
+            aria-label={labels.resize}
+            title={labels.resize}
+            {...grip(edge)}
+          />
+        ) : (
+          <div
+            key={edge}
+            className="ww-compare-grip"
+            data-testid="structure-compare-grip"
+            data-edge={edge}
+            {...grip(edge)}
+          />
+        ),
+      )}
+    </Modal>
+  );
+}

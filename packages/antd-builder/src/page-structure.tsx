@@ -1,7 +1,8 @@
 /**
  * The page's STRUCTURE as text, in the page's place — render-only (doc/ADR/0033-page-structure-as-text.md): while
  * the open edit shows the text (`usePageStructure`'s `open`) a CodeMirror editor stands where the page is; its
- * buttons — Copy, Edit by drag and drop, and the edit's own Discard and Save — are in the bar's banner above it.
+ * buttons — Copy, Compare side by side, Edit by drag and drop, and the edit's own Discard and Save — are in the
+ * bar's banner above it.
  *
  * The page is its children — with whatever else a host shows only beside the page, such as the form that adds a
  * widget —, and STAYS under the text, unseen: its widgets keep what they loaded, a form what was typed, and nothing
@@ -11,7 +12,7 @@
 import { useMemo, type ReactNode } from "react";
 import { lazyComponent } from "@wirework/react";
 import type { PageStructureState } from "@wirework/builder";
-import { textsOf, type CustomizeTextsInput } from "./customize-texts";
+import { structureProblemText, textsOf, type CustomizeTextsInput } from "./customize-texts";
 
 const StructureEditor = lazyComponent(() => import("./structure-editor"), {
   name: "structure editor",
@@ -27,8 +28,9 @@ export interface PageStructureProps {
 }
 
 export function PageStructure({ structure, texts, children }: PageStructureProps) {
-  const { labels } = useMemo(() => textsOf(texts), [texts]);
-  const { open, text, savedText, problem, problemId, change } = structure;
+  const words = useMemo(() => textsOf(texts), [texts]);
+  const { labels } = words;
+  const { open, text, savedText, problem, problemId, change, comparing, stopComparing } = structure;
   return (
     <>
       {open ? (
@@ -38,8 +40,10 @@ export function PageStructure({ structure, texts, children }: PageStructureProps
             saved={savedText}
             onChange={change}
             labels={labels}
-            invalid={problem !== undefined}
+            problem={problem === undefined ? undefined : structureProblemText(problem, words)}
             describedBy={problemId}
+            comparing={comparing}
+            onStopComparing={stopComparing}
           />
         </section>
       ) : null}

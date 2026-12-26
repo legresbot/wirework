@@ -5,7 +5,7 @@
  * is saved. The looks are styles.css's, by the classes given here.
  */
 import { isolateHistory } from "@codemirror/commands";
-import { getChunks, getOriginalDoc, unifiedMergeView, type Chunk } from "@codemirror/merge";
+import { getChunks, getOriginalDoc, goToNextChunk, unifiedMergeView, type Chunk } from "@codemirror/merge";
 import {
   RangeSet,
   RangeSetBuilder,
@@ -29,6 +29,14 @@ export const kindOf = ({ fromA, toA, fromB, toB }: Chunk): ChangeKind =>
 
 /** The groups of changed lines, from the first to the last. */
 export const groupsIn = (state: EditorState): readonly Chunk[] => getChunks(state)?.chunks ?? [];
+
+/** To the next group, and from the last to the first. */
+export function showNextGroup(view: EditorView): void {
+  goToNextChunk(view);
+  // In the middle: what was removed stands above the line the caret is in.
+  view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "center" }) });
+  view.focus();
+}
 
 /* ---- the undo of one group ---- */
 
@@ -142,14 +150,16 @@ const marks = ViewPlugin.fromClass(
   { decorations: (plugin) => plugin.marks.lines },
 );
 
-/** Every changed line by its kind, and the bar beside it; `@codemirror/merge` marks the characters inside. */
-export const lineMarks: Extension = [
+/**
+ * Every changed line by its kind, and the bar beside it; `@codemirror/merge` marks the characters inside. With
+ * `removedLines` what stands between the lines is what was removed there, and has its bar too.
+ */
+export const lineMarks = ({ removedLines }: { removedLines: boolean }): Extension => [
   marks,
   gutter({
     class: "ww-structure-bars",
     markers: (view) => view.plugin(marks)?.marks.bars ?? RangeSet.empty,
-    // The one thing here that stands between the lines is what was removed there.
-    widgetMarker: () => MARKS.removed.bar,
+    widgetMarker: () => (removedLines ? MARKS.removed.bar : null),
   }),
 ];
 
@@ -212,6 +222,6 @@ export const changeMarks = (saved: string, labels: () => Labels): Extension => [
     // Asked for two buttons a group, it is given one: there is nothing to accept here.
     mergeControls: (type) => (type === "reject" ? undoButton() : document.createElement("span")),
   }),
-  lineMarks,
+  lineMarks({ removedLines: true }),
   ViewPlugin.define((view) => new UndoButtons(view, labels)),
 ];

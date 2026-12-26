@@ -200,7 +200,9 @@ are kept.
   layout's JSON (`open`, `text`; `savedText` is the same layout as it is
   saved, to compare it with), `change` takes what was typed, `goBack`
   shows the page with the change among the session's, `show` leads to the
-  text again. A text the page cannot take has a `problem` (a
+  text again. `differs` says whether `text` is another than `savedText`, and
+  `compare` / `stopComparing` open and close the two side by side
+  (`comparing`). A text the page cannot take has a `problem` (a
   `StructureProblem` code) and `save` answers `"invalid"`. Use its `save`,
   `pendingChanges` and `shownTrees` in place of the session's, and `edit`
   for Edit layout.
