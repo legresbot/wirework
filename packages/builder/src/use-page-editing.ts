@@ -49,7 +49,7 @@ import {
   type EditTarget,
   type Op,
 } from "./page-edits";
-import { readStructure, structureText, type StructureReading } from "./page-structure";
+import { readStructure, structureIn, structureText, type StructureReading } from "./page-structure";
 import type { BuilderNaming } from "./use-builder";
 import type { Commit, EditableTrees } from "./use-commit";
 import type { EditableCell } from "./use-widget-editor";
@@ -233,6 +233,13 @@ export function usePageEditing({
 
   /* The shown layout as TEXT (doc/ADR/0033-page-structure-as-text.md): what it says, what a changed one would do, the change. */
   const layoutText = useMemo(() => (plan.problem === undefined ? structureText(plan.template) : undefined), [plan]);
+  // The saved layout is read from the trees the edits are kept on top of, and once a session: with no edit it is the shown one.
+  const edited = ops !== null && ops.length > 0;
+  const layoutBefore = useMemo(
+    () => (edited ? structureIn(trees, where, registry, { actions, predicates, appearances, migrations }) : undefined),
+    [edited, trees, where, registry, actions, predicates, appearances, migrations],
+  );
+  const savedLayoutText = edited ? layoutBefore : layoutText;
   const readLayout = useCallback(
     (text: string): StructureReading =>
       readStructure(text, { ctx, shown, plan, checks: { actions, predicates, appearances, migrations } }),
@@ -339,6 +346,8 @@ export function usePageEditing({
     cancel,
     changeLayout,
     layoutText,
+    /** The same layout as it is saved, without the session's edits: what a changed text is compared with. */
+    savedLayoutText,
     readLayout,
     changeWhole,
     removeCellById,

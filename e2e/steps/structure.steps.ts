@@ -79,6 +79,12 @@ When("I take the cell {string} out of the structure", async ({ page }, id: strin
   await write(page, JSON.stringify({ ...structure, cells: structure.cells.filter((cell) => cell.id !== id) }, null, 2));
 });
 
+When("I make the cell {string} {int} columns wide in the structure", async ({ page }, id: string, columns: number) => {
+  const structure = read(await structureOf(page));
+  const cells = structure.cells.map((cell) => (cell.id === id ? { ...cell, w: columns } : cell));
+  await write(page, JSON.stringify({ ...structure, cells }, null, 2));
+});
+
 When("I make the cell {string} a {string} in the structure", async ({ page }, id: string, widget: string) => {
   const structure = read(await structureOf(page));
   const cells = structure.cells.map((cell) => (cell.id === id ? { ...cell, widget } : cell));
@@ -93,6 +99,40 @@ When(
     await write(page, JSON.stringify({ ...structure, cells }, null, 2));
   },
 );
+
+/* ------------------------- what changed since the layout was saved ------------------------- */
+
+const undoButtons = (page: Page) => editor(page).getByTestId("structure-undo");
+
+Then("the structure marks no change", async ({ page }) => {
+  await expect(page.getByTestId("structure-differences")).toBeEmpty();
+  await expect(undoButtons(page)).toHaveCount(0);
+  await expect(editor(page).locator("[data-change]")).toHaveCount(0);
+});
+
+Then("the structure marks {int} difference(s) from the saved layout", async ({ page }, count: number) => {
+  await expect(page.getByTestId("structure-differences")).toContainText(new RegExp(`^${count} differences?\\b`));
+});
+
+When("I go to the next difference in the structure", async ({ page }) => {
+  await page.getByTestId("structure-next").click();
+});
+
+/** A line in sight, by the kind of change it is marked as. */
+Then("the structure marks {string} as {word}", async ({ page }, line: string, kind: string) => {
+  await expect(editor(page).locator(`[data-change="${kind}"]`, { hasText: line }).first()).toBeVisible();
+});
+
+When("I undo what was {word} in the structure", async ({ page }, kind: string) => {
+  await undoButtons(page)
+    .and(page.locator(`[data-kind="${kind}"]`))
+    .click();
+});
+
+When("I take the last step in the structure back", async ({ page }) => {
+  await editor(page).focus();
+  await page.keyboard.press("ControlOrMeta+z");
+});
 
 /** FlexLayout's own document is a tree of nodes, each with a `type` the library knows. */
 When("I put a {string} node into the structure's tree", async ({ page }, type: string) => {

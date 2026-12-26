@@ -23,6 +23,7 @@ export type StructureSession = Pick<
   | "clearCell"
   | "shownTrees"
   | "layoutText"
+  | "savedLayoutText"
   | "readLayout"
   | "changeWhole"
   | "saveWith"
@@ -47,6 +48,7 @@ export function usePageStructure({
   clearCell,
   shownTrees,
   layoutText,
+  savedLayoutText,
   readLayout,
   changeWhole,
   saveWith,
@@ -106,6 +108,8 @@ export function usePageStructure({
     /** The text is what the open session shows, in the page's place. */
     open,
     text: draft?.text ?? layoutText ?? "",
+    /** The layout as it is saved, without anything this edit changed — in the text or on the page: what `text` is compared with. */
+    savedText: savedLayoutText ?? "",
     /** Why the page cannot take the text as it is. */
     problem,
     /** The id of the element that says it: the bar's words, the editor's description. */

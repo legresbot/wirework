@@ -286,6 +286,76 @@ describe("usePageStructure — Save, back to the page, Discard", () => {
   });
 });
 
+describe("usePageStructure — the saved text, which a changed one is compared with", () => {
+  const saved = (hook: Hook): unknown => JSON.parse(hook.result.current.structure.savedText);
+
+  it("is the text itself while nothing changed", () => {
+    const { result } = setup();
+    act(() => result.current.structure.edit());
+    expect(result.current.structure.savedText).toBe(result.current.structure.text);
+  });
+
+  it("stays what was saved, whatever the edit changed in the text or on the page before it", () => {
+    const hook = setup();
+    editAs(hook, EMPTY);
+    expect(saved(hook)).toEqual(listOf(cell()));
+    // On the page, and to the text again: the text is what the page is by now, and the saved one is not.
+    act(() => hook.result.current.structure.goBack());
+    act(() => hook.result.current.structure.show());
+    expect(JSON.parse(hook.result.current.structure.text)).toEqual(EMPTY);
+    expect(saved(hook)).toEqual(listOf(cell()));
+  });
+
+  it("holds what was dragged on the page against the saved layout too", () => {
+    const hook = setup();
+    act(() => hook.result.current.editing.startEditing());
+    act(() => hook.result.current.editing.removeCellById("custom-1"));
+    act(() => hook.result.current.structure.show());
+    expect(JSON.parse(hook.result.current.structure.text)).toEqual(EMPTY);
+    expect(saved(hook)).toEqual(listOf(cell()));
+  });
+
+  it("is the layout saved last: the page's after a Save, and somebody else's while the edit is open", () => {
+    const hook = setup();
+    editAs(hook, EMPTY);
+    act(() => hook.result.current.structure.goBack());
+    const { viewModels, userViewModels } = treesWithCounter();
+    const theirs = listOf(cell(), cell({ id: "custom-9" }));
+    hook.rerender({
+      ...hook.initialProps,
+      trees: { viewModels: { ...viewModels, pages: { demo: { default: theirs } } }, userViewModels },
+    });
+    act(() => hook.result.current.structure.show());
+    expect(saved(hook)).toEqual(theirs);
+
+    const own = setup();
+    editAs(own, EMPTY);
+    act(() => void own.result.current.structure.save());
+    own.rerender({ ...own.initialProps, trees: committed(own) ?? own.initialProps.trees });
+    act(() => own.result.current.structure.edit());
+    expect(own.result.current.structure.savedText).toBe(own.result.current.structure.text);
+    expect(saved(own)).toEqual(EMPTY);
+  });
+
+  it("is the page's shared layout for a person whose own view this edit is about to make", () => {
+    const hook = setup({ target: "user" });
+    act(() => hook.result.current.editing.startEditing());
+    act(() => hook.result.current.editing.removeCellById("custom-1"));
+    act(() => hook.result.current.structure.show());
+    expect(JSON.parse(hook.result.current.structure.text)).toEqual(EMPTY);
+    expect(saved(hook)).toEqual(listOf(cell()));
+  });
+
+  it("is the layout INSIDE a container when that is the one edited", () => {
+    const hook = setup({ trees: treesWithBoxedCounter(), at: "custom-2" });
+    editAs(hook, EMPTY);
+    act(() => hook.result.current.structure.goBack());
+    act(() => hook.result.current.structure.show());
+    expect(JSON.parse(hook.result.current.structure.text)).toEqual(EMPTY);
+    expect(saved(hook)).toEqual(listOf(cell()));
+  });
+});
+
 describe("usePageStructure — a text the page cannot take", () => {
   it.each([
     ["no JSON", "{ nope", "not-json"],

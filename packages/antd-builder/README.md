@@ -43,8 +43,11 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   bar is given too. Edit layout then opens on the page's structure as text, a
   CodeMirror editor in the page's place, with Copy and Edit by drag and drop
   in the banner; the page, and whatever else is inside, stays mounted under
-  it, and Edit as text leads from there to the text again. The editor's code
-  is a chunk of its own, asked for when it is first shown.
+  it, and Edit as text leads from there to the text again. What differs from
+  the saved layout is marked in the text — changed, added and removed lines,
+  and the characters inside a changed one —, each group of lines with a button
+  that undoes it alone. The editor's code is a chunk of its own, asked for
+  when it is first shown.
 - `useDiscardGuard(toolbar, texts)` is that question on its own, for what
   ends an edit from OUTSIDE the bar — a host's sign-in, its router leaving
   the page: `guarded(action)` asks before running it while changes are
@@ -84,6 +87,10 @@ through: `layout-toolbar` (with `data-mode`), `layout-crumbs`,
 `page-structure`, `page-structure-text` (the editor's text field),
 `page-structure-copy`, `page-structure-back`, `page-structure-show`,
 `page-structure-problem`, `page-structure-page` (what is under the text),
+`structure-undo` (one for each group of changed lines, with `data-kind`:
+`changed`, `added` or `removed`; the lines themselves carry
+`data-change`), `structure-differences` (how many there are) and
+`structure-next`,
 `edit-target` (with `data-audience`), `edit-audience`, `audience-option`
 (with `data-audience`), `add-role`, `add-role-problem`, `page-views`, `page-view-select` (with
 `data-kind`), `page-view-kind`, `view-actions` (three dots and no word) and

@@ -69,6 +69,42 @@ Feature: The page's structure as text — what Edit layout opens on
     When I open the page's structure with Edit layout
     Then the structure holds the cell "echo-demo"
 
+  Scenario: What I change in the text is marked where it is, and each change can be undone alone
+    Given I open the "settings" page
+    When I open the page's structure with Edit layout
+    Then the structure marks no change
+    When I take the cell "echo-counter" out of the structure
+    And I make the cell "counter-main" 12 columns wide in the structure
+    Then the structure marks 2 differences from the saved layout
+    When I go to the next difference in the structure
+    Then the structure marks '"w": 12,' as changed
+    And the structure marks '"w": 6,' as removed
+    And the structure marks '"id": "echo-counter",' as removed
+    And the structure does not hold the cell "echo-counter"
+    When I undo what was removed in the structure
+    Then the structure marks 1 difference from the saved layout
+    And the structure holds the cell "echo-counter"
+    And the structure marks '"w": 12,' as changed
+    When I take the last step in the structure back
+    Then the structure marks 2 differences from the saved layout
+    And the structure does not hold the cell "echo-counter"
+    When I cancel the page edit
+    And I open the page's structure with Edit layout
+    Then the structure marks no change
+
+  Scenario: What I dragged on the page is marked in the text, against the layout as it was saved
+    Given I open the "settings" page
+    When I open the page's structure with Edit layout
+    And I go back from the structure to the page
+    And I drag the cell "counter-main" onto the cell "label-main"
+    Then the cell "counter-main" is placed at x 0 y 0 w 6 h 2
+    When I show the page's structure again
+    Then the structure marks '"y": 0,' as changed
+    And the structure marks '"y": 1,' as removed
+    When I save the page
+    And I open the page's structure with Edit layout
+    Then the structure marks no change
+
   Scenario: A text that is no JSON says so, is not saved, and is dropped only when I say so
     Given I open the "settings" page
     When I open the page's structure with Edit layout

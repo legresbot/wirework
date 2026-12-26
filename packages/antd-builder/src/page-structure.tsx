@@ -28,15 +28,16 @@ export interface PageStructureProps {
 
 export function PageStructure({ structure, texts, children }: PageStructureProps) {
   const { labels } = useMemo(() => textsOf(texts), [texts]);
-  const { open, text, problem, problemId, change } = structure;
+  const { open, text, savedText, problem, problemId, change } = structure;
   return (
     <>
       {open ? (
         <section className="ww-structure" aria-label={labels.structure} data-testid="page-structure">
           <StructureEditor
             value={text}
+            saved={savedText}
             onChange={change}
-            label={labels.structure}
+            labels={labels}
             invalid={problem !== undefined}
             describedBy={problemId}
           />

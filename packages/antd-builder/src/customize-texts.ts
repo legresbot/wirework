@@ -81,6 +81,15 @@ export interface CustomizeTexts {
     goBack: string;
     dropTextTitle: string;
     dropTextOk: string;
+    /** What differs from the saved layout: how many places, the way to the next, and each one's undo, whose `{lines}` are `atLine` or `atLines`. */
+    difference: string;
+    differences: string;
+    nextDifference: string;
+    undoChanged: string;
+    undoAdded: string;
+    undoRemoved: string;
+    atLine: string;
+    atLines: string;
     noChanges: string;
     unsaved: string;
     unsavedMany: string;
@@ -240,6 +249,14 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     goBack: "Edit by drag and drop",
     dropTextTitle: "Discard what you changed in the text?",
     dropTextOk: "Discard the text",
+    difference: "{count} difference from the saved layout",
+    differences: "{count} differences from the saved layout",
+    nextDifference: "Next difference",
+    undoChanged: "Undo the change in {lines}",
+    undoAdded: "Undo what was added in {lines}",
+    undoRemoved: "Undo what was removed before {lines}",
+    atLine: "line {from}",
+    atLines: "lines {from}–{to}",
     noChanges: "No changes yet",
     unsaved: "{count} unsaved change",
     unsavedMany: "{count} unsaved changes",

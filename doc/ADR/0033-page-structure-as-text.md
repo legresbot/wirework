@@ -8,7 +8,9 @@
 "Edit layout" opens on the page's current STRUCTURE: the shown layout as
 JSON, in a CodeMirror editor where the page was. It is read, copied and
 changed there. **Edit by drag and drop** shows the page itself, to drag and
-resize in as before; **Edit as text** leads to the text again. **Discard**
+resize in as before; **Edit as text** leads to the text again. What differs
+from the saved layout is marked in the text, line by line and character by
+character, and each group of changed lines has its own undo. **Discard**
 and **Save changes** are the edit's own. A text the page cannot take says why
 and is not saved. The editor's code is loaded when it is first shown.
 
@@ -28,11 +30,11 @@ replaces the whole page. To set three widths, that is a long way round.
 **Scope.**
 
 - In: the layout shown — the page's, or the one inside a container — as
-  text to read, copy and change; the way between the text and the page;
-  what is checked before a text is taken.
+  text to read, copy and change; what changed in it since it was saved; the
+  way between the text and the page; what is checked before a text is taken.
 - Not in: the widgets' own settings, data and reactions, which the widget
   editor changes and the page file carries (ADR-0011); completion or help
-  while typing; a comparison with what was saved.
+  while typing.
 
 **Acceptance criteria.**
 
@@ -41,6 +43,8 @@ replaces the whole page. To set three widths, that is a long way round.
   leads to the page to drag and drop in.
 - What was changed in the text is then on the page, and is one of the unsaved
   changes the banner counts.
+- What was changed in this edit, in the text or by dragging, is seen in the
+  text at once, and any one change of it can be taken back alone.
 - Discard leaves the page as it was, and asks first.
 - A text the page cannot take is never saved, and says what is wrong.
 - Nobody can do more through the text than they could without it.
@@ -81,6 +85,41 @@ an overlay, with the builder's own templates on the shared page. A cell
 under another id is another cell: the settings kept for the old id go. An
 engine that places its cells in a part of its own — FlexLayout's `model`,
 css-grid's `areas` — wants the cell taken out of both, and says so.
+
+### What changed
+
+The text is compared with the layout as it is SAVED, and what differs is
+marked where it is, for as long as it differs. The saved layout is not a copy
+made when the edit began: it is the shown layout read from the trees the
+session keeps its edits on top of, without them (`savedLayoutText`). So
+what was dragged on the page before "Edit as text" is marked too; and when
+somebody else saves the page meanwhile, the marks go on saying what Save would
+change.
+
+- Lines that differ and follow each other are one GROUP, of one kind, in the
+  colours of a code editor (IntelliJ IDEA): **changed** blue, **added** green,
+  **removed** grey. A bar stands beside the line numbers and a sign before the
+  line (`~`, `+`, `−`), so nobody needs the colour. In a changed line the
+  characters that changed are stronger, and underlined.
+- The lines removed, and those a change replaced, stand where they were. They
+  are not part of the text: they are never selected or copied, and Save does
+  not know them.
+- Each group has ONE button, a curved arrow at its first line, always in
+  sight. It puts the group back as it is saved and leaves the others; the
+  caret is there then, and Undo (Ctrl or Cmd+Z) takes it back. It is reached
+  with Tab from the text. Its name says what it undoes and in which lines; a
+  screen reader is also told what was saved there.
+- Under the text stands how many differences there are, and **Next
+  difference**; without any, neither.
+- Unchanged lines are not folded away: the text is there to read the structure
+  in, and a fold would hide it. Next difference is for the long ones.
+- The text is compared, not what it means: other spacing is marked, though it
+  is no change of the page.
+
+`@codemirror/merge` draws this, but with a comparison of our own
+(`compare-texts.ts`): by lines first, and by characters inside those that
+differ. Its own goes by characters alone; with every cell of a large layout
+moved it marks the whole text, or, without its limit, takes minutes.
 
 ### What is checked
 
@@ -140,7 +179,8 @@ shared page are not held to it: whoever edits those may place widgets.
 ### The editor
 
 CodeMirror 6, its own packages and no wrapper: line numbers, folding,
-search, undo, JSON's colours. `structure-editor.tsx` is loaded by
+search, undo, JSON's colours, and the marks of what changed
+(`structure-marks.ts`). `structure-editor.tsx` is loaded by
 `PageStructure` with the adapter's `lazyComponent`, so it is a chunk of its
 own; `pnpm check:bundle` fails when it gets into the entry.
 
@@ -154,8 +194,9 @@ own; `pnpm check:bundle` fails when it gets into the entry.
 - `@wirework/engine`: `cellProblemMessage`, the boot report's words for a
   cell's problem.
 
-Tested by `use-page-structure.test.tsx`, two stories
-(`page-structure.stories.tsx`) and `e2e/features/page-structure.feature`.
+Tested by `use-page-structure.test.tsx`, `compare-texts.test.ts`, the
+stories of `page-structure.stories.tsx` and
+`e2e/features/page-structure.feature`.
 
 ### For the owner to decide
 
@@ -177,4 +218,6 @@ Tested by `use-page-structure.test.tsx`, two stories
 | Discard                         | One for the text and one for the edit; the edit's alone     | The edit's alone. Two buttons of one name side by side, doing different things, lose somebody's work.                                       |
 | What an own view may hold       | Whatever the engine takes, as Import does; the page's cells | The page's cells: a text field is a shorter way to ADR-0019's finding 1 than a file.                                                        |
 | The editor                      | A plain text area; CodeMirror; Monaco                       | CodeMirror: folding, search and colours for a layout of hundreds of lines, at a fraction of Monaco's size and without its workers.          |
+| What the text is compared with  | The page's text when it was opened; the saved layout        | The saved layout: it is what Discard brings back and Save replaces, so what was dragged before the text was opened shows as well.           |
+| Where the change is seen        | A list of changes; beside the text; in the text             | In the text, without pressing anything: a person sees it where they made it.                                                                |
 | The page while the text is seen | Taken away; kept, unseen                                    | Kept: taken away, every widget would ask the server again on the way back.                                                                  |

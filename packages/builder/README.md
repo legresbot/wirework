@@ -197,7 +197,8 @@ are kept.
   container is the shared page's (keep `at` clear while the overlay is on).
 - `usePageStructure` — the shown layout as text (doc/ADR/0033-page-structure-as-text.md):
   given what `usePageEditing` returns, `edit` opens the session on the
-  layout's JSON (`open`, `text`), `change` takes what was typed, `goBack`
+  layout's JSON (`open`, `text`; `savedText` is the same layout as it is
+  saved, to compare it with), `change` takes what was typed, `goBack`
   shows the page with the change among the session's, `show` leads to the
   text again. A text the page cannot take has a `problem` (a
   `StructureProblem` code) and `save` answers `"invalid"`. Use its `save`,

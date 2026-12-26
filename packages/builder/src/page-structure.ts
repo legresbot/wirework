@@ -20,7 +20,7 @@ import {
   type ResolvedPage,
 } from "@wirework/engine";
 import type { StructureProblem } from "./locks";
-import { layersOf, plannedInput, replaceLayoutOp, type EditContext, type Op } from "./page-edits";
+import { layersOf, plannedInput, replaceLayoutOp, type EditContext, type EditLocation, type Op } from "./page-edits";
 import type { EditableTrees } from "./use-commit";
 
 /** A layout as the text a person reads and edits. */
@@ -102,6 +102,21 @@ const problemsOf = (plan: ResolvedPage, { registry }: EditContext): { cell: stri
     : plan.cells.flatMap((cell) =>
         cell.problem === undefined ? [] : [{ cell: cell.key, detail: cellProblemMessage(cell.problem, registry) }],
       );
+
+/**
+ * The shown layout as text, as it is in the trees given: in the ones the session keeps its edits on top of, the layout
+ * as it is SAVED. Undefined when it does not resolve there.
+ */
+export function structureIn(
+  trees: EditableTrees,
+  where: EditLocation,
+  registry: EditContext["registry"],
+  checks: StructureInput["checks"],
+): string | undefined {
+  const { layoutEngines } = where;
+  const plan = resolvePage({ ...plannedInput(where, trees), registry, layoutEngines, ...checks });
+  return plan.problem === undefined ? structureText(plan.template) : undefined;
+}
 
 export function readStructure(text: string, input: StructureInput): StructureReading {
   const { ctx, shown, plan, checks } = input;
