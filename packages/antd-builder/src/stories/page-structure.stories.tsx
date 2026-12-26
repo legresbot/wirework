@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { unifiedMergeView } from "@codemirror/merge";
+import { EditorView } from "@codemirror/view";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent as events, waitFor, within } from "storybook/test";
 import {
@@ -220,6 +222,33 @@ export const WhatChangedIsMarked: Story = {
   },
 };
 
+/** Another CodeMirror on the page is the host's: nothing of ours is seen in it, neither in its lines nor in its own marks. */
+export const AnotherEditorOnThePage: Story = {
+  args: { trees: fourCells },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    await write(await field(canvas), CHANGED);
+    await waitFor(() => expect(undoButtons(canvas)).toHaveLength(3));
+    const theirs = new EditorView({
+      parent: canvasElement,
+      doc: "const a = 1;\nconst b = 2;",
+      extensions: unifiedMergeView({ original: "const a = 0;\nconst b = 2;" }),
+    });
+    const styleOf = (selector: string, pseudo?: string) => {
+      const element = theirs.dom.querySelector(selector);
+      if (element === null) throw new Error(`there is no ${selector}`);
+      return getComputedStyle(element, pseudo);
+    };
+    // The library's own room before a line and before what was removed, and no sign in it.
+    await expect(styleOf(".cm-line").paddingLeft).toBe("6px");
+    await expect(styleOf(".cm-line").position).toBe("static");
+    await expect(styleOf(".cm-deletedChunk").paddingLeft).toBe("6px");
+    await expect(styleOf(".cm-deletedLine").paddingLeft).toBe("0px");
+    await expect(styleOf(".cm-deletedLine", "::before").content).toBe("none");
+    theirs.destroy();
+  },
+};
+
 /** In a window narrower than the lines they are wrapped: the undo button stays in sight while a line's end is written. */
 export const InANarrowWindow: Story = {
   args: { trees: fourCells },
@@ -234,6 +263,8 @@ export const InANarrowWindow: Story = {
     await waitFor(() => expect(undoButtons(canvas)).toHaveLength(1));
     await userEvent.click(canvas.getByRole("button", { name: /Next difference/ }));
     await userEvent.keyboard("{End}{End}x");
+    // Lines are drawn after the key: until then there may be no button.
+    await waitFor(() => expect(undoButtons(canvas)).toHaveLength(1));
     const numbers = scroller.querySelector(".cm-gutters")?.getBoundingClientRect();
     await expect(lastUndo(canvas).getBoundingClientRect().left).toBeGreaterThanOrEqual(numbers?.right ?? Infinity);
     await expect(scroller.scrollWidth).toBe(scroller.clientWidth);

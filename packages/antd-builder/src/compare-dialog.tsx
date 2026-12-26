@@ -36,7 +36,7 @@ function SideBySide({ editor, saved, differences, problem, labels }: Omit<Compar
         <span>{labels.savedSide}</span>
         <span>{labels.nowSide}</span>
       </div>
-      <div ref={parent} className="ww-compare-sides" />
+      <div ref={parent} className="ww-compare-sides ww-changes" />
       <Differences
         testId="structure-compare-differences"
         differences={differences}

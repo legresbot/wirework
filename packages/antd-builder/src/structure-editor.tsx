@@ -25,7 +25,7 @@ export default function StructureEditor({ problem, comparing, onStopComparing, .
   const { parent, differences, showNext, editor } = useCodeMirror({ ...input, invalid: problem !== undefined });
   return (
     <>
-      <div ref={parent} className="ww-structure-editor" data-chunk={CHUNK_MARK} />
+      <div ref={parent} className="ww-structure-editor ww-changes" data-chunk={CHUNK_MARK} />
       <Differences testId="structure-differences" differences={differences} labels={labels} onNext={showNext} />
       <CompareDialog
         open={comparing}

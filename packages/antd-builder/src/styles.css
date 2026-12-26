@@ -496,7 +496,7 @@
 }
 
 /* The line the caret is in, in no colour: blue is a changed line's. */
-.cm-editor.cm-editor .cm-activeLine {
+.ww-changes .cm-editor .cm-activeLine {
   background: var(--ant-color-fill-quaternary, rgba(0, 0, 0, 0.02));
 }
 
@@ -504,23 +504,23 @@
  * What differs from the saved layout, in the colours of a code editor: changed lines blue, added ones green, what was
  * removed grey — the line faintly, the characters that changed in it stronger and underlined. Before each line its
  * sign, so that the colour is not needed to tell them apart: ~ changed, + added, − removed. The room for the sign and
- * for the undo button is every line's, so a line does not move when it is marked. The classes are doubled to outweigh
- * the colours of the library.
+ * for the undo button is every line's, so a line does not move when it is marked. All of it holds inside `.ww-changes`,
+ * the element a text of ours stands in: a CodeMirror of the host's on the same page is the host's.
  */
-.cm-editor.cm-editor .cm-line,
-.cm-editor.cm-editor .cm-deletedChunk .cm-deletedLine {
+.ww-changes .cm-editor .cm-line,
+.ww-changes .cm-editor .cm-deletedChunk .cm-deletedLine {
   position: relative;
   padding-left: 2.75rem;
 }
 
-.cm-editor .cm-line::before,
-.cm-editor .cm-deletedChunk .cm-deletedLine::before {
+.ww-changes .cm-editor .cm-line::before,
+.ww-changes .cm-editor .cm-deletedChunk .cm-deletedLine::before {
   position: absolute;
   left: 1.75rem;
   font-weight: 700;
 }
 
-.cm-editor.cm-editor .cm-deletedChunk {
+.ww-changes .cm-editor .cm-deletedChunk {
   position: relative;
   padding-left: 0;
   background: none;
@@ -528,72 +528,72 @@
   user-select: none;
 }
 
-.cm-editor.cm-editor .cm-line.ww-structure-changed {
+.ww-changes .cm-editor .cm-line.ww-structure-changed {
   background: var(--ant-blue-1, #e6f4ff);
 }
 
-.cm-editor.cm-editor .cm-line.ww-structure-added {
+.ww-changes .cm-editor .cm-line.ww-structure-added {
   background: var(--ant-green-1, #f6ffed);
 }
 
-.cm-editor.cm-editor .cm-line.ww-structure-removed,
-.cm-editor.cm-editor .cm-deletedChunk .cm-deletedLine {
+.ww-changes .cm-editor .cm-line.ww-structure-removed,
+.ww-changes .cm-editor .cm-deletedChunk .cm-deletedLine {
   background: var(--ant-color-fill-secondary, rgba(0, 0, 0, 0.06));
 }
 
-.cm-editor .cm-line.ww-structure-changed::before {
+.ww-changes .cm-editor .cm-line.ww-structure-changed::before {
   content: "~";
   color: var(--ant-blue-7, #0958d9);
 }
 
-.cm-editor .cm-line.ww-structure-added::before {
+.ww-changes .cm-editor .cm-line.ww-structure-added::before {
   content: "+";
   color: var(--ant-green-8, #237804);
 }
 
-.cm-editor .cm-line.ww-structure-removed::before,
-.cm-editor .cm-deletedChunk .cm-deletedLine::before {
+.ww-changes .cm-editor .cm-line.ww-structure-removed::before,
+.ww-changes .cm-editor .cm-deletedChunk .cm-deletedLine::before {
   content: "−";
   color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
 }
 
-.cm-editor.cm-editor .ww-structure-changed .cm-changedText {
+.ww-changes .cm-editor .ww-structure-changed .cm-changedText {
   border-bottom: 2px solid var(--ant-blue-5, #4096ff);
   background: var(--ant-blue-2, #bae0ff);
 }
 
-.cm-editor.cm-editor .cm-deletedChunk .cm-deletedText {
+.ww-changes .cm-editor .cm-deletedChunk .cm-deletedText {
   border-bottom: 2px solid var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.45));
   background: var(--ant-color-fill, rgba(0, 0, 0, 0.15));
 }
 
 /* Lines that are new, or gone, as a whole have no characters to point at. */
-.cm-editor.cm-editor .ww-structure-added .cm-changedText,
-.cm-editor.cm-editor .ww-structure-removed .cm-changedText,
-.cm-editor.cm-editor .cm-deletedChunk[data-kind="removed"] .cm-deletedText {
+.ww-changes .cm-editor .ww-structure-added .cm-changedText,
+.ww-changes .cm-editor .ww-structure-removed .cm-changedText,
+.ww-changes .cm-editor .cm-deletedChunk[data-kind="removed"] .cm-deletedText {
   border-bottom: 0;
   background: none;
 }
 
 /* The bar beside the line numbers. */
-.cm-editor .ww-structure-bars {
+.ww-changes .cm-editor .ww-structure-bars {
   width: 0.25rem;
 }
 
-.cm-editor .ww-structure-bars .ww-structure-changed {
+.ww-changes .cm-editor .ww-structure-bars .ww-structure-changed {
   background: var(--ant-blue-6, #1677ff);
 }
 
-.cm-editor .ww-structure-bars .ww-structure-added {
+.ww-changes .cm-editor .ww-structure-bars .ww-structure-added {
   background: var(--ant-green-7, #389e0d);
 }
 
-.cm-editor .ww-structure-bars .ww-structure-removed {
+.ww-changes .cm-editor .ww-structure-bars .ww-structure-removed {
   background: var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.45));
 }
 
 /* One undo for each group of lines, in its first one. */
-.cm-editor.cm-editor .cm-deletedChunk .cm-chunkButtons {
+.ww-changes .cm-editor .cm-deletedChunk .cm-chunkButtons {
   z-index: 1;
   top: 0;
   right: auto;
