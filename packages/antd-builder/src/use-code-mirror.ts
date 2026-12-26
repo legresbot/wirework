@@ -117,6 +117,8 @@ export const tells = (other: () => EditorView | undefined): Extension =>
         changes,
         ...(selection === undefined ? {} : { selection }),
         scrollIntoView,
+        // As it was done there, to the letter: a brace indented there is not indented here once more.
+        filter: false,
         annotations: [
           repeated.of(true),
           ...(event === undefined ? [] : [Transaction.userEvent.of(event)]),
