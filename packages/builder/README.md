@@ -78,7 +78,9 @@ the container's key) — so users share layouts and your application decides
 where the files go. A file is somebody else's: on Import its `cells` are
 narrowed by the engine's `viewLayoutCells` to the layouts inside the view's
 containers, and a file that holds anything beside them — a widget template
-chosen, another setting, a layout its engine refuses — is refused. A view
+chosen, another setting, a layout its engine refuses — is refused, and so is
+one with a cell the page does not have there for the people it is imported
+for (`foreign-cell`, naming the cell; doc/ADR/0019-security.md). A view
 made for everyone (the shared page) keeps no layouts of its own inside
 containers, so such a file is imported for a user or a role only.
 

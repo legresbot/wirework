@@ -55,10 +55,10 @@ import {
   cellsWithin,
   foldViewCells,
   holdsUserCellSettings,
-  innerOverlaysAt,
   layoutPathAt,
   locateLayoutAt,
   overlayLayers,
+  overlaysNamed,
   pageTemplates,
   putUserViewCells,
   removeUserCell,
@@ -194,7 +194,7 @@ export function plannedInput(
     ...shown.viewModels,
     pages: { [layoutPage]: template === undefined ? {} : { default: template } },
   };
-  return { page: layoutPage, viewModels, overlays: innerOverlaysAt(overlays, page, at, layoutPage) };
+  return { page: layoutPage, viewModels, overlays: overlaysNamed(located?.overlays ?? [], page, layoutPage) };
 }
 
 /**

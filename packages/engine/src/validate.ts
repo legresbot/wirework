@@ -16,14 +16,16 @@
  * (`roles.admin pages.runs.default`, `user pages.runs.templates.mine`), so
  * a problem a layer causes names the layer; what the shared page already
  * reported is not repeated. A layer's own templates are checked the same
- * way. The fold itself is the resolver's: nothing here folds by hand.
+ * way. The fold itself is the resolver's: nothing here folds by hand. Who
+ * the user is is not known here, so their own cells are held to what the
+ * page gives with EVERY role; the resolver holds them to the roles they have.
  *
  * Problems carry a SEVERITY: a fallback that engaged, or overlay config that
  * is simply dead, is a warning (the page renders as designed); an unknown
  * widget is an error. `ok` counts errors only.
  */
 import { viewModelsSchema, type CellBase, type UserViewModels } from "@wirework/schema";
-import { foldSettings, viewLayers, type Overlays } from "./layers";
+import { foldSettings, ownLayer, viewLayers, type Overlays } from "./layers";
 import { resolveTemplate } from "./layout-engines";
 import { issuesText } from "./messages";
 import { stampProblem } from "./migrations";
@@ -89,6 +91,8 @@ function cellProblemMessage(problem: CellProblem, registry: WidgetRegistry): str
       return `unknown widget "${problem.widget}" (registered: ${registry.keys().join(", ") || "none"})`;
     case "duplicate-cell-id":
       return `duplicate cell id "${problem.id}" — cell ids must be unique per page`;
+    case "foreign-cell":
+      return `the page has no cell "${problem.id}" (${problem.widget} over ${problem.model}) here — a user's own view arranges the page's cells and adds none`;
     case "dangling-model-path":
       return `dangling model path "${problem.path}"`;
     case "missing-template":
@@ -141,7 +145,9 @@ export function validateViewModels(input: ValidateInput): ValidationReport {
       const entry = roles[role];
       return entry === undefined ? [] : [{ name: `roles.${role}`, entry, overlays: roleEntries.slice(0, index + 1) }];
     }),
-    ...(overlay === undefined ? [] : [{ name: "user", entry: overlay, overlays: [overlay] }]),
+    ...(overlay === undefined
+      ? []
+      : [{ name: "user", entry: overlay, overlays: [ownLayer(overlay, [...new Set(roleNames)])] }]),
   ];
 
   const pageNames = new Set([
@@ -272,7 +278,7 @@ function validateCells(
     }
 
     // A container's layouts are pages inside the page: the same checks, one level down.
-    if (resolved.definition && resolved.viewModel !== undefined) {
+    if (resolved.problem === undefined && resolved.viewModel !== undefined) {
       for (const { path, template } of layoutsOf(resolved.definition, resolved.viewModel)) {
         const innerLocation = `${cellLocation} ${path}`;
         if (depth + 1 >= MAX_LAYOUT_DEPTH) {
@@ -285,7 +291,7 @@ function validateCells(
           continue;
         }
         for (const message of inner.warnings) error(innerLocation, message);
-        const innerInput = { ...input, overlays: innerOverlays(overlays, page, resolved.key, path) };
+        const innerInput = { ...input, overlays: innerOverlays(overlays, page, resolved, path) };
         const innerOwn = innerOverlay(own, page, resolved.key, path);
         validateCells(inner.cells, innerLocation, innerInput, innerOwn, error, warn, depth + 1);
       }

@@ -1,0 +1,88 @@
+{
+  "a control over the value the page only shows": {
+    "refused": "roles",
+    "template": {
+      "engine": "list",
+      "cells": [
+        { "id": "note", "widget": "field", "model": "widgets.desk.note", "template": "default" },
+        { "id": "roles", "widget": "field", "model": "widgets.desk.roles", "template": "default" }
+      ]
+    }
+  },
+  "another role's button": {
+    "refused": "reset",
+    "template": {
+      "engine": "list",
+      "cells": [{ "id": "reset", "widget": "button", "model": "widgets.desk.reset", "template": "default" }]
+    }
+  },
+  "another role's template of a card the page gives": {
+    "refused": "panel",
+    "template": {
+      "engine": "list",
+      "cells": [{ "id": "panel", "widget": "box", "model": "widgets.desk.panel", "template": "admin" }]
+    }
+  },
+  "a control inside a card": {
+    "refused": "session/who",
+    "template": {
+      "engine": "list",
+      "cells": [{ "id": "session", "widget": "box", "model": "widgets.desk.session", "template": "default" }]
+    },
+    "cells": {
+      "session": {
+        "settings": {
+          "default": {
+            "content": {
+              "engine": "list",
+              "cells": [{ "id": "who", "widget": "field", "model": "widgets.desk.who", "template": "default" }]
+            }
+          }
+        }
+      }
+    }
+  },
+  "a control inside a card inside a card": {
+    "refused": "session/more/mail",
+    "template": {
+      "engine": "list",
+      "cells": [{ "id": "session", "widget": "box", "model": "widgets.desk.session", "template": "default" }]
+    },
+    "cells": {
+      "session/more": {
+        "settings": {
+          "default": {
+            "content": {
+              "engine": "list",
+              "cells": [{ "id": "mail", "widget": "field", "model": "widgets.desk.mail", "template": "default" }]
+            }
+          }
+        }
+      }
+    }
+  },
+  "a control in a tab": {
+    "refused": "tabs/tabs.0.content/roles",
+    "template": {
+      "engine": "list",
+      "cells": [{ "id": "tabs", "widget": "box", "model": "widgets.desk.tabs", "template": "default" }]
+    },
+    "cells": {
+      "tabs": {
+        "settings": {
+          "default": {
+            "tabs": [
+              {
+                "key": "one",
+                "content": {
+                  "engine": "list",
+                  "cells": [{ "id": "roles", "widget": "field", "model": "widgets.desk.roles", "template": "default" }]
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

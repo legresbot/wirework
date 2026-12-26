@@ -29,7 +29,7 @@ import {
   type WidgetRegistry,
 } from "@wirework/engine";
 import { createEventBus } from "@wirework/events";
-import { CellKeyContext, PageContext, useStoreSnapshot, WidgetErrorBoundary, type PageScope } from "@wirework/react";
+import { CellContext, PageContext, useStoreSnapshot, WidgetErrorBoundary, type PageScope } from "@wirework/react";
 import { createStore } from "@wirework/store";
 
 export interface WidgetStoryProps {
@@ -61,6 +61,9 @@ export interface WidgetStoryProps {
   inside?:
     { registry: WidgetRegistry; layoutEngines: LayoutEngineRegistry; viewModels?: ViewModels | undefined } | undefined;
 }
+
+/** The cell the story's widget stands in, as a page would tell a container. */
+const STORY_CELL = { key: "story", model: "widgets.story", template: "default" };
 
 /** Same data, whatever the object identity: controls hand over fresh objects on every change. */
 const sameValue = (a: unknown, b: unknown): boolean => Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b);
@@ -178,9 +181,9 @@ export function WidgetStory({
         <div className="ww-cell" style={cellWidth === undefined ? undefined : { width: cellWidth, maxWidth: "100%" }}>
           <WidgetErrorBoundary widgetType={definition.type}>
             <PageContext value={scope}>
-              <CellKeyContext value="story">
+              <CellContext value={STORY_CELL}>
                 <Widget viewModel={parsed.viewModel} store={readable} emit={emit} />
-              </CellKeyContext>
+              </CellContext>
             </PageContext>
           </WidgetErrorBoundary>
         </div>

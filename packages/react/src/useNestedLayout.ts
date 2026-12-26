@@ -22,11 +22,12 @@ import {
   layoutChain,
   resolveCells,
   resolveTemplate,
+  type Container,
   type ResolvedCell,
 } from "@wirework/engine";
 import { CellView } from "./CellView";
 import type { LayoutRendererProps } from "./layout";
-import { useCellKey, usePageScope, type PageScope } from "./PageContext";
+import { useCell, usePageScope, type PageScope } from "./PageContext";
 
 export type NestedLayoutState =
   /** No page around: a palette preview or a story shows the widget alone. */
@@ -42,6 +43,9 @@ export type NestedLayoutState =
       renderCell: (cell: ResolvedCell) => ReactNode;
     };
 
+/** No cell around the layout: nothing names it, and nothing is given in it. */
+const NOWHERE: Container = { key: "", model: "", template: "" };
+
 const countCells = (template: unknown): number => {
   const cells = (template as { cells?: unknown } | null)?.cells;
   return Array.isArray(cells) ? cells.length : 0;
@@ -49,7 +53,7 @@ const countCells = (template: unknown): number => {
 
 export function useNestedLayout(template: unknown, layoutPath: string): NestedLayoutState {
   const outer = usePageScope();
-  const container = useCellKey() ?? "";
+  const container = useCell() ?? NOWHERE;
 
   const resolution = useMemo(() => {
     if (outer === undefined) return { kind: "preview" as const, cells: countCells(template) };
@@ -64,7 +68,7 @@ export function useNestedLayout(template: unknown, layoutPath: string): NestedLa
     // The layout's own scope: the page's name with this container's id, every overlay layer narrowed to its cells.
     const scope: PageScope = {
       ...outer,
-      page: `${outer.page}/${layoutChain(container, layoutPath)}`,
+      page: `${outer.page}/${layoutChain(container.key, layoutPath)}`,
       overlays: innerOverlays(outer.overlays, outer.page, container, layoutPath),
       depth: outer.depth + 1,
     };

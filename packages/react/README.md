@@ -39,8 +39,9 @@ ww-<name>` in the host's stylesheet.
 - `NestedLayout` (`NestedLayoutProps`: `template`, `path`) — a layout INSIDE
   a widget (doc/ADR/0009-containers.md): a container renders the page
   template its own view model holds with the page's registries, store and
-  bus from `PageContext` (`PageScope`, provided by `PageView`; the cell's
-  id from `CellKeyContext`), its cells reacting under the nested page name
+  bus from `PageContext` (`PageScope`, provided by `PageView`; the
+  container cell — key, model, template — from `CellContext`,
+  `CellKeyContext` until 26 December 2026), its cells reacting under the nested page name
   (`overview/card-1`) and their overlay entries under the chain key
   (`card-1/button`) — every layer's, a role's entry as much as the user's
   (`PageScope.overlays` — `userViewModels` until 6 November 2026 —,

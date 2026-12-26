@@ -1,0 +1,310 @@
+{
+  "a control over the value the page only shows": {
+    "refused": ["roles"],
+    "userViewModels": {
+      "pages": {
+        "desk": {
+          "view": "mine",
+          "templates": {
+            "mine": {
+              "engine": "list",
+              "cells": [
+                { "id": "note", "widget": "field", "model": "widgets.desk.note", "template": "default" },
+                { "id": "roles", "widget": "field", "model": "widgets.desk.roles", "template": "default" }
+              ]
+            }
+          },
+          "cells": { "roles": { "settings": { "default": { "label": "Pick a role" } } } }
+        }
+      }
+    }
+  },
+  "the same under a new id": {
+    "refused": ["roles-2"],
+    "userViewModels": {
+      "pages": {
+        "desk": {
+          "view": "mine",
+          "templates": {
+            "mine": {
+              "engine": "list",
+              "cells": [{ "id": "roles-2", "widget": "field", "model": "widgets.desk.roles", "template": "default" }]
+            }
+          }
+        }
+      }
+    }
+  },
+  "a view of the page's own name replaced": {
+    "refused": ["roles"],
+    "userViewModels": {
+      "pages": {
+        "desk": {
+          "templates": {
+            "default": {
+              "engine": "list",
+              "cells": [{ "id": "roles", "widget": "field", "model": "widgets.desk.roles", "template": "default" }]
+            }
+          }
+        }
+      }
+    }
+  },
+  "a control inside a card, for every view": {
+    "refused": ["session/who"],
+    "userViewModels": {
+      "pages": {
+        "desk": {
+          "cells": {
+            "session": {
+              "settings": {
+                "default": {
+                  "content": {
+                    "engine": "list",
+                    "cells": [{ "id": "who", "widget": "field", "model": "widgets.desk.who", "template": "default" }]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "a control inside a card, for one view": {
+    "refused": ["session/roles"],
+    "userViewModels": {
+      "pages": {
+        "desk": {
+          "view": "default",
+          "viewCells": {
+            "default": {
+              "session": {
+                "settings": {
+                  "default": {
+                    "content": {
+                      "engine": "list",
+                      "cells": [
+                        { "id": "roles", "widget": "field", "model": "widgets.desk.roles", "template": "default" },
+                        { "id": "who", "widget": "echo", "model": "widgets.desk.who", "template": "default" }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "a control inside a card, the engine left to the page's own layout": {
+    "refused": ["session/roles"],
+    "userViewModels": {
+      "pages": {
+        "desk": {
+          "cells": {
+            "session": {
+              "settings": {
+                "default": {
+                  "content": {
+                    "cells": [
+                      { "id": "roles", "widget": "field", "model": "widgets.desk.roles", "template": "default" }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "a control inside a card inside a card": {
+    "refused": ["session/more/mail"],
+    "userViewModels": {
+      "pages": {
+        "desk": {
+          "cells": {
+            "session/more": {
+              "settings": {
+                "default": {
+                  "content": {
+                    "engine": "list",
+                    "cells": [{ "id": "mail", "widget": "field", "model": "widgets.desk.mail", "template": "default" }]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "a control in a tab the person added": {
+    "refused": ["tabs/tabs.1.content/seen"],
+    "userViewModels": {
+      "pages": {
+        "desk": {
+          "cells": {
+            "tabs": {
+              "settings": {
+                "default": {
+                  "tabs": [
+                    { "key": "mine", "content": { "engine": "list", "cells": [] } },
+                    {
+                      "key": "more",
+                      "content": {
+                        "engine": "list",
+                        "cells": [
+                          { "id": "seen", "widget": "field", "model": "widgets.desk.seen", "template": "default" }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "a layout under a setting where the page has none": {
+    "refused": ["session/tabs.0.content/who"],
+    "userViewModels": {
+      "pages": {
+        "desk": {
+          "cells": {
+            "session": {
+              "settings": {
+                "default": {
+                  "tabs": [
+                    {
+                      "key": "mine",
+                      "content": {
+                        "engine": "list",
+                        "cells": [{ "id": "who", "widget": "echo", "model": "widgets.desk.who", "template": "default" }]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "what stands inside a card, taken out onto the page": {
+    "refused": ["who"],
+    "userViewModels": {
+      "pages": {
+        "desk": {
+          "view": "mine",
+          "templates": {
+            "mine": {
+              "engine": "list",
+              "cells": [{ "id": "who", "widget": "echo", "model": "widgets.desk.who", "template": "default" }]
+            }
+          }
+        }
+      }
+    }
+  },
+  "another role's button": {
+    "refused": ["reset"],
+    "userViewModels": {
+      "pages": {
+        "desk": {
+          "view": "mine",
+          "templates": {
+            "mine": {
+              "engine": "list",
+              "cells": [{ "id": "reset", "widget": "button", "model": "widgets.desk.reset", "template": "default" }]
+            }
+          }
+        }
+      }
+    }
+  },
+  "another role's card, as it stands in that role's view": {
+    "refused": ["danger"],
+    "userViewModels": {
+      "pages": {
+        "desk": {
+          "view": "mine",
+          "templates": {
+            "mine": {
+              "engine": "list",
+              "cells": [{ "id": "danger", "widget": "box", "model": "widgets.desk.danger", "template": "default" }]
+            }
+          }
+        }
+      }
+    }
+  },
+  "another role's template of a card the page gives": {
+    "refused": [],
+    "userViewModels": { "pages": { "desk": { "cells": { "panel": { "view": "admin" } } } } }
+  },
+  "another role's template, named by the layout": {
+    "refused": [],
+    "userViewModels": {
+      "pages": {
+        "desk": {
+          "view": "mine",
+          "templates": {
+            "mine": {
+              "engine": "list",
+              "cells": [{ "id": "panel", "widget": "box", "model": "widgets.desk.panel", "template": "admin" }]
+            }
+          }
+        }
+      }
+    }
+  },
+  "another role's button put into the card everybody has": {
+    "refused": ["panel/approve"],
+    "userViewModels": {
+      "pages": {
+        "desk": {
+          "cells": {
+            "panel": {
+              "settings": {
+                "default": {
+                  "content": {
+                    "engine": "list",
+                    "cells": [
+                      { "id": "approve", "widget": "button", "model": "widgets.desk.approve", "template": "default" }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "the names every object has, for ids and paths": {
+    "refused": ["constructor", "__proto__", "toString"],
+    "userViewModels": {
+      "pages": {
+        "desk": {
+          "view": "mine",
+          "templates": {
+            "mine": {
+              "engine": "list",
+              "cells": [
+                { "id": "constructor", "widget": "field", "model": "constructor", "template": "default" },
+                { "id": "__proto__", "widget": "field", "model": "widgets.__proto__", "template": "constructor" },
+                { "id": "toString", "widget": "echo", "model": "widgets.desk.roles", "template": "valueOf" }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

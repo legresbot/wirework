@@ -7,15 +7,15 @@
  */
 import {
   getPath,
-  isPlainObject,
   setPath,
   type AnyWidgetDefinition,
   type CellBase,
   type UserViewModels,
   type ViewModels,
 } from "@wirework/schema";
-import { foldSettings, type Overlays } from "./layers";
-import { resolveTemplate, type LayoutEngineRegistry } from "./layout-engines";
+import { givenAt, layoutsUnder, type HeldLayout } from "./given";
+import { foldSettings, ownPlace, type Layer, type Overlays } from "./layers";
+import { cellsOf, type LayoutEngineRegistry } from "./layout-engines";
 import { deepMerge } from "./paths";
 import type { WidgetRegistry } from "./registry";
 import { pageTemplates, updateUserViewCellSettings } from "./trees";
@@ -23,31 +23,15 @@ import { pageTemplates, updateUserViewCellSettings } from "./trees";
 /** How deep layouts may nest: a card in a card in a card in a card, and no further. */
 export const MAX_LAYOUT_DEPTH = 4;
 
-/** One layout a container's view model holds: where in the view model, and the template. */
-export interface HeldLayout {
-  /** A dot path into the view model: "content", or "tabs.0.content" for an item of a list. */
-  path: string;
-  template: unknown;
-}
+export type { HeldLayout } from "./given";
 
 /**
  * The layouts a resolved view model holds, by the definition's `contains`:
  * a setting that is a layout, or a list of items each holding a `content`
  * layout (tabs, panels). An item without one holds nothing yet.
  */
-export function layoutsOf(definition: AnyWidgetDefinition, viewModel: unknown): HeldLayout[] {
-  return (definition.contains ?? []).flatMap((setting) => {
-    const held = getPath(viewModel, setting);
-    if (Array.isArray(held)) {
-      return held.flatMap((item, index) =>
-        isPlainObject(item) && item["content"] !== undefined
-          ? [{ path: `${setting}.${index}.content`, template: item["content"] }]
-          : [],
-      );
-    }
-    return held === undefined ? [] : [{ path: setting, template: held }];
-  });
-}
+export const layoutsOf = (definition: AnyWidgetDefinition, viewModel: unknown): HeldLayout[] =>
+  (definition.contains ?? []).flatMap((setting) => layoutsUnder(setting, viewModel));
 
 /**
  * The chain step for a layout inside a container cell: the cell's id, with
@@ -90,13 +74,6 @@ export function chainSteps(at: string): ChainStep[] {
   return steps;
 }
 
-/** The cells of every template the engines accept, in order. */
-const cellsOf = (layoutEngines: LayoutEngineRegistry, templates: readonly unknown[]): CellBase[] =>
-  templates.flatMap((template) => {
-    const resolved = resolveTemplate(layoutEngines, template);
-    return resolved.problem === undefined ? resolved.cells : [];
-  });
-
 /**
  * The layout `at` a chain of containers under a page, located: where its
  * BASE lives in the view models, which container's setting holds it, and
@@ -113,6 +90,8 @@ export interface LocatedLayout {
   holder: { setting: string; value: unknown; within: string[] };
   /** The layout as the user sees it. */
   template: unknown;
+  /** The layers as the cells of the layout see them, under the page's name (`innerOverlays`). */
+  overlays: Overlays;
 }
 
 /**
@@ -121,7 +100,8 @@ export interface LocatedLayout {
  * template of the page (a view is a layout of the same cells); the layouts
  * below are read from the widget templates, each under the overlays'
  * settings for its container — the roles' then the user's (layers.ts),
- * none for the shared page as it is.
+ * none for the shared page as it is. A person's own layer leads into no
+ * container the page does not give them there (given.ts).
  */
 export function locateLayoutAt(
   layoutEngines: LayoutEngineRegistry,
@@ -131,22 +111,31 @@ export function locateLayoutAt(
   at: string,
 ): LocatedLayout | undefined {
   let templates: unknown[] = Object.values(pageTemplates(viewModels, overlays, page) ?? {});
+  let layers = overlays;
   let located: LocatedLayout | undefined;
   const steps = chainSteps(at);
   for (const [index, step] of steps.entries()) {
-    const cell = cellsOf(layoutEngines, templates).find((candidate) => candidate.id === step.cell);
+    const own = ownPlace(layers);
+    const given = own === undefined ? undefined : givenAt({ viewModels, layoutEngines, page }, own);
+    const cell = cellsOf(layoutEngines, templates).find(
+      (candidate) =>
+        candidate.id === step.cell &&
+        (given === undefined || (given.holds(candidate) && !given.withholds(candidate, candidate.template))),
+    );
     if (!cell) return undefined;
     // The container's overlay key: the chain above it, then its id (`innerCellKey` of the layout above).
     const above = steps[index - 1];
     const key = above === undefined ? step.cell : `${above.at}/${step.cell}`;
     const base = getPath(viewModels, [...cell.model.split("."), cell.template]);
     const seen = deepMerge(base, foldSettings(overlays, page, key, cell.template));
+    layers = innerOverlays(layers, page, { ...cell, key: cell.id }, step.layoutPath);
     const [setting = "", ...within] = step.layoutPath.split(".");
     located = {
       path: [...cell.model.split("."), cell.template, ...step.layoutPath.split(".")],
       container: { key, template: cell.template },
       holder: { setting, value: getPath(seen, setting), within },
       template: getPath(seen, step.layoutPath),
+      overlays: layers,
     };
     templates = [located.template];
   }
@@ -186,27 +175,45 @@ export function updateUserLayoutAt(
   return updateUserViewCellSettings(userViewModels, page, view, key, name, { ...settings, [setting]: held });
 }
 
-/**
- * The overlays as the cells of the layout `at` a chain see them: each
- * narrowed step by step (`innerOverlay`), keyed under `name` — the nested
- * page name a builder shows the layout as. A layer with nothing for them
- * is left out.
- */
-export const innerOverlaysAt = (overlays: Overlays, page: string, at: string, name: string): UserViewModels[] =>
-  chainSteps(at)
-    .reduce<Overlays>((layers, step) => innerOverlays(layers, page, step.cell, step.layoutPath), overlays)
-    .map((inner) => inner.pages?.[page])
-    .filter((cells) => cells !== undefined)
-    .map((cells) => ({ pages: { [name]: cells } }));
+/** The layers of a page under another name — the nested page name a builder shows a located layout as. */
+export const overlaysNamed = (overlays: Overlays, page: string, name: string): Overlays =>
+  overlays.map(({ pages, ...layer }) => ({ ...layer, pages: { [name]: pages?.[page] ?? {} } }));
 
-/** Every overlay layer as the cells INSIDE a container see it (`innerOverlay` of each); a layer with nothing for them is left out. */
+/** What a layer is narrowed to a container by: its cell's id, and the template it shows. A resolved cell is one. */
+export interface Container {
+  readonly key: string;
+  readonly model: string;
+  readonly template: string;
+}
+
+/**
+ * Every overlay layer as the cells INSIDE a container see it (`innerOverlay`
+ * of each). A layer with nothing for them is left out — but for the person's
+ * own: with nothing to say of the cells it may still have put them there, so
+ * it goes along and says WHERE they are (`OwnPlace`), which is how the
+ * resolver knows what the page gives inside this container.
+ */
 export const innerOverlays = (
   overlays: Overlays,
   page: string,
-  container: string,
+  container: Container,
   layoutPath: string,
-): UserViewModels[] =>
-  overlays.map((overlay) => innerOverlay(overlay, page, container, layoutPath)).filter((inner) => inner !== undefined);
+): readonly Layer[] =>
+  overlays.flatMap((overlay): Layer[] => {
+    const inner = innerOverlay(overlay, page, container.key, layoutPath);
+    const { own } = overlay;
+    if (own === undefined) return inner === undefined ? [] : [inner];
+    const { key, model, template } = container;
+    const outer = own.inside;
+    const inside = {
+      page: outer?.page ?? page,
+      key: outer === undefined ? key : innerCellKey(outer.key, outer.layoutPath, key),
+      model,
+      template,
+      layoutPath,
+    };
+    return [{ ...(inner ?? { pages: {} }), own: { roles: own.roles, inside } }];
+  });
 
 /**
  * Every cell of a layout, the ones inside its containers included — what a

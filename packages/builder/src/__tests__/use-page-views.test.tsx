@@ -12,6 +12,7 @@ import type { EditTarget } from "../page-edits";
 import { usePageViews } from "../use-page-views";
 import {
   box,
+  cell,
   counter,
   enginesWith,
   listEngine,
@@ -392,6 +393,45 @@ describe("usePageViews — a shared view carries the layouts inside its containe
       detail: expect.stringMatching(/^custom-2: content: unknown layout engine "x"/) as unknown,
     });
     expect(commit).not.toHaveBeenCalled();
+  });
+
+  it("regression: refuses a file that places a cell the page does not have there, and names it", () => {
+    const file = (template: unknown, cells?: unknown) => {
+      const { result } = setup({ trees: treesWithBox() });
+      const { cells: _held, ...alone } = JSON.parse(shared(result)) as Record<string, unknown>;
+      return JSON.stringify({ ...alone, template, ...(cells === undefined ? {} : { cells }) });
+    };
+    const boxed = cell({ id: "custom-2", widget: "box", model: "widgets.custom.custom-2" });
+    // The counter stands inside the box: not on the page, and not as another widget.
+    const outside = importing(file({ engine: "list", cells: [boxed, cell()] }));
+    expect(outside.result.current.panel?.problem).toEqual({ kind: "foreign-cell", cell: "custom-1" });
+    const content = { engine: "list", cells: [cell({ widget: "box" })] };
+    const within = importing(
+      file({ engine: "list", cells: [boxed] }, { "custom-2": { settings: { default: { content } } } }),
+    );
+    expect(within.result.current.panel?.problem).toEqual({ kind: "foreign-cell", cell: "custom-2/custom-1" });
+    for (const { commit } of [outside, within]) expect(commit).not.toHaveBeenCalled();
+  });
+
+  it("holds a file to what those it is for are given: a role's own cell for the role, not for everyone else", () => {
+    const trees = treesWithBox();
+    const added = cell({ id: "added", model: "widgets.custom.custom-1" });
+    const admins = { engine: "list", cells: [added] };
+    trees.viewModels.roles = { admin: { pages: { demo: { templates: { admin: admins } } } } };
+    const text = JSON.stringify({ kind: "wirework-page-view", version: 1, page: "demo", name: "x", template: admins });
+    for (const [target, roles] of [
+      ["user", ["qa"]],
+      ["base", []],
+    ] as const) {
+      const refused = importing(text, { trees, target, roles, shown: "default" });
+      expect(refused.result.current.panel?.problem).toEqual({ kind: "foreign-cell", cell: "added" });
+      expect(refused.commit).not.toHaveBeenCalled();
+    }
+    for (const target of ["user", { role: "admin" }] as const) {
+      const taken = importing(text, { trees, target, roles: ["qa", "admin"], shown: "default" });
+      expect(taken.result.current.panel).toBeUndefined();
+      expect(taken.commit).toHaveBeenCalledTimes(1);
+    }
   });
 
   it("leaves out what names no container of the view, and imports the rest", () => {

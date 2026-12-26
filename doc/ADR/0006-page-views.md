@@ -139,10 +139,23 @@ stays version 1 and a file written before it reads as it did.
 - A file of an older data format is brought forward whole, its `cells`
   with its template, through the same door.
 
-A layout inside a container places cells as the page's layout does, so
-ADR-0019's first finding (a layout places any widget over any template)
-applies to it exactly as to `template`: the file opens no new way in, and
-closes none.
+### A personal view arranges what the page gives
+
+A user's own view holds the page's cells: other places, fewer of them,
+other settings. A cell the page does not have there for this person — by
+id, widget and model — is not shown: its place says it is in their own view
+only, and Edit layout removes it (ADR-0019, "A personal view arranges what
+the page gives"). So a personal view that still holds a cell the page's
+authors have removed or renamed shows that note in the cell's place.
+
+- **A file is refused** when `template` or a layout in `cells` holds such a
+  cell; the dialog names the first. It is held to what the people it is
+  imported for are given: the person's roles for "Only me", the roles up to
+  it for a role, the shared page for everyone. A view of an admin's page
+  that shows an admin's button is therefore not imported by somebody
+  without the role.
+- **A role's view is not held to it**: page authors write it, and it adds
+  widgets on purpose (ADR-0012).
 
 ### A view holds the layouts inside its containers
 

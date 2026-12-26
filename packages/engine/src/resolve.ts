@@ -21,6 +21,11 @@
  * the entries of the roles the user holds — `roles`, in the session's order
  * from the broadest to the most specific — then the user's own overlay;
  * the last layer that sets a thing wins (`ResolveLayers`).
+ *
+ * The user's own layer ARRANGES what the page gives them: a cell the page
+ * does not have at that place for them is a `foreign-cell` problem, and a
+ * template only another role is given is passed over (given.ts,
+ * doc/ADR/0019-security.md, finding 1).
  */
 import {
   getPath,
@@ -37,8 +42,17 @@ import {
   type WidgetEvents,
 } from "@wirework/schema";
 import type { ActionRegistry } from "./actions";
+import { givenAt, type Given } from "./given";
 import { resolveTemplate, type LayoutEngineRegistry } from "./layout-engines";
-import { cellViewCandidates, foldSettings, overlayLayers, viewCandidates, viewLayers, type Overlays } from "./layers";
+import {
+  cellViewCandidates,
+  foldSettings,
+  overlayLayers,
+  ownPlace,
+  viewCandidates,
+  viewLayers,
+  type Overlays,
+} from "./layers";
 import { errorText, issuesText, problemText } from "./messages";
 import { stampProblem, type Migrations } from "./migrations";
 import { checkPageReactions } from "./page-events";
@@ -52,13 +66,15 @@ import { pageTemplates } from "./trees";
 export type CellProblem =
   | { kind: "unknown-widget"; widget: string }
   | { kind: "duplicate-cell-id"; id: string }
+  /** A person's own view holds a cell the page does not have at that place for them. */
+  | { kind: "foreign-cell"; id: string; widget: string; model: string }
   | { kind: "dangling-model-path"; path: string }
   | { kind: "missing-template"; path: string; template: string }
   | { kind: "invalid-view-model"; message: string }
   /** The template parses, but the widget's CONTRACT is unmet (ports, events, actions). */
   | { kind: "unmet-contract"; message: string };
 
-/** Emitted when a requested template was absent and a fallback engaged. */
+/** Emitted when a requested template was absent — or another role's alone — and a fallback engaged. */
 export interface FallbackNote {
   requested: string;
   used: string;
@@ -158,7 +174,9 @@ export interface ResolveCommon {
  *    read between the base and the user's overlay), and the user's overlay,
  *    which `resolvePage` checks once (`checkOverlay`) and reports;
  *  - a LAYOUT INSIDE A CONTAINER: the layers ready-made, as the cells of
- *    that layout see them (`innerOverlays`).
+ *    that layout see them (`innerOverlays`). A person's own layer among them
+ *    is marked (`overlayLayers` does it, `innerOverlays` keeps it): what is
+ *    in it is held to what the page gives them.
  */
 export type ResolveLayers =
   | { roles?: readonly string[] | undefined; userViewModels?: UserViewModels | undefined; overlays?: undefined }
@@ -216,18 +234,20 @@ export function widgetTemplates(viewModels: ViewModels, model: string): Record<s
 
 /**
  * Shared template selection (used by resolve AND boot validation so the two
- * can never disagree): first candidate present and non-null wins.
+ * can never disagree): first candidate present, non-null and not `withheld` wins.
  */
 export function pickTemplate(
   templateMap: Record<string, unknown>,
   candidates: readonly (string | undefined)[],
+  withheld: (name: string) => boolean = () => false,
 ): { name: string; fallback?: FallbackNote } | undefined {
   const requested = candidates.find((name): name is string => typeof name === "string");
   for (const name of candidates) {
     if (typeof name !== "string") continue;
     // Own properties only: "valueOf" or "toString" would otherwise "resolve"
     // to an inherited function and fail later with a confusing message.
-    if (Object.hasOwn(templateMap, name) && templateMap[name] !== undefined && templateMap[name] !== null) {
+    const present = Object.hasOwn(templateMap, name) && templateMap[name] !== undefined && templateMap[name] !== null;
+    if (present && !withheld(name)) {
       return requested !== undefined && requested !== name ? { name, fallback: { requested, used: name } } : { name };
     }
   }
@@ -337,9 +357,16 @@ export function checkTemplate(
  * One cell of a page: registry lookup, template selection (through the
  * layers: the user's choice, then the roles' from the most specific), the
  * settings of every layer merged in order, validation by the widget's own
- * schema and the contract check.
+ * schema and the contract check. `given` is what the page gives the person
+ * here, when a layer of their own is among the layers.
  */
-function resolveCell(cell: CellBase, input: ResolveInput, overlays: Overlays, duplicate: boolean): ResolvedCell {
+function resolveCell(
+  cell: CellBase,
+  input: ResolveInput,
+  overlays: Overlays,
+  duplicate: boolean,
+  given: Given | undefined,
+): ResolvedCell {
   const { viewModels, page, registry, actions, predicates, appearances } = input;
   const base = { key: cell.id, widget: cell.widget, model: cell.model } as const;
 
@@ -350,6 +377,10 @@ function resolveCell(cell: CellBase, input: ResolveInput, overlays: Overlays, du
   if (duplicate) {
     return { ...base, definition, problem: { kind: "duplicate-cell-id", id: cell.id } };
   }
+  if (given !== undefined && !given.holds(cell)) {
+    const { id, widget, model } = cell;
+    return { ...base, definition, problem: { kind: "foreign-cell", id, widget, model } };
+  }
 
   const templateMap = widgetTemplates(viewModels, cell.model);
   if (!templateMap) {
@@ -357,9 +388,12 @@ function resolveCell(cell: CellBase, input: ResolveInput, overlays: Overlays, du
   }
 
   // Per-CELL customisation (two cells of one widget type stay independent).
-  // Fallback chain: the user's view -> the roles' views, the last role's first -> cell template -> "default".
+  // Fallback chain: the user's view -> the roles' views, the last role's first -> cell template -> the page's own
+  // for the cell (when the user's layout names another) -> "default".
   const wanted = cellViewCandidates(overlays, page, cell.id);
-  const picked = pickTemplate(templateMap, [...wanted, cell.template, "default"]);
+  const picked = pickTemplate(templateMap, [...wanted, cell.template, given?.template(cell), "default"], (name) =>
+    given === undefined ? false : given.withholds(cell, name),
+  );
   if (!picked) {
     return {
       ...base,
@@ -394,11 +428,13 @@ function resolveCell(cell: CellBase, input: ResolveInput, overlays: Overlays, du
  */
 export function resolveCells(cells: readonly CellBase[], input: ResolveInput): ResolvedCell[] {
   const overlays = layersOf(input);
+  const own = ownPlace(overlays);
+  const given = own === undefined ? undefined : givenAt(input, own);
   const seen = new Set<string>();
   return cells.map((cell) => {
     const repeated = seen.has(cell.id);
     seen.add(cell.id);
-    return resolveCell(cell, input, overlays, repeated);
+    return resolveCell(cell, input, overlays, repeated, given);
   });
 }
 

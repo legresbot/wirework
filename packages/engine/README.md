@@ -61,10 +61,28 @@ template and setting. `overlayLayers(viewModels, roles, userViewModels)`
 builds the list (`Overlays`) and `pageTemplates(viewModels, overlays, page)`
 layers the templates. The input says the layers ONE of two ways
 (`ResolveLayers`): `roles` and `userViewModels` for a page, or `overlays`
-ready-made for a layout inside a container (`innerOverlays`,
-`innerOverlaysAt`). `updateRole` writes a role's entry with the same
+ready-made for a layout inside a container (`innerOverlays`, or the
+`overlays` of what `locateLayoutAt` found). `updateRole` writes a role's entry with the same
 functions that write the user's overlay; `selectUserCellView` chooses a
 cell's template in an overlay.
+
+The user's own layer ARRANGES what the page gives them
+(doc/ADR/0019-security.md, "A personal view arranges what the page gives"). A
+cell in a layout read through it is the page's — the same id, widget and
+model at that place, in the shared page or in the views of the roles held —
+or a `foreign-cell` problem; a template only roles not held use is passed
+over like a missing one. `overlayLayers` marks that layer
+(`Layer.own`), so build the list with it: a layer you put together yourself
+and do not mark is read as a page author's. What a container holds by its
+schema's DEFAULT is not the page's: a layout the page means to give stands in
+the template. `viewLayoutCells` reports a view
+file's such cells as `foreign`; give it the `roles` of who it is for.
+
+Breaking since 26 December 2026: `innerOverlaysAt` is gone — `locateLayoutAt`
+returns the `overlays` its layout is read through; `innerOverlays` takes the
+container cell (`{ key, model, template }`) instead of its key;
+`CellProblem` has the kind `foreign-cell`; `viewLayoutCells` returns
+`foreign`.
 
 Breaking since 6 November 2026: `pageTemplates` and `locateLayoutAt` take a
 list of overlays instead of one; `innerOverlayAt` became `innerOverlaysAt`

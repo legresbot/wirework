@@ -414,6 +414,61 @@ describe("usePageEditing — the ops", () => {
   });
 });
 
+describe("usePageEditing — a personal view that holds what the page does not give (doc/ADR/0019-security.md)", () => {
+  const stray = cell({ id: "stray", widget: "box" });
+  const boxed = cell({ id: "custom-2", widget: "box", model: "widgets.custom.custom-2" });
+  const problems = (result: { current: ReturnType<typeof usePageEditing> }) =>
+    result.current.cells.map(({ key, problem }) => [key, problem?.kind]);
+
+  it("regression: shows the cell as a problem, and the person takes it out", () => {
+    const trees = treesWithBoxedCounter();
+    trees.userViewModels = {
+      pages: { demo: { view: "mine", templates: { mine: { engine: "list", cells: [boxed, stray] } } } },
+    };
+    const { result } = setup({ target: "user", trees });
+    expect(problems(result)).toEqual([
+      ["custom-2", undefined],
+      ["stray", "foreign-cell"],
+    ]);
+    act(() => result.current.startEditing());
+    act(() => result.current.removeCellById("stray"));
+    expect(problems(result)).toEqual([["custom-2", undefined]]);
+    expect(result.current.shownUserViewModels?.pages?.["demo"]?.templates).toEqual({
+      mine: { engine: "list", cells: [boxed] },
+    });
+  });
+
+  it("regression: does the same with the layout inside a container opened for editing", () => {
+    const trees = treesWithBoxedCounter();
+    const content = { engine: "list", cells: [cell(), stray] };
+    trees.userViewModels = {
+      pages: { demo: { cells: { "custom-2": { settings: { default: { content } } } } } },
+    };
+    const { result } = setup({ target: "user", trees, at: "custom-2" });
+    expect(problems(result)).toEqual([
+      ["custom-1", undefined],
+      ["stray", "foreign-cell"],
+    ]);
+    act(() => result.current.startEditing());
+    act(() => result.current.removeCellById("stray"));
+    expect(problems(result)).toEqual([["custom-1", undefined]]);
+  });
+
+  it("regression: opens no container the page does not give: another role's stays closed", () => {
+    const trees = treesWithBoxedCounter();
+    trees.viewModels.roles = {
+      admin: { pages: { demo: { templates: { admin: { engine: "list", cells: [{ ...boxed, id: "danger" }] } } } } },
+    };
+    trees.userViewModels = {
+      pages: { demo: { view: "mine", templates: { mine: { engine: "list", cells: [{ ...boxed, id: "danger" }] } } } },
+    };
+    const reached = setup({ target: "user", roles: ["qa"], trees, at: "danger" });
+    expect(reached.result.current.cells).toEqual([]);
+    const theirs = setup({ target: "user", roles: ["qa", "admin"], trees, at: "danger" });
+    expect(problems(theirs.result)).toEqual([["custom-1", undefined]]);
+  });
+});
+
 describe("usePageEditing — layouts inside containers (doc/ADR/0009-containers.md)", () => {
   it("shows the layout at a chain as the page, under its nested name, and edits it in place", () => {
     const { result, commit } = setup({ trees: treesWithBoxedCounter(), at: "custom-2" });

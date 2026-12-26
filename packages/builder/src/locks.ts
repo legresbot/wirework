@@ -47,6 +47,8 @@ export type ViewProblem =
   | { kind: "invalid-template"; detail: string }
   /** The file's `cells` hold more than a view does: a widget template chosen, or a setting that is no layout inside a container — the first, at its place. */
   | { kind: "not-a-layout"; detail: string }
+  /** The file places a cell the page does not have there for whom the view is made: a view arranges the page's cells, it brings none (doc/ADR/0019-security.md). The first, by its key (`label`, `card-1/button`). */
+  | { kind: "foreign-cell"; cell: string }
   /** The file holds layouts inside these containers, and a view of the SHARED page holds none of its own: they would be lost. */
   | { kind: "inner-layouts"; containers: string[] }
   | { kind: "permission" }

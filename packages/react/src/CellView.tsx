@@ -22,7 +22,7 @@ import {
   type ResolvedCellOk,
 } from "@wirework/engine";
 import { useCellLoading } from "./lazy";
-import { CellKeyContext } from "./PageContext";
+import { CellContext } from "./PageContext";
 import { useCellEmitter } from "./useCellEmitter";
 import { useShowing, type Showing } from "./useShowing";
 import { useWhen } from "./useWhen";
@@ -124,6 +124,8 @@ function problemMessage(problem: CellProblem): string {
       return `Unmet contract: ${problem.message}`;
     case "duplicate-cell-id":
       return `Duplicate cell id "${problem.id}" — ids must be unique on a page`;
+    case "foreign-cell":
+      return `"${problem.id}" is in your own view only: the page does not have it here for you. Edit the layout to remove it.`;
   }
 }
 
@@ -197,10 +199,10 @@ function WidgetCell({
           ) : null}
           {/* resetKey: a re-resolved view model clears a previous crash state */}
           <WidgetErrorBoundary widgetType={cell.widget} resetKey={cell.viewModel} onError={onError}>
-            {/* The cell's id, for a container to name the layouts it holds (NestedLayout). */}
-            <CellKeyContext value={cell.key}>
+            {/* The cell, for a container to name the layouts it holds (NestedLayout). */}
+            <CellContext value={cell}>
               <Widget viewModel={cell.viewModel} store={readable} emit={emit} />
-            </CellKeyContext>
+            </CellContext>
           </WidgetErrorBoundary>
         </Appearing>
       )}

@@ -154,7 +154,8 @@ order given, then the user's. Later wins, per thing:
   keeps it — also through a promotion.
 - **A cell's template** (`cellViewCandidates`): the user's `view` for the
   cell, else the last role's, else the cell's `template`; the same
-  fallback note when a name is missing.
+  fallback note when a name is missing. A template that only roles the
+  person does not hold use is passed over like a missing one (ADR-0019).
 - **A cell's settings** (`foldSettings`): the base template, then each
   layer's settings for that template, `deepMerge`d in order, one key at
   a time.
@@ -165,7 +166,12 @@ More rules:
   `roles` and `userViewModels` for a page, or `overlays` ready-made for a
   layout inside a container. `PageScope` carries the narrowed list, so a
   role's entry for a cell inside a card (`card-1/inner`) applies too.
-  `locateLayoutAt` and `innerOverlaysAt` take the same list.
+  `locateLayoutAt` takes the same list and answers with the one inside.
+- **What a role adds is the role's.** A role's view may add widgets; a
+  person's own view may hold them while the person holds the role. Without
+  it they are a note in their place, and the role's template of a cell falls
+  back (ADR-0019, "A personal view arranges what the page gives"). Until the
+  session has said the roles, nobody holds one.
 - **A role sets only what differs.** The Wirework admin's entry says
   nothing about the Pagination page, so a Wirework admin sees the
   admin's.

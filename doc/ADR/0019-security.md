@@ -1,16 +1,18 @@
 # ADR-0019: Security — who is trusted with what, and the vulnerabilities found in the eighteen records
 
-- **Status:** Proposed — a review of 0001–0018; nothing fixed
+- **Status:** Proposed — a review of 0001–0018; finding 1 fixed, the rest open
 - **Deciders:** the product owner
 
 ## 1. Decision
 
 A review of records 0001–0018 against the code. It writes down who is
 trusted with what, lists fourteen findings (one high, six medium, the rest
-low) with a fix for each, and proposes four phases. Nothing is fixed. No
-way was found to run script. The one HIGH finding: a user's own layout
-places any registered widget over any existing widget template, so a
-template written to SHOW a value becomes one that WRITES it.
+low) with a fix for each, and proposes four phases. No way was found to run
+script. The one HIGH finding is fixed: a person's own view ARRANGES the
+cells the page gives them and brings none of its own, so it can no longer
+put a control over a value the page only shows, nor hold a button that only
+another role is given. The other thirteen are open; finding 5 is closed for
+Import page alone.
 
 ## 2. Problem
 
@@ -45,9 +47,11 @@ not checked" loses the sale.
 - The fixes are grouped into steps that can be released one at a time.
 
 Every candidate weakness was looked for in the code; a finding names the
-file and line that carries it. **Nothing was executed**: "confirmed" means
-confirmed by reading the code path. Three conclusions rest on how a
-browser or a library behaves; those findings say "not executed".
+file and line that carries it. Finding 1 was carried out in a browser,
+before its fix and after; so was the reaction of finding 7 that writes the
+session's roles, and the link of finding 4. The others are confirmed by reading
+the code path; where one rests on how a browser or a library behaves, it
+says "not executed".
 
 ## 3. Details
 
@@ -66,16 +70,60 @@ the findings are measured against.
 | **A server's answer** (rows, columns)              | be shown as text                                                           | choose a link's target, a cell's kind, markup                                   |
 | **Another tab, an older build**                    | read                                                                       | overwrite what it did not load                                                  |
 
-Findings 1, 7 and 12 break the USER's row; 2, 3, 4, 9 and 10 the PAGE
-AUTHOR's; 5, 11 and 13 the FILE's; 6 the SERVER ANSWER's; 8 the last one.
+Finding 12 breaks the USER's row (finding 1 did); 2, 3, 4, 7, 9 and 10 the
+PAGE AUTHOR's; 5, 11 and 13 the FILE's; 6 the SERVER ANSWER's; 8 the last
+one.
+
+### A personal view arranges what the page gives
+
+A person's own layer — the user overlay, wherever it came from: saved by
+the builder, imported from a file, written by hand into what is stored —
+says WHERE the page's widgets stand and how they look. Which widgets there
+are, and what each is bound to, is the page's word.
+
+- **A cell is the page's** when the page has a cell of the same id, widget
+  and model AT THAT PLACE. The place is the page itself — every prebuilt
+  view of it and the views of the roles the person holds — or one layout
+  inside one container: what the container's same setting holds in the
+  page's template, in each held role's version of it, and in all of them
+  laid on together. Any view of the page counts, so a person may bring a
+  cell from `compact` into their copy of `default`; moving a cell from the
+  page into a card, or out of one, is a change of the page.
+- **The id belongs to it.** A role's settings and choices address a cell by
+  its id: under another id the same button would come without them.
+- **Any other cell is a problem in its place** (`CellProblem` kind
+  `foreign-cell`). The widget is not rendered, nothing is bound, no
+  reaction runs; the rest of the view works, and Edit layout takes the cell
+  out. When a page author removes, renames or moves a cell, the personal
+  views that still hold it as it was show this note.
+- **A template is chosen from what the page offers the person.** A template
+  that only a role they do not hold uses for that model is passed over, and
+  the cell shows the one it would have without the choice — the fallback a
+  missing template has, reported the same way.
+- **Role layers and the shared page are exempt**: page authors write them,
+  and a role's view adds widgets on purpose (ADR-0012).
+- **It is decided in resolution** (engine `given.ts`, asked by
+  `resolvePage` and, for a container, by `locateLayoutAt`), so the page, the
+  layouts inside its containers, the builder and boot validation cannot
+  disagree. The personal layer carries where it is being read (`Layer.own`,
+  put on by `overlayLayers` and narrowed by `innerOverlays`); a stored
+  document cannot say it — the schema refuses the key.
+- **A view file is refused at Import** when it holds such a cell, naming the
+  first: a file is taken whole or not at all. It is held to what the people
+  it is imported for are given — "Only me": the person's roles; a role: the
+  roles up to it; everyone: the shared page.
+- **Boot validation does not know who is looking**, so it reports a personal
+  view's cell that no role at all would give.
+
+The rule reads the session's roles from the store. A page author's reaction
+can still write them there (finding 7), and the server decides in any case.
 
 ### Rules the fixes follow
 
-- **Finding 1 is an error in the model, not a bug.** Wiring was defined as
+- **Finding 1 was an error in the model, not a bug.** Wiring was defined as
   three KEYS, and then layouts were allowed where settings were. The
-  repair is in the model — a template has a kind; an overlay's layout is a
-  rearrangement of the cells it was given — and in resolution, so the
-  adapter, the builder and validation cannot disagree.
+  repair is in the model — a personal layout is an arrangement of the cells
+  the page gives — and in resolution.
 - **Protected roots (finding 7) belong beside the configuration roots:**
   one list, one refusal.
 - **Chosen, never typed.** Findings 2, 3, 5 and 7 share one pattern: a free
@@ -90,25 +138,31 @@ AUTHOR's; 5, 11 and 13 the FILE's; 6 the SERVER ANSWER's; 8 the last one.
   page: today the builder lets a host's team believe a `when` hides
   something.
 - **Every fix is a rule that fits in a line** — "an address is checked by
-  resolving it", "a file writes under its own page", "a control's template
-  says its kind".
+  resolving it", "a file writes under its own page", "a personal view brings
+  no widget of its own".
 
 ### How the fixes are tested
 
 - Each finding becomes a scenario that fails today and a unit test of the
   rule.
-- The three "not executed" notes become runs first: the tab in an address,
-  the import of a hostile view, a redeploy with two tabs.
-- One standing test: a corpus of HOSTILE documents (an overlay that places
-  a control over an echo, a page file that writes `roles`, a view with a
-  tracking icon) that boot validation and Import must refuse — kept beside
-  the frozen formats, never edited.
+- What is marked "not executed" is run first: a view with a tracking icon,
+  a redeploy with two tabs.
+- One standing test: a corpus of HOSTILE documents that resolution,
+  validation and Import must refuse
+  (`packages/engine/src/__tests__/hostile/`): a page, personal views that
+  place a control over an echo or take another role's button — on the page,
+  inside a card, in tabs, two deep, under a borrowed id —, and view files
+  that do the same. An entry is added, never edited to make a test pass.
+  A page file that writes `roles` and a view with a tracking icon join it
+  with findings 5 and 11.
+- Finding 1 in the browser: `e2e/features/own-view.feature`.
 
 ### Phases proposed
 
-1. **What a user can do.** Finding 1 (the template's kind, the
-   overlay-layout rule); finding 7 (protected roots); the trust table in
-   the root README; the hostile corpus with these two.
+1. **What a user can do.** Finding 1, the trust table in the root README
+   and the hostile corpus: built. Finding 7 (protected roots) is what is
+   left, and next: it needs a way for the host's own code to write what a
+   page may not, and with finding 1 closed only a page author reaches it.
 2. **What a file and a row can do.** Findings 4, 5, 6, 10, 11, 13 and the
    small ones of 14: each a rule and its test.
 3. **What a page author can do.** Findings 2, 3 and 9 with ADR-0005's
@@ -117,36 +171,46 @@ AUTHOR's; 5, 11 and 13 the FILE's; 6 the SERVER ANSWER's; 8 the last one.
 4. **Before they are built:** ADR-0011's write-through and ADR-0014's
    check take the guards named under "Two designs not built yet".
 
-The least code that closes the most is five small changes, none above
-fifty lines: the template's kind and the overlay-layout rule (1),
-protected roots (7), the address check (4), the page file's paths (5), the
-CSV apostrophe (6).
+The least code that closes the most of what is open is four small changes:
+protected roots (7), the address check (4), the page file's paths in
+`mergePageFiles` (5), the CSV apostrophe (6).
 
 ### For the owner to decide
 
-1. Whether phase 1 goes before any other work. Proposed: yes — finding 1
-   contradicts what ADR-0003 promises.
-2. A user's own layout restricted to the page's own cells (proposed, with
-   role layers exempt), or users allowed to place widgets from a list the
-   host offers.
+1. Whether finding 7, the rest of phase 1, goes before any other work.
+   Proposed: yes.
+2. A user's own layout is restricted to the page's own cells, role layers
+   exempt — built as proposed. Users allowed to place widgets from a list
+   the host offers would be an addition to that rule, not another one.
 3. Whether the browser should hold other roles' pages at all (finding 7):
    keep sending every role's entry and document it, or have the host send
    each session its own.
 4. The CSV export neutralising formulas by default (proposed), or only as
    a setting.
-5. Whether the three "not executed" findings are tried in a browser before
-   their fixes are scheduled. Proposed: yes; it is an hour.
+5. Whether what is marked "not executed" is tried in a browser before its
+   fix is scheduled. Proposed: yes; it is an hour.
 
 ## 4. Options weighed
 
 ### Alternatives weighed
 
 - **Closing finding 1.** Restrict a user's own layout to the cells the
-  page's shared layout holds — proposed. ADR-0003 already forbade a user
-  adding a widget, so nothing is lost. A ROLE's view adds cells on purpose
-  (ADR-0012) and is written by page authors, so the rule is for the user's
-  overlay and for files, not for role layers. The alternative — widgets
-  from a list the host offers — is the owner's point 2.
+  page gives them — built. ADR-0003 already forbade a user adding a widget,
+  so nothing is lost. A ROLE's view adds cells on purpose (ADR-0012) and is
+  written by page authors, so the rule is for the user's overlay and for
+  files, not for role layers. The alternative — widgets from a list the
+  host offers — is the owner's point 2.
+- **A template that records the KIND it was written for**, and a cell of
+  another kind refused. Not needed for this: the widget is part of what a
+  cell is matched by, so a personal cell cannot change the kind. It would
+  also catch a page author's own mistake, at the price of a new field in
+  every stored template and a guess for the old ones.
+- **Refuse such a view when it is SAVED**, in the builder. Refused: the
+  builder is one writer of the personal document among several, and what is
+  stored already would keep working.
+- **Drop the foreign cell in silence, or ignore the whole view.** Refused:
+  the first leaves a hole nobody can explain or remove, the second takes a
+  person's whole view for one cell a page author renamed.
 - **Signed templates, capability tokens.** Refused: nobody would read it.
 - **Findings 2 and 3 fixed here.** No: they need ADR-0005's `scope` built,
   not an improvised rule (phase 3).
@@ -156,13 +220,13 @@ CSV apostrophe (6).
 
 | #   | Finding                                                                         | Severity | Who can use it                            |
 | --- | ------------------------------------------------------------------------------- | -------- | ----------------------------------------- |
-| 1   | A user's own layout places any widget over any template: a read becomes a write | High     | any user; a shared view file              |
+| 1   | FIXED — a user's own layout placed any widget over any template                 | High     | nobody now — it was any user, a view file |
 | 2   | Any action on any event, as the viewer (confused deputy)                        | Medium   | a page author; a page file                |
 | 3   | A table loads from any URL, into any store path                                 | Medium   | a page author; a page file                |
 | 4   | "An address of the application" accepts a tab: a link leaves the origin         | Medium   | a page author; a page file                |
-| 5   | A page file writes anywhere in the tree when merged                             | Medium   | whoever sends a page file                 |
+| 5   | A page file writes anywhere in the tree when MERGED (Import page refuses it)    | Medium   | whoever sends a developer a page file     |
 | 6   | The CSV export writes live spreadsheet formulas                                 | Medium   | anyone whose text reaches a table row     |
-| 7   | Permissions and roles are writable store data; all roles' pages reach all users | Medium   | a page author; any user through finding 1 |
+| 7   | Permissions and roles are writable store data; all roles' pages reach all users | Medium   | a page author; a page file                |
 | 8   | "Newer data is never overwritten" holds for one browser tab only                | Low–Med  | a second tab, a rolling deploy            |
 | 9   | An input's `pattern` is a regular expression from configuration                 | Low–Med  | a page author; a page file                |
 | 10  | A table setting names any localStorage key to overwrite                         | Low      | a page author                             |
@@ -171,36 +235,25 @@ CSV apostrophe (6).
 | 13  | No limits on the size or depth of what is imported or stored                    | Low      | whoever sends a file; a stored document   |
 | 14  | Smaller ones: a dialog that cannot close, error text shown as is, and four more | Low–Info | —                                         |
 
-#### 1. A user's own layout places any widget over any template — High
+#### 1. A user's own layout placed any widget over any template — High, fixed
 
-- **Where.** The overlay's settings may not hold the keys `inputs`, `on`,
-  `when` (`packages/schema/src/models/user-view-models.ts:28-32`), but they
+- **Where it was.** The overlay's settings may not hold the keys `inputs`,
+  `on`, `when` (`packages/schema/src/models/user-view-models.ts`), but they
   may hold a layout (a card's `content`), and a user's `templates` are
-  whole page templates (`:55`). A cell is three free strings — widget,
-  model path, template name (`models/page-template.ts:16-35`) — and
-  `resolveCell` (`packages/engine/src/resolve.ts`) looks the widget and
-  the template up independently: nothing says which KIND a template was
-  written for. Cells inside a container are bound like any others
-  (`packages/react/src/useNestedLayout.ts:72`, `:86-98`), and a control
-  writes back to its bound path by default
-  (`packages/engine/src/reactions.ts:59-67`).
-- **What goes wrong.** The demo's FlexLayout page echoes the session's
-  roles: `{ "inputs": { "value": "app.user.roles" }, … }`
-  (`apps/playground/src/pages/flexlayout/widgets.json:108-114`) — also a
-  valid `multi-select` template. A user's view with the cell
-  `{ "widget": "antd-multi-select", "model": "widgets.flexlayout.sessionRoles", "template": "default" }`
-  and the setting `options: [{ "value": "admin" }]` is a dropdown that
-  writes `app.user.roles`; the page is then read through the admin's
-  layer. The same way a user places another role's button in their view. A
-  shared view file carries a layout, so a colleague can send one. In the
-  browser roles, conditions and role views stop meaning anything; on a
-  host that trusts the page it is privilege escalation.
-- **Fix.** Two rules in resolution. A template map records the KIND it was
-  written for (the builder writes it; for old data, the kind of the cell
-  that first pointed at it); a cell of another kind is a cell problem. A
-  layout an overlay owns — a user's template, a `content` setting — may
-  hold only cells whose (id, widget, model) the page's shared layout holds
-  for that container.
+  whole page templates. A cell is three free strings — widget, model path,
+  template name (`models/page-template.ts`) — and resolution looked the
+  widget and the template up independently. A control writes back to its
+  bound path by default.
+- **What went wrong.** The demo's FlexLayout page echoes the session's
+  roles (`widgets.flexlayout.sessionRoles`, bound to `app.user.roles`) —
+  also a valid `multi-select` template. A user's view with that widget over
+  that model and the setting `options: [{ "value": "admin" }]` was a
+  dropdown that wrote the roles; the page was then read through the admin's
+  layer. The same way a user placed another role's button in their view, or
+  chose another role's template for a card the page gives them. A shared
+  view file carries a layout, so a colleague could send one. On a host that
+  trusts the page it was privilege escalation.
+- **Now.** "A personal view arranges what the page gives", above.
 
 #### 2. Any action on any event, as the viewer — Medium
 
@@ -236,23 +289,25 @@ character only. A browser drops tabs and line breaks from a URL, so
 `"/\t/evil.example/x"` passes and leads to `//evil.example/x`. The check
 guards a link cell's `to`, the `follow` decision (`use-table-rows.ts`), the
 fact sheet's links and the demo's `nav/go` / `nav/follow`. Row values
-cannot do it (slots are URL-encoded); it takes the `to` literal. _Not
-executed: what the router does with such a path on a plain click._
+cannot do it (slots are URL-encoded); it takes the `to` literal. On a
+plain click the demo's router refuses such a path, so the page stays;
+opened in a new tab, the link leaves for the other origin.
 **Fix.** Decide by resolving: the address, resolved against the
 application's origin, must have that origin; no control character or
 backslash anywhere in it.
 
-#### 5. A page file writes anywhere in the tree — Medium
+#### 5. A page file writes anywhere in the tree when merged — Medium
 
 A page file's `widgets` is a map from ANY key to templates
-(`packages/schema/src/models/page-file.ts`); merging writes each with
-`setPath(viewModels, model, …)` (`packages/engine/src/pages-file.ts:244`,
-`:268`), as does a cell's `model` with nested templates (`:252`).
-`pages.settings`, `roles.admin`, another page's template are accepted, and
-replacing what the application had reports nothing. A file named
-"inventory" rewrites the admin's settings page.
-**Fix.** A model path in a page file is under `widgets.`; replacing a
-template its own page did not hold fails the merge; `page` is a kebab-case
+(`packages/schema/src/models/page-file.ts`). Import page refuses a model
+path outside `widgets.` and a template the page did not hold
+(`importPageFile`, ADR-0011). A developer's `mergePageFiles`
+(`packages/engine/src/pages-file.ts`) does not: it writes each with
+`setPath(viewModels, model, …)`. `pages.settings`, `roles.admin`, another
+page's template are accepted, and replacing what the application had
+reports nothing. A file named "inventory" rewrites the admin's settings
+page.
+**Fix.** The two rules of Import in the merge too; `page` is a kebab-case
 name and `route.path` an address of the application, a duplicate path
 refused.
 
@@ -381,7 +436,7 @@ document back as unread; a view's name is a path segment.
   `Object.hasOwn`.
 - **The demo's "reset every setting" checks no session**
   (`settings/reset-all`, `apps/playground/src/demo/install.ts`), against
-  ADR-0012's own rule; with finding 1 any user reaches its button.
+  ADR-0012's own rule.
 - **The demo's test hooks are in its production build**
   (`window.wireworkSavedViews`, `wireworkHoldAnswers`, `wireworkFailCode`,
   `wirework.*`), and `boot.ts` is offered as a host's template. Fix: behind
@@ -418,8 +473,8 @@ document back as unread; a view's name is a path segment.
   alone; the answer is parsed by a schema; everything renders as React
   text.
 - **An overlay cannot carry the wiring KEYS**, and an invalid one is
-  ignored whole, with a note. Finding 1 shows the keys are not the whole of
-  wiring.
+  ignored whole, with a note. The keys are not the whole of wiring: a
+  layout is held to the page's cells as well (finding 1).
 - **Reactions cannot write the view models** (`io.ts`, the store's `set`).
 - **Layouts nest four deep, at render and at validation** (`nesting.ts`).
 - **Stored column state is read through its schema** (`column-state.ts`).

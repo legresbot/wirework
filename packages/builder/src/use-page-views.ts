@@ -256,10 +256,11 @@ export function usePageViews({
     if ("problem" in parsed) return refuse(parsed.problem);
     if (parsed.file.page !== page) return refuse({ kind: "other-page", page: parsed.file.page });
     // The file is somebody else's: of its cells only the layouts inside this view's containers are taken — anything
-    // beside them, or a layout its engine refuses, refuses the file (doc/ADR/0019-security.md).
+    // beside them, a layout its engine refuses, or a cell the page does not have refuses the file
+    // (doc/ADR/0019-security.md) — the page as those the view is for have it: `roles` are theirs, none for everyone.
     const overlays = overlayLayers(trees.viewModels, roles, target === "user" ? trees.userViewModels : undefined);
     const inside = viewLayoutCells(
-      { registry, layoutEngines, viewModels: trees.viewModels, overlays, page },
+      { registry, layoutEngines, viewModels: trees.viewModels, overlays, page, roles },
       parsed.file.template,
       parsed.file.cells,
     );
@@ -267,6 +268,8 @@ export function usePageViews({
     if (beside !== undefined) return refuse({ kind: "not-a-layout", detail: beside });
     const [refused] = inside.problems;
     if (refused !== undefined) return refuse({ kind: "invalid-template", detail: refused });
+    const [foreign] = inside.foreign;
+    if (foreign !== undefined) return refuse({ kind: "foreign-cell", cell: foreign });
     // A view of the shared page has no layouts of its own inside containers: said, never dropped in silence.
     if (overlay === undefined && inside.cells !== undefined) {
       return refuse({ kind: "inner-layouts", containers: Object.keys(inside.cells) });

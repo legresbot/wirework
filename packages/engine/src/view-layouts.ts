@@ -5,11 +5,14 @@
  * cell entries (`viewCells.<view>`) are narrowed to that before they go into
  * a file, and again when a file comes back: the file is somebody else's
  * (doc/ADR/0019-security.md), and a view is a layout — it chooses no widget
- * template and carries no other setting.
+ * template and carries no other setting. A layout ARRANGES: every cell of it,
+ * on the page and inside a container, is one the page has at that place
+ * (given.ts) — a file that brings a cell of its own names it here.
  *
- * Pure: the entries come back narrowed, with what was left out and what an
- * engine refuses said beside them. Whether that is a refusal is the
- * caller's: a file read is refused, a file written simply leaves it out.
+ * Pure: the entries come back narrowed, with what was left out, what an
+ * engine refuses and what the page does not have said beside them. Whether
+ * that is a refusal is the caller's: a file read is refused, a file written
+ * simply leaves it out.
  */
 import {
   setPath,
@@ -19,9 +22,10 @@ import {
   type ViewModels,
   type WidgetUserViewModel,
 } from "@wirework/schema";
-import type { Overlays } from "./layers";
+import { givenAt } from "./given";
+import type { ContainerPlace, Overlays } from "./layers";
 import { resolveTemplate, type LayoutEngineRegistry } from "./layout-engines";
-import { chainSteps, layoutsOf, locateLayoutAt, MAX_LAYOUT_DEPTH } from "./nesting";
+import { chainSteps, innerCellKey, layoutsOf, locateLayoutAt, MAX_LAYOUT_DEPTH } from "./nesting";
 import type { WidgetRegistry } from "./registry";
 
 export interface ViewLayoutsInput {
@@ -31,6 +35,8 @@ export interface ViewLayoutsInput {
   /** The layers the view is read through, under what it holds for itself: the roles' entries, then the user's. */
   overlays: Overlays;
   page: string;
+  /** The roles whose cells are the page's as much as the shared ones: what a file's cells are held to. Absent: the shared ones alone. */
+  roles?: readonly string[] | undefined;
 }
 
 export interface ViewLayouts {
@@ -40,28 +46,37 @@ export interface ViewLayouts {
   beside: readonly string[];
   /** The layouts their engines refuse, each at its place — kept as they were given. */
   problems: readonly string[];
+  /** The cells of the view the page does not have at their place, or has in another role's template — by their overlay keys (`label`, `card-1/button`). */
+  foreign: readonly string[];
 }
 
 /** The one view the walk reads the page as. */
 const VIEW = "view";
 
-/** One entry narrowed: what is kept of it, what was left out, what an engine refuses. */
+/** One entry narrowed: what is kept of it, what was left out, what an engine refuses, what the page does not have. */
 interface Narrowed {
   kept: WidgetUserViewModel | undefined;
   beside: string[];
   problems: string[];
+  foreign: string[];
 }
+
+/** The cells of a layout the page does not have there, by their keys: `inside` a container, or on the page. */
+type ForeignCells = (cells: readonly CellBase[], inside?: Omit<ContainerPlace, "page">) => string[];
 
 /** A cell entry narrowed to the layouts its container holds, each as its engine validated it. */
 function narrowed(
   layoutEngines: LayoutEngineRegistry,
   key: string,
   entry: WidgetUserViewModel,
+  model: string,
   definition: AnyWidgetDefinition | undefined,
+  foreignCells: ForeignCells,
 ): Narrowed {
   const contains = definition?.contains ?? [];
   const beside = entry.view === undefined ? [] : [`${key}: view`];
   const problems: string[] = [];
+  const foreign: string[] = [];
   const settings = Object.entries(entry.settings ?? {}).flatMap(([name, held]) => {
     const layouts = Object.entries(held).filter(([setting]) => contains.includes(setting));
     beside.push(
@@ -73,12 +88,15 @@ function narrowed(
     let checked: Record<string, unknown> = Object.fromEntries(layouts);
     for (const { path, template } of layoutsOf(definition, checked)) {
       const resolved = resolveTemplate(layoutEngines, template);
-      if (resolved.problem === undefined) checked = setPath(checked, path, resolved.template);
-      else problems.push(`${key}: ${path}: ${resolved.problem}`);
+      if (resolved.problem === undefined) {
+        checked = setPath(checked, path, resolved.template);
+        foreign.push(...foreignCells(resolved.cells, { key, model, template: name, layoutPath: path }));
+      } else problems.push(`${key}: ${path}: ${resolved.problem}`);
     }
     return [[name, checked] as const];
   });
-  return { kept: settings.length === 0 ? undefined : { settings: Object.fromEntries(settings) }, beside, problems };
+  const kept = settings.length === 0 ? undefined : { settings: Object.fromEntries(settings) };
+  return { kept, beside, problems, foreign };
 }
 
 /**
@@ -92,11 +110,19 @@ function narrowed(
  * read it.
  */
 export function viewLayoutCells(
-  { registry, layoutEngines, viewModels, overlays, page }: ViewLayoutsInput,
+  { registry, layoutEngines, viewModels, overlays, page, roles = [] }: ViewLayoutsInput,
   template: PageViewModel,
   cells: Record<string, WidgetUserViewModel> | undefined,
 ): ViewLayouts {
-  if (cells === undefined) return { cells: undefined, beside: [], problems: [] };
+  const foreignCells: ForeignCells = (found, inside) => {
+    const place = inside === undefined ? { roles } : { roles, inside: { ...inside, page } };
+    const given = givenAt({ viewModels, layoutEngines, page }, place);
+    return found
+      .filter((cell) => !given.holds(cell) || given.withholds(cell, cell.template))
+      .map((cell) => (inside === undefined ? cell.id : innerCellKey(inside.key, inside.layoutPath, cell.id)));
+  };
+  const outside = foreignCells(resolveTemplate(layoutEngines, template).cells ?? []);
+  if (cells === undefined) return { cells: undefined, beside: [], problems: [], foreign: outside };
   // The view ALONE: its layout as the page's one template, read through the layers' cells and — last — its own.
   const only: ViewModels = { ...viewModels, pages: { [page]: { [VIEW]: template } } };
   const layers: Overlays = [...overlays.map((overlay) => overlay.pages?.[page]?.cells ?? {}), cells].map((held) => ({
@@ -111,12 +137,14 @@ export function viewLayoutCells(
   };
   const read = Object.entries(cells).flatMap(([key, entry]) => {
     const cell = cellAt(key);
-    return cell === undefined ? [] : [{ key, ...narrowed(layoutEngines, key, entry, registry.get(cell.widget)) }];
+    if (cell === undefined) return [];
+    return [{ key, ...narrowed(layoutEngines, key, entry, cell.model, registry.get(cell.widget), foreignCells) }];
   });
   const kept = read.flatMap(({ key, kept: entry }) => (entry === undefined ? [] : [[key, entry] as const]));
   return {
     cells: kept.length === 0 ? undefined : Object.fromEntries(kept),
     beside: read.flatMap((entry) => entry.beside),
     problems: read.flatMap((entry) => entry.problems),
+    foreign: [...outside, ...read.flatMap((entry) => entry.foreign)],
   };
 }
