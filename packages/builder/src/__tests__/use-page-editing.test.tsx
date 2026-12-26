@@ -19,6 +19,7 @@ import {
   cell,
   counter,
   enginesWith,
+  gridEngine,
   listEngine,
   registryWith,
   treesWithBoxedCounter,
@@ -59,7 +60,7 @@ function setup(overrides: Partial<Props> = {}) {
       usePageEditing({
         commit,
         registry: registryWith(counter, box),
-        layoutEngines: enginesWith(listEngine),
+        layoutEngines: enginesWith(listEngine, gridEngine),
         actions: actions(),
         page: "demo",
         naming: DEFAULT_BUILDER_NAMING,
@@ -411,6 +412,270 @@ describe("usePageEditing — the ops", () => {
       qa: { pages: { demo: { view: "qa", templates: { qa: emptyList } } } },
       admin: { pages: { demo: { view: "admin", templates: { admin: { engine: "list", cells: [cell()] } } } } },
     });
+  });
+});
+
+/** A page of three counters, one of them with words of its own; the engine may close the gaps a removed cell leaves. */
+const treesWithThree = (): EditableTrees => {
+  const trees = treesWithCounter();
+  const wired = { inputs: { value: "demo.count" }, on: { changed: [{ set: "demo.count" }] } };
+  trees.viewModels.pages = { demo: { default: list(...["one", "two", "three"].map((id) => page(id))) } };
+  trees.viewModels.widgets = { page: { one: { default: wired }, two: { default: wired }, three: { default: wired } } };
+  return trees;
+};
+const page = (id: string) => cell({ id, model: `widgets.page.${id}` });
+const list = (...cells: unknown[]) => ({ engine: "list", cells });
+/** A press of the person, as the window hears it before the page does. */
+const press = (action: () => void) =>
+  act(() => {
+    window.dispatchEvent(new Event("pointerdown"));
+    action();
+  });
+const keys = (session: { cells: readonly { key: string }[] }) => session.cells.map((shown) => shown.key);
+const ids = (cells: readonly { id: string }[]) => cells.map(({ id }) => id);
+
+describe("usePageEditing — Undo and Redo", () => {
+  it("takes back the last of three changes and keeps the others, and Save writes what is left", () => {
+    const { result, commit } = setup({ target: "user", trees: treesWithThree() });
+    act(() => result.current.startEditing());
+    press(() => result.current.removeCellById("one"));
+    press(() => result.current.changeLayout(list(page("three"), page("two"))));
+    press(() => result.current.removeCellById("three"));
+    expect(result.current.pendingChanges).toBe(3);
+
+    press(() => result.current.undo());
+    expect(keys(result.current)).toEqual(["three", "two"]);
+    expect(result.current.pendingChanges).toBe(2);
+    press(() => result.current.redo());
+    expect(keys(result.current)).toEqual(["two"]);
+    press(() => result.current.undo());
+    act(() => void result.current.save());
+    expect(commit.mock.calls[0]?.[0]).toMatchObject({
+      userViewModels: { pages: { demo: { templates: { "my-own": list(page("three"), page("two")) } } } },
+    });
+  });
+
+  it("commits nothing once everything is taken back", () => {
+    const { result, commit } = setup({ trees: treesWithThree() });
+    act(() => result.current.startEditing());
+    press(() => result.current.removeCellById("one"));
+    press(() => result.current.undo());
+    let outcome;
+    act(() => {
+      outcome = result.current.save();
+    });
+    expect(outcome).toBe("unchanged");
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it("counts a hidden widget and the gap the layout closes after it as one change", () => {
+    const { result } = setup({ target: "user", trees: treesWithThree() });
+    act(() => result.current.startEditing());
+    press(() => result.current.removeCellById("one"));
+    act(() => result.current.changeLayout(list(page("three"), page("two"))));
+    expect(result.current.pendingChanges).toBe(1);
+    press(() => result.current.undo());
+    expect(keys(result.current)).toEqual(["one", "two", "three"]);
+    expect(result.current.pendingChanges).toBe(0);
+  });
+});
+
+describe("usePageEditing — what is hidden, and shown again", () => {
+  it("lists what the page has and the view leaves out — hidden now or saved long ago — with what each widget says", () => {
+    const trees = treesWithThree();
+    trees.userViewModels = {
+      pages: { demo: { view: "my-own", templates: { "my-own": list(page("one"), page("three")) } } },
+    };
+    const { result } = setup({ target: "user", trees });
+    expect(result.current.hiddenCells).toEqual([]);
+    act(() => result.current.startEditing());
+    expect(ids(result.current.hiddenCells)).toEqual(["two"]);
+    act(() => result.current.removeCellById("one"));
+    expect(ids(result.current.hiddenCells)).toEqual(["one", "two"]);
+    expect(result.current.hiddenCells[0]?.viewModel).toMatchObject({ inputs: { value: "demo.count" } });
+  });
+
+  it("shows a hidden widget again where it was, with the words the person gave it, and says which it is", () => {
+    const mine = { settings: { default: { label: "Mine" } } };
+    const trees = { ...treesWithThree(), userViewModels: { pages: { demo: { cells: { two: mine } } } } };
+    const { result } = setup({ target: "user", trees });
+    act(() => result.current.startEditing());
+    press(() => result.current.removeCellById("two"));
+    expect(result.current.shownUserViewModels?.pages?.["demo"]?.cells).toEqual({});
+    press(() => result.current.restoreCell("two"));
+    expect(keys(result.current)).toEqual(["one", "two", "three"]);
+    expect(result.current.shownUserViewModels?.pages?.["demo"]?.cells).toEqual({ two: mine });
+    expect(result.current.arrived).toEqual({ cellId: "two" });
+    expect(result.current.hiddenCells).toEqual([]);
+    // Two presses, two changes — each with its own Undo.
+    expect(result.current.pendingChanges).toBe(2);
+    press(() => result.current.undo());
+    expect(ids(result.current.hiddenCells)).toEqual(["two"]);
+  });
+
+  it("puts one that was hidden and saved where the page has it", () => {
+    const trees = treesWithThree();
+    trees.userViewModels = {
+      pages: { demo: { view: "my-own", templates: { "my-own": list(page("one"), page("three")) } } },
+    };
+    const { result } = setup({ target: "user", trees });
+    act(() => result.current.startEditing());
+    act(() => result.current.restoreCell("two"));
+    expect(keys(result.current)).toEqual(["one", "two", "three"]);
+  });
+
+  it("puts it at the end when the layout was changed since and its engine keeps no places", () => {
+    const { result } = setup({ target: "user", trees: treesWithThree() });
+    act(() => result.current.startEditing());
+    press(() => result.current.removeCellById("one"));
+    press(() => result.current.changeLayout(list(page("three"), page("two"))));
+    press(() => result.current.restoreCell("one"));
+    expect(keys(result.current)).toEqual(["three", "two", "one"]);
+  });
+
+  // doc/ADR/0019-security.md, finding 1: a person's own view brings nothing the page does not give them.
+  it("does not offer a widget the page has lost, though the person's own view still held it", () => {
+    const trees = treesWithThree();
+    const withdrawn = { ...page("gone"), widget: "dial" };
+    trees.userViewModels = {
+      pages: { demo: { view: "mine", templates: { mine: list(page("one"), withdrawn), old: list(withdrawn) } } },
+    };
+    const { result } = setup({ target: "user", trees });
+    act(() => result.current.startEditing());
+    act(() => result.current.removeCellById("gone"));
+    expect(ids(result.current.hiddenCells)).toEqual(["two", "three"]);
+    act(() => result.current.restoreCell("gone"));
+    expect(keys(result.current)).toEqual(["one"]);
+  });
+
+  it("does not save a widget shown again that the page lost meanwhile", () => {
+    const { result, rerender, initialProps } = setup({ target: "user", trees: treesWithThree() });
+    act(() => result.current.startEditing());
+    act(() => result.current.removeCellById("two"));
+    act(() => result.current.restoreCell("two"));
+    expect(keys(result.current)).toContain("two");
+    const without = treesWithThree();
+    without.viewModels.pages = { demo: { default: list(page("one"), page("three")) } };
+    rerender({ ...initialProps, trees: without });
+    expect(keys(result.current)).toEqual(["one", "three"]);
+  });
+
+  it("offers a role what the shared page has, and nothing on the shared page itself", () => {
+    const trees = treesWithThree();
+    trees.viewModels.roles = {
+      admin: { pages: { demo: { view: "admin", templates: { admin: list(page("one")) } } } },
+    };
+    const role = setup({ target: { role: "admin" }, roles: ["admin"], trees });
+    act(() => role.result.current.startEditing());
+    expect(ids(role.result.current.hiddenCells)).toEqual(["two", "three"]);
+
+    const shared = setup({ trees: treesWithThree() });
+    act(() => shared.result.current.startEditing());
+    act(() => shared.result.current.removeCellById("one"));
+    expect(shared.result.current.hiddenCells).toEqual([]);
+  });
+
+  it("knows what is hidden INSIDE a container as well", () => {
+    const { result } = setup({ target: "user", trees: treesWithBoxedCounter(), at: "custom-2" });
+    act(() => result.current.startEditing());
+    act(() => result.current.removeCellById("custom-1"));
+    expect(ids(result.current.hiddenCells)).toEqual(["custom-1"]);
+    act(() => result.current.restoreCell("custom-1"));
+    expect(keys(result.current)).toEqual(["custom-1"]);
+  });
+});
+
+describe("usePageEditing — a new widget waits for Save", () => {
+  const bindings = { inputs: { value: "demo.count" }, on: { changed: [{ set: "demo.count" }] } };
+  const admin = { role: "admin" } as const;
+
+  it("places it for the role in the session alone: nothing is committed before Save, and Save commits it with the rest", () => {
+    const { result, commit, initialProps } = setup({ target: admin, roles: ["admin"], trees: treesWithThree() });
+    act(() => result.current.startEditing());
+    act(() => result.current.removeCellById("one"));
+    let placed;
+    act(() => {
+      placed = result.current.placeWidget("counter", bindings, { label: "New" });
+    });
+    expect(placed).toEqual({ id: "custom-1", widget: "counter", layouts: [] });
+    expect(result.current.arrived).toEqual({ cellId: "custom-1" });
+    expect(keys(result.current)).toEqual(["two", "three", "custom-1"]);
+    expect(result.current.pendingChanges).toBe(2);
+    expect(commit).not.toHaveBeenCalled();
+
+    act(() => void result.current.save());
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit.mock.calls[0]?.[0]).toMatchObject({
+      viewModels: {
+        pages: initialProps.trees.viewModels.pages,
+        widgets: { custom: { "custom-1": { default: { label: "New" } } } },
+        roles: { admin: { pages: { demo: { view: "admin" } } } },
+      },
+    });
+  });
+
+  it("takes it back with Undo — the cell and its template — and drops it with Discard", () => {
+    const { result, commit } = setup({ target: admin, roles: ["admin"], trees: treesWithThree() });
+    act(() => result.current.startEditing());
+    act(() => void result.current.placeWidget("counter", bindings, {}));
+    press(() => result.current.undo());
+    expect(keys(result.current)).toEqual(["one", "two", "three"]);
+    expect(result.current.shownViewModels.widgets["custom"]).toBeUndefined();
+    act(() => void result.current.placeWidget("counter", bindings, {}));
+    act(() => result.current.cancel());
+    expect(keys(result.current)).toEqual(["one", "two", "three"]);
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it("numbers what is placed after what is there and what the session has placed already", () => {
+    const { result } = setup();
+    act(() => result.current.startEditing());
+    act(() => void result.current.placeWidget("counter", bindings, {}));
+    act(() => void result.current.placeWidget("box", { inputs: {}, on: {} }, {}));
+    expect(keys(result.current)).toEqual(["custom-1", "custom-2", "custom-3"]);
+    // A container starts with its layout empty, on the engine of the layout it stands in.
+    expect(result.current.shownViewModels.widgets["custom"]).toMatchObject({
+      "custom-3": { default: { content: emptyList } },
+    });
+  });
+
+  it("goes into the layout inside a container when that is the one edited", () => {
+    const { result } = setup({ trees: treesWithBoxedCounter(), at: "custom-2" });
+    act(() => result.current.startEditing());
+    act(() => void result.current.placeWidget("counter", bindings, {}));
+    expect(keys(result.current)).toEqual(["custom-1", "custom-3"]);
+  });
+
+  it.each<[string, Partial<Props>, boolean]>([
+    ["without a session", { target: admin, roles: ["admin"] }, false],
+    ["without the permission", { target: admin, roles: ["admin"], canEdit: false }, true],
+    ["in a user's own view, which holds no templates", { target: "user" }, true],
+  ])("places nothing %s", (_when, props, opens) => {
+    const { result } = setup({ trees: treesWithThree(), ...props });
+    if (opens) act(() => result.current.startEditing());
+    let placed;
+    act(() => {
+      placed = result.current.placeWidget("counter", bindings, {});
+    });
+    expect(placed).toBeUndefined();
+    expect(keys(result.current)).toEqual(["one", "two", "three"]);
+  });
+
+  it("chooses the engine of an empty layout as a change of the session, and of no other", () => {
+    const trees = treesWithCounter();
+    trees.viewModels.pages = { demo: { default: emptyList } };
+    const { result, commit } = setup({ trees });
+    act(() => result.current.startEditing());
+    act(() => result.current.chooseEngine("grid"));
+    expect(result.current.engine).toBe("grid");
+    expect(commit).not.toHaveBeenCalled();
+    press(() => result.current.undo());
+    expect(result.current.engine).toBe("list");
+
+    const full = setup();
+    act(() => full.result.current.startEditing());
+    act(() => full.result.current.chooseEngine("grid"));
+    expect(full.result.current.pendingChanges).toBe(0);
   });
 });
 

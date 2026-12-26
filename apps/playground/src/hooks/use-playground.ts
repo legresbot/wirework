@@ -306,7 +306,7 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
    * offered: the widget's template is everyone's and its cell goes into the
    * role's own view (doc/ADR/0012-roles.md), so the role sees one widget
    * more. On the application's pages it is the other way about: widgets are
-   * added IN an edit session only (`adding` below), which Add saves first.
+   * added IN an edit session only (`adding` below), as a change of it.
    */
   const inApplication = page !== BUILDER_PAGE;
   const addLock: AddLock | undefined = !canEditPages
@@ -372,7 +372,7 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     page,
     at: addAt,
     naming: DEFAULT_BUILDER_NAMING,
-    // Editing for a role: the placed widget's cell lands in the role's own view, through the session's ops.
+    // For a role chosen on the builder's page: the placed widget's cell lands in the role's own view.
     context: editing.context,
     cancelEditing,
     onAdded,
@@ -385,29 +385,37 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
    * role. The builder's page is as it was — it has no session, so nobody
    * there holds a role, and its palette is the page itself.
    *
-   * A placed widget is a commit of its own, and an open session would be
-   * stale after it: so Add (and choosing the engine of an empty layout)
-   * saves what is pending first, like Save page, and opens the session
-   * again — the admin stays in edit mode. Cancel after it drops only what
-   * was changed since.
+   * There a placed widget is a change of the SESSION (`placeWidget` of
+   * `usePageEditing`): nobody has it before Save, Undo takes it back and
+   * Discard drops it with the rest — the page loads again so that the new
+   * widget asks for its data. The engine of an empty layout, chosen during
+   * an edit, waits for Save the same way.
    */
   const adding = takesWidgets && (!inApplication || (editing.editing && isAdmin));
+  const { placeWidget: placeInSession, chooseEngine: chooseInSession } = editing;
   const addWidget = useCallback<typeof placeWidget>(
     (...placed) => {
       if (!inApplication) return placeWidget(...placed);
-      saveSession();
-      placeWidget(...placed);
-      startEditing();
+      if (placeInSession(...placed) !== undefined) loadAgain();
     },
-    [inApplication, placeWidget, saveSession, startEditing],
+    [inApplication, placeWidget, placeInSession, loadAgain],
   );
+  const { changed: textChanged, undo: dropText } = structure;
   const setEngine = useCallback<typeof chooseEngine>(
     (name) => {
+      if (editing.editing) {
+        // The text was of the engine before this one.
+        if (textChanged) dropText();
+        chooseInSession(name);
+        return;
+      }
       chooseEngine(name);
       if (inApplication) startEditing();
     },
-    [inApplication, chooseEngine, startEditing],
+    [editing.editing, textChanged, dropText, chooseInSession, inApplication, chooseEngine, startEditing],
   );
+  /** A choice only while the layout is empty — also of what the open session has put into it. */
+  const shownEngineLock = engineLock ?? (editing.cells.length > 0 ? "widgets-placed" : undefined);
 
   const toolbar = usePageToolbar({
     page,
@@ -416,7 +424,7 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     engines: layoutEngines.keys(),
     engine: editing.engine,
     // A demo page's engine is its configuration; the builder's — and an empty layout inside a container — is a choice.
-    engineLock: takesWidgets ? engineLock : "configured",
+    engineLock: takesWidgets ? shownEngineLock : "configured",
     onSelectEngine: setEngine,
     editing: editing.editing,
     pendingChanges: structure.pendingChanges,

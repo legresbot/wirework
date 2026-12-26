@@ -7,7 +7,7 @@
  * `useDiscardGuard` is exported on its own: what ends an edit from OUTSIDE the bar — the host's "Sign in as", its
  * router leaving the page — asks the same question with it.
  */
-import { useCallback, useEffect, useId, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { message, Modal } from "antd";
 import type { PageStructureState, PageToolbarState, PageViewsState } from "@wirework/builder";
 import { counted, filled, structureProblemText, type CustomizeTexts } from "./customize-texts";
@@ -101,6 +101,17 @@ export interface CustomizeUi {
   /** The ids of where the keyboard goes when an edit begins (the banner) and when it ends (Edit layout). */
   bannerId: string;
   editId: string;
+}
+
+/**
+ * Whether one of the bar's dialogs was opened yet: from then on they are all rendered, so that a dialog closes the
+ * way it opened — and until then their code is not asked for (doc/ADR/0018-lazy-widgets.md).
+ */
+export function useDialogsAsked(states: readonly ({ panel: unknown } | undefined)[]): boolean {
+  const opened = states.some((state) => state?.panel !== undefined);
+  const [asked, setAsked] = useState(opened);
+  if (opened && !asked) setAsked(true);
+  return asked || opened;
 }
 
 export function useCustomizeUi(

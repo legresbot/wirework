@@ -128,6 +128,7 @@ export {
   putPageTemplate,
   putUserPageTemplate,
   putUserViewCells,
+  putUserCell,
   removeUserCell,
   removeUserPageTemplate,
   renameUserPageTemplate,

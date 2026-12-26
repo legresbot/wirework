@@ -357,6 +357,79 @@ describe("usePageStructure — a text the page cannot take", () => {
   });
 });
 
+describe("usePageStructure — Undo and Redo", () => {
+  const ONE = listOf(cell({ id: "one" }));
+  /** A change on the page, then the text shown and changed to `value`. */
+  const changeThenType = (hook: Hook, value: unknown) => {
+    act(() => hook.result.current.structure.edit());
+    act(() => hook.result.current.editing.changeLayout(ONE));
+    act(() => hook.result.current.structure.change(typeof value === "string" ? value : JSON.stringify(value)));
+  };
+  const text = ({ result }: Hook): unknown => JSON.parse(result.current.structure.text);
+
+  it.each([
+    ["changed", EMPTY],
+    ["broken", "{ nope"],
+  ])("takes back the text first, the newest change, when it is %s — and then the changes before it", (_how, value) => {
+    const hook = setup();
+    changeThenType(hook, value);
+    expect(hook.result.current.structure).toMatchObject({ changed: true, canUndo: true, canRedo: false });
+    act(() => hook.result.current.structure.undo());
+    expect(text(hook)).toEqual(ONE);
+    expect(hook.result.current.structure).toMatchObject({ changed: false, problem: undefined, pendingChanges: 1 });
+    act(() => hook.result.current.structure.undo());
+    expect(text(hook)).toEqual(listOf(cell()));
+    expect(hook.result.current.structure).toMatchObject({ pendingChanges: 0, canUndo: false });
+  });
+
+  it("brings them back in the order they were made: the page's change, then the typed text to the letter", () => {
+    const hook = setup();
+    changeThenType(hook, "{ nope");
+    act(() => hook.result.current.structure.undo());
+    act(() => hook.result.current.structure.undo());
+    act(() => hook.result.current.structure.redo());
+    expect(text(hook)).toEqual(ONE);
+    act(() => hook.result.current.structure.redo());
+    expect(hook.result.current.structure.text).toBe("{ nope");
+    expect(hook.result.current.structure.canRedo).toBe(false);
+  });
+
+  it("lets a text that was taken back go once something else is changed", () => {
+    const hook = setup();
+    editAs(hook, "{ nope");
+    act(() => hook.result.current.structure.undo());
+    expect(hook.result.current.structure.canRedo).toBe(true);
+    act(() => hook.result.current.editing.changeLayout(ONE));
+    expect(hook.result.current.structure.canRedo).toBe(false);
+    act(() => hook.result.current.structure.undo());
+    expect(hook.result.current.structure.canRedo).toBe(true);
+    act(() => hook.result.current.structure.redo());
+    expect(text(hook)).toEqual(ONE);
+  });
+
+  it("lets what was taken back go once the text is typed in", () => {
+    const hook = setup();
+    act(() => hook.result.current.structure.edit());
+    act(() => hook.result.current.editing.changeLayout(ONE));
+    act(() => hook.result.current.structure.undo());
+    act(() => hook.result.current.structure.change(JSON.stringify(EMPTY)));
+    act(() => hook.result.current.structure.undo());
+    act(() => hook.result.current.structure.redo());
+    expect(text(hook)).toEqual(EMPTY);
+    expect(hook.result.current.structure).toMatchObject({ pendingChanges: 1, canRedo: false });
+  });
+
+  it("takes a text back that was already taken to the page, as one change", () => {
+    const hook = setup();
+    editAs(hook, EMPTY);
+    act(() => hook.result.current.structure.goBack());
+    expect(hook.result.current.editing.cells).toEqual([]);
+    act(() => hook.result.current.structure.undo());
+    expect(hook.result.current.editing.cells).toHaveLength(1);
+    expect(hook.result.current.structure.pendingChanges).toBe(0);
+  });
+});
+
 describe("usePageStructure — where the text's change goes", () => {
   it("with the user's target, into a view of their own; the shared page stays as it was", () => {
     const hook = setup({ target: "user" });

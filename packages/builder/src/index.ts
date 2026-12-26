@@ -47,6 +47,9 @@ export {
   holdsOwnLayout,
 } from "./page-edits";
 export type { EditContext, EditLocation, EditTarget, Op, OverlayTarget } from "./page-edits";
+// Cells that come to a layout: a new widget, and a hidden one shown again where it was.
+export { hiddenCells, newWidget, placeOf, placeWidgetOp, restoreCellOp } from "./page-cells";
+export type { HiddenCell, NewWidget } from "./page-cells";
 export { usePageEditing } from "./use-page-editing";
 export type { PageEditingInput, SaveOutcome, TemplateChoice } from "./use-page-editing";
 

@@ -4,6 +4,7 @@ import type { UserViewModels, ViewModels } from "@wirework/schema";
 import {
   pageTemplates,
   putPageTemplate,
+  putUserCell,
   putUserPageTemplate,
   removeUserCell,
   removeUserPageTemplate,
@@ -164,6 +165,19 @@ describe("updateUserCellSettings / removeUserCell", () => {
     expect(next.pages?.["demo"]?.cells?.["c1"]?.settings).toEqual({ default: { text: "mine" } });
     expect(removeUserCell(next, "demo", "c1").pages?.["demo"]?.cells).toEqual({});
     expect(removeUserCell({}, "demo", "c1")).toEqual({});
+  });
+
+  it("puts a dropped cell's settings back as they were, and leaves the other cells' alone", () => {
+    const both = updateUserCellSettings(
+      updateUserCellSettings({}, "demo", "c1", "default", { text: "mine" }),
+      "demo",
+      "c2",
+      "default",
+      { text: "other" },
+    );
+    const held = both.pages?.["demo"]?.cells?.["c1"];
+    if (held === undefined) throw new Error("nothing held");
+    expect(putUserCell(removeUserCell(both, "demo", "c1"), "demo", "c1", held)).toEqual(both);
   });
 });
 

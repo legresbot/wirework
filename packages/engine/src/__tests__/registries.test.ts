@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { NO_EVENTS, defineContract } from "@wirework/schema";
+import { NO_EVENTS, defineContract, type PageViewModel } from "@wirework/schema";
 import { createActions, createContracts, createLayoutEngines, createRegistry, layoutEngineProblems } from "../index";
 import { createNamedRegistry, RegistrationError } from "../named-registry";
 import { counter, listEngine, plain } from "./fixtures";
@@ -174,6 +174,18 @@ describe("layoutEngineProblems", () => {
         "removeCell: an unknown id changed the cells",
       ]),
     );
+  });
+
+  it("holds an engine that places a cell again to the cell's old place", () => {
+    const appending = {
+      ...listEngine,
+      name: "appending",
+      placeCell: (template: PageViewModel, id: string, like: PageViewModel) => {
+        const cell = listEngine.cells(like).find((candidate) => candidate.id === id);
+        return cell === undefined ? template : (listEngine.appendCell(template, cell) as PageViewModel);
+      },
+    };
+    expect(layoutEngineProblems(appending)).toEqual(["placeCell: a cell removed and placed again is not where it was"]);
   });
 });
 

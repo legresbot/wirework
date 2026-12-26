@@ -5,7 +5,9 @@
  * pure op (page-edits.ts); the page renders the store's CURRENT trees with
  * the ops replayed on top (so an inspector edit made meanwhile shows
  * through — live rebase); Save commits that replayed result, Cancel drops
- * the ops. Nothing is written until Save.
+ * the ops, Undo the last one (use-edit-history.ts). Nothing is written
+ * until Save — a widget that is added (page-cells.ts) no more than a moved
+ * one.
  *
  * What the ops do — the three targets, the location inside containers, how
  * the shared page and an overlay's own copy are written — is page-edits.ts;
@@ -18,7 +20,7 @@
  * layout.
  */
 import { useCallback, useMemo, useState } from "react";
-import type { WidgetBindings } from "@wirework/schema";
+import type { PageViewModel, WidgetBindings } from "@wirework/schema";
 import {
   shownView,
   widgetTemplates,
@@ -38,6 +40,7 @@ import {
   layersOf,
   plannedInput,
   removeCellOp,
+  replaceLayoutOp,
   resetLayoutOp,
   roleOf,
   sameTarget,
@@ -49,9 +52,12 @@ import {
   type EditTarget,
   type Op,
 } from "./page-edits";
+import { hiddenCells, newWidget, placeOf, placeWidgetOp, restoreCellOp } from "./page-cells";
 import { readStructure, structureText, type StructureReading } from "./page-structure";
-import type { BuilderNaming } from "./use-builder";
+import { modelNamespaceOf } from "./naming";
+import type { BuilderNaming, PlacedWidget } from "./use-builder";
 import type { Commit, EditableTrees } from "./use-commit";
+import { useEditHistory } from "./use-edit-history";
 import type { EditableCell } from "./use-widget-editor";
 import type { WidgetSettings } from "./form-drafts";
 
@@ -69,6 +75,10 @@ export interface TemplateChoice {
  * the host decides what to say and whether to reload.
  */
 export type SaveOutcome = "committed" | "unchanged" | "refused";
+
+/** The trees before the session's first change and after each: the last is what the page shows. */
+const statesOf = (trees: EditableTrees, steps: readonly { op: Op }[]): EditableTrees[] =>
+  steps.reduce<EditableTrees[]>((states, { op }) => [...states, op(states.at(-1) ?? trees)], [trees]);
 
 export interface PageEditingInput {
   /** THE write path (use-commit): the session commits through it, never to a store itself. */
@@ -135,15 +145,19 @@ export function usePageEditing({
   naming,
   rewires = false,
 }: PageEditingInput) {
-  /** null = view mode; [] = an open session with nothing changed yet. */
-  const [ops, setOps] = useState<Op[] | null>(null);
+  /** The session's changes, as a person counts them; `steps` is null in view mode, [] while nothing is changed yet. */
+  const history = useEditHistory();
+  const { steps, begin, end, push: record, report, undo: takeBack, redo: bringBack, forgetUndone } = history;
+  /** The cell the last change BROUGHT — a widget added, one shown again —, for a host to lead the eye to; a new object each time. */
+  const [arrived, setArrived] = useState<{ cellId: string } | undefined>(undefined);
   /** Which session is open, counted: one that follows another at once — an engine chosen, a widget added — is a new one. */
   const [session, setSession] = useState(0);
   /** The cell the editor is open on, with where it was opened: another target or location closes it. */
   const [selected, setSelected] = useState<{ cellId: string; target: EditTarget; at: string | undefined } | null>(null);
 
   /** The store's current trees with the session's ops replayed — live rebase. */
-  const shown = useMemo(() => (ops ?? []).reduce((current, op) => op(current), trees), [ops, trees]);
+  const states = useMemo(() => statesOf(trees, steps ?? []), [steps, trees]);
+  const shown = states.at(-1) ?? trees;
   const where = useMemo<EditLocation>(
     () => ({ layoutEngines, page, at, target, roles }),
     [layoutEngines, page, at, target, roles],
@@ -175,47 +189,65 @@ export function usePageEditing({
    * must be an open session, and this user must be allowed to edit. `push`
    * repeats the session check so that no op can ever land outside one.
    */
-  const inSession = ops !== null;
+  const inSession = steps !== null;
   const mayEdit = inSession && canEdit;
-  const push = useCallback((op: Op | undefined) => {
-    if (op !== undefined) setOps((current) => (current ? [...current, op] : current));
-  }, []);
+  const push = useCallback(
+    (op: Op | undefined, brings?: string) => {
+      if (op === undefined) return;
+      record(op);
+      setArrived(brings === undefined ? undefined : { cellId: brings });
+    },
+    [record],
+  );
 
   /* ---- session ---- */
 
   const startEditing = useCallback(() => {
     if (!canEdit) return;
     setSelected(null);
-    setOps([]);
+    setArrived(undefined);
+    begin();
     setSession((count) => count + 1);
-  }, [canEdit]);
+  }, [canEdit, begin]);
   /** Save, with one last edit that is not among the session's yet: the layout changed as text. */
   const finish = useCallback(
     (last: Op | undefined): SaveOutcome => {
       // Gated here too: a session opened before the permission changed must
       // not be able to write after it. And only a session that CHANGED
       // something commits — an untouched one has nothing to ask the host to
-      // persist (`ops` is `[]`, not null, while a session is open).
+      // persist (`steps` is `[]`, not null, while a session is open).
       let outcome: SaveOutcome;
-      if (ops === null || (ops.length === 0 && last === undefined)) outcome = "unchanged";
+      if (steps === null || (steps.length === 0 && last === undefined)) outcome = "unchanged";
       else if (!canEdit) outcome = "refused";
       else {
         commit(last === undefined ? shown : last(shown));
         outcome = "committed";
       }
-      setOps(null);
+      end();
       setSelected(null);
       return outcome;
     },
-    [ops, canEdit, shown, commit],
+    [steps, canEdit, shown, commit, end],
   );
   // Takes nothing: a host may give it to a button as it is, and a press is no edit.
   const save = useCallback(() => finish(undefined), [finish]);
   const saveWith = useCallback((last: Op) => finish(last), [finish]);
   const cancel = useCallback(() => {
-    setOps(null);
+    end();
     setSelected(null);
-  }, []);
+  }, [end]);
+
+  /** The last change taken back, the others stay — and brought again. An editor open on a cell closes: the cell may be gone. */
+  const undo = useCallback(() => {
+    setSelected(null);
+    setArrived(undefined);
+    takeBack();
+  }, [takeBack]);
+  const redo = useCallback(() => {
+    setSelected(null);
+    setArrived(undefined);
+    bringBack();
+  }, [bringBack]);
 
   /* ---- edits: gate, then the op (page-edits.ts) ---- */
 
@@ -226,9 +258,10 @@ export function usePageEditing({
       // renderer's bug, a host's) throws at the moment it is made and never
       // becomes an op — a session must not count a change that changes nothing.
       const plugin = engine === undefined ? undefined : layoutEngines.get(engine);
-      if (plugin) push(changeLayoutOp(ctx, plugin.change.parse(change)));
+      // Reported by the layout, not pressed: the answer to a change of the same press belongs to it (use-edit-history.ts).
+      if (plugin) report(changeLayoutOp(ctx, plugin.change.parse(change)));
     },
-    [mayEdit, engine, layoutEngines, ctx, push],
+    [mayEdit, engine, layoutEngines, ctx, report],
   );
 
   /* The shown layout as TEXT (doc/ADR/0033-page-structure-as-text.md): what it says, what a changed one would do, the change. */
@@ -254,6 +287,44 @@ export function usePageEditing({
       push(removeCellOp(ctx, cellId));
     },
     [mayEdit, ctx, push],
+  );
+
+  /** What the page has for the target and the shown layout leaves out: hidden, and shown again where it was. */
+  const hidden = useMemo(() => (inSession ? hiddenCells(where, states) : []), [inSession, where, states]);
+  const restoreCell = useCallback(
+    (cellId: string) => {
+      const cell = hidden.find((candidate) => candidate.id === cellId);
+      if (mayEdit && cell !== undefined) push(restoreCellOp(ctx, cell, placeOf(where, states, cell)), cellId);
+    },
+    [hidden, mayEdit, ctx, where, states, push],
+  );
+
+  /**
+   * A NEW widget as a change of the session, like any other: nobody has it before Save, and Undo and Discard drop it.
+   * Its template is everyone's, so a user's own view takes none. Undefined when nothing was placed.
+   */
+  const placeWidget = useCallback(
+    (widget: string, bindings: WidgetBindings, settings: WidgetSettings): PlacedWidget | undefined => {
+      const plugin = engine === undefined ? undefined : layoutEngines.get(engine);
+      if (!mayEdit || plugin === undefined || target === "user") return undefined;
+      const taken = Object.keys(widgetTemplates(shown.viewModels, modelNamespaceOf(naming)) ?? {});
+      const placed = newWidget(ctx, plugin, [...taken, ...cells.map((cell) => cell.key)], widget, bindings, settings);
+      setSelected(null);
+      push(placeWidgetOp(ctx, placed), placed.cell.id);
+      return { id: placed.cell.id, widget, layouts: placed.layouts };
+    },
+    [mayEdit, engine, layoutEngines, target, shown, naming, cells, ctx, push],
+  );
+
+  /** The engine of a layout that is still EMPTY, chosen in the session: a change like any other, saved with them. */
+  const chooseEngine = useCallback(
+    (name: string) => {
+      const plugin = layoutEngines.get(name);
+      if (mayEdit && plugin !== undefined && engine !== undefined && cells.length === 0) {
+        push(replaceLayoutOp(ctx, plugin.empty() as PageViewModel, []));
+      }
+    },
+    [mayEdit, layoutEngines, engine, cells, ctx, push],
   );
 
   const wrapCell = useCallback(
@@ -331,12 +402,24 @@ export function usePageEditing({
     editing: inSession,
     /** The open session's number: what belongs to a session — its text — ends with it, also when the next one follows at once. */
     session,
-    /** Ops recorded in the open session (0 when nothing changed yet). */
-    pendingChanges: ops?.length ?? 0,
+    /** Changes made in the open session, as a person counts them: one press is one (0 when nothing changed yet). */
+    pendingChanges: steps?.length ?? 0,
     startEditing,
     save,
     saveWith,
     cancel,
+    undo,
+    redo,
+    canUndo: history.canUndo,
+    canRedo: history.canRedo,
+    /** Grows with every new change, never with Undo or Redo. */
+    revision: history.revision,
+    forgetUndone,
+    hiddenCells: hidden,
+    restoreCell,
+    placeWidget,
+    chooseEngine,
+    arrived,
     changeLayout,
     layoutText,
     readLayout,

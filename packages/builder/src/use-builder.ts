@@ -13,7 +13,9 @@
  *
  * Placing a widget writes THROUGH `commit` — the store, then the host's
  * `save` — so a host's inspector shows it instantly and the engine treats it
- * exactly like static configuration.
+ * exactly like static configuration. A host whose widgets are added while
+ * the page is being edited places them in the SESSION instead
+ * (`usePageEditing().placeWidget`): there nothing is kept before Save.
  */
 import { useCallback } from "react";
 import {
@@ -26,18 +28,20 @@ import {
 } from "@wirework/schema";
 import {
   layoutPathAt,
-  layoutsOf,
   resolveTemplate,
+  updateWidgetTemplate,
+  widgetTemplates,
   type LayoutEngineRegistry,
   type TemplateResolution,
   type WidgetRegistry,
 } from "@wirework/engine";
 import { useStorePath } from "@wirework/react";
 import type { EngineLock } from "./locks";
-import { modelNamespaceOf, withEmptyLayouts, type BuilderNaming } from "./naming";
-import { overlayTargetOf, pageOp, type EditContext } from "./page-edits";
+import { modelNamespaceOf, type BuilderNaming } from "./naming";
+import { newWidget, placeWidgetOp, sizeOf } from "./page-cells";
+import { overlayTargetOf, type EditContext } from "./page-edits";
 import type { Commit } from "./use-commit";
-import { templateOf, type WidgetSettings } from "./form-drafts";
+import type { WidgetSettings } from "./form-drafts";
 
 // The names live in naming.ts (the edit ops use them too); the hook keeps exporting them for its callers.
 export { DEFAULT_BUILDER_NAMING, modelNamespaceOf, numberedIds, withEmptyLayouts, type BuilderNaming } from "./naming";
@@ -169,42 +173,28 @@ export function useBuilder({
       // No template to append to (removed by a host's editor): write nothing
       // rather than a dangling widget template nobody references.
       if (path === undefined || target.problem !== undefined) return;
-      const group = (prev.widgets[naming.modelGroup] as Record<string, unknown> | undefined) ?? {};
-      const id = naming.cellId([...Object.keys(group), ...target.cells.map((cell) => cell.id)]);
-      const definition = registry.get(widgetType);
-      const template = withEmptyLayouts(definition, templateOf(bindings, settings), target.engine);
-      const layouts = definition ? layoutsOf(definition, template).map((held) => held.path) : [];
-      const cell = {
-        id,
-        widget: widgetType,
-        model: `${modelNamespaceOf(naming)}.${id}`,
-        template: naming.widgetTemplate,
-      };
-      const size = layouts.length > 0 ? ("tall" as const) : ("default" as const);
-      /** The widget's template under the builder's group: everyone's, whoever the cell is placed for. */
-      const withTemplate = (viewModels: ViewModels): ViewModels => ({
-        ...viewModels,
-        widgets: {
-          ...viewModels.widgets,
-          [naming.modelGroup]: {
-            ...(viewModels.widgets[naming.modelGroup] as Record<string, unknown> | undefined),
-            [id]: { [naming.widgetTemplate]: template },
-          },
-        },
-      });
+      const taken = Object.keys(widgetTemplates(prev, modelNamespaceOf(naming)) ?? {});
+      const placed = newWidget(
+        { registry, naming },
+        target.engine,
+        [...taken, ...target.cells.map((cell) => cell.id)],
+        widgetType,
+        bindings,
+        settings,
+      );
+      const { cell, template, layouts } = placed;
       const overlay = context === undefined ? undefined : overlayTargetOf(context.target);
       if (context !== undefined && overlay !== undefined) {
         // For a role (or a user's own view): the cell into the target's own view, the template shared.
-        const place = pageOp(context, (engine, shown) => engine.appendCell(shown, cell, size));
-        commit(
-          place({ viewModels: withTemplate(prev), userViewModels: store.get<UserViewModels>("userViewModels") ?? {} }),
-        );
+        const place = placeWidgetOp(context, placed);
+        commit(place({ viewModels: prev, userViewModels: store.get<UserViewModels>("userViewModels") ?? {} }));
       } else {
+        const page = target.engine.appendCell(target.template, cell, sizeOf(layouts.length > 0));
         commit({
-          viewModels: withTemplate(setPath(prev, path, target.engine.appendCell(target.template, cell, size))),
+          viewModels: updateWidgetTemplate(setPath(prev, path, page), cell.model, cell.template, () => template),
         });
       }
-      onAdded({ id, widget: widgetType, layouts });
+      onAdded({ id: cell.id, widget: widgetType, layouts });
     },
     [canEdit, store, commit, registry, layoutEngines, page, at, naming, onAdded, context],
   );
