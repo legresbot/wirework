@@ -125,7 +125,7 @@ export function useCustomizeUi(
 
   // The keyboard's place: Edit layout goes away when pressed and comes back when the edit ends — the focus goes to
   // the banner that replaced it, and back to Edit layout after Save or Discard, never to the page's top. Within an
-  // edit, "Edit as text" and "Edit by drag and drop" take each other's place: the focus stays with their banner.
+  // edit, "Text editor" and "Visual editor" take each other's place: the focus stays with their banner.
   const bannerId = useId();
   const editId = useId();
   const { editing } = toolbar;

@@ -7,9 +7,10 @@
 
 "Edit layout" opens on the page's current STRUCTURE: the shown layout as
 JSON, in a CodeMirror editor where the page was. It is read, copied and
-changed there. **Edit by drag and drop** shows the page itself, to drag and
-resize in as before; **Edit as text** leads to the text again. What differs
-from the saved layout is marked in the text, line by line and character by
+changed there. **Visual editor** shows the page itself: there widgets are
+moved, resized, added and hidden, and their settings and what they read are
+changed. **Text editor** leads to the text again. What differs from the saved
+layout is marked in the text, line by line and character by
 character, and each group of changed lines has its own undo. **Compare side
 by side** shows the saved layout and the text beside each other, in a dialog
 of any size. **Discard** and **Save changes** are the edit's own. A text the
@@ -42,7 +43,7 @@ replaces the whole page. To set three widths, that is a long way round.
 
 - Edit layout shows the structure of what is on the screen, at once.
 - One press copies the whole text; one press, on a button that says so,
-  leads to the page to drag and drop in.
+  leads to the page itself, to edit it by eye.
 - What was changed in the text is then on the page, and is one of the unsaved
   changes the banner counts.
 - What was changed in this edit, in the text or by dragging, is seen in the
@@ -71,8 +72,7 @@ There is one edit session, `usePageEditing`'s, and the text is a part of it:
 - A changed text is ONE unsaved change, however much was typed. The banner
   counts it, and everything that asks before changes are lost — another
   view, another audience, the menu, "Sign in as", a reload — asks for it too.
-- Edit by drag and drop makes it a change of the session like a drag: the
-  shown layout replaced whole (`replaceLayoutOp`). So what somebody else
+- Visual editor makes it a change of the session like a drag: the shown layout replaced whole (`replaceLayoutOp`). So what somebody else
   changes on the page between that press and Save is replaced too; while the
   text is still open, it is noticed (`page-changed`, below).
 - Save commits it with the others. It goes where the edit target says
@@ -96,7 +96,7 @@ The text is compared with the layout as it is SAVED, and what differs is
 marked where it is, for as long as it differs. The saved layout is not a copy
 made when the edit began: it is the shown layout read from the trees the
 session keeps its edits on top of, without them (`savedLayoutText`). So
-what was dragged on the page before "Edit as text" is marked too; and when
+what was dragged on the page before the text was opened is marked too; and when
 somebody else saves the page meanwhile, the marks go on saying what Save would
 change.
 
@@ -176,8 +176,8 @@ codes, `StructureProblem`, and the bar says them in words):
 
 A fault or a broken cell that was there before may stay.
 
-While there is a problem, Save is locked and the reason stands under it. Edit
-by drag and drop asks before it drops the text.
+While there is a problem, Save is locked and the reason stands under it. Visual
+editor asks before it drops the text.
 
 ### Security
 
@@ -195,9 +195,9 @@ shared page are not held to it: whoever edits those may place widgets.
 
 - The banner holds the buttons, so there is one Discard and one Save:
   **Copy** (`page-structure-copy`), **Compare side by side**
-  (`page-structure-compare`) and **Edit by drag and drop**
-  (`page-structure-back`) while the text is shown, **Edit as text**
-  (`page-structure-show`) while the page is. Edit by drag and drop is outlined
+  (`page-structure-compare`) and **Visual editor**
+  (`page-structure-back`) while the text is shown, **Text editor**
+  (`page-structure-show`) while the page is. Visual editor is outlined
   in the theme's accent: it is seen before Copy and Discard, and Save stays
   the one filled button. The keyboard's focus stays with the banner when the
   two change places. Tab leaves the editor, as it leaves any field.
@@ -238,8 +238,10 @@ Tested by `use-page-structure.test.tsx`, `compare-texts.test.ts`,
 1. Whether everybody who may edit starts on the text, or administrators
    only: ADR-0026 is for any user, and JSON is not what most of them expect
    to see first. **Decided by the owner on 26 December 2026:** everybody
-   starts on the text, and drag and drop is one clearly named button away —
-   Edit by drag and drop.
+   starts on the text, and the page itself is one clearly named button away.
+   It was called Edit by drag and drop; since more is done there than
+   dragging, the owner had it renamed the same day: **Visual editor**, and
+   the way back **Text editor**.
 2. Whether the text should hold the widgets' settings too. Open. Built: the
    layout alone.
 

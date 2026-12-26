@@ -1,22 +1,22 @@
 Feature: The page's structure as text — what Edit layout opens on
   Edit layout shows the page's current structure first: its layout as JSON, in
   an editor where the page was. It is there to read, to copy — for a
-  colleague, a ticket, an AI assistant — and to change. "Edit by drag and
-  drop" shows the page itself, to drag and resize in as before, with what was
-  changed in the text; "Edit as text" leads to the text again. "Compare side
-  by side" shows the text beside the saved layout. Save changes
-  and Discard are the edit's own. A text the page cannot take says why and is
+  colleague, a ticket, an AI assistant — and to change. "Visual editor" shows
+  the page itself, with what was changed in the text: there widgets are moved,
+  resized, added and hidden, and their settings and what they read are changed;
+  "Text editor" leads to the text again. "Compare side by side" shows the text
+  beside the saved layout. Save changes and Discard are the edit's own. A text the page cannot take says why and is
   not saved. (doc/ADR/0033-page-structure-as-text.md)
 
-  Scenario: The button "Edit by drag and drop" leads from the text to dragging, and "Edit as text" to the text again
+  Scenario: The button "Visual editor" leads from the text to the page itself, and "Text editor" to the text again
     Given I open the "settings" page
     When I open the page's structure with Edit layout
-    And I press the button "Edit by drag and drop" in the edit banner
+    And I press the button "Visual editor" in the edit banner
     Then the page is shown to be edited, and not its structure
     When I drag the cell "counter-main" onto the cell "label-main"
     Then the cell "counter-main" is placed at x 0 y 0 w 6 h 2
     And the edit banner counts unsaved changes
-    When I press the button "Edit as text" in the edit banner
+    When I press the button "Text editor" in the edit banner
     Then the page's structure is shown in the page's place
 
   Scenario: Edit layout opens on the page's structure, and the page to edit is one press away
@@ -33,7 +33,7 @@ Feature: The page's structure as text — what Edit layout opens on
     When I save the page
     Then there is no edit banner
 
-  Scenario: What is changed in the text is on the page to drag in, and in the text again after that
+  Scenario: What is changed in the text is on the page in the visual editor, and in the text again after that
     Given I open the "settings" page
     When I open the page's structure with Edit layout
     And I take the cell "echo-demo" out of the structure

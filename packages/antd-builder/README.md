@@ -42,9 +42,10 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   page, and takes what `usePageStructure` returns (`structure`) — which the
   bar is given too. Edit layout then opens on the page's structure as text, a
   CodeMirror editor in the page's place, with Copy, Compare side by side and
-  Edit by drag and drop in the banner; the page, and whatever else is
-  inside, stays mounted under it, and Edit as text leads from there to the
-  text again. What differs from the saved layout is marked in the text — changed, added and removed lines,
+  Visual editor in the banner. Visual editor shows the page itself, to move,
+  resize, add and hide widgets, and to change their settings and what they
+  read; the page, and whatever else is inside, stays mounted under the text,
+  and Text editor leads from there to the text again. What differs from the saved layout is marked in the text — changed, added and removed lines,
   and the characters inside a changed one —, each group of lines with a button
   that undoes it alone. Compare side by side shows the saved layout and the
   text beside each other in a dialog that is resized by its edges; the text

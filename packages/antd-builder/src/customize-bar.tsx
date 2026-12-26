@@ -15,11 +15,11 @@ import {
   CodeOutlined,
   CopyOutlined,
   DiffOutlined,
-  DragOutlined,
   EditOutlined,
   EllipsisOutlined,
   ExportOutlined,
   ImportOutlined,
+  LayoutOutlined,
   LockOutlined,
   PlusOutlined,
   RobotOutlined,
@@ -73,8 +73,8 @@ export interface CustomizeBarProps {
   instructing?: PageInstructionsState | undefined;
   /**
    * The page's structure as text (doc/ADR/0033-page-structure-as-text.md): the banner's Copy, "Compare side by
-   * side" and "Edit by drag and drop" while the edit shows it, "Edit as text" while it shows the page. The text
-   * itself, and the comparison, are `PageStructure`'s, around the page.
+   * side" and "Visual editor" while the edit shows it, "Text editor" while it shows the page. The text itself, and
+   * the comparison, are `PageStructure`'s, around the page.
    */
   structure?: PageStructureState | undefined;
   /** The words, over the defaults (English) — the labels one by one. */
@@ -220,7 +220,7 @@ function EditBanner({
             <Button
               color="primary"
               variant="outlined"
-              icon={<DragOutlined />}
+              icon={<LayoutOutlined />}
               data-testid="page-structure-back"
               onClick={ui.leaveStructure}
             >

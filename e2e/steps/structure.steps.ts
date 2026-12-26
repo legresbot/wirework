@@ -1,7 +1,7 @@
 /**
  * The page's STRUCTURE as text (doc/ADR/0033-page-structure-as-text.md): what "Edit layout" opens on — a CodeMirror
- * editor in the page's place, with Copy, "Compare side by side" and "Edit by drag and drop" in the banner beside the
- * edit's Discard and Save. The editor draws only the lines in sight, so the whole text is read the way a person takes it: with Copy.
+ * editor in the page's place, with Copy, "Compare side by side" and "Visual editor" in the banner beside the edit's
+ * Discard and Save. The editor draws only the lines in sight, so the whole text is read the way a person takes it: with Copy.
  */
 import { expect, type Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
