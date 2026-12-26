@@ -301,6 +301,33 @@ Feature: Roles — one page, different for an admin and for everybody else
     And the page has 14 cells
     And the cell "custom-1" reads "Team news"
 
+  Scenario: regression: Looking at the page as a role changes nothing — which view the role sees is an edit for the role, kept with Save
+    Given I open the "settings" page
+    And I sign in as "admin"
+    And the server has had time to answer
+    Then the page uses the "admin" view, which is "For a role"
+    When I choose the view "compact"
+    Then the edit banner says "You are changing this page for everybody with the admin role."
+    And the edit banner says of the version "Starting from “compact”. A changed layout becomes a new version."
+    And the edit banner counts 1 change
+    When I press Discard in the edit banner
+    And I discard the changes
+    Then the page uses the "admin" view, which is "For a role"
+    When I choose the view "compact"
+    And I save the page
+    Then the page uses the "compact" view, which is "For everyone"
+
+  Scenario: Who may not edit pages sees which view a role has, without a list to choose from
+    Given I open the "settings" page
+    And I sign in as "admin"
+    And the server has had time to answer
+    Then the page uses the "admin" view, which is "For a role"
+    When the store holds at "app.permissions":
+      """
+      { "editPages": false }
+      """
+    Then the bar only says which view it is: "admin"
+
   Scenario: In the builder, editing for a role writes the role's configuration and shows the page as the role sees it
     Given I open the "builder" page
     And the store holds at "app.lists.roles":

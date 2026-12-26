@@ -22,6 +22,7 @@
 import { useCallback, useMemo, useState } from "react";
 import type { PageViewModel, WidgetBindings } from "@wirework/schema";
 import {
+  pageTemplates,
   resolveCells,
   shownView,
   widgetTemplates,
@@ -37,6 +38,7 @@ import { usePagePlan } from "@wirework/react";
 import {
   chained,
   changeLayoutOp,
+  chooseViewOp,
   holdsOwnLayout,
   isEveryones,
   layersOf,
@@ -292,6 +294,29 @@ export function usePageEditing({
     [mayEdit, engine, layoutEngines, ctx, report],
   );
 
+  /**
+   * The view a ROLE sees, chosen: the first change of an edit that begins with it, or one more of the open edit
+   * (`usePageViews`' `chooseForRole`).
+   */
+  const chooseView = useCallback(
+    (name: string) => {
+      if (!canEdit || roleOf(target) === undefined) return;
+      if (inSession) setSelected(null);
+      else startEditing();
+      push(chooseViewOp(ctx, name));
+    },
+    [canEdit, target, inSession, startEditing, push, ctx],
+  );
+  /** The view as it is STORED that the open edit is of: the one it began on, or the last one chosen in it. */
+  const beganWith = useMemo(() => {
+    if (!inSession) return undefined;
+    const kept = pageTemplates(trees.viewModels, layersOf(where, trees), page) ?? {};
+    return [...states]
+      .reverse()
+      .map((state) => shownView(state.viewModels, layersOf(where, state), page))
+      .find((name) => name !== undefined && Object.hasOwn(kept, name));
+  }, [inSession, trees, where, page, states]);
+
   /* The shown layout as TEXT (doc/ADR/0033-page-structure-as-text.md): what it says, what a changed one would do, the change. */
   const layoutText = useMemo(() => (plan.problem === undefined ? structureText(plan.template) : undefined), [plan]);
   const readLayout = useCallback(
@@ -465,6 +490,8 @@ export function usePageEditing({
     restoreCell,
     placeWidget,
     chooseEngine,
+    chooseView,
+    beganWith,
     arrived,
     changeLayout,
     layoutText,

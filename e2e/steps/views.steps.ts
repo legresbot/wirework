@@ -96,6 +96,12 @@ Then("no view can be chosen", async ({ page }) => {
   await expect(page.getByTestId("page-view-select")).toHaveCount(0);
 });
 
+/** A page that is only looked at: its view by its words, and no list. */
+Then("the bar only says which view it is: {string}", async ({ page }, name: string) => {
+  await expect(page.getByTestId("page-view-only")).toHaveText(viewWords(name));
+  await expect(page.getByTestId("page-view-select")).toHaveCount(0);
+});
+
 Then("views cannot be saved", async ({ page }) => {
   await lockedAction(page, "view", "view-save-as", /permissions/);
   await lockedAction(page, "view", "view-import", /permissions/);

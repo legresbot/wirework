@@ -70,6 +70,8 @@ function customizing(given: EditableTrees, props: Props) {
         editLock: canEdit ? undefined : "permission",
         shownTrees: structure.shownTrees,
         shown: editing.pageView,
+        beganWith: editing.beganWith,
+        chooseForRole: editing.chooseView,
         cancelEditing: editing.cancel,
       });
       return { trees, setTrees, editing, structure, views };
@@ -195,6 +197,73 @@ describe("“Save as a new view” from an open edit keeps everything the edit h
     expect(result.current.trees.viewModels.pages["demo"]?.["without"]).toEqual(
       list(placed("a"), placed("b"), placed("card", "box")),
     );
+  });
+});
+
+describe("the view a role sees is chosen in an edit for the role", () => {
+  const layouts = { full: list(placed("a"), placed("b")), short: list(placed("a")) };
+  const given: EditableTrees = {
+    viewModels: {
+      ...treesOf().viewModels,
+      roles: { admin: { pages: { demo: { view: "full", templates: layouts } } } },
+    },
+    userViewModels: {},
+  };
+  const forAdmin: Props = { target: admin, roles: ["admin"] };
+  const keys = (result: Customizing) => result.current.editing.cells.map((shown) => shown.key);
+  const kept = (result: Customizing) => result.current.trees.viewModels.roles?.["admin"]?.pages?.["demo"];
+
+  it("regression: choosing begins the edit and waits for Save, as one change that Undo takes back and Discard drops", () => {
+    const { result, committed } = customizing(given, forAdmin);
+    act(() => result.current.views.select("short"));
+    expect(result.current.editing).toMatchObject({ editing: true, pendingChanges: 1 });
+    expect(keys(result)).toEqual(["a"]);
+    expect(result.current.views.shown).toMatchObject({ name: "short" });
+    act(() => result.current.editing.undo());
+    expect(keys(result)).toEqual(["a", "b"]);
+    act(() => result.current.editing.redo());
+    act(() => result.current.editing.cancel());
+    expect(keys(result)).toEqual(["a", "b"]);
+    expect(committed).not.toHaveBeenCalled();
+
+    act(() => result.current.views.select("short"));
+    let outcome;
+    act(() => {
+      outcome = result.current.structure.save();
+    });
+    expect(outcome).toBe("committed");
+    expect(committed.mock.calls.map(([change]) => Object.keys(change))).toEqual([["viewModels"]]);
+    expect(kept(result)).toEqual({ view: "short", templates: layouts });
+  });
+
+  it("goes on in the edit that is open, and what is changed next is changed in the view that was chosen", () => {
+    const { result } = customizing(given, forAdmin);
+    act(() => result.current.editing.startEditing());
+    act(() => result.current.editing.removeCellById("b"));
+    act(() => result.current.views.select("short"));
+    act(() => result.current.editing.removeCellById("a"));
+    expect(result.current.editing.pendingChanges).toBe(3);
+    act(() => void result.current.structure.save());
+    expect(kept(result)).toEqual({ view: "short", templates: { full: list(placed("a")), short: list() } });
+  });
+
+  it("regression: a version that is not kept yet starts from the view that was chosen in the edit", () => {
+    const { result } = customizing(given, forAdmin);
+    act(() => result.current.views.select("default"));
+    expect(result.current.views.shown).toEqual({ name: "default", kind: "base" });
+    act(() => result.current.editing.removeCellById("b"));
+    expect(result.current.editing.pageView).not.toBe("default");
+    expect(result.current.views.shown).toEqual({ name: "default", kind: "base" });
+  });
+
+  it("is only looked at by who may not edit", () => {
+    const { result, committed } = customizing(given, { ...forAdmin, canEdit: false });
+    expect(result.current.views.viewsLock).toBe("look-only");
+    act(() => result.current.views.select("short"));
+    act(() => result.current.editing.chooseView("short"));
+    expect(result.current.editing.editing).toBe(false);
+    expect(keys(result)).toEqual(["a", "b"]);
+    expect(committed).not.toHaveBeenCalled();
   });
 });
 

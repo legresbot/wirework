@@ -125,6 +125,8 @@ export function Customized({
     target,
     roles,
     shown: editing.pageView,
+    beganWith: editing.beganWith,
+    chooseForRole: editing.chooseView,
     cancelEditing: editing.cancel,
   });
   const page = (

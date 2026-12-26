@@ -9,10 +9,12 @@
  *
  * Writes follow the EDIT TARGET, like every other edit: with the overlay on
  * a new view is the user's own; editing for a ROLE it is that role's
- * (doc/ADR/0012-roles.md), and choosing a view sets what the role sees; with
+ * (doc/ADR/0012-roles.md); with
  * neither it is a prebuilt one — that is how an administrator ships
- * alternatives. Choosing a view is a preference and needs no permission;
- * making, renaming, deleting and importing one change a page and are gated
+ * alternatives. Choosing a view for oneself is a preference and needs no
+ * permission; choosing what a ROLE sees is an edit for that role, which
+ * waits for Save (`chooseForRole`): a role's page is otherwise only looked
+ * at. Making, renaming, deleting and importing one change a page and are gated
  * by `editLock`, exactly like Edit page. Every write goes through `commit`.
  *
  * The panel (a name to type, a JSON to read or paste) is state of this hook
@@ -111,6 +113,13 @@ export interface PageViewsInput {
   roles?: readonly string[] | undefined;
   /** The view the PAGE shows (`usePageEditing().pageView` — the page's also while a layout inside a container is shown); undefined while the page does not resolve. */
   shown: string | undefined;
+  /** The stored view an open edit is of (`usePageEditing().beganWith`): what a version that is not kept yet starts from. */
+  beganWith?: string | undefined;
+  /**
+   * Choose the view a ROLE sees (`usePageEditing().chooseView`): an edit for the role, seen by nobody before Save.
+   * Without it, and without the permission, the page seen as a role's is only looked at — the list is not offered.
+   */
+  chooseForRole?: ((name: string) => void) | undefined;
   /** Choosing, saving or deleting a view changes what is on screen: an open edit session ends. */
   cancelEditing: () => void;
   /**
@@ -132,6 +141,8 @@ export function usePageViews({
   target,
   roles,
   shown,
+  beganWith,
+  chooseForRole,
   cancelEditing,
   door,
 }: PageViewsInput) {
@@ -144,8 +155,8 @@ export function usePageViews({
     if (shown === undefined) return undefined;
     const overlays = overlayLayers(trees.viewModels, roles, target === "user" ? trees.userViewModels : undefined);
     const listed = (name: string | undefined) => views.find((view) => view.name === name);
-    return listed(shown) ?? listed(viewShownBy(trees.viewModels, overlays, page));
-  }, [views, shown, trees, roles, target, page]);
+    return listed(shown) ?? listed(beganWith) ?? listed(viewShownBy(trees.viewModels, overlays, page));
+  }, [views, shown, beganWith, trees, roles, target, page]);
   const taken = useMemo(() => views.map((view) => view.name), [views]);
   /**
    * The shown view AS IT IS ON SCREEN — an open session's changes included:
@@ -174,9 +185,10 @@ export function usePageViews({
     };
   }, [registry, layoutEngines, trees, shownTrees, page, roles, target, shown]);
 
-  const viewsLock: ViewsLock | undefined =
-    views.length === 0 ? "no-page" : target === "base" ? "overlay-off" : undefined;
   const canManage = editLock === undefined;
+  const mayChoose = target === "user" || (canManage && chooseForRole !== undefined);
+  const viewsLock: ViewsLock | undefined =
+    views.length === 0 ? "no-page" : target === "base" ? "overlay-off" : mayChoose ? undefined : "look-only";
   /** The shown view is the TARGET's own: the user's with the user target, the role's with that role's. */
   const ownShown =
     shownView !== undefined &&
@@ -204,13 +216,15 @@ export function usePageViews({
     [target, overlay, trees, commit],
   );
 
+  /** Another view: for oneself kept at once — a preference; for a role a change of an edit, which waits for Save. */
   const select = useCallback(
     (name: string) => {
       if (viewsLock !== undefined) return;
+      if (role !== undefined) return chooseForRole?.(name);
       cancelEditing();
       commitOverlay((entry) => selectUserPageView(entry, page, name));
     },
-    [viewsLock, cancelEditing, commitOverlay, page],
+    [viewsLock, role, chooseForRole, cancelEditing, commitOverlay, page],
   );
 
   /**

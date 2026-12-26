@@ -27,9 +27,11 @@ export type OverlayLock = "no-widgets";
 
 /**
  * Why a page view cannot be chosen: the choice lives in the user overlay,
- * which is off (the page shows its default), or the page has no templates.
+ * which is off (the page shows its default), the page has no templates — or
+ * the page is a ROLE's and only looked at: its view is chosen in an edit for
+ * the role, by who may edit, and waits for Save.
  */
-export type ViewsLock = "overlay-off" | "no-page";
+export type ViewsLock = "overlay-off" | "no-page" | "look-only";
 
 /**
  * Why a page view could not be made, renamed or imported — a code the UI

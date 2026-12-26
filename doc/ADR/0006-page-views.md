@@ -69,8 +69,9 @@ user view, and the other way round.
 
 ### The controls
 
-- **Choosing** a view writes the overlay's `view`. It needs no permission:
-  it is a preference.
+- **Choosing** a view for oneself writes the overlay's `view`. It needs no
+  permission: it is a preference. What a ROLE sees is chosen in an edit for
+  the role (ADR-0012).
 - **Save as, Rename, Delete, Share, Import** open a panel above the page
   (for the name or the JSON). Creating, renaming, deleting and importing
   need `editPages`, like changing the page.

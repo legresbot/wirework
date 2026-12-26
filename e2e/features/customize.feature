@@ -44,8 +44,8 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
     Given I open the "settings" page
     When I edit the page
     Then the edit banner says "You are changing this page for yourself. Nobody else will see it."
-    # The view is the team's: saving keeps the changes as a version of the person's own — the banner says so first.
-    And the edit banner says of the version "Starting from “Original page”. Saving makes a new version."
+    # The view is the team's: a widget moved or taken off makes a version of the person's own — the banner says so first.
+    And the edit banner says of the version "Starting from “Original page”. A changed layout becomes a new version."
     And the edit banner says "Nothing is kept until you save."
     And the edit banner is blue
     And the edit banner holds the keyboard's focus

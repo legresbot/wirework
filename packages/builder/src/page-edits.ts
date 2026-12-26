@@ -66,6 +66,7 @@ import {
   resetUserCellSettings,
   resolveTemplate,
   selectUserCellView,
+  selectUserPageView,
   shownLayers,
   shownView,
   updateRole,
@@ -353,6 +354,16 @@ const withoutFormKeys = (template: unknown, settingNames: string[]): Record<stri
 /** The engine's change payload, already checked by the engine's own validator, applied to the shown layout. */
 export const changeLayoutOp = (ctx: EditContext, checked: unknown): Op =>
   pageOp(ctx, (engine, template) => engine.applyChange(template, checked));
+
+/**
+ * The view a ROLE sees, chosen for everybody who has it: a change of the edit like any other, seen by nobody before
+ * Save. (For oneself it is a preference, and `usePageViews` keeps it at once.)
+ */
+export const chooseViewOp = ({ target, page }: EditContext, name: string): Op => {
+  const overlay = overlayTargetOf(target);
+  return (source) =>
+    overlay === undefined ? source : overlay.write(source, (entry) => selectUserPageView(entry, page, name));
+};
 
 /** A cell gone from the shown layout — and in an overlay's view its entry, on the shared page the templates nobody uses any more. */
 export const removeCellOp = (ctx: EditContext, cellId: string): Op => {

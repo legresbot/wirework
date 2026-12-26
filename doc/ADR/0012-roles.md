@@ -234,9 +234,11 @@ sees, every time.
   after the role.
 - **The page shown** is the page as that role sees it: resolved with the
   known roles up to the role and no user overlay.
-- **Views.** The list labels a role's templates `role: <name>`; choosing
-  one sets the role's view; Save as, Rename and Delete work on the role's
-  own.
+- **Views.** The list labels a role's templates `role: <name>`. Seeing the
+  page as the role does not change it: a view chosen there is a change of an
+  edit for the role, which waits for Save (`chooseView` of `usePageEditing`,
+  `chooseForRole` of `usePageViews`). Save as, Rename and Delete work on the
+  role's own.
 - **Templates.** The widget editor offers the cell's templates
   (`cell-template`, the hook's `templateChoice`) as the role's `view` for
   the cell — how an admin's table gets its admin wiring.

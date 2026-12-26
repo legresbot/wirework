@@ -330,7 +330,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     instructionsAll: "Describe every widget of the application, not only the ones on this page",
     banner: "Changing this page",
     changingVersion: "Version: {name}",
-    startingFrom: "Starting from “{name}”. Saving makes a new version.",
+    startingFrom: "Starting from “{name}”. A changed layout becomes a new version.",
     noChanges: "No changes yet.",
     unsaved: "{count} change, not saved yet.",
     unsavedMany: "{count} changes, not saved yet.",

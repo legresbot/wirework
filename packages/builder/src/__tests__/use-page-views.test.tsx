@@ -27,6 +27,7 @@ interface Props {
   roles?: readonly string[] | undefined;
   shown: string | undefined;
   trees: EditableTrees;
+  chooseForRole?: (name: string) => void;
 }
 
 const compact = { engine: "list", cells: [] };
@@ -134,19 +135,35 @@ describe("usePageViews — for a ROLE (doc/ADR/0012-roles.md)", () => {
     expect(result.current.canShare).toBe(true);
   });
 
-  it("editing for the role: choosing a view sets the role's, Save as makes the role's own, Rename and Delete work on it", () => {
-    const { result, commit } = setup({
-      trees: treesWithRole(),
-      target: { role: "admin" },
-      roles: ["admin"],
-      shown: "admin",
-    });
-    expect(result.current.viewsLock).toBeUndefined();
-    expect(result.current.canRename).toBe(true);
-    act(() => result.current.select("compact"));
-    expect(committedRole(commit)).toMatchObject({ view: "compact" });
+  const forAdmin = () => ({ trees: treesWithRole(), target: { role: "admin" }, roles: ["admin"], shown: "admin" });
 
-    commit.mockClear();
+  it("looking at the page as the role writes nothing — its view is chosen in an edit", () => {
+    const looking = setup(forAdmin());
+    expect(looking.result.current.viewsLock).toBe("look-only");
+    act(() => looking.result.current.select("compact"));
+    expect(looking.commit).not.toHaveBeenCalled();
+    expect(looking.cancelEditing).not.toHaveBeenCalled();
+
+    const chooseForRole = vi.fn();
+    const { result, commit } = setup({ ...forAdmin(), chooseForRole });
+    expect(result.current.viewsLock).toBeUndefined();
+    act(() => result.current.select("compact"));
+    expect(chooseForRole).toHaveBeenCalledExactlyOnceWith("compact");
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it("offers a role's views to look at only while the page is locked", () => {
+    const chooseForRole = vi.fn();
+    const { result, commit } = setup({ ...forAdmin(), chooseForRole, editLock: "permission" });
+    expect(result.current.viewsLock).toBe("look-only");
+    act(() => result.current.select("compact"));
+    expect(chooseForRole).not.toHaveBeenCalled();
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it("editing for the role: Save as makes the role's own, Rename and Delete work on it", () => {
+    const { result, commit } = setup(forAdmin());
+    expect(result.current.canRename).toBe(true);
     expect(result.current.done).toBeUndefined();
     act(() => result.current.openSaveAs());
     act(() => result.current.setName("wide"));

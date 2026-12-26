@@ -169,7 +169,7 @@ describe("the strip while the page is changed", () => {
     render(<Customized trees={twoCounters(own)} />);
     press(/Customize for me/);
     expect(screen.getByTestId("edit-banner-note").textContent).toBe(
-      " Starting from “Original page”. Saving makes a new version.",
+      " Starting from “Original page”. A changed layout becomes a new version.",
     );
     // Also once the first change made the version that is not kept yet.
     press("Take off visits");

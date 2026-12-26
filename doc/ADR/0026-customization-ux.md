@@ -158,7 +158,9 @@ Its rules:
   Delete view…; under a line the submenu **See the page as**
   (`page-see-as`): Only me, Everyone and every role — the page only LOOKED at
   as they have it, which is then also whom the button beside it changes it
-  for; and the submenu **Admin** (`view-admin`): Export full page…, Import
+  for. LOOKING WRITES NOTHING: another view chosen in the list there is what
+  the role is to see, so it begins an edit for the role, with one change that
+  waits for Save; who may not edit sees the view's name and no list. And the submenu **Admin** (`view-admin`): Export full page…, Import
   full page… — what is done with the page itself, one level down, because
   it is not what a person does with a view and not for everybody. A
   submenu opens under the pointer, antd's way (opened by a press it is not
@@ -205,7 +207,7 @@ with `data-audience`, stands in the line's place:
   save, unless they have a version of their own." For anybody but oneself the
   strip is the theme's warning colour. Then, where the page has several
   versions, which one (`edit-banner-note`): "Version: mine" — or "Starting
-  from “Original page”. Saving makes a new version."
+  from “Original page”. A changed layout becomes a new version."
 - **How many changes wait** (`pending-changes`, polite live region): "No
   changes yet." / "3 changes, not saved yet.", what can be done here, and —
   where the host gives the bar its `session` — "Nothing is kept until you
@@ -340,8 +342,8 @@ another try.
 ### Who may only look
 
 A person without the editing permission has Customize locked, its reason
-beside it, and no arrow. They still choose another view, and see the page as
-everyone or a role has it (⋯ → See the page as).
+beside it, and no arrow. They still choose another view for themselves, and
+see the page as everyone or a role has it (⋯ → See the page as).
 
 ### Nothing lost without asking
 

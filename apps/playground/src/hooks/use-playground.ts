@@ -487,6 +487,9 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     target,
     roles: viewerRoles,
     shown: editing.pageView,
+    beganWith: editing.beganWith,
+    // What a role sees is chosen in an edit for the role: by who may edit, and kept with Save.
+    chooseForRole: editing.chooseView,
     cancelEditing,
     // A shared view of an older data format is brought forward on Import; a newer one is refused.
     door: viewDoor,

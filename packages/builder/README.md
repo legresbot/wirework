@@ -54,7 +54,7 @@ engine's lock (`EngineLock`: `"widgets-placed"`, `"no-template"`,
 why the page cannot be edited (`EditLock`: `"permission"`, `"loading"`) or
 the overlay cannot be turned on (`OverlayLock`: `"no-widgets"`), and
 `usePageViews` why no view can be chosen (`ViewsLock`: `"overlay-off"`,
-`"no-page"`) and why a view could not be made (`ViewProblem`: an empty,
+`"no-page"`, `"look-only"`) and why a view could not be made (`ViewProblem`: an empty,
 dotted or taken name, not a view file, another page's, a template the
 engine refuses, a file that holds more than layouts, layouts inside
 containers that a view made for everyone cannot keep). The UI says them in
@@ -96,8 +96,12 @@ the role sees it: the host resolves with the application's roles up to it and no
 user overlay. `usePageToolbar` offers the roles the host lists
 (`knownRoles`, `roleChoice`); `usePageViews` lists a held role's templates
 as the role's (`PageViewChoice` of kind `"role"`, with the role's name)
-and, editing for a role, chooses, saves, renames and deletes the role's
-own, writing through the same `overlayTargetOf`. Add is locked for a role
+and, editing for a role, saves, renames and deletes the role's
+own, writing through the same `overlayTargetOf`. Which view the role sees is
+chosen in an edit for the role and waits for Save: give `usePageViews` the
+session's `chooseView` as `chooseForRole` and its `beganWith`; without
+`chooseForRole`, or without the permission, the choice is locked
+(`"look-only"`). Add is locked for a role
 (`AddLock` `"role-view"`): a role's layout places the widgets the shared
 page has. The editing hook's `templateChoice` offers the editing cell's
 widget templates as the role's choice (`TemplateChoice`).
