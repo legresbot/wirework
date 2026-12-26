@@ -702,11 +702,34 @@
  * The comparison side by side: a dialog as high and as wide as somebody pulls it. Its two sides share what room is
  * left between the title and the count, and scroll together.
  */
+.ww-compare {
+  --ww-compare-width: min(90rem, 100vw - 2rem);
+  /* A window that is low, a phone laid on its side, gives it all of its height. */
+  --ww-compare-top: clamp(0.5rem, 100vh - 36rem, 4rem);
+}
+
 .ww-compare-box.ww-compare-box {
   position: relative;
+  /* Seen where the colours are the system's, which draws no shadow. */
+  outline: 1px solid transparent;
   display: flex;
   flex-direction: column;
-  height: min(52rem, calc(100vh - 8rem));
+  height: min(52rem, 100vh - 2 * var(--ww-compare-top));
+}
+
+@media (max-width: 40rem) {
+  .ww-compare {
+    --ww-compare-width: calc(100vw - 1rem);
+  }
+
+  .ww-compare-box.ww-compare-box {
+    padding: 1rem 0.75rem;
+  }
+}
+
+/* Clear of the X in the corner. */
+.ww-compare-title {
+  padding-right: 2rem;
 }
 
 .ww-compare-body {
@@ -731,6 +754,21 @@
   color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
 }
 
+/* One text: the sign before each name is the one its lines have. */
+.ww-compare-signs {
+  display: grid;
+  padding-bottom: 0.25rem;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.ww-compare-signs span:first-child::before {
+  content: "− ";
+}
+
+.ww-compare-signs span:last-child::before {
+  content: "~ + ";
+}
+
 .ww-compare-sides {
   flex: 1;
   min-height: 0;
@@ -739,8 +777,10 @@
   border-radius: 0.5rem;
 }
 
-.ww-compare-sides:focus-within {
-  border-color: var(--ant-color-primary, #1677ff);
+/* The focus is seen on the side that has it. */
+.ww-compare-sides .cm-editor.cm-focused {
+  outline: 1px solid var(--ant-color-primary, #1677ff);
+  outline-offset: -1px;
 }
 
 .ww-compare-sides .cm-mergeView {
@@ -755,8 +795,9 @@
   font-size: 0.8125rem;
 }
 
-.ww-compare-sides .cm-editor.cm-focused {
-  outline: none;
+/* One text fills the room and scrolls in it, as the editor does. */
+.ww-compare-sides > .cm-editor {
+  height: 100%;
 }
 
 .ww-compare-sides .cm-scroller {
@@ -764,11 +805,11 @@
 }
 
 /* The buttons stand between the sides: before a line there is only its sign. */
-.ww-compare-sides .cm-editor.cm-editor .cm-line {
+.ww-compare-sides .cm-mergeView .cm-editor .cm-line {
   padding-left: 1.25rem;
 }
 
-.ww-compare-sides .cm-editor .cm-line::before {
+.ww-compare-sides .cm-mergeView .cm-line::before {
   left: 0.25rem;
 }
 
@@ -780,13 +821,13 @@
   font-size: 0.8125rem;
 }
 
-.ww-compare-sides .ww-structure-undo.ww-structure-undo.ww-structure-undo {
+.ww-compare-sides .cm-merge-revert .ww-structure-undo.ww-structure-undo {
   z-index: 0;
   width: 100%;
 }
 
 /* From a group's lines on the left to its lines on the right: as high at each end as the lines are there. */
-.ww-compare-sides .ww-structure-undo.ww-structure-undo::before {
+.ww-compare-sides .cm-merge-revert .ww-structure-undo::before {
   position: absolute;
   z-index: -1;
   top: 0;
@@ -799,11 +840,11 @@
   pointer-events: none;
 }
 
-.ww-compare-sides .ww-structure-undo.ww-structure-undo[data-kind="added"]::before {
+.ww-compare-sides .cm-merge-revert .ww-structure-undo[data-kind="added"]::before {
   background: var(--ant-green-2, #d9f7be);
 }
 
-.ww-compare-sides .ww-structure-undo.ww-structure-undo[data-kind="removed"]::before {
+.ww-compare-sides .cm-merge-revert .ww-structure-undo[data-kind="removed"]::before {
   background: var(--ant-color-fill, rgba(0, 0, 0, 0.15));
 }
 
@@ -889,6 +930,13 @@
     currentColor 70% 76%,
     transparent 76%
   );
+}
+
+@media (forced-colors: active) {
+  .ww-compare-grip[data-edge="se"] {
+    border: solid ButtonText;
+    border-width: 0 2px 2px 0;
+  }
 }
 
 .ww-compare-grip:focus-visible {

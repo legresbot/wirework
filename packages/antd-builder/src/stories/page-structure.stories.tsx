@@ -279,15 +279,16 @@ export const FromOneDifferenceToTheNext: Story = {
   },
 };
 
+/** A page of sixty cells: more than there is room for, so that most of the text is out of sight. */
+const sixtyCells = (): EditableTrees => {
+  const { viewModels, userViewModels } = treesWithViews();
+  return { viewModels: { ...viewModels, pages: { demo: { default: layoutOf(...SIXTY) } } }, userViewModels };
+};
+const SIXTY = Array.from({ length: 60 }, (_, index) => `cell-${index + 1}`);
+
 /** What was done in the visual editor is in sight when the text is shown again, however far down it is. */
 export const OpensOnTheFirstDifference: Story = {
-  args: {
-    trees: () => {
-      const { viewModels, userViewModels } = treesWithViews();
-      const ids = Array.from({ length: 60 }, (_, index) => `cell-${index + 1}`);
-      return { viewModels: { ...viewModels, pages: { demo: { default: layoutOf(...ids) } } }, userViewModels };
-    },
-  },
+  args: { trees: sixtyCells },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
     await userEvent.click(canvas.getByRole("button", { name: /Visual editor/ }));
@@ -392,7 +393,7 @@ const compareButton = (canvas: Pick<ReturnType<typeof within>, "getByRole">) =>
 async function comparison() {
   const dialog = await within(document.body).findByRole("dialog");
   const inside = within(dialog);
-  const saved = await inside.findByRole("textbox", { name: "The saved layout" });
+  const saved = await inside.findByRole("textbox", { name: "The saved layout — read only" });
   return { inside, saved, now: inside.getByRole("textbox", { name: "The text as it is now" }) };
 }
 const closed = () => waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull());
@@ -486,6 +487,46 @@ export const SideBySideResized: Story = {
     await closed();
     await expect(compareButton(canvas)).toBeDisabled();
     await waitFor(() => expect(text).toHaveFocus());
+  },
+};
+
+/** Where two sides have no room — a phone held upright — it is one text: the saved lines above the new ones, the rest put away. */
+export const ComparedInANarrowDialog: Story = {
+  args: { trees: fourCells },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    const text = await field(canvas);
+    await write(text, textOf("one", "two", "three", "fourth"));
+    await userEvent.click(compareButton(canvas));
+    const { inside } = await comparison();
+    inside.getByRole("button", { name: /^Resize/ }).focus();
+    await userEvent.keyboard("{ArrowLeft>40/}");
+    await waitFor(() => expect(inside.queryByRole("textbox", { name: /^The saved layout/ })).toBeNull());
+    const now = await inside.findByRole("textbox", { name: "The text as it is now" });
+    await waitFor(() => expect(marked(now, "changed")).toEqual(['      "id": "fourth",']));
+    await expect(marked(now, "removed").join()).toContain('"id": "four"');
+    await expect(inside.getByTestId("structure-compare-differences")).toHaveTextContent("Difference 1 of 1");
+    // What stands around the change is shown, with the name of its widget; what nothing happened to is one row.
+    const row = within(now).getByText(/unchanged lines/);
+    await expect(now).not.toHaveTextContent('"id": "one"');
+    await userEvent.click(row);
+    await waitFor(() => expect(now).toHaveTextContent('"id": "one"'));
+
+    // The same undo and the same way back, and one text with the editor under it.
+    await userEvent.click(lastUndo(inside));
+    await waitFor(() => expect(undoButtons(inside)).toHaveLength(0));
+    await expect(inside.getByTestId("structure-compare-differences")).toHaveTextContent("Nothing differs");
+    await userEvent.click(inside.getByRole("button", { name: /^Bring back/ }));
+    await waitFor(() => expect(undoButtons(inside)).toHaveLength(1));
+    await expect(await copied(now)).toBe(textOf("one", "two", "three", "fourth"));
+
+    // Pulled wide again there are two sides.
+    inside.getByRole("button", { name: /^Resize/ }).focus();
+    await userEvent.keyboard("{ArrowRight>40/}");
+    await inside.findByRole("textbox", { name: "The saved layout — read only" });
+    await userEvent.keyboard("{Escape}");
+    await closed();
+    await expect(await copied(text)).toBe(textOf("one", "two", "three", "fourth"));
   },
 };
 

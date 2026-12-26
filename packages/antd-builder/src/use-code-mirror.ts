@@ -31,10 +31,11 @@ import {
   Transaction,
   type ChangeSpec,
   type Extension,
+  type StateEffect,
   type Text,
 } from "@codemirror/state";
 import { EditorView, highlightActiveLine, keymap, lineNumbers } from "@codemirror/view";
-import { changeMarks, differencesIn, groupsIn, inTheMiddle, type Differences, type Labels } from "./structure-marks";
+import { changeMarks, differencesIn, groupToShow, inTheMiddle, type Differences, type Labels } from "./structure-marks";
 import { useDifferences, type DifferencesState } from "./use-differences";
 
 export interface CodeMirrorInput {
@@ -85,6 +86,13 @@ export const attributes = ({ name, testId, invalid, describedBy }: Said): Extens
 export const replaced = (doc: Text, text: string): ChangeSpec[] =>
   doc.toString() === text ? [] : [{ from: 0, to: doc.length, insert: text }];
 
+/** What tells the marks of a text that another one is saved now; nothing when it is that already. */
+export function savedAnew(state: EditorState, saved: string): StateEffect<unknown>[] {
+  const original = getOriginalDoc(state);
+  const changes = replaced(original, saved);
+  return changes.length === 0 ? [] : [originalDocChangeEffect(state, ChangeSet.of(changes, original.length))];
+}
+
 /** A JSON text as every view here shows it. */
 export const jsonText: Extension = [
   // Never scrolled sideways: a line's sign and its undo stand before it, and would be the first to go out of sight.
@@ -132,7 +140,7 @@ const TEST_ID = "page-structure-text";
 
 /** A text's state with the caret on the first group that differs. */
 function onTheFirst(state: EditorState) {
-  const [first] = groupsIn(state);
+  const first = groupToShow(state);
   return first === undefined
     ? { state }
     : { state: state.update({ selection: { anchor: first.fromB } }).state, scrollTo: inTheMiddle(first.fromB) };
@@ -196,15 +204,9 @@ export function useCodeMirror({
     const view = drawn.current?.view;
     if (view === undefined) return;
     // In one step: a page that was saved anew under the text is not, for a moment, a change of the person's.
-    const { state } = view;
-    const changes = replaced(state.doc, value);
-    const original = getOriginalDoc(state);
-    const anew = replaced(original, saved);
-    if (changes.length === 0 && anew.length === 0) return;
-    view.dispatch({
-      changes,
-      effects: anew.length === 0 ? [] : originalDocChangeEffect(state, ChangeSet.of(anew, original.length)),
-    });
+    const changes = replaced(view.state.doc, value);
+    const effects = savedAnew(view.state, saved);
+    if (changes.length > 0 || effects.length > 0) view.dispatch({ changes, effects });
   }, [value, saved]);
   // Also what a new editor is first told, so the count is right before anything is typed.
   useEffect(() => {

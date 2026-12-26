@@ -10,8 +10,8 @@ import { getChunks, getOriginalDoc, unifiedMergeView, type Chunk } from "@codemi
 import {
   RangeSet,
   RangeSetBuilder,
+  EditorState,
   StateField,
-  type EditorState,
   type Extension,
   type StateEffect,
   type Text,
@@ -38,6 +38,10 @@ const currentIn = (state: EditorState): number => {
   const { head } = state.selection.main;
   return groupsIn(state).findIndex((group) => group.fromB <= head && head <= group.endB);
 };
+
+/** Where a text is opened: on the group the caret is in, and if it is in none, on the first. */
+export const groupToShow = (state: EditorState): Chunk | undefined =>
+  groupsIn(state)[currentIn(state)] ?? groupsIn(state)[0];
 
 /** A group brought to the middle: what was removed stands above the line the caret is in. */
 export const inTheMiddle = (at: number): StateEffect<unknown> => EditorView.scrollIntoView(at, { y: "center" });
@@ -220,7 +224,9 @@ export const lineMarks = ({ removedLines }: { removedLines: boolean }): Extensio
   gutter({
     class: "ww-structure-bars",
     markers: (view) => view.plugin(marks)?.marks.bars ?? RangeSet.empty,
-    widgetMarker: () => (removedLines ? MARKS.removed.bar : null),
+    // Of what stands between the lines; the row that is there in place of unchanged lines is at no group.
+    widgetMarker: ({ state }, _widget, { from }) =>
+      removedLines && groupsIn(state).some((group) => group.fromB === from) ? MARKS.removed.bar : null,
   }),
 ];
 
@@ -232,7 +238,12 @@ export interface MarksInput {
   labels: () => Labels;
   /** A group was put back, and its button is gone: where the keyboard goes. */
   onPutBack: () => void;
+  /** Only the lines around a change are shown; the others are one row, which a press opens. */
+  folded?: boolean;
 }
+
+/** So many lines are shown around a change: as far as a widget's name stands from the last line of its cell. */
+const AROUND = 8;
 
 /**
  * What was removed, between the lines: its undo button, made once for a group and named again whenever lines move, and
@@ -303,10 +314,13 @@ export const changeMarks = (input: MarksInput): Extension => [
     gutter: false,
     // A few lines are not a JSON of their own: read as one, their names would have the colour of a value.
     syntaxHighlightDeletions: false,
+    ...(input.folded === true ? { collapseUnchanged: { margin: AROUND } } : {}),
     // Asked for two buttons a group, it is given one: there is nothing to accept here.
     mergeControls: (type) => (type === "reject" ? undoButton() : document.createElement("span")),
   }),
   lineMarks({ removedLines: true }),
   putBacks,
+  // The library's own words, by its own key for them.
+  EditorState.phrases.of({ "$ unchanged lines": input.labels().unchangedLines }),
   ViewPlugin.define((view) => new RemovedLines(view, input)),
 ];

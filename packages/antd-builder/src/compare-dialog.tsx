@@ -29,7 +29,7 @@ export interface CompareDialogProps {
 function SideBySide({ editor, saved, differences, problem, labels }: Omit<CompareDialogProps, "open" | "onClose">) {
   const problemId = useId();
   const invalid = problem !== undefined;
-  const { parent, actions, bringBackButton } = useSideBySide({
+  const { parent, narrow, actions, bringBackButton } = useSideBySide({
     editor,
     saved,
     labels,
@@ -45,7 +45,8 @@ function SideBySide({ editor, saved, differences, problem, labels }: Omit<Compar
         actions={actions}
         bringBackButton={bringBackButton}
       />
-      <div className="ww-compare-heads">
+      {/* Over the sides their names; over one text what its signs mean. */}
+      <div className={narrow ? "ww-compare-signs" : "ww-compare-heads"}>
         <span>{labels.savedSide}</span>
         <span>{labels.nowSide}</span>
       </div>
@@ -58,8 +59,8 @@ function SideBySide({ editor, saved, differences, problem, labels }: Omit<Compar
   );
 }
 
-/** Where it is and how wide until somebody pulls it; how high is the stylesheet's to say. */
-const FIRST = { width: "min(90rem, calc(100vw - 2rem))", style: { top: "4rem", paddingBottom: 0 } };
+/** Where it is and how large until somebody pulls it: the stylesheet's to say, by how large the window is. */
+const FIRST = { width: "var(--ww-compare-width)", style: { top: "var(--ww-compare-top)", paddingBottom: 0 } };
 
 export function CompareDialog({ open, onClose, labels, ...comparison }: CompareDialogProps) {
   const { box, grip } = useResizable();
@@ -75,7 +76,7 @@ export function CompareDialog({ open, onClose, labels, ...comparison }: CompareD
       // It stands at once: lines are measured, and edges pulled, at the size they have.
       transitionName=""
       className="ww-compare"
-      classNames={{ container: "ww-compare-box", body: "ww-compare-body" }}
+      classNames={{ container: "ww-compare-box", title: "ww-compare-title", body: "ww-compare-body" }}
       {...(box === undefined
         ? FIRST
         : {

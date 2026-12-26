@@ -101,6 +101,8 @@ export interface CustomizeTexts {
     compareTitle: string;
     savedSide: string;
     nowSide: string;
+    /** … and, where there is room for one text only, the lines between two changes; `$` is how many. */
+    unchangedLines: string;
     resize: string;
     noChanges: string;
     /** … and of a text that is written differently and means the same: other spaces, another order. */
@@ -278,8 +280,9 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     atLines: "lines {from}–{to}",
     compare: "Compare side by side",
     compareTitle: "The page's structure, compared with the saved layout",
-    savedSide: "The saved layout",
+    savedSide: "The saved layout — read only",
     nowSide: "The text as it is now",
+    unchangedLines: "$ unchanged lines",
     resize: "Resize: drag, or press the arrow keys",
     noChanges: "No changes yet",
     samePage: "The text differs, the page does not",

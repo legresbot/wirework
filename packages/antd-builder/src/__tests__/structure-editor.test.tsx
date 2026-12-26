@@ -4,10 +4,11 @@
  * a text —, what the dialog does with Undo and Redo, and that nothing of it is left behind. How it looks, and what a
  * person does with it, is in the stories.
  */
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { EditorView } from "@codemirror/view";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CUSTOMIZE_TEXTS } from "../customize-texts";
+import { groupsIn } from "../structure-marks";
 import StructureEditor, { type StructureEditorProps } from "../structure-editor";
 
 const SAVED = ["{", '  "a": 1,', '  "b": 2,', '  "c": 3', "}"].join("\n");
@@ -38,7 +39,9 @@ function viewIn(testId: string): EditorView {
   return view;
 }
 const textIn = (testId: string) => viewIn(testId).state.doc.toString();
-const [NOW, LEFT] = ["structure-compare-now", "structure-compare-saved"];
+const [EDITOR, NOW, LEFT] = ["page-structure-text", "structure-compare-now", "structure-compare-saved"];
+/** What the browser's own menu sends for its Undo and Redo. */
+const inputOf = (inputType: string) => new InputEvent("beforeinput", { inputType, bubbles: true, cancelable: true });
 const said = () => screen.getByTestId("structure-differences").textContent;
 
 describe("the editor", () => {
@@ -54,11 +57,84 @@ describe("the editor", () => {
   });
 });
 
-describe("the comparison side by side", () => {
-  it("regression: asked for before the editor is there it waits for it, and holds both texts", async () => {
-    const value = SAVED.replace("1", "10");
+describe.each([
+  ["side by side", 1200],
+  ["one above the other, without the room for two", 300],
+])("the comparison, %s", (_how, width) => {
+  /** jsdom lays nothing out: the element the comparison stands in is said to be so wide. */
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("ww-compare-sides") ? width : 0;
+    });
+  });
+  afterEach(() => void vi.restoreAllMocks());
+
+  /** "a" and "c" changed. */
+  const value = SAVED.replace("1", "10").replace("3", "30");
+  const inTheDialog = () => screen.getByTestId("structure-compare-differences").textContent;
+  const caretAt = (testId: string) => {
+    const { doc, selection } = viewIn(testId).state;
+    return doc.lineAt(selection.main.head).text;
+  };
+
+  it("regression: asked for before the editor is there it waits for it, and holds the text", async () => {
     drawn({ value, comparing: true });
     await waitFor(() => expect(textIn(NOW)).toBe(value));
-    expect(textIn(LEFT)).toBe(SAVED);
+    expect(inTheDialog()).toBe("Difference 1 of 2");
+  });
+
+  it("opens on the difference the editor is at, and on the first where it is at none", async () => {
+    const { again } = drawn({ value });
+    viewIn(EDITOR).dispatch({ selection: { anchor: value.indexOf('"b"') } });
+    again({ value, comparing: true });
+    await waitFor(() => expect(caretAt(NOW)).toBe('  "a": 10,'));
+    expect(caretAt(EDITOR)).toBe('  "a": 10,');
+    again({ value });
+    await waitFor(() => expect(screen.queryByTestId(NOW)).toBeNull());
+    viewIn(EDITOR).dispatch({ selection: { anchor: value.indexOf("30") } });
+    again({ value, comparing: true });
+    await waitFor(() => expect(caretAt(NOW)).toBe('  "c": 30'));
+    expect(inTheDialog()).toBe("Difference 2 of 2");
+  });
+
+  it("takes back and does again what was done in the text, from the keys and from the browser's menu", async () => {
+    drawn({ value, comparing: true });
+    await waitFor(() => expect(textIn(NOW)).toBe(value));
+    const [now, main] = [viewIn(NOW), viewIn(EDITOR)];
+    now.dispatch({ ...now.state.replaceSelection(" "), userEvent: "input.type" });
+    const changed = textIn(NOW);
+    expect(changed).not.toBe(value);
+    const steps: [() => unknown, string][] = [
+      [() => fireEvent.keyDown(now.contentDOM, { key: "z", ctrlKey: true }), value],
+      [() => fireEvent.keyDown(now.contentDOM, { key: "y", ctrlKey: true }), changed],
+      [() => fireEvent(now.contentDOM, inputOf("historyUndo")), value],
+      [() => fireEvent(now.contentDOM, inputOf("historyRedo")), changed],
+    ];
+    for (const [step, text] of steps) {
+      step();
+      expect(now.state.doc.toString()).toBe(text);
+      expect(main.state.doc.toString()).toBe(text);
+    }
+  });
+
+  it("compares with what somebody else has saved meanwhile", async () => {
+    const { again } = drawn({ value, comparing: true });
+    await waitFor(() => expect(textIn(NOW)).toBe(value));
+    const saved = SAVED.replace("1", "10");
+    again({ value, saved, comparing: true });
+    await waitFor(() => expect(groupsIn(viewIn(NOW).state)).toHaveLength(1));
+    await waitFor(() => expect(inTheDialog()).toBe("1 difference from the saved layout"));
+  });
+
+  it("leaves no view behind when it is closed", async () => {
+    const { again } = drawn({ value });
+    again({ value, comparing: true });
+    await waitFor(() => expect(textIn(NOW)).toBe(value));
+    const views = [NOW, LEFT].flatMap((testId) => (screen.queryByTestId(testId) === null ? [] : [viewIn(testId)]));
+    expect(views).toHaveLength(width > 1000 ? 2 : 1);
+    const destroy = vi.spyOn(EditorView.prototype, "destroy");
+    again({ value });
+    await waitFor(() => expect(screen.queryByTestId(NOW)).toBeNull());
+    expect(destroy.mock.contexts).toEqual(expect.arrayContaining(views));
   });
 });
