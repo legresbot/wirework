@@ -199,8 +199,8 @@ are kept.
   and `arrived` names the cell a change brought (`PageView`'s prop). `save`
   answers `"committed"`, `"unchanged"` or `"refused"`. An open session stays
   for whom it was begun, whatever `target` and `roles` the input says
-  meanwhile: give your toolbar and views the `target` and `roles` this hook
-  RETURNS. The ops
+  meanwhile: give your toolbar and views the `target` and `roles` of the
+  `context` this hook RETURNS. The ops
   themselves are `page-edits.ts`, pure functions of an `EditContext` (the
   location, the widgets, the naming, the shown view) and plain trees —
   `changeLayoutOp`, `removeCellOp`, `wrapCellOp`, `saveWidgetOp`,

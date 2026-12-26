@@ -231,8 +231,8 @@ the way there.
 
 An edit STAYS for whom it was begun. The session may say meanwhile that
 somebody else is signed in, or that they hold other roles: strip, Save and
-where it writes keep the audience of the edit (`target` and `roles` of
-`usePageEditing`, which a host's toolbar and views go by), and the page is the
+where it writes keep the audience of the edit (`context.target` and
+`context.roles` of `usePageEditing`, which a host's toolbar and views go by), and the page is the
 other person's once it is over. When the permission goes meanwhile, Save is
 locked with the reason in sight (`save-lock-reason`), and Discard is left.
 

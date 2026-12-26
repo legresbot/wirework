@@ -249,7 +249,7 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
    * when the session says meanwhile that somebody else is signed in, or that they hold other roles. The strip, Save
    * and where it writes all go by this one.
    */
-  const { target, roles: viewerRoles } = editing;
+  const { target, roles: viewerRoles } = editing.context;
 
   /**
    * "Customize for me" opens on the page's STRUCTURE as text (doc/ADR/0033-page-structure-as-text.md): the shown layout's
@@ -570,6 +570,9 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     report,
     rejections,
     page,
+    target,
+    /** The roles the page is shown as (doc/ADR/0012-roles.md): the user's, or the one edited for. */
+    roles: viewerRoles,
     /** "Sign in as": the demo's people as options, the one signed in, and the switch — on the demo's pages only. */
     people,
     person,

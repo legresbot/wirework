@@ -99,7 +99,7 @@ export function Customized({
     naming: DEFAULT_BUILDER_NAMING,
     rewires,
   });
-  const { target, roles } = editing;
+  const { target, roles } = editing.context;
   const structure = usePageStructure(editing);
   const save = text ? structure.save : editing.save;
   const toolbar = usePageToolbar({

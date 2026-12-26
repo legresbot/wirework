@@ -482,11 +482,13 @@ export function usePageEditing({
 
   return {
     plan,
-    /** What every op is made from — for a host whose builder places widgets for the same target (useBuilder's `context`). */
+    /**
+     * What every op is made from — for a host whose builder places widgets for the same target (useBuilder's `context`).
+     * Its `target` and `roles` are whom the page is shown and edited for: the input's, or, while an edit is open, the
+     * ones it was begun for. The host's toolbar and views go by them. (Said here and not beside the rest: a host may
+     * spread what this returns next to a `target` and `roles` of its own.)
+     */
     context: ctx,
-    /** Whom the page is shown and edited for: the input's — or, while an edit is open, the one it was begun for. The host's toolbar and views go by these. */
-    target,
-    roles,
     /** The name the shown layout renders under: the page's, or the nested one of a layout inside a container. */
     layoutPage: chained(page, at),
     shownViewModels: shown.viewModels,

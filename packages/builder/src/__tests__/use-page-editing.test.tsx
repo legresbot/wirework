@@ -343,9 +343,16 @@ describe("usePageEditing — the ops", () => {
 
     rerender({ ...initialProps, target: "user" });
     expect(result.current.editingCell).toBeDefined();
-    expect(result.current.target).toBe("base");
+    expect(result.current.context.target).toBe("base");
     rerender({ ...initialProps, at: undefined });
     expect(result.current.editingCell).toBeUndefined();
+  });
+
+  it("regression: a host that spreads what it returns beside a `target` and `roles` of its own keeps them, and builds", () => {
+    const { result } = setup();
+    // Returned under those names, the compiler would refuse this object, which hosts have.
+    const host = { target: "the host's", roles: ["the host's"], ...result.current };
+    expect(host).toMatchObject({ target: "the host's", roles: ["the host's"] });
   });
 
   it("a session survives a change of location: every op lands where it was made", () => {

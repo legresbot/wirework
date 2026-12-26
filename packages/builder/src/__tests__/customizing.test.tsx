@@ -299,7 +299,7 @@ describe("an edit stays for whom it was begun", () => {
       act(() => result.current.editing.startEditing());
       act(() => result.current.editing.removeCellById("b"));
       rerender(later);
-      expect(result.current.editing).toMatchObject({ ...begun, editing: true, pendingChanges: 1 });
+      expect(result.current.editing).toMatchObject({ context: begun, editing: true, pendingChanges: 1 });
       act(() => result.current.editing.removeCellById("a"));
       let outcome;
       act(() => {
@@ -312,9 +312,9 @@ describe("an edit stays for whom it was begun", () => {
           ? result.current.trees.userViewModels.pages?.["demo"]
           : result.current.trees.viewModels.roles?.["admin"]?.pages?.["demo"];
       expect(Object.values(page?.templates ?? {})).toEqual([list(placed("card", "box"))]);
-      expect(result.current.editing).toMatchObject(later);
+      expect(result.current.editing).toMatchObject({ context: later, editing: false });
       act(() => result.current.editing.startEditing());
-      expect(result.current.editing).toMatchObject({ ...later, editing: true });
+      expect(result.current.editing).toMatchObject({ context: later, editing: true });
     },
   );
 
@@ -324,7 +324,7 @@ describe("an edit stays for whom it was begun", () => {
       result.current.editing.startEditing();
       rerender({ target: admin, roles: ["admin"] });
     });
-    expect(result.current.editing).toMatchObject({ target: admin, editing: true });
+    expect(result.current.editing).toMatchObject({ context: { target: admin }, editing: true });
   });
 });
 
