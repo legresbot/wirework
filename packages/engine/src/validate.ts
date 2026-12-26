@@ -301,8 +301,10 @@ function validateCells(
     const templateMap = widgetTemplates(input.viewModels, resolved.model);
     if (resolved.fallback) {
       const { requested, used } = resolved.fallback;
-      const why = hasTemplate(templateMap, requested) ? "is not one the page shows this cell in" : "missing";
-      warn(cellLocation, `template "${requested}" ${why} at "${resolved.model}" — falling back to "${used}"`);
+      const [why, advice] = hasTemplate(templateMap, requested)
+        ? ["is not one the page shows this cell in", "; to offer it, name it for this cell in a layout of the page"]
+        : ["missing", ""];
+      warn(cellLocation, `template "${requested}" ${why} at "${resolved.model}" — falling back to "${used}"${advice}`);
     }
 
     // A repeated id was reported above; its templates belong to the first cell.

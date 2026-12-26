@@ -84,15 +84,19 @@ and do not mark is read as a page author's, unchecked. A container's layout
 is found in its template or in its schema's default, by `contains`; one that
 the widget makes in its code is given to `innerOverlays` as its last
 argument, and counts while the person has no setting of that widget.
-`viewLayoutCells` reports a view file's such cells, and the ones in another
-template, as `foreign`; give it the `roles` of who it is for.
+`viewLayoutCells` reports a view file's such cells, the ones in another
+template, and a container with a layout for a template it is not shown in, as
+`foreign`; give it the `roles` of who it is for.
 
 Breaking since 26 December 2026: `innerOverlaysAt` is gone — `locateLayoutAt`
-returns the `overlays` its layout is read through; `innerOverlays` takes the
+returns the `overlays` its layout is read through, and the `container` with
+its widget and model; `innerOverlays` takes the
 container cell (`{ key, widget, model, template }`) instead of its key;
 `CellProblem` has the kinds `foreign-cell` and `awaiting-roles`; a user's
-choice of a template the page does not show them that cell in falls back;
-`viewLayoutCells` returns `foreign`; `ResolvedPage` has `overlays`, also on
+choice of a template the page does not show them that cell in falls back —
+also one that the page's authors have replaced and kept: the user's settings
+for it stay stored and are not shown, and a view file that names it is
+refused; `viewLayoutCells` returns `foreign`; `ResolvedPage` has `overlays`, also on
 a page that cannot render; `overlayLayers` leaves out a user's document that
 is refused, and one stamped with a format above 1 unless you give it your
 `migrations`. `validateViewModels` reports a widget that a user's own view
@@ -113,9 +117,11 @@ user's overlay) at the layer's location (`roles.admin pages.runs.default`,
 `user pages.runs.templates.mine`), so a problem a layer causes names the
 layer and what the shared page reported is not repeated — and into every
 layout a container holds (`… (#card-1) content cell[0] (#inner)`), refusing
-one nested deeper than `MAX_LAYOUT_DEPTH`. It warns about a layer's view
-nobody has and a role outside `knownRoles` (the application's roles, when
-the host gives them).
+one nested deeper than `MAX_LAYOUT_DEPTH`. The
+user's overlay is read as if they held every role: a template that no role is
+shown the cell in is a warning, one that only some role is shown is not
+reported. It warns about a layer's view nobody has and a role outside
+`knownRoles` (the application's roles, when the host gives them).
 `problemText`, `errorText` and `issuesText` turn thrown values and
 validator issues into sentences.
 

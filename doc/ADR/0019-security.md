@@ -107,7 +107,8 @@ the page's word.
   the way a missing template is. The rule asks what IS given, never whose
   else a template may be, so what it does not know of is not used. A page
   that leaves the choice to its people names the template in one of its
-  views.
+  views. When a page author replaces a cell's template, personal views follow,
+  without the settings made for the old one; those stay in the document.
 - **While the roles are not known**, a cell that some role would give is
   told apart (`awaiting-roles`): its place says that it is for a role and
   that the roles are not known, and advises nothing. A session that has not
@@ -142,14 +143,17 @@ the page's word.
   locked for "Only me" (`EditLock` `"refused-data"`, `"newer-data"` for a
   format from later), because an edit would be saved and never shown. The
   way back to the page, and editing for a role or for everyone, stay open.
-- **A view file is refused at Import** when it holds such a cell, naming the
-  first: a file is taken whole or not at all. It is held to what the people
+- **A view file is refused at Import** when it holds such a cell, one in such
+  a template, or a layout for a template its container is not shown in, naming
+  the first: a file is taken whole or not at all. It is held to what the people
   it is imported for are given — "Only me": the person's roles; a role: the
   roles up to it; everyone: the shared page.
 - **Boot validation does not know who is looking**, so it reports a personal
   view's cell that no role at all would give — as an error, like every cell
   that cannot be shown: `ok` is false for a personal view that still holds a
-  widget the page no longer has.
+  widget the page no longer has. A template that no role is shown the cell in
+  is a warning that says how to offer it. What only some role is given is not
+  reported.
 
 The rule reads the session's roles from the store. A page author's reaction
 can still write them there (finding 7), and the server decides in any case.

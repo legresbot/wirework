@@ -61,6 +61,44 @@
       }
     }
   },
+  "a layout for another role's template of a card": {
+    "refused": "panel",
+    "template": {
+      "engine": "list",
+      "cells": [{ "id": "panel", "widget": "box", "model": "widgets.desk.panel", "template": "default" }]
+    },
+    "cells": {
+      "panel": {
+        "settings": {
+          "admin": {
+            "content": {
+              "engine": "list",
+              "cells": [{ "id": "approve", "widget": "button", "model": "widgets.desk.approve", "template": "default" }]
+            }
+          }
+        }
+      }
+    }
+  },
+  "a layout for another role's template of a card inside a card": {
+    "refused": "outer/panel",
+    "template": {
+      "engine": "list",
+      "cells": [{ "id": "outer", "widget": "box", "model": "widgets.desk.outer", "template": "default" }]
+    },
+    "cells": {
+      "outer/panel": {
+        "settings": {
+          "admin": {
+            "content": {
+              "engine": "list",
+              "cells": [{ "id": "approve", "widget": "button", "model": "widgets.desk.approve", "template": "default" }]
+            }
+          }
+        }
+      }
+    }
+  },
   "a template the page shows nobody": {
     "refused": "note",
     "template": {

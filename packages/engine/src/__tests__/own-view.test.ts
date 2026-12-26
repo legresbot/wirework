@@ -336,6 +336,39 @@ describe("what a person's own view may do", () => {
       expect(shownIn(missing, ["qa"], mine(list(cell("note", "field", "gone"))), "note")).toBe("default");
     });
 
+    it("falls back to the shared page's before a role's, and to the page's first view before the next", () => {
+      const large = { large: list(cell("note", "field", "loud")) };
+      const own = mine(list(cell("note", "field", "gone")));
+      expect(shownIn(role("lead", { templates: large }), ["qa", "lead"], own, "note")).toBe("default");
+      expect(shownIn(page(large), ["qa"], own, "note")).toBe("default");
+    });
+
+    it("is the page's new one once its authors switch, without what the person set for the old one", () => {
+      const own = mine(list(cell("note", "field")), {
+        cells: { note: { settings: { default: { label: "Mine" } } } },
+      });
+      const shown = (tree: ViewModels) => everyCell(["qa"], own, tree).get("note");
+      const switched = { ...viewModels, pages: { desk: { default: list(cell("note", "field", "loud")) } } };
+      expect(shown(viewModels)).toMatchObject({ template: "default", viewModel: { label: "Mine" } });
+      expect(shown(switched)).toMatchObject({ template: "loud", viewModel: { label: "NOTE" } });
+      const file = (tree: ViewModels) =>
+        viewLayoutCells({ ...input, viewModels: tree, overlays: [] }, list(cell("note", "field")), undefined).foreign;
+      expect([file(viewModels), file(switched)]).toEqual([[], ["note"]]);
+    });
+
+    it("that nobody is shown the cell in is warned about at the start, with what to do; one that a role is shown is not", () => {
+      const warnings = (tree: ViewModels) =>
+        validateViewModels({ ...input, viewModels: tree, userViewModels: loud })
+          .warnings.filter(({ location }) => location.startsWith("user "))
+          .map(({ message }) => message);
+      expect(new Set(warnings(viewModels))).toEqual(
+        new Set([
+          'template "loud" is not one the page shows this cell in at "widgets.desk.note" — falling back to "default"; to offer it, name it for this cell in a layout of the page',
+        ]),
+      );
+      expect(warnings(role("lead", { cells: { note: { view: "loud" } } }))).toEqual([]);
+    });
+
     it("regression: is the same in a card that is opened for editing, whatever else the page shows the cell in", () => {
       const tree = page({ large: list(cell("panel", "box", "admin")) });
       const own: UserViewModels = { pages: { desk: { cells: { "outer/panel": { view: "admin" } } } } };
@@ -440,7 +473,15 @@ describe("what a person's own view may do", () => {
         const overlays = innerOverlays(plan.overlays, "desk", found, "content");
         const cells = resolveTemplate(layoutEngines, held?.template).cells ?? [];
         expect(validateViewModels({ ...kits, userViewModels: own }).ok).toBe(!cells.some(({ id }) => id === "roles"));
-        return resolveCells(cells, { ...kits, overlays }).map(({ key, problem }) => [key, problem?.kind]);
+        const shown = resolveCells(cells, { ...kits, overlays });
+        // A view file with the same layout is held to the same.
+        const file = viewLayoutCells(
+          { ...kits, overlays: [] },
+          list(cell("kit", "kit")),
+          own.pages?.["desk"]?.cells ?? {},
+        );
+        expect(file.foreign).toEqual(shown.flatMap(({ key, problem }) => (problem ? [`kit/${key}`] : [])));
+        return shown.map(({ key, problem }) => [key, problem?.kind]);
       };
       expect(inKit({})).toEqual([
         ["note", undefined],
@@ -524,8 +565,13 @@ describe("what a person's own view may do", () => {
 });
 
 describe("a view file from somebody else", () => {
-  const read = (roles: string[], template: { engine: string }, cells?: Record<string, WidgetUserViewModel>) =>
-    viewLayoutCells({ ...input, overlays: overlayLayers(viewModels, roles, {}), roles }, template, cells);
+  const read = (
+    roles: string[],
+    template: { engine: string },
+    cells?: Record<string, WidgetUserViewModel>,
+    tree = viewModels,
+  ) =>
+    viewLayoutCells({ ...input, viewModels: tree, overlays: overlayLayers(tree, roles, {}), roles }, template, cells);
 
   it.each(viewFiles)("regression: %s: the cell is named", (_, { refused: key, template, cells }) => {
     expect(read(["qa"], template, cells).foreign).toEqual([key]);
@@ -542,5 +588,32 @@ describe("a view file from somebody else", () => {
     const panel = list(cell("panel", "box"));
     expect(read(["qa", "admin"], panel, inPanel("admin")).foreign).toEqual([]);
     expect(read(["qa", "admin"], panel, inPanel("default")).foreign).toEqual(["panel/approve"]);
+    // And by the version of the card that a role of theirs is shown.
+    const lead = { pages: { desk: { cells: inPanel("default") } } };
+    const tree = { ...viewModels, roles: { ...viewModels.roles, lead } };
+    expect(read(["qa", "lead"], panel, inPanel("default"), tree).foreign).toEqual([]);
+    expect(read(["qa"], panel, inPanel("default"), tree).foreign).toEqual(["panel/approve"]);
+  });
+
+  it("brings no other widget under an id that a role of theirs picks a template for", () => {
+    const panel = { ...cell("panel", "box", "admin") };
+    expect(read(["qa", "admin"], list(panel)).foreign).toEqual([]);
+    expect(read(["qa", "admin"], list({ ...panel, widget: "field" })).foreign).toEqual(["panel"]);
+    expect(read(["qa", "admin"], list({ ...panel, model: "widgets.desk.danger" })).foreign).toEqual(["panel"]);
+  });
+
+  it("brings a layout for every template the card is shown in, the view's or not", () => {
+    const large = { large: list(cell("panel", "box", "admin")) };
+    const tree = { ...viewModels, pages: { desk: { ...viewModels.pages?.["desk"], ...large } } };
+    const cells = {
+      panel: {
+        settings: {
+          default: { content: list(cell("how", "echo")) },
+          admin: { content: list(cell("approve", "button")) },
+        },
+      },
+    };
+    expect(read(["qa"], list(cell("panel", "box")), cells, tree)).toMatchObject({ cells, foreign: [] });
+    expect(read(["qa"], list(cell("panel", "box")), cells).foreign).toEqual(["panel"]);
   });
 });

@@ -46,7 +46,7 @@ export interface ViewLayouts {
   beside: readonly string[];
   /** The layouts their engines refuse, each at its place — kept as they were given. */
   problems: readonly string[];
-  /** The cells of the view the page does not have at their place, or does not show in the template they name — by their overlay keys (`label`, `card-1/button`). */
+  /** The cells of the view the page does not have at their place, or does not show in the template they name or hold a layout for — by their overlay keys (`label`, `card-1/button`). */
   foreign: readonly string[];
 }
 
@@ -61,8 +61,11 @@ interface Narrowed {
   foreign: string[];
 }
 
+/** Where a layout is held: the container, and the path in its view model. */
+type Inside = Omit<ContainerPlace, "page">;
+
 /** The cells of a layout the page does not have there, by their keys: `inside` a container, or on the page. */
-type ForeignCells = (cells: readonly CellBase[], inside?: Omit<ContainerPlace, "page">) => string[];
+type ForeignCells = (cells: readonly CellBase[], inside?: Inside) => string[];
 
 /** A cell entry narrowed to the layouts its container holds, each as its engine validated it. */
 function narrowed(
@@ -115,6 +118,7 @@ export function viewLayoutCells(
   cells: Record<string, WidgetUserViewModel> | undefined,
 ): ViewLayouts {
   const foreignCells: ForeignCells = (found, inside) => {
+    if (found.length === 0) return [];
     const place = inside === undefined ? { roles } : { roles, inside: { ...inside, page } };
     const given = givenAt({ viewModels, layoutEngines, registry, page }, place);
     return found
@@ -128,17 +132,28 @@ export function viewLayoutCells(
   const layers: Overlays = [...overlays.map((overlay) => overlay.pages?.[page]?.cells ?? {}), cells].map((held) => ({
     pages: { [page]: { cells: held } },
   }));
-  const cellAt = (key: string): CellBase | undefined => {
-    if (chainSteps(key).length > MAX_LAYOUT_DEPTH) return undefined;
+  /** The cell an entry is of, and the container whose layout holds it. */
+  const cellAt = (key: string): { cell: CellBase | undefined; inside?: Inside } => {
+    if (chainSteps(key).length > MAX_LAYOUT_DEPTH) return { cell: undefined };
     const cut = key.lastIndexOf("/");
-    const layout = cut < 0 ? template : locateLayoutAt(layoutEngines, only, layers, page, key.slice(0, cut))?.template;
-    const resolved = resolveTemplate(layoutEngines, layout);
-    return resolved.problem === undefined ? resolved.cells.find((cell) => cell.id === key.slice(cut + 1)) : undefined;
+    const located = cut < 0 ? undefined : locateLayoutAt(layoutEngines, only, layers, page, key.slice(0, cut));
+    const resolved = resolveTemplate(layoutEngines, cut < 0 ? template : located?.template);
+    const cell = resolved.cells?.find(({ id }) => id === key.slice(cut + 1));
+    if (located === undefined) return { cell };
+    const { container, holder } = located;
+    return { cell, inside: { ...container, layoutPath: [holder.setting, ...holder.within].join(".") } };
   };
   const read = Object.entries(cells).flatMap(([key, entry]) => {
-    const cell = cellAt(key);
+    const { cell, inside } = cellAt(key);
     if (cell === undefined) return [];
-    return [{ key, ...narrowed(layoutEngines, key, entry, cell, registry.get(cell.widget), foreignCells) }];
+    const taken = narrowed(layoutEngines, key, entry, cell, registry.get(cell.widget), foreignCells);
+    // A layout for another template than the view names: the page must show the container in that one too.
+    const others = Object.keys(taken.kept?.settings ?? {}).filter((name) => name !== cell.template);
+    const unseen = foreignCells(
+      others.map((name) => ({ ...cell, template: name })),
+      inside,
+    );
+    return [{ key, ...taken, foreign: [...taken.foreign, ...unseen] }];
   });
   const kept = read.flatMap(({ key, kept: entry }) => (entry === undefined ? [] : [[key, entry] as const]));
   return {

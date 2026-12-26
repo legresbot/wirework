@@ -107,7 +107,7 @@ describe("the layout at a chain — located, as the user sees it, and the user's
   it("finds the base layout's path and the container's setting that holds it, for a setting and for an item of a list", () => {
     expect(locateLayoutAt(engines, viewModels, [], "demo", "box-1")).toEqual({
       path: ["widgets", "box-1", "default", "content"],
-      container: { key: "box-1", template: "default" },
+      container: { key: "box-1", widget: "box", model: "widgets.box-1", template: "default" },
       holder: { setting: "content", value: inner, within: [] },
       template: inner,
       overlays: [],

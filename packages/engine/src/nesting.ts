@@ -70,8 +70,8 @@ export function chainSteps(at: string): ChainStep[] {
 export interface LocatedLayout {
   /** The dot-path segments of the base layout: `widgets.custom.card-1.default.content`. */
   path: string[];
-  /** The container that holds it, as the page's user overlay keys it (`card-1`, `card-1/card-2`), and its template. */
-  container: { key: string; template: string };
+  /** The container that holds it: its key as the page's user overlay has it (`card-1`, `card-1/card-2`), and what it shows. */
+  container: Container;
   /** The container's setting that holds the layout (`content`, `tabs`), its value as the user sees it, and the path of the layout within it (`0.content`, or nothing). */
   holder: { setting: string; value: unknown; within: string[] };
   /** The layout as the user sees it. */
@@ -120,7 +120,7 @@ export function locateLayoutAt(
     const [setting = "", ...within] = step.layoutPath.split(".");
     located = {
       path: [...cell.model.split("."), cell.template, ...step.layoutPath.split(".")],
-      container: { key, template: cell.template },
+      container: { key, widget: cell.widget, model: cell.model, template: cell.template },
       holder: { setting, value: getPath(seen, setting), within },
       template: getPath(seen, step.layoutPath),
       overlays: layers,
