@@ -144,9 +144,18 @@ export function useSideBySide({ editor, saved, labels, invalid, describedBy }: S
       const effects = EditorView.scrollIntoView(first.fromB, { y: "center" });
       b.dispatch({ selection: { anchor: first.fromB }, effects });
     }
+    // The library measures its lines when their room changes, but not right after it has drawn: a quick pull, a phone
+    // turned round and a window made larger at once would leave the sides as they were. So it is told to, each time.
+    const resized = new ResizeObserver(() => {
+      a.requestMeasure();
+      b.requestMeasure();
+      merge.reconfigure({});
+    });
+    resized.observe(parent.current);
     drawn.current = { merge, said };
     return () => {
       stop();
+      resized.disconnect();
       cancelAnimationFrame(frame);
       drawn.current = undefined;
       merge.destroy();

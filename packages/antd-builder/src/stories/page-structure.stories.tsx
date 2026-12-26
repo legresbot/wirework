@@ -403,6 +403,46 @@ export const SideBySideResized: Story = {
   },
 };
 
+/** How far apart a line is on the two sides, at the most: of the lines that name a cell both have. */
+function apart(saved: HTMLElement, now: HTMLElement): number {
+  const places = (side: HTMLElement) =>
+    new Map(
+      [...side.querySelectorAll(".cm-line")].flatMap((line) =>
+        line.textContent.includes('"id"') ? [[line.textContent, line.getBoundingClientRect().top] as const] : [],
+      ),
+    );
+  const there = places(now);
+  return Math.max(...[...places(saved)].map(([line, top]) => Math.abs(top - (there.get(line) ?? top))));
+}
+
+/** The same lines stay beside each other however fast the size changes — a quick pull, a phone turned round. */
+export const SideBySideStaysLevel: Story = {
+  args: { trees: fourCells },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    const long = "a name so long that it takes one line of a wide comparison, and several lines of a narrow one";
+    await write(await field(canvas), textOf(long, "two", "three", "new", "four"));
+    await userEvent.click(compareButton(canvas));
+    const { inside, saved, now } = await comparison();
+    await waitFor(() => expect(undoButtons(inside)).toHaveLength(2));
+    const height = () => now.querySelector(".ww-structure-changed")?.getBoundingClientRect().height ?? 0;
+    const before = height();
+    const sides: unknown = now.closest(".ww-compare-sides");
+    if (!(sides instanceof HTMLElement)) throw new Error("no sides");
+    /** In one step, and right after something was drawn: what the end of a quick pull is. */
+    const resizeAtOnce = async (width: string) => {
+      await userEvent.click(now);
+      sides.style.width = width;
+    };
+    await resizeAtOnce("38rem");
+    await waitFor(() => expect(height()).toBeGreaterThan(before));
+    await waitFor(() => expect(apart(saved, now)).toBeLessThanOrEqual(1));
+    await resizeAtOnce("");
+    await waitFor(() => expect(height()).toBe(before));
+    await waitFor(() => expect(apart(saved, now)).toBeLessThanOrEqual(1));
+  },
+};
+
 /** Somebody else saves the page while the two stand side by side: the left side is what is saved now. */
 export const SavedMeanwhile: Story = {
   args: {
