@@ -1,0 +1,148 @@
+/**
+ * The bar over a page on LIVE hooks, for the suites and the stories: a page with two counters, edited for somebody,
+ * whose commits land in local state as they would in a store. Its engine draws nothing, so what a person does ON the
+ * page — taking a widget off — is a plain button per cell here.
+ */
+import { useMemo, useState } from "react";
+import {
+  DEFAULT_BUILDER_NAMING,
+  roleOf,
+  usePageEditing,
+  usePageStructure,
+  usePageToolbar,
+  usePageViews,
+  type Commit,
+  type EditableTrees,
+  type EditLock,
+  type EditTarget,
+  type SaveOutcome,
+} from "@wirework/builder";
+import { CustomizeBar, type CustomizeBarProps } from "../customize-bar";
+import { PageStructure } from "../page-structure";
+import { actions, counter, layoutEngines, registryWith } from "./fixtures";
+
+const registry = registryWith(counter);
+const engines = layoutEngines();
+const noActions = actions();
+
+const placed = (id: string) => ({ id, widget: "counter", model: `widgets.${id}`, template: "default" });
+const saying = (label: string) => ({
+  default: { inputs: { value: "demo.count" }, on: { changed: [{ set: "demo.count" }] }, label },
+});
+
+/** The page "demo": the counters "Visits" and "Orders", in one view the team made. */
+export const twoCounters = (own: EditableTrees["userViewModels"] = {}): EditableTrees => ({
+  viewModels: {
+    pages: { demo: { default: { engine: "list", cells: [placed("visits"), placed("orders")] } } },
+    widgets: { visits: saying("Visits"), orders: saying("Orders") },
+  },
+  userViewModels: own,
+});
+
+export interface CustomizedProps {
+  trees?: EditableTrees | undefined;
+  target?: EditTarget | undefined;
+  editLock?: EditLock | undefined;
+  knownRoles?: readonly string[] | undefined;
+  /** With the text of the page's structure, which an edit then opens on. */
+  text?: boolean | undefined;
+  /** What the bar is told of the open session: everything, unless a host of before is tried. */
+  tellsSession?: boolean | undefined;
+  /** What the host's Save answers, in place of the session's own outcome. */
+  answers?: SaveOutcome | undefined;
+  onCommit?: ((change: unknown) => void) | undefined;
+  bar?: Partial<CustomizeBarProps> | undefined;
+}
+
+export function Customized({
+  trees: given,
+  target: first = "user",
+  editLock,
+  knownRoles,
+  text = false,
+  tellsSession = true,
+  answers,
+  onCommit,
+  bar,
+}: CustomizedProps) {
+  const [trees, setTrees] = useState<EditableTrees>(() => given ?? twoCounters());
+  const [target, setTarget] = useState<EditTarget>(first);
+  const role = roleOf(target);
+  const roles = useMemo(() => (role === undefined ? undefined : [role]), [role]);
+  const commit: Commit = (change) => {
+    onCommit?.(change);
+    setTrees((current) => ({ ...current, ...change }));
+  };
+  const editing = usePageEditing({
+    commit,
+    canEdit: editLock === undefined,
+    registry,
+    layoutEngines: engines,
+    actions: noActions,
+    page: "demo",
+    target,
+    roles,
+    trees,
+    naming: DEFAULT_BUILDER_NAMING,
+  });
+  const structure = usePageStructure(editing);
+  const save = text ? structure.save : editing.save;
+  const toolbar = usePageToolbar({
+    page: "demo",
+    engines: ["list"],
+    engine: "list",
+    engineLock: "configured",
+    onSelectEngine: () => undefined,
+    editing: editing.editing,
+    pendingChanges: text ? structure.pendingChanges : editing.pendingChanges,
+    editLock,
+    onEdit: text ? structure.edit : editing.startEditing,
+    onSave: () => {
+      const outcome = save();
+      return answers ?? outcome;
+    },
+    onCancel: editing.cancel,
+    overlay: target === "user",
+    overlayLock: undefined,
+    onToggleOverlay: (on) => setTarget(on ? "user" : "base"),
+    target,
+    knownRoles,
+    onSelectRole: (name) => setTarget(name === undefined ? "base" : { role: name }),
+  });
+  const views = usePageViews({
+    commit,
+    editLock,
+    registry,
+    layoutEngines: engines,
+    page: "demo",
+    trees,
+    shownTrees: text ? structure.shownTrees : editing.shownTrees,
+    target,
+    roles,
+    shown: editing.pageView,
+    cancelEditing: editing.cancel,
+  });
+  const page = (
+    <ul data-testid="shown-cells">
+      {editing.cells.map((cell) => (
+        <li key={cell.key}>
+          <button type="button" onClick={() => editing.removeCellById(cell.key)}>
+            Take off {cell.key}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <>
+      <CustomizeBar
+        toolbar={toolbar}
+        views={views}
+        structure={text ? structure : undefined}
+        session={tellsSession ? editing : undefined}
+        {...bar}
+      />
+      {text ? <PageStructure structure={structure}>{page}</PageStructure> : page}
+    </>
+  );
+}

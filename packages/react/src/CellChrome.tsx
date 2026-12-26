@@ -7,12 +7,20 @@
  * every button carries `.ww-cell-action` so drag handles can exclude it,
  * and a press on a button never propagates: a layout library that starts
  * a drag or a pointer capture on the surrounding element would otherwise
- * swallow the click. Render-only.
+ * swallow the click, and one that answers the click itself (FlexLayout opens
+ * the tab) would make a change of its own out of the same press. Render-only.
  */
 import type { PointerEvent, MouseEvent } from "react";
 import { layoutsOf, type ResolvedCell } from "@wirework/engine";
 
 const keepPress = (event: PointerEvent | MouseEvent): void => event.stopPropagation();
+/** The click does what the button says, and nothing else on the page hears of it. */
+const only =
+  (act: () => void) =>
+  (event: MouseEvent): void => {
+    keepPress(event);
+    act();
+  };
 
 /** "Wrap in a card": the host names the button (it knows the container) and does the wrapping. */
 export interface WrapCell {
@@ -40,11 +48,26 @@ export interface CellChromeProps {
   onEditLayout?: ((cellId: string, layoutPath: string) => void) | undefined;
   wrapCell?: WrapCell | undefined;
   resetLayout?: ResetLayout | undefined;
+  /** What the button of `onRemove` says: "Hide" where the cell only leaves one's own view. */
+  removeLabel?: string | undefined;
+  /** The cell's name as a person reads it: every cell has the same buttons, so each says of which cell it is. */
+  title?: string | undefined;
 }
 
-export function CellChrome({ cell, onEdit, onRemove, onEditLayout, wrapCell, resetLayout }: CellChromeProps) {
+export function CellChrome({
+  cell,
+  onEdit,
+  onRemove,
+  onEditLayout,
+  wrapCell,
+  resetLayout,
+  removeLabel = "Remove",
+  title,
+}: CellChromeProps) {
   const held = cell.definition ? layoutsOf(cell.definition, cell.viewModel) : [];
   const layouts = onEditLayout ? held : [];
+  const layoutLabel = (path: string) => (layouts.length === 1 ? "Edit content" : `Edit ${path}`);
+  const of = (label: string) => (title === undefined ? undefined : `${label}: ${title}`);
   return (
     <span className="ww-cell-actions">
       {onEdit ? (
@@ -53,10 +76,11 @@ export function CellChrome({ cell, onEdit, onRemove, onEditLayout, wrapCell, res
           className="ww-cell-action"
           data-testid="cell-edit"
           data-cell={cell.key}
+          aria-label={of("Edit")}
           disabled={!cell.definition || cell.viewModel === undefined}
           onPointerDown={keepPress}
           onMouseDown={keepPress}
-          onClick={() => onEdit(cell.key)}
+          onClick={only(() => onEdit(cell.key))}
         >
           Edit
         </button>
@@ -69,11 +93,12 @@ export function CellChrome({ cell, onEdit, onRemove, onEditLayout, wrapCell, res
           data-testid="cell-edit-layout"
           data-cell={cell.key}
           data-layout={path}
+          aria-label={of(layoutLabel(path))}
           onPointerDown={keepPress}
           onMouseDown={keepPress}
-          onClick={() => onEditLayout?.(cell.key, path)}
+          onClick={only(() => onEditLayout?.(cell.key, path))}
         >
-          {layouts.length === 1 ? "Edit content" : `Edit ${path}`}
+          {layoutLabel(path)}
         </button>
       ))}
       {resetLayout && held.length > 0 ? (
@@ -82,10 +107,11 @@ export function CellChrome({ cell, onEdit, onRemove, onEditLayout, wrapCell, res
           className="ww-cell-action"
           data-testid="cell-reset-layout"
           data-cell={cell.key}
+          aria-label={of(resetLayout.label)}
           disabled={!resetLayout.cells.includes(cell.key)}
           onPointerDown={keepPress}
           onMouseDown={keepPress}
-          onClick={() => resetLayout.onReset(cell.key)}
+          onClick={only(() => resetLayout.onReset(cell.key))}
         >
           {resetLayout.label}
         </button>
@@ -96,9 +122,10 @@ export function CellChrome({ cell, onEdit, onRemove, onEditLayout, wrapCell, res
           className="ww-cell-action"
           data-testid="cell-wrap"
           data-cell={cell.key}
+          aria-label={of(wrapCell.label)}
           onPointerDown={keepPress}
           onMouseDown={keepPress}
-          onClick={() => wrapCell.onWrap(cell.key)}
+          onClick={only(() => wrapCell.onWrap(cell.key))}
         >
           {wrapCell.label}
         </button>
@@ -109,11 +136,12 @@ export function CellChrome({ cell, onEdit, onRemove, onEditLayout, wrapCell, res
           className="ww-cell-action"
           data-testid="cell-remove"
           data-cell={cell.key}
+          aria-label={of(removeLabel)}
           onPointerDown={keepPress}
           onMouseDown={keepPress}
-          onClick={() => onRemove(cell.key)}
+          onClick={only(() => onRemove(cell.key))}
         >
-          Remove
+          {removeLabel}
         </button>
       ) : null}
     </span>

@@ -13,10 +13,11 @@ import { portFieldId, reactionFieldId } from "../widget-form";
 import { gapText, stillNeeded, widgetTitle } from "../widget-words";
 import { actions, contracts, counter, registryWith } from "./fixtures";
 
-function renderBuilder(addLock?: AddLock, lockTexts?: WidgetBuilderProps["lockTexts"]) {
+function renderBuilder(addLock?: AddLock, lockTexts?: WidgetBuilderProps["lockTexts"], asked?: object) {
   const onAdd = vi.fn();
   render(
     <WidgetBuilder
+      asked={asked}
       registry={registryWith(counter)}
       contracts={contracts()}
       store={createStore({ viewModels: { pages: {}, widgets: {} } })}
@@ -113,6 +114,31 @@ describe("WidgetBuilder", () => {
       target: { value: "builder.counter.value" },
     });
     expect(add().disabled).toBe(true);
+  });
+
+  it("asked for in an open edit, it takes the keyboard, opens its catalog and says that the widget waits for Save", async () => {
+    const { add } = renderBuilder(undefined, undefined, {});
+    expect(document.activeElement).toBe(screen.getByRole("region", { name: "Add a widget" }));
+    expect(screen.getByTestId("widget-palette").getAttribute("data-state")).toBe("open");
+
+    fireEvent.click(screen.getByTestId("widget-card"));
+    fireEvent.change(screen.getByTestId(reactionFieldId("changed", "set")), {
+      target: { value: "builder.counter.value" },
+    });
+    fireEvent.click(add());
+    expect(await screen.findByText("Added “Counter” to the page. It is kept when you save")).toBeTruthy();
+  });
+
+  it("on a page that takes widgets at once, takes no focus and promises no Save", async () => {
+    const { add } = renderBuilder();
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.click(screen.getByTestId("widget-browse"));
+    fireEvent.click(screen.getByTestId("widget-card"));
+    fireEvent.change(screen.getByTestId(reactionFieldId("changed", "set")), {
+      target: { value: "builder.counter.value" },
+    });
+    fireEvent.click(add());
+    expect(await screen.findByText("Added “Counter” to the page")).toBeTruthy();
   });
 
   it("lets the host say a lock in its own words", () => {

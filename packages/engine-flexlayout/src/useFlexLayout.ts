@@ -22,7 +22,7 @@ type Props = LayoutRendererProps<FlexLayoutPage, FlexLayoutModelJson>;
 /** What the layout's global attributes say about editing. */
 const editing = (editable: boolean) => ({ tabEnableDrag: editable, tabSetEnableDrag: editable });
 
-export function useFlexLayout({ template, cellById, editable, onChange, renderCell, renderChrome }: Props) {
+export function useFlexLayout({ template, cellById, editable, onChange, renderCell, renderChrome, titleOf }: Props) {
   const document = JSON.stringify(template.model);
   const model = useMemo(() => {
     const json = JSON.parse(document) as IJsonModel;
@@ -55,13 +55,15 @@ export function useFlexLayout({ template, cellById, editable, onChange, renderCe
   const onRenderTab = useCallback(
     (node: TabNode, values: ITabRenderValues): void => {
       const cell = cellById(node.getId());
+      // A tab is named by its cell's id when it is made; a name the page's author gave it stays.
+      if (node.getName() === node.getId()) values.content = titleOf?.(node.getId()) ?? node.getName();
       if (cell && renderChrome) {
         values.buttons.push(
           createElement("span", { key: "ww-chrome", className: "ww-flexlayout-chrome" }, renderChrome(cell)),
         );
       }
     },
-    [cellById, renderChrome],
+    [cellById, renderChrome, titleOf],
   );
 
   const onModelChange = useCallback(

@@ -236,10 +236,13 @@
 
 /* ---- edit-mode chrome (placed by each engine) ---- */
 
+/* A handle too narrow for all of them takes another line: no button is ever cut off. */
 .ww-cell-actions {
   display: inline-flex;
-  gap: 0.25rem;
-  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 1px 0.25rem;
+  flex: 0 1 auto;
 }
 
 .ww-cell-action {
@@ -254,9 +257,65 @@
   background: var(--ww-color-action, var(--ant-color-primary-bg, #eff6ff));
 }
 
+/* On a narrow cell (its handle is a container of this name, in an engine that has such cells) they sit closer. */
+@container ww-handle (max-width: 9rem) {
+  .ww-cell-actions {
+    gap: 1px;
+  }
+
+  .ww-cell-action {
+    padding: 0 0.2rem;
+  }
+}
+
 .ww-cell-action:disabled {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+.ww-cell-action:focus-visible {
+  outline: 2px solid var(--ww-color-action-border, var(--ant-color-primary, #1d4ed8));
+  outline-offset: 1px;
+}
+
+/* The page itself holds the keyboard's focus only after its last cell was taken off: said by a line around it. */
+.ww-page:focus {
+  outline: none;
+}
+
+.ww-page:focus-visible {
+  outline: 2px solid var(--ww-color-action-border, var(--ant-color-primary, #1d4ed8));
+}
+
+/*
+ * The cell the last edit brought (useCellPlace.ts): a frame over it, whatever engine placed it, until the next change.
+ * The grids place their items themselves (an inline style); where an item has no position, the frame needs one.
+ */
+[data-arrived="true"] {
+  position: relative;
+}
+
+[data-arrived="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  border: 3px solid var(--ww-color-edit, var(--ant-color-primary, #2563eb));
+  border-radius: 0.25rem;
+  animation: ww-arrived 700ms ease-out 2;
+}
+
+@keyframes ww-arrived {
+  from {
+    background: color-mix(in srgb, var(--ww-color-edit, var(--ant-color-primary, #2563eb)) 30%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-arrived="true"]::after {
+    animation: none;
+  }
 }
 
 /* ---- layouts inside widgets (doc/ADR/0009-containers.md) ---- */

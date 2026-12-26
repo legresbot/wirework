@@ -655,7 +655,7 @@ export function WidgetForm({ form, bindingsLocked = false }: WidgetFormProps) {
           type="info"
           showIcon
           data-testid="bindings-locked"
-          title="You are customizing for “Only me”: you change this widget's settings. What it reads, what happens and when it shows belong to the shared page — choose “Everyone” under Customizing for to change them."
+          title="Here you change this widget's settings. What it reads, what happens and when it shows belong to the page everyone has — customize it for everyone to change them."
         />
       ) : null}
       {settings.length > 0 ? (

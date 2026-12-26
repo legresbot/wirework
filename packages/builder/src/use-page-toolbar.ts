@@ -52,8 +52,8 @@ export interface PageToolbarInput {
   /** The page shown, and — when the layout shown sits inside its containers (doc/ADR/0009-containers.md) — the chain to it. */
   page: string;
   at?: string | undefined;
-  /** Show the page itself (undefined) or the layout at a chain: following a breadcrumb. */
-  onGoTo?: ((at: string | undefined) => void) | undefined;
+  /** Show the page itself (undefined) or the layout at a chain: following a breadcrumb. It saves the edit first and may answer as `onSave` does. */
+  onGoTo?: ((at: string | undefined) => unknown) | undefined;
   /** The layout engines a builder may choose from while the page is empty. */
   engines: readonly string[];
   /** The engine of the shown template — undefined while the page does not resolve. */
@@ -64,7 +64,11 @@ export interface PageToolbarInput {
   pendingChanges: number;
   editLock: EditLock | undefined;
   onEdit: () => void;
-  onSave: () => void;
+  /**
+   * Save the edit. It may return what became of it (`usePageEditing().save`'s outcome): then the bar says "Saved" only
+   * when something was, and says it when the save was refused.
+   */
+  onSave: () => unknown;
   onCancel: () => void;
   /** The overlay as the user wants it; with a lock it is off whatever they want. */
   overlay: boolean;

@@ -39,14 +39,23 @@
   color: var(--ww-color-handle-text, var(--ant-color-success-text, #14532d));
   background: var(--ww-color-handle-alt, var(--ant-color-success-bg, #dcfce7));
   border-radius: 0.25rem 0.25rem 0 0;
+  /* How narrow it is decides how its buttons sit (@wirework/react's styles). */
+  container: ww-handle / inline-size;
 }
 
+/* The name gives way first: it takes what the buttons leave — on a narrow cell nothing, not even the gap. */
 .ww-gridstack .ww-grid-handle-label {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@container ww-handle (max-width: 6.5rem) {
+  .ww-gridstack .ww-grid-handle-label {
+    display: none;
+  }
 }
 
 .ww-page[data-layout-mode="edit"] .ww-gridstack .grid-stack-item-content {

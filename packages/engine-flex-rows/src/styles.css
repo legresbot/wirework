@@ -116,6 +116,9 @@
 
 .ww-page[data-layout-mode="edit"] .ww-flex-rows .ww-flex-item {
   position: relative;
+  /* A cell as wide as its content (`flex-none`) is wider here, by its handle: never wider than its row, whose edge
+     would cut the handle's buttons off. */
+  max-width: 100%;
   outline: 1px dashed var(--ww-color-edit, var(--ant-color-primary, #2563eb));
   border-radius: 0.25rem;
 }

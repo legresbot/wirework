@@ -22,6 +22,7 @@
 import { useCallback, useMemo, useState } from "react";
 import type { PageViewModel, WidgetBindings } from "@wirework/schema";
 import {
+  resolveCells,
   shownView,
   widgetTemplates,
   type ActionRegistry,
@@ -289,8 +290,18 @@ export function usePageEditing({
     [mayEdit, ctx, push],
   );
 
-  /** What the page has for the target and the shown layout leaves out: hidden, and shown again where it was. */
-  const hidden = useMemo(() => (inSession ? hiddenCells(where, states) : []), [inSession, where, states]);
+  /**
+   * What the page has for the target and the shown layout leaves out: hidden, and shown again where it was. Each says
+   * what it said on the page — its settings as the page read them last, every layer's and the widget's own defaults.
+   */
+  const hidden = useMemo(() => {
+    if (!inSession) return [];
+    const rules = { registry, layoutEngines, actions, predicates, appearances };
+    return hiddenCells(where, states).map(({ seen, ...cell }) => ({
+      ...cell,
+      viewModel: resolveCells([cell], { ...plannedInput(where, seen), ...rules })[0]?.viewModel,
+    }));
+  }, [inSession, where, states, registry, layoutEngines, actions, predicates, appearances]);
   const restoreCell = useCallback(
     (cellId: string) => {
       const cell = hidden.find((candidate) => candidate.id === cellId);

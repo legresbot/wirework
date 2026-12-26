@@ -1,24 +1,27 @@
 /**
  * What the customize bar does that is the SCREEN's, not the page's (doc/ADR/0026-customization-ux.md): it confirms
- * what succeeded for a moment (a toast), asks before anything is lost — unsaved changes, a deleted view —, copies a
- * file's text to the clipboard, reads a dropped file, and keeps the keyboard's place when the bar changes under it.
- * The page's logic stays in @wirework/builder's hooks; this only talks to the person.
+ * what succeeded for a moment (a toast), asks before anything is lost — unsaved changes, a deleted view — or before
+ * a step that saves (use-save-guard.ts) —, copies a file's text to the clipboard, reads a dropped file, and keeps the
+ * keyboard's place when the bar changes under it. The page's logic stays in @wirework/builder's hooks; this only
+ * talks to the person.
  *
  * `useDiscardGuard` is exported on its own: what ends an edit from OUTSIDE the bar — the host's "Sign in as", its
  * router leaving the page — asks the same question with it.
  */
-import { createElement, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createElement, Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { message, Modal } from "antd";
 import { freeTemplateName, roleOf } from "@wirework/builder";
 import type { PageStructureState, PageToolbarState, PageViewChoice, PageViewsState } from "@wirework/builder";
 import {
   counted,
   filled,
+  forAudience,
   originalTexts,
   structureProblemText,
   viewTitle,
   type CustomizeTexts,
 } from "./customize-texts";
+import { audienceShown, sayOutcome, useSaveGuard } from "./use-save-guard";
 import { TOAST } from "./widget-words";
 
 /** The text onto the clipboard; false where the browser refuses (a page not served over https, a denied permission). */
@@ -95,12 +98,22 @@ export interface CustomizeUi {
    */
   endingEdit: (action: () => void) => void;
   /**
-   * Run an action that KEEPS what was changed (a copy of the shown view, a step up the breadcrumb, which saves) —
-   * asking first only when it cannot: the page's structure as text has a problem, so the edit would end without it.
+   * Run an action that KEEPS what was changed (a copy of the shown view takes it along) — asking first only when it
+   * cannot: the page's structure as text has a problem, so the edit would end without it.
    */
   keepingEdit: (action: () => void) => void;
-  /** From the page's structure as text to the page — asking first when the text has a problem and is dropped. */
-  leaveStructure: () => void;
+  /** Run an action that SAVES the edit before it goes on (a step up the breadcrumb) — asking first with changes unsaved. */
+  savingEdit: (action: () => unknown) => void;
+  /** Save, and say that it is saved and who sees it — or that it is not. */
+  save: () => void;
+  /** Undo and Redo, which hand the keyboard's focus to each other when there is no more of the one pressed. */
+  undo: () => void;
+  redo: () => void;
+  /**
+   * From the page's structure as text to the page, and then on to what the person wants there — asking first when
+   * the text has a problem and is dropped. From the page itself: on at once.
+   */
+  leaveStructure: (then?: () => void) => void;
   /** Ask for the name of a copy of the shown view, offering one made from what the view is called on screen. */
   saveAs: () => void;
   /** Delete the shown view, once the person has confirmed it — told, too, of the unsaved changes it ends. */
@@ -110,9 +123,39 @@ export interface CustomizeUi {
   copy: (text: string) => void;
   /** A dropped or chosen file's text, handed to `take`; false keeps antd's upload from sending it anywhere. */
   readFile: (file: File, take: (text: string) => void) => false;
-  /** The ids of where the keyboard goes when an edit begins (the banner) and when it ends (Edit layout). */
+  /** The ids of where the keyboard goes: to the strip when an edit begins, back to Customize when it ends; Undo, Redo. */
   bannerId: string;
   editId: string;
+  undoId: string;
+  redoId: string;
+}
+
+/** What takes the last change back and brings it again: the text's own, which knows what was typed, or the session's. */
+export type EditHistory = Pick<PageStructureState, "undo" | "redo" | "canUndo" | "canRedo">;
+
+/** Undo and Redo that never lose the keyboard: the one with nothing left to do is disabled, and hands on its focus. */
+function useStepping(history: EditHistory | undefined) {
+  const undoId = useId();
+  const redoId = useId();
+  /** The button pressed last, until its effect is on screen. */
+  const pressed = useRef<{ own: string; other: string } | undefined>(undefined);
+  const { undo: takeBack, redo: bringBack, canUndo, canRedo } = history ?? {};
+  useEffect(() => {
+    if (pressed.current === undefined) return;
+    const { own, other } = pressed.current;
+    pressed.current = undefined;
+    const button = document.getElementById(own);
+    if (button instanceof HTMLButtonElement && button.disabled) document.getElementById(other)?.focus();
+  }, [canUndo, canRedo]);
+  const undo = useCallback(() => {
+    pressed.current = { own: undoId, other: redoId };
+    takeBack?.();
+  }, [takeBack, undoId, redoId]);
+  const redo = useCallback(() => {
+    pressed.current = { own: redoId, other: undoId };
+    bringBack?.();
+  }, [bringBack, undoId, redoId]);
+  return { undo, redo, undoId, redoId };
 }
 
 /**
@@ -131,10 +174,13 @@ export function useCustomizeUi(
   views: PageViewsState | undefined,
   texts: CustomizeTexts,
   structure?: PageStructureState,
+  history?: EditHistory,
 ): CustomizeUi {
   const [toast, toastHolder] = message.useMessage();
   const [modal, modalHolder] = Modal.useModal();
   const guard = useDiscardGuard(toolbar, texts);
+  const saveGuard = useSaveGuard(toolbar, texts);
+  const stepping = useStepping(history);
   const { labels } = texts;
 
   // What succeeded is said once, when it happens — not again on a later render.
@@ -153,9 +199,9 @@ export function useCustomizeUi(
     void toast.success({ content: filled(texts.done[done.kind], { name: viewTitle(view, texts) }), className: TOAST });
   }, [done, target, toast, texts]);
 
-  // The keyboard's place: Edit layout goes away when pressed and comes back when the edit ends — the focus goes to
-  // the banner that replaced it, and back to Edit layout after Save or Discard, never to the page's top. Within an
-  // edit, "Edit as text" and "Edit by drag and drop" take each other's place: the focus stays with their banner.
+  // The keyboard's place: Customize goes away when pressed and comes back when the edit ends — the focus goes to the
+  // strip that replaced it, and back to Customize after Save or Discard, never to the page's top. Within an edit, "Edit
+  // as text" and "Edit by drag and drop" take each other's place: the focus stays with their banner.
   const bannerId = useId();
   const editId = useId();
   const { editing } = toolbar;
@@ -184,23 +230,39 @@ export function useCustomizeUi(
     (action: () => void) => (problem === undefined ? action() : endingEdit(action)),
     [problem, endingEdit],
   );
-  const leaveStructure = useCallback(() => {
-    if (goBack === undefined) return;
-    if (problem === undefined) {
-      goBack();
-      return;
-    }
-    void modal.confirm({
-      title: labels.dropTextTitle,
-      content: structureProblemText(problem, texts),
-      okText: labels.dropTextOk,
-      okButtonProps: { danger: true },
-      cancelText: labels.keepEditing,
-      onOk: goBack,
-    });
-  }, [goBack, problem, modal, labels, texts]);
+  const { guarded: savingFirst } = saveGuard;
+  const savingEdit = useCallback(
+    (action: () => unknown) => (problem === undefined ? savingFirst(action) : endingEdit(action)),
+    [problem, savingFirst, endingEdit],
+  );
+  const inText = structure?.open === true;
+  const leaveStructure = useCallback(
+    (then?: () => void) => {
+      const leave = () => {
+        if (inText) goBack?.();
+        then?.();
+      };
+      if (problem === undefined) return leave();
+      void modal.confirm({
+        title: labels.dropTextTitle,
+        content: structureProblemText(problem, texts),
+        okText: labels.dropTextOk,
+        okButtonProps: { danger: true },
+        cancelText: labels.keepEditing,
+        onOk: leave,
+      });
+    },
+    [inText, goBack, problem, modal, labels, texts],
+  );
 
   const unsaved = toolbar.editing ? toolbar.pendingChanges : 0;
+  const { save: commitEdit } = toolbar;
+  const saved = forAudience(texts.saved, audienceShown(toolbar));
+  const save = useCallback(() => {
+    const outcome = commitEdit();
+    if (unsaved > 0) sayOutcome(toast, outcome, saved, texts);
+  }, [commitEdit, unsaved, saved, texts, toast]);
+
   const name = views?.shown === undefined ? undefined : viewTitle(views.shown, texts);
   const openSaveAs = views?.openSaveAs;
   const setName = views?.setName;
@@ -264,10 +326,12 @@ export function useCustomizeUi(
   return {
     toastHolder,
     modalHolder,
-    guardHolder: guard.holder,
+    guardHolder: createElement(Fragment, null, guard.holder, saveGuard.holder),
     guarded,
     endingEdit,
     keepingEdit,
+    savingEdit,
+    save,
     leaveStructure,
     saveAs,
     confirmDelete,
@@ -276,5 +340,6 @@ export function useCustomizeUi(
     readFile,
     bannerId,
     editId,
+    ...stepping,
   };
 }

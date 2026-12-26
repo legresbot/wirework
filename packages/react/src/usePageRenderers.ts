@@ -42,6 +42,9 @@ export interface PageRenderersInput {
   onEditLayout?: ((cellId: string, layoutPath: string) => void) | undefined;
   wrapCell?: WrapCell | undefined;
   resetLayout?: ResetLayout | undefined;
+  removeLabel?: string | undefined;
+  /** A cell's name as a person reads it. */
+  cellTitle?: ((cell: ResolvedCell) => string) | undefined;
   onError?: ((report: PageError) => void) | undefined;
   /** One widget alone (useCellFocus): every cell gets its "Show alone" button. */
   focus?: CellFocus | undefined;
@@ -65,6 +68,8 @@ export function usePageRenderers({
   onEditLayout,
   wrapCell,
   resetLayout,
+  removeLabel,
+  cellTitle,
   onError,
   focus,
 }: PageRenderersInput) {
@@ -79,6 +84,13 @@ export function usePageRenderers({
   const cells = useMemo<readonly ResolvedCell[]>(() => (plan.problem === undefined ? plan.cells : []), [plan]);
   const byId = useMemo(() => new Map(cells.map((cell) => [cell.key, cell])), [cells]);
   const cellById = useCallback((id: string) => byId.get(id), [byId]);
+  const titleOf = useCallback(
+    (id: string) => {
+      const cell = byId.get(id);
+      return cell === undefined ? undefined : cellTitle?.(cell);
+    },
+    [byId, cellTitle],
+  );
 
   // Events are stamped with the PLAN's page — the page reactions are bound
   // to — never a separate prop that could name another page.
@@ -112,9 +124,11 @@ export function usePageRenderers({
               onEditLayout,
               wrapCell,
               resetLayout,
+              removeLabel,
+              title: cellTitle?.(cell),
             })
         : undefined,
-    [editable, onEditCell, onRemoveCell, onEditLayout, wrapCell, resetLayout],
+    [editable, onEditCell, onRemoveCell, onEditLayout, wrapCell, resetLayout, removeLabel, cellTitle],
   );
 
   /** What the layouts inside this page's containers render with (PageContext): the overlay layers made once here. */
@@ -150,5 +164,5 @@ export function usePageRenderers({
     ],
   );
 
-  return { cells, cellById, renderCell, renderChrome, scope };
+  return { cells, cellById, titleOf, renderCell, renderChrome, scope };
 }

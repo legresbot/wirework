@@ -37,6 +37,12 @@ describe("useLayoutNavigation", () => {
     expect(order).toEqual(["save", "at:card-1", "edit"]);
   });
 
+  it("passes on what became of the save it made on the way, for a host that says it", () => {
+    const { layout } = navigation({ save: () => "refused" });
+    expect(layout.goTo(undefined)).toBe("refused");
+    expect(layout.editLayout("card-1", "content")).toBe("refused");
+  });
+
   it("chains one level further down from the layout shown, naming a layout that is not the one content", () => {
     const { layout, onAt } = navigation({ at: "card-1" });
     layout.editLayout("tabs-1", "tabs.0.content");

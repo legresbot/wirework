@@ -1,7 +1,8 @@
 /**
  * Every word the customize bar says (doc/ADR/0026-customization-ux.md) — plain words for what the hooks report as
- * codes, in one place a host translates or rewords. No jargon: a view is "Shared", "Personal" or a role's; edits
- * go to "Only me", "Everyone" or a role; a locked control says why in a sentence.
+ * codes, in one place a host translates or rewords. No jargon: the page is the "Original page" or "My version"; a
+ * change is for me, for everyone or for a role, and each place that says so has a sentence per audience; a locked
+ * control says why in a sentence.
  */
 import { isPlainObject } from "@wirework/schema";
 import { isUnnamedView } from "@wirework/builder";
@@ -18,19 +19,29 @@ import type {
   ViewsLock,
 } from "@wirework/builder";
 
+/** A text for each audience: for me, for everyone, for a role — whose name fills `{role}`. */
+export type ByAudience = Record<AudienceOption["kind"], string>;
+
 export interface CustomizeTexts {
-  /** A view's kind, as its chip and its group in the list say it; `{role}` is filled in. */
-  kinds: Record<PageViewKind, string>;
+  /** The button that begins a change, and each entry behind its arrow: they say whose page is changed. */
+  customizeFor: ByAudience;
+  /** The strip while the page is changed: whose page it is, and who will see it. */
+  changing: ByAudience;
+  whoSees: ByAudience;
+  /** Save, which says once more for whom — and what is said when it is done. */
+  saveFor: ByAudience;
+  saved: ByAudience;
+  /** Before the name of the view the page is shown in: "Showing", "The admin role sees". */
+  showing: ByAudience;
   /** The caption of each group of the view list. */
   groups: Record<PageViewKind, string>;
-  /** Who the page is customized for; `{role}` is filled in. */
-  audiences: Record<AudienceOption["kind"], string>;
-  /** One line under each audience in its list: what choosing it means. */
-  audienceHints: Record<AudienceOption["kind"], string>;
+  /** Who the page can be seen as, and is customized for; `{role}` is filled in. */
+  audiences: ByAudience;
+  /** One line under each audience it can be customized for: what choosing it means. */
+  audienceHints: ByAudience;
   /** Why a control is locked, by reason. */
   editLocks: Record<EditLock, string>;
   overlayLocks: Record<OverlayLock, string>;
-  viewsLocks: Record<ViewsLock, string>;
   /** Why a submit was refused; `{name}`, `{page}`, `{detail}` and `{containers}` are filled in. */
   problems: Record<ViewProblem["kind"], string>;
   /** Why the page cannot take its structure as the text says it; `{detail}`, `{engine}` and `{cell}` are filled in. */
@@ -42,11 +53,10 @@ export interface CustomizeTexts {
   copied: string;
   /** What each dialog says it is for. */
   notes: { share: string; importView: string; exportPage: string; importPage: string; instructions: string };
-  /** The "add a role" field in the audience list. */
+  /** The entry that adds a role, after the audiences the page can be customized for; the dialog's words are labels. */
   addRole: string;
   /** Every other word on the bar, in its dialogs and in its questions; `{…}` slots are filled in. */
   labels: {
-    view: string;
     /** The views nobody named, by what they are to a person: the page everybody starts from, one's own, a role's. */
     originalView: string;
     ownView: string;
@@ -71,13 +81,17 @@ export interface CustomizeTexts {
     viewActions: string;
     /** The submenu of what is done with the page itself. */
     admin: string;
-    /** "Customizing for" — or, for somebody who may not edit, "Showing as": they only look. */
-    audience: string;
-    audienceViewOnly: string;
+    /** The submenu that shows the page as somebody else has it — and the way back to one's own. */
+    seeAs: string;
+    seeMine: string;
+    /** The arrow beside "Customize for me": the same for somebody else. */
+    customizeOthers: string;
+    /** The dialog of "Add a role…", and what is said once the role is there. */
+    addRoleTitle: string;
+    addRoleButton: string;
+    roleAdded: string;
     layout: string;
     chooseLayout: string;
-    engineTip: string;
-    edit: string;
     pageActions: string;
     saveAs: string;
     rename: string;
@@ -91,24 +105,35 @@ export interface CustomizeTexts {
     instructionsTitle: string;
     instructionsText: string;
     instructionsAll: string;
-    /** The banner: "Editing “{view}”", "Seen by {audience}", a copy's note, the counts, its buttons. */
+    /** The strip while the page is changed: its name; which version is changed, or which one a new version begins with. */
     banner: string;
-    editingView: string;
-    editingLayout: string;
-    seenBy: string;
-    makesCopy: string;
+    changingVersion: string;
+    startingFrom: string;
+    /** Its counts; what can be done here — in the text, on the page —; and that Save is what keeps it. */
+    noChanges: string;
+    unsaved: string;
+    unsavedMany: string;
+    textHint: string;
+    dragHint: string;
+    saveHint: string;
+    /** Its buttons. */
+    addWidget: string;
+    undo: string;
+    redo: string;
+    hidden: string;
+    discard: string;
+    done: string;
+    /** Said when Save wrote nothing: the permission went meanwhile. */
+    notSaved: string;
     /** The page's structure as text: its name, the banner's ways to it (`showStructure`) and from it to the page to drag in (`goBack`), and the question before a text with a problem is dropped. */
     structure: string;
     showStructure: string;
     goBack: string;
     dropTextTitle: string;
     dropTextOk: string;
-    noChanges: string;
-    unsaved: string;
-    unsavedMany: string;
-    discard: string;
-    done: string;
-    saveChanges: string;
+    /** The question before a step that saves: to the layout inside a widget, or back up. */
+    saveFirstTitle: string;
+    saveFirstText: string;
     /** The questions asked before anything is lost. */
     discardTitle: string;
     discardTitleMany: string;
@@ -165,7 +190,24 @@ export const AI_HAND_BACK =
   'Answer with the WHOLE page file, changed and complete, in one `json` code block a program can read — never a fragment, never "the rest is unchanged" — and, outside the block, a line or two on what you changed and anything the request needs that the catalog does not have. An administrator of the application brings the file back under **⋯ → Admin → Import full page…**. It then REPLACES the shared page — every view, what every role sees, the widgets — after the application has checked it: a file that would not work is refused, with the reason. People\'s personal views are kept.';
 
 export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
-  kinds: { base: "Shared", role: "Role: {role}", user: "Personal" },
+  customizeFor: { me: "Customize for me", everyone: "Customize for everyone", role: "Customize for the {role} role" },
+  changing: {
+    me: "You are changing this page for yourself.",
+    everyone: "You are changing this page for everyone.",
+    role: "You are changing this page for everybody with the {role} role.",
+  },
+  whoSees: {
+    me: "Nobody else will see it.",
+    everyone: "They will see it as soon as you save, unless they or their role have a version of their own.",
+    role: "They will see it as soon as you save, unless they have a version of their own.",
+  },
+  saveFor: { me: "Save for me", everyone: "Save for everyone", role: "Save for the {role} role" },
+  saved: {
+    me: "Saved. Only you see the page like this.",
+    everyone: "Saved. Everyone now starts from this page.",
+    role: "Saved. Everybody with the {role} role now starts from this page.",
+  },
+  showing: { me: "Showing", everyone: "Showing everyone's page", role: "The {role} role sees" },
   groups: { base: "For everyone", role: "For a role", user: "Only yours" },
   audiences: { me: "Only me", everyone: "Everyone", role: "Role: {role}" },
   audienceHints: {
@@ -179,11 +221,6 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     "newer-data": "Saved by a newer version of the application — it is kept as it is and cannot be changed here",
   },
   overlayLocks: { "no-widgets": "Add a widget first — there is nothing to personalize yet" },
-  viewsLocks: {
-    "overlay-off":
-      "You are customizing for everyone, so the page shows its default view. Choose “Only me” or a role to pick a view.",
-    "no-page": "This page has no views",
-  },
   problems: {
     "empty-name": "Give the view a name",
     "dotted-name": "A view's name cannot contain a dot",
@@ -194,7 +231,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     "invalid-template": "The layout cannot be used here: {detail}",
     "not-a-layout": "This file holds more than a layout, so it is not imported: {detail}",
     "inner-layouts":
-      "This view has its own layouts inside {containers}, and a view made for everyone cannot keep them. Choose “Only me” or a role under Customizing for, then import it.",
+      "This view has its own layouts inside {containers}, and a view made for everyone cannot keep them. Choose “Only me” or a role under ⋯ → See the page as, then import it.",
     permission: "Your permissions do not include editing pages",
     "no-view": "There is no view on screen to use",
   },
@@ -204,7 +241,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     "unknown-key":
       "This layout has no place for “{key}”, so it would be lost. Check how it is written, or take it out.",
     "page-changed":
-      "The page was changed since you began this text, and saving it would undo that. Copy what you need, then switch to drag and drop and back to the text.",
+      "The page was changed since you began this text, and saving it would undo that. Copy what you need, then choose Undo: the text begins again from the page as it is now.",
     "other-engine": "The page's layout engine cannot be changed here: keep “engine” as {engine}",
     "broken-cell": "The cell “{cell}” would not work: {detail}",
     "foreign-cell":
@@ -232,7 +269,6 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
   },
   addRole: "Add a role…",
   labels: {
-    view: "View",
     originalView: "Original page",
     ownView: "My version",
     ownViewNumbered: "My version {number}",
@@ -252,12 +288,14 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     chooseView: "Choose a view…",
     viewActions: "More actions",
     admin: "Admin",
-    audience: "Customizing for",
-    audienceViewOnly: "Showing as",
+    seeAs: "See the page as",
+    seeMine: "Show my page",
+    customizeOthers: "Customize for somebody else",
+    addRoleTitle: "Add a role",
+    addRoleButton: "Add",
+    roleAdded: "The role “{name}” is in the list now",
     layout: "Layout",
     chooseLayout: "Choose a layout…",
-    engineTip: "The page's layout engine",
-    edit: "Edit layout",
     pageActions: "Page actions",
     saveAs: "Save as a new view…",
     rename: "Rename…",
@@ -270,25 +308,32 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     instructionsTitle: "Instructions for an AI assistant",
     instructionsText: "The instructions",
     instructionsAll: "Describe every widget of the application, not only the ones on this page",
-    banner: "Editing the layout",
-    editingView: "Editing “{view}”",
-    editingLayout: "Editing the layout",
-    seenBy: "seen by {audience}",
-    makesCopy: "Saving keeps your changes as a new view of its own",
+    banner: "Changing this page",
+    changingVersion: "Version: {name}",
+    startingFrom: "Starting from “{name}”. Saving makes a new version.",
+    noChanges: "No changes yet.",
+    unsaved: "{count} change, not saved yet.",
+    unsavedMany: "{count} changes, not saved yet.",
+    textHint: "Below is what the page is made of. To move or resize its widgets, choose “Edit by drag and drop”.",
+    dragHint: "Drag a widget by its name to move it.",
+    saveHint: "Nothing is kept until you save.",
+    addWidget: "Add a widget",
+    undo: "Undo",
+    redo: "Redo",
+    hidden: "Hidden ({count})",
+    discard: "Discard",
+    done: "Done",
+    notSaved: "Not saved: you may no longer change this page.",
     structure: "The page's structure",
     showStructure: "Edit as text",
     goBack: "Edit by drag and drop",
     dropTextTitle: "Discard what you changed in the text?",
     dropTextOk: "Discard the text",
-    noChanges: "No changes yet",
-    unsaved: "{count} unsaved change",
-    unsavedMany: "{count} unsaved changes",
-    discard: "Discard",
-    done: "Done",
-    saveChanges: "Save changes",
+    saveFirstTitle: "Save what you changed before you go on?",
+    saveFirstText: "Each layout is saved by itself, and you are about to leave this one.",
     discardTitle: "Discard {count} unsaved change?",
     discardTitleMany: "Discard {count} unsaved changes?",
-    discardText: "You are editing the layout. Save it first to keep what you changed.",
+    discardText: "You are changing this page. Save first to keep what you changed.",
     discardOk: "Discard changes",
     keepEditing: "Keep editing",
     deleteTitle: "Delete the view “{name}”?",
@@ -331,8 +376,29 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
   },
 };
 
+/** Words the bar no longer says: a host that still gives them builds as before, and they are not used. */
+type RetiredTexts = {
+  kinds?: Partial<Record<PageViewKind, string>>;
+  viewsLocks?: Partial<Record<ViewsLock, string>>;
+  labels?: Partial<
+    Record<
+      | "view"
+      | "audience"
+      | "audienceViewOnly"
+      | "engineTip"
+      | "edit"
+      | "editingView"
+      | "editingLayout"
+      | "seenBy"
+      | "makesCopy"
+      | "saveChanges",
+      string
+    >
+  >;
+};
+
 /** What a host may give: any of the texts — and of a group of them, as the labels, any one by one. */
-export type CustomizeTextsInput = {
+export type CustomizeTextsInput = RetiredTexts & {
   [Key in keyof CustomizeTexts]?: CustomizeTexts[Key] extends string ? string : Partial<CustomizeTexts[Key]>;
 };
 
@@ -350,13 +416,13 @@ export function textsOf(own: CustomizeTextsInput | undefined): CustomizeTexts {
   return Object.fromEntries(laid) as CustomizeTexts;
 }
 
-/** A count's words: "1 unsaved change", "3 unsaved changes". */
+/** A count's words: "1 change, not saved yet.", "3 changes, not saved yet.". */
 export const counted = (count: number, one: string, many: string): string =>
   filled(count === 1 ? one : many, { count: String(count) });
 
-/** The words for a view's kind: "Role: admin" for a role's. */
-export const kindText = (view: PageViewChoice, texts: CustomizeTexts): string =>
-  texts.kinds[view.kind].replace("{role}", view.kind === "role" ? view.role : "");
+/** A text for the audience given, its role filled in. */
+export const forAudience = (words: ByAudience, { kind, role }: Pick<AudienceOption, "kind" | "role">): string =>
+  filled(words[kind], { role: role ?? "" });
 
 /**
  * A view by what it is to a person. The names an edit gives — "default", "my-own", a role's — are the application's
@@ -384,13 +450,6 @@ export function originalTexts({ settings, unnamed, named }: CustomizedPage, text
     labels.originalOthers,
   ];
 }
-
-/** The words for an audience. */
-export const audienceText = (option: AudienceOption, texts: CustomizeTexts): string =>
-  texts.audiences[option.kind].replace("{role}", option.role ?? "");
-
-export const audienceHintText = (option: AudienceOption, texts: CustomizeTexts): string =>
-  texts.audienceHints[option.kind].replace("{role}", option.role ?? "");
 
 /** A text with its `{fact}` slots filled from the facts given. */
 export const filled = (text: string, facts: Record<string, string>): string =>

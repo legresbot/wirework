@@ -42,22 +42,29 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
     person,
     signInAs,
     adding,
+    askToAdd,
+    asked,
     addLock,
     addWidget,
-    editLayout,
+    openLayout,
+    saveQuestion,
     wrapInCard,
+    nameOf,
+    titleOf,
     templateChoice,
     toolbar,
     views,
     exporting,
     importing,
     instructing,
+    session,
     structure,
     bindingsLocked,
     shownViewModels,
     shownUserViewModels,
     editing,
     changeLayout,
+    arrived,
     removeCellById,
     resetLayout,
     ownLayoutCells,
@@ -135,9 +142,10 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
             />
           </Flex>
         ) : null}
-        {/* The page's customization in one bar (doc/ADR/0026-customization-ux.md): its views, who it is customized
-            for, Edit layout — and, in its menu, the whole shared page as a file (doc/ADR/0011-pages-as-code.md). */}
+        {/* The page's customization in one bar (doc/ADR/0026-customization-ux.md): what it is shown as, "Customize for
+            me" and the strip of an open edit — and, in its menu, the whole shared page as a file (doc/ADR/0011-pages-as-code.md). */}
         {leave.holder}
+        {saveQuestion}
         <CustomizeBar
           toolbar={toolbar}
           views={views}
@@ -145,6 +153,9 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
           importing={importing}
           instructing={instructing}
           structure={structure}
+          session={session}
+          onAddWidget={askToAdd}
+          cellTitle={nameOf}
         />
         <Typography.Paragraph type="secondary" data-testid="visit-note" className="pg-note">
           {page === BUILDER_PAGE
@@ -166,6 +177,7 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
               page={page}
               addLock={addLock}
               onAdd={addWidget}
+              asked={asked}
             />
           ) : null}
 
@@ -206,8 +218,12 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
             onLayoutChange={changeLayout}
             onEditCell={selectCell}
             onRemoveCell={removeCellById}
+            /* A widget is called by what it says; taken out of a view of one's own or a role's it is hidden, not gone. */
+            cellTitle={titleOf}
+            removeLabel={target === "base" ? "Remove" : "Hide"}
+            arrived={arrived}
             /* A container's content is edited as a layout — the user's own copy with the overlay on; a cell is wrapped in a card on the shared page only. */
-            onEditLayout={editLayout}
+            onEditLayout={openLayout}
             wrapCell={target === "base" ? { label: "Wrap in a card", onWrap: wrapInCard } : undefined}
             /* In a user's or a role's view every container can go back to the layout it had: its own one is dropped. */
             resetLayout={

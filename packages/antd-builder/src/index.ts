@@ -23,10 +23,11 @@
 export { DEFAULT_ADD_LOCK_TEXTS, WidgetBuilder } from "./widget-builder";
 export type { WidgetBuilderProps } from "./widget-builder";
 
-// The page's customization in one bar: views, who it is for, Edit layout, the page file (doc/ADR/0026).
+// The page's customization in one bar: what it is shown as, "Customize for me", the strip of an open edit (doc/ADR/0026).
 export { CustomizeBar } from "./customize-bar";
 export type { CustomizeBarProps } from "./customize-bar";
-// The page's structure as text, in the page's place while "Edit layout" shows it (doc/ADR/0033-page-structure-as-text.md).
+export type { CustomizeSession } from "./edit-strip";
+// The page's structure as text, in the page's place while an edit shows it (doc/ADR/0033-page-structure-as-text.md).
 export { PageStructure } from "./page-structure";
 export type { PageStructureProps } from "./page-structure";
 export { AI_HAND_BACK, DEFAULT_CUSTOMIZE_TEXTS, textsOf, viewProblemText } from "./customize-texts";
@@ -34,6 +35,9 @@ export type { CustomizeTexts, CustomizeTextsInput } from "./customize-texts";
 // The question before unsaved changes are lost — for what ends an edit from outside the bar (a host's sign-in, its router).
 export { useDiscardGuard } from "./use-customize-ui";
 export type { DiscardGuard } from "./use-customize-ui";
+// The question before a step that saves on its way — for "Edit content" on the host's page (doc/ADR/0009-containers.md).
+export { useSaveGuard } from "./use-save-guard";
+export type { SaveGuard } from "./use-save-guard";
 
 export { WidgetPalette } from "./widget-palette";
 export type { WidgetPaletteProps } from "./widget-palette";
@@ -49,8 +53,9 @@ export {
 export type { WidgetFormProps } from "./widget-form";
 
 export { WidgetEditor } from "./widget-editor";
-// A widget's name in plain words, and what a form still needs in words.
-export { gapText, stillNeeded, widgetTitle } from "./widget-words";
+// A widget's name in plain words — a kind of widget's, a placed one's —, and what a form still needs in words.
+export { cellTitle, gapText, stillNeeded, widgetTitle } from "./widget-words";
+export type { CellTitle, NamedCell } from "./widget-words";
 export type { WidgetEditorProps } from "./widget-editor";
 
 export { PathCombobox } from "./path-combobox";

@@ -4,7 +4,7 @@
  * itself), and give antd the `matchMedia` its responsive layouts ask for —
  * jsdom has none, and every query answers "no match" — and the
  * `ResizeObserver` its text areas measure themselves with, which observes
- * nothing.
+ * nothing. Nothing is laid out, so nothing is scrolled to either.
  */
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
@@ -29,6 +29,7 @@ class IdleResizeObserver {
   disconnect = idle;
 }
 Object.defineProperty(window, "ResizeObserver", { writable: true, value: IdleResizeObserver });
+Object.defineProperty(Element.prototype, "scrollIntoView", { writable: true, value: idle });
 
 Object.defineProperty(window, "matchMedia", {
   writable: true,

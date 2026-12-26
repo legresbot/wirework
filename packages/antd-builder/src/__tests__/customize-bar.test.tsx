@@ -1,0 +1,269 @@
+/**
+ * The customize bar on live hooks (doc/ADR/0026-customization-ux.md): it says whose page is changed and who will see
+ * it, offers Undo, Redo and the hidden widgets of the open edit, keeps the keyboard's place, says "Saved" only when
+ * something was, and asks before a step that saves. A host that does not tell it of the session is promised nothing.
+ */
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { usePageToolbar } from "@wirework/builder";
+import { CustomizeBar } from "../customize-bar";
+import { DEFAULT_CUSTOMIZE_TEXTS } from "../customize-texts";
+import { useSaveGuard } from "../use-save-guard";
+import { cellTitle } from "../widget-words";
+import { Customized, twoCounters } from "./customized";
+
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
+const cells = () => within(screen.getByTestId("shown-cells")).queryAllByRole("button");
+const said = async (text: string) => {
+  await waitFor(() => expect(screen.getByText(text)).toBeTruthy());
+};
+
+/** The dialogs are loaded when the first of them opens: once here, so that no test waits for the code. */
+beforeAll(() => import("../customize-dialogs"));
+
+describe("the page at rest", () => {
+  it("says what the page is and whose page the one button changes — a word and no list, with one version", () => {
+    render(<Customized />);
+    expect(screen.getByTestId("page-views").textContent?.trim()).toBe("Showing Original page");
+    expect(screen.queryByTestId("page-view-select")).toBeNull();
+    expect(screen.queryByTestId("page-original")).toBeNull();
+    expect(button(/Customize for me/).disabled).toBe(false);
+  });
+
+  it("begins an edit for somebody else from the arrow, at once", async () => {
+    render(<Customized knownRoles={["qa"]} />);
+    press("Customize for somebody else");
+    const others = await screen.findAllByTestId("audience-option");
+    expect(others.map((option) => option.dataset["audience"])).toEqual(["everyone", "role:qa"]);
+    fireEvent.click(screen.getByText("Customize for the qa role"));
+    const strip = screen.getByTestId("edit-banner");
+    expect(strip.dataset["audience"]).toBe("role");
+    expect(strip.textContent).toContain("You are changing this page for everybody with the qa role.");
+    expect(strip.textContent).toContain("They will see it as soon as you save");
+  });
+
+  it("locks the button with the reason in sight, and offers no arrow, without the permission", () => {
+    render(<Customized editLock="permission" knownRoles={["qa"]} />);
+    expect(button(/Customize for me/).disabled).toBe(true);
+    expect(screen.getByTestId("edit-lock-reason").textContent).toContain("do not include editing pages");
+    expect(screen.queryByTestId("edit-audience")).toBeNull();
+  });
+});
+
+describe("the strip while the page is changed", () => {
+  it("counts a press as one change, and Undo and Redo hand each other the keyboard when there is no more to do", () => {
+    render(<Customized />);
+    press(/Customize for me/);
+    expect(document.activeElement).toBe(screen.getByTestId("edit-banner"));
+    expect(screen.getByTestId("pending-changes").textContent).toBe("No changes yet.");
+    expect([button(/Undo/).disabled, button(/Redo/).disabled]).toEqual([true, true]);
+
+    press("Take off visits");
+    expect(screen.getByTestId("pending-changes").textContent).toBe("1 change, not saved yet.");
+    button(/Undo/).focus();
+    press(/Undo/);
+    expect(cells()).toHaveLength(2);
+    expect(screen.getByTestId("pending-changes").textContent).toBe("No changes yet.");
+    expect(document.activeElement).toBe(button(/Redo/));
+    press(/Redo/);
+    expect(cells()).toHaveLength(1);
+    expect(document.activeElement).toBe(button(/Undo/));
+  });
+
+  it("lists what is hidden by the words it said on the page, and shows it again where it was", async () => {
+    render(<Customized />);
+    press(/Customize for me/);
+    press("Take off visits");
+    press(/Hidden \(1\)/);
+    fireEvent.click(await screen.findByText("Visits"));
+    expect(cells().map((cell) => cell.textContent)).toEqual(["Take off visits", "Take off orders"]);
+    expect(button(/Hidden \(0\)/).disabled).toBe(true);
+  });
+
+  it("offers no hidden widgets on the shared page: there a widget is removed", () => {
+    render(<Customized target="base" />);
+    press(/Customize for everyone/);
+    expect(screen.queryByTestId("page-hidden")).toBeNull();
+    expect(button("Done").textContent).toBe("Done");
+  });
+
+  it("saves for whom it says, says so, and gives the keyboard back to the button that began it", async () => {
+    const onCommit = vi.fn();
+    render(<Customized onCommit={onCommit} />);
+    press(/Customize for me/);
+    press("Take off visits");
+    expect(onCommit).not.toHaveBeenCalled();
+    press("Save for me");
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    await said("Saved. Only you see the page like this.");
+    expect(document.activeElement).toBe(button(/Customize for me/));
+    expect(screen.getByTestId("page-views").textContent).toContain("My version");
+    expect(button(/Back to the original/).disabled).toBe(false);
+  });
+
+  it("says that nothing was saved when the host says so", async () => {
+    render(<Customized answers="refused" />);
+    press(/Customize for me/);
+    press("Take off visits");
+    press("Save for me");
+    await said("Not saved: you may no longer change this page.");
+    expect(screen.queryByText("Saved. Only you see the page like this.")).toBeNull();
+  });
+
+  it("says which version is changed, or which one a new version begins with — where the page has several", async () => {
+    const own = { pages: { demo: { templates: { mine: { engine: "list", cells: [] } } } } };
+    render(<Customized trees={twoCounters(own)} />);
+    press(/Customize for me/);
+    expect(screen.getByTestId("edit-banner-note").textContent).toBe(
+      " Starting from “Original page”. Saving makes a new version.",
+    );
+    // Also once the first change made the version that is not kept yet.
+    press("Take off visits");
+    expect(screen.getByTestId("edit-banner-note").textContent).toContain("Starting from “Original page”");
+  });
+
+  it("names the version of one's own that is changed", () => {
+    const own = { pages: { demo: { view: "mine", templates: { mine: { engine: "list", cells: [] } } } } };
+    render(<Customized trees={twoCounters(own)} />);
+    press(/Customize for me/);
+    expect(screen.getByTestId("edit-banner-note").textContent).toBe(" Version: mine");
+  });
+
+  it("promises nothing it was not told: without the session there is no Undo and no “Nothing is kept until you save”", () => {
+    render(<Customized tellsSession={false} />);
+    press(/Customize for me/);
+    const strip = screen.getByTestId("edit-banner");
+    expect(strip.textContent).not.toContain("Nothing is kept until you save");
+    for (const id of ["page-undo", "page-redo", "page-hidden", "page-add-widget"]) {
+      expect(screen.queryByTestId(id)).toBeNull();
+    }
+    expect(within(strip).getByRole("button", { name: "Discard" })).toBeTruthy();
+  });
+
+  it("offers Add a widget while the host has a form for it", () => {
+    const onAddWidget = vi.fn();
+    render(<Customized target="base" bar={{ onAddWidget }} />);
+    press(/Customize for everyone/);
+    press(/Add a widget/);
+    expect(onAddWidget).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("saving under a name", () => {
+  it("regression: Enter in the name is that press alone — it does not go on to the button that has the focus next", async () => {
+    render(<Customized />);
+    press(/Customize for me/);
+    press("Take off visits");
+    press("More actions");
+    fireEvent.click(await screen.findByText("Save as a new view…"));
+    const name = await screen.findByTestId<HTMLInputElement>("view-name");
+    fireEvent.change(name, { target: { value: "mine" } });
+    // What a browser asks: `false` when the page took the key, and nothing else happens with it.
+    expect(fireEvent.keyDown(name, { key: "Enter", keyCode: 13 })).toBe(false);
+    await said("Saved the view “mine”");
+    expect(screen.queryByTestId("edit-banner")).toBeNull();
+    expect(screen.getByTestId("page-views").dataset["shown"]).toBe("mine");
+  });
+});
+
+describe("a step that saves on its way", () => {
+  function Inside({ changes, goTo }: { changes: number; goTo: (at: string | undefined) => unknown }) {
+    const toolbar = usePageToolbar({
+      page: "demo",
+      at: "card-1",
+      onGoTo: goTo,
+      engines: ["list"],
+      engine: "list",
+      engineLock: "configured",
+      onSelectEngine: () => undefined,
+      editing: true,
+      pendingChanges: changes,
+      editLock: undefined,
+      onEdit: () => undefined,
+      onSave: () => undefined,
+      onCancel: () => undefined,
+      overlay: true,
+      overlayLock: undefined,
+      onToggleOverlay: () => undefined,
+      target: "user",
+    });
+    return <CustomizeBar toolbar={toolbar} />;
+  }
+
+  it("goes up a breadcrumb at once with nothing changed", () => {
+    const goTo = vi.fn();
+    render(<Inside changes={0} goTo={goTo} />);
+    press("demo");
+    expect(goTo).toHaveBeenCalledWith(undefined);
+  });
+
+  it("asks before a breadcrumb saves what was changed, and goes nowhere when the person stays", async () => {
+    const goTo = vi.fn();
+    render(<Inside changes={2} goTo={goTo} />);
+    press("demo");
+    const question = await screen.findByRole("dialog");
+    expect(question.textContent).toContain("Save what you changed before you go on?");
+    fireEvent.click(within(question).getByRole("button", { name: "Keep editing" }));
+    expect(goTo).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["committed", "Saved. Only you see the page like this."],
+    [undefined, "Saved. Only you see the page like this."],
+    ["refused", "Not saved: you may no longer change this page."],
+  ])("asks for the host's own step too, and says what became of it: %s", async (outcome, words) => {
+    function Page() {
+      const guard = useSaveGuard(
+        {
+          editing: true,
+          pendingChanges: 1,
+          audience: { value: "me", options: [{ value: "me", kind: "me" }], choose: () => undefined },
+        },
+        DEFAULT_CUSTOMIZE_TEXTS,
+      );
+      return (
+        <>
+          {guard.holder}
+          <button type="button" onClick={() => guard.guarded(() => outcome)}>
+            Edit content
+          </button>
+        </>
+      );
+    }
+    render(<Page />);
+    press("Edit content");
+    const question = await screen.findByRole("dialog");
+    fireEvent.click(within(question).getByRole("button", { name: "Save for me" }));
+    await said(words);
+  });
+});
+
+describe("cellTitle — a placed widget's name", () => {
+  const store: Record<string, unknown> = { "demo.name": "Night runs", "demo.empty": "" };
+  const read = (path: string) => store[path];
+
+  it("is what the widget says on the page: its title before its label before its text", () => {
+    expect(cellTitle("runs-table", { widget: "antd-card", viewModel: { title: "Runs", label: "no" } })).toBe("Runs");
+    expect(cellTitle("runs-table", { widget: "antd-label", viewModel: { text: "Hello", label: " " } })).toBe("Hello");
+  });
+
+  it("regression: a widget just added is called what it says, not “Custom 1”, though its text could come from data", () => {
+    const viewModel = { inputs: { text: "demo.page.custom-1.text" }, text: "Team news" };
+    expect(cellTitle("custom-1", { widget: "antd-label", viewModel }, read)).toBe("Team news");
+    // Whoever cannot read the data does not know whether it took the text's place.
+    expect(cellTitle("custom-1", { widget: "antd-label", viewModel })).toBe("Label 1");
+  });
+
+  it("is the data's words where data takes the setting's place", () => {
+    const viewModel = { inputs: { text: "demo.name" }, text: "Runs" };
+    expect(cellTitle("greeting", { widget: "antd-label", viewModel }, read)).toBe("Night runs");
+    const empty = { inputs: { text: "demo.empty" }, text: "Runs" };
+    expect(cellTitle("greeting", { widget: "antd-label", viewModel: empty }, read)).toBe("Runs");
+  });
+
+  it("is the id in words when it says nothing — and the kind of widget when the builder made the id", () => {
+    expect(cellTitle("runs-table", { widget: "antd-table", viewModel: {} })).toBe("Runs table");
+    expect(cellTitle("custom-2", { widget: "antd-infinite-table", viewModel: undefined })).toBe("Infinite table 2");
+  });
+});

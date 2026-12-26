@@ -492,7 +492,24 @@ describe("usePageEditing — what is hidden, and shown again", () => {
     expect(ids(result.current.hiddenCells)).toEqual(["two"]);
     act(() => result.current.removeCellById("one"));
     expect(ids(result.current.hiddenCells)).toEqual(["one", "two"]);
-    expect(result.current.hiddenCells[0]?.viewModel).toMatchObject({ inputs: { value: "demo.count" } });
+    expect(result.current.hiddenCells[0]?.viewModel).toMatchObject({ inputs: { value: "demo.count" }, label: "Count" });
+  });
+
+  it("lists a hidden widget by the words the person had given it, also those they gave it in the same edit", () => {
+    const { result } = setup({ target: "user", trees: treesWithThree() });
+    act(() => result.current.startEditing());
+    act(() => result.current.selectCell("two"));
+    const { editingCell } = result.current;
+    if (editingCell === undefined) throw new Error("the editor did not open");
+    press(() =>
+      result.current.saveWidget(
+        editingCell,
+        { inputs: { value: "demo.count" }, on: { changed: [{ set: "demo.count" }] } },
+        { label: "Mine" },
+      ),
+    );
+    press(() => result.current.removeCellById("two"));
+    expect(result.current.hiddenCells.map((hidden) => hidden.viewModel)).toMatchObject([{ label: "Mine" }]);
   });
 
   it("shows a hidden widget again where it was, with the words the person gave it, and says which it is", () => {

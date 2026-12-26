@@ -23,7 +23,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { UserViewModels, ViewModels } from "@wirework/schema";
-import { stampProblem, validateViewModels } from "@wirework/engine";
+import { stampProblem, validateViewModels, type ResolvedCell } from "@wirework/engine";
 import { useStorePath } from "@wirework/react";
 import {
   DEFAULT_BUILDER_NAMING,
@@ -46,7 +46,7 @@ import {
   type SaveTrees,
 } from "@wirework/builder";
 import { DEMO_ROLES, samplePeople, type DemoRole } from "@wirework/view-data-models-examples";
-import { AI_HAND_BACK } from "@wirework/antd-builder";
+import { AI_HAND_BACK, DEFAULT_CUSTOMIZE_TEXTS, cellTitle, useSaveGuard, type CellTitle } from "@wirework/antd-builder";
 import { RECIPES, applicationCatalog } from "../ai/application";
 import type { PageVisit, Playground } from "../host/boot";
 import { PAGE_ROUTES } from "../host/routes";
@@ -245,7 +245,7 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
   });
 
   /**
-   * "Edit layout" opens on the page's STRUCTURE as text (doc/ADR/0033-page-structure-as-text.md): the shown layout's
+   * "Customize for me" opens on the page's STRUCTURE as text (doc/ADR/0033-page-structure-as-text.md): the shown layout's
    * JSON to read, copy and change, with the page itself one press away. The text is part of the edit session, so
    * Save, the count of unsaved changes and what asks before they are lost go through it.
    */
@@ -327,9 +327,14 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
   const [reloadKey, setReloadKey] = useState(0);
   const loadAgain = useCallback(() => setReloadKey((loads) => loads + 1), []);
 
-  /** Save page: commit the session; if something was committed, the page loads again — by what was just saved. */
+  /**
+   * Save page: commit the session; if something was committed, the page loads again — by what was just saved. What
+   * became of it is the bar's to say.
+   */
   const savePage = useCallback(() => {
-    if (saveSession() === "committed") loadAgain();
+    const outcome = saveSession();
+    if (outcome === "committed") loadAgain();
+    return outcome;
   }, [saveSession, loadAgain]);
 
   /**
@@ -389,9 +394,15 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
    * `usePageEditing`): nobody has it before Save, Undo takes it back and
    * Discard drops it with the rest — the page loads again so that the new
    * widget asks for its data. The engine of an empty layout, chosen during
-   * an edit, waits for Save the same way.
+   * an edit, waits for Save the same way. The form that places one comes when it
+   * is asked for ("Add a widget" in the strip), and goes with the session.
    */
-  const adding = takesWidgets && (!inApplication || (editing.editing && isAdmin));
+  const mayAdd = takesWidgets && (!inApplication || (editing.editing && isAdmin));
+  /** The press on "Add a widget", a new object each time. */
+  const [asked, setAsked] = useState<object | undefined>(undefined);
+  if (asked !== undefined && !editing.editing) setAsked(undefined);
+  const askToAdd = useCallback(() => setAsked({}), []);
+  const adding = mayAdd && (!inApplication || asked !== undefined);
   const { placeWidget: placeInSession, chooseEngine: chooseInSession } = editing;
   const addWidget = useCallback<typeof placeWidget>(
     (...placed) => {
@@ -441,6 +452,17 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     // The roles the application grants are a LIST in the store (app.lists.roles, doc/ADR/0012-roles.md): a builder adds one there.
     onAddRole: (role) => store.set("app.lists.roles", [...(knownRoles ?? []), role]),
   });
+
+  /** "Edit content" saves the page on its way (doc/ADR/0009-containers.md): with changes unsaved it asks first. */
+  const { holder: saveQuestion, guarded: savingFirst } = useSaveGuard(toolbar, DEFAULT_CUSTOMIZE_TEXTS);
+  const openLayout = useCallback<typeof editLayout>(
+    (cellId, layoutPath) => savingFirst(() => editLayout(cellId, layoutPath)),
+    [savingFirst, editLayout],
+  );
+
+  /** A placed widget by what it says on the page — its own words, or the data in the store that takes their place. */
+  const nameOf = useCallback<CellTitle>((id, cell) => cellTitle(id, cell, (path) => store.get(path)), [store]);
+  const titleOf = useCallback((cell: ResolvedCell) => nameOf(cell.key, cell), [nameOf]);
 
   /**
    * The page's VIEWS (doc/ADR/0006-page-views.md): the team's prebuilt
@@ -542,10 +564,16 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     person,
     signInAs,
     adding,
+    /** "Add a widget" in the strip of an open edit: for who may add one there; and the press that asked for the form. */
+    askToAdd: inApplication && mayAdd ? askToAdd : undefined,
+    asked,
     addLock,
     addWidget,
-    editLayout,
+    openLayout,
+    saveQuestion,
     wrapInCard,
+    nameOf,
+    titleOf,
     toolbar,
     views,
     /**
@@ -560,6 +588,8 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     /** The editor's wiring fields are locked in an overlay's session — a user's own view, a role's — except for an admin. */
     bindingsLocked: target !== "base" && !isAdmin,
     ...editing,
+    /** The edit session itself, for the bar's Undo and its hidden widgets. */
+    session: editing,
     structure,
     reloadKey,
   };

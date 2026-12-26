@@ -35,8 +35,10 @@ export interface LayoutNavigationInput {
    * host does after a commit (loading the page again). Called before the
    * layout shown changes — an edit session is one layout's, and left open
    * it would lock Add on every layout until someone found Save or Cancel.
+   * What it answers (`usePageEditing().save`'s outcome) is passed on by
+   * `goTo` and `editLayout`, for a host that says what became of it.
    */
-  save: () => void;
+  save: () => unknown;
   /** Open an edit session on the layout shown (`usePageEditing().startEditing`). */
   startEditing: () => void;
   /** Where edits go: widgets are added inside a container on the shared page (`"base"`) only. */
@@ -53,9 +55,9 @@ export interface LayoutNavigationInput {
 
 export interface LayoutNavigation {
   /** Show the page (undefined) or the layout at a chain — a breadcrumb's step. Saves the open session first. */
-  goTo: (at: string | undefined) => void;
+  goTo: (at: string | undefined) => unknown;
   /** "Edit content" on a container: its layout opens IN EDIT MODE, a session of its own. */
-  editLayout: (cellId: string, layoutPath: string) => void;
+  editLayout: (cellId: string, layoutPath: string) => unknown;
   /** For `useBuilder`'s `onAdded`: the page changed, and a container opens at once on its first layout. */
   onAdded: (placed: PlacedWidget) => void;
   /** Whether widgets can be added to the layout shown: offer the palette. */
@@ -75,8 +77,9 @@ export function useLayoutNavigation({
 }: LayoutNavigationInput): LayoutNavigation {
   const goTo = useCallback(
     (next: string | undefined) => {
-      save();
+      const outcome = save();
       onAt(next);
+      return outcome;
     },
     [save, onAt],
   );
@@ -87,8 +90,9 @@ export function useLayoutNavigation({
   );
   const editLayout = useCallback(
     (cellId: string, layoutPath: string) => {
-      goTo(layoutIn(cellId, layoutPath));
+      const outcome = goTo(layoutIn(cellId, layoutPath));
       startEditing();
+      return outcome;
     },
     [goTo, layoutIn, startEditing],
   );

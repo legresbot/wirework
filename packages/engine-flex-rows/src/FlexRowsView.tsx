@@ -24,6 +24,7 @@ export function FlexRowsView({
   onChange,
   renderCell,
   renderChrome,
+  titleOf,
 }: LayoutRendererProps<FlexRowsPage, FlexRowsChange>) {
   const root = useRef<HTMLDivElement | null>(null);
   const { listId, setCellClasses, setRowClasses, drag, dropOn, dropInto } = useFlexRowsView(template, onChange, root);
@@ -77,6 +78,7 @@ export function FlexRowsView({
             {row.cells.map((flexCell) => {
               const cell = cellById(flexCell.id);
               const side = dropOn(flexCell.id);
+              const name = titleOf?.(flexCell.id) ?? flexCell.id;
               return (
                 <div
                   key={flexCell.id}
@@ -101,13 +103,13 @@ export function FlexRowsView({
                         ✥
                       </span>
                       <span className="ww-flex-handle-label" data-testid="flex-handle-label">
-                        {flexCell.id}
+                        {name}
                       </span>
                       <ClassesInput
                         value={flexCell.classes}
                         listId={listId}
                         testId="flex-cell-classes"
-                        label={`classes of ${flexCell.id}`}
+                        label={`classes of ${name}`}
                         onCommit={(classes) => setCellClasses(flexCell.id, classes)}
                       />
                       {cell ? renderChrome?.(cell) : null}

@@ -28,6 +28,7 @@ export { HOST_PAGE } from "./useWidgetMount";
 export { useAfterMount } from "./useAfterMount";
 export { useCellFocus } from "./useCellFocus";
 export type { CellFocus } from "./useCellFocus";
+export type { ArrivedCell } from "./useCellPlace";
 export { useAnnounce } from "./useAnnounce";
 export { usePageLoad } from "./usePageLoad";
 export { usePagePlan } from "./usePagePlan";

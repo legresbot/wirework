@@ -102,8 +102,15 @@ export function ViewDialog({ views, audience, texts, ui }: ViewDialogProps) {
               value={panel?.name ?? ""}
               status={problem === undefined ? "" : "error"}
               aria-invalid={problem !== undefined}
+              // A name offered is there to be typed over.
+              onFocus={(event) => event.target.select()}
               onChange={(event) => views.setName(event.target.value)}
-              onPressEnter={views.submit}
+              onPressEnter={(event) => {
+                // The dialog closes and the edit ends at the key's press: left alone, the same press would go on to
+                // "Customize", which has the focus by then — and begin the next edit.
+                event.preventDefault();
+                views.submit();
+              }}
             />
           </label>
         )}

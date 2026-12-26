@@ -1,44 +1,21 @@
 /**
- * The CUSTOMIZE BAR — render-only (doc/ADR/0026-customization-ux.md): everything a person does to the page's layout
- * in ONE bar above it, read left to right as a sentence — "View: Compact [Shared] ⋯ · Customizing for: Only me ·
- * Edit layout" —, and while the layout is being edited a banner under it that says what is edited, who sees it,
- * how many changes are unsaved, and offers Save and Discard. What is done with a view or the page file happens in a
- * dialog, what succeeded is confirmed in a toast, and nothing is thrown away without asking.
+ * The CUSTOMIZE BAR — render-only (doc/ADR/0026-customization-ux.md): one line above the page. At its left what the
+ * page is shown as ("Showing Original page"), at its right ONE button that says whose page it changes ("Customize for
+ * me"), the same for somebody else behind its arrow, and behind three dots what a person seldom needs. While the page
+ * is changed the line gives way to a strip (edit-strip.tsx) that says whose page it is, who will see it, and offers
+ * Undo, Discard and Save. What is done with a view or the page file happens in a dialog, what succeeded is confirmed
+ * in a toast, and nothing is thrown away — or saved on the way to something else — without asking.
  *
- * The logic is @wirework/builder's hooks' (usePageToolbar, usePageViews, usePageExport, usePageImport,
- * usePageInstructions); what is the
- * screen's — toasts, questions, the clipboard, the keyboard's place — is useCustomizeUi's. Every word is in
- * `customize-texts.ts`, which a host overrides through `texts`.
+ * The logic is @wirework/builder's hooks' (usePageToolbar, usePageEditing, usePageStructure, usePageViews,
+ * usePageExport, usePageImport, usePageInstructions); what is the screen's — toasts, questions, the clipboard, the
+ * keyboard's place — is useCustomizeUi's. Every word is in `customize-texts.ts`, which a host overrides through
+ * `texts`.
  */
 import { useId, useMemo } from "react";
-import {
-  CodeOutlined,
-  CopyOutlined,
-  DragOutlined,
-  EditOutlined,
-  EllipsisOutlined,
-  ExportOutlined,
-  ImportOutlined,
-  LockOutlined,
-  PlusOutlined,
-  RobotOutlined,
-} from "@ant-design/icons";
-import {
-  Breadcrumb,
-  Button,
-  Divider,
-  Dropdown,
-  Flex,
-  Input,
-  Select,
-  Tag,
-  Tooltip,
-  Typography,
-  type MenuProps,
-} from "antd";
+import { ExportOutlined, ImportOutlined, RobotOutlined } from "@ant-design/icons";
+import { Breadcrumb, Button, Flex, Select, type MenuProps } from "antd";
 import { lazyComponent } from "@wirework/react";
 import type {
-  AudienceOption,
   PageExportState,
   PageImportState,
   PageInstructionsState,
@@ -46,19 +23,14 @@ import type {
   PageToolbarState,
   PageViewsState,
 } from "@wirework/builder";
-import {
-  audienceHintText,
-  audienceText,
-  counted,
-  filled,
-  kindText,
-  structureProblemText,
-  textsOf,
-  type CustomizeTexts,
-  type CustomizeTextsInput,
-} from "./customize-texts";
+import { CustomizeButton } from "./customize-button";
+import { ActionLabel, CustomizeMenu } from "./customize-menu";
+import { forAudience, textsOf, type CustomizeTexts, type CustomizeTextsInput } from "./customize-texts";
+import { EditStrip, type CustomizeSession } from "./edit-strip";
 import { useCustomizeUi, useDialogsAsked, type CustomizeUi } from "./use-customize-ui";
-import { ActionLabel, ViewSwitcher } from "./view-switcher";
+import { audienceShown } from "./use-save-guard";
+import { ViewSwitcher } from "./view-switcher";
+import { cellTitle as titleOfCell, type CellTitle } from "./widget-words";
 
 /** In place of the dialogs until their code is there — and, when it does not arrive, a problem with "Load again". */
 const CustomizeDialogs = lazyComponent(() => import("./customize-dialogs"), { name: "dialogs", minHeight: "0" });
@@ -73,187 +45,76 @@ export interface CustomizeBarProps {
   /** The instructions for an AI agent that is to change the page — offered beside the page's file when given. */
   instructing?: PageInstructionsState | undefined;
   /**
-   * The page's structure as text (doc/ADR/0033-page-structure-as-text.md): the banner's Copy and "Edit by drag and
+   * The page's structure as text (doc/ADR/0033-page-structure-as-text.md): the strip's Copy and "Edit by drag and
    * drop" while the edit shows it, "Edit as text" while it shows the page. The text itself is `PageStructure`'s,
    * around the page.
    */
   structure?: PageStructureState | undefined;
+  /**
+   * The edit session (`usePageEditing`): Undo, Redo and the hidden widgets. Given, the strip says that nothing is
+   * kept before Save — so give it where every change is the session's, an added widget (`placeWidget`) too.
+   */
+  session?: CustomizeSession | undefined;
+  /** Show the form that adds a widget: the strip offers "Add a widget" while it is given. */
+  onAddWidget?: (() => void) | undefined;
+  /** What a hidden widget is called; what it says on the page when absent (`cellTitle`). */
+  cellTitle?: CellTitle | undefined;
   /** The words, over the defaults (English) — the labels one by one. */
   texts?: CustomizeTextsInput | undefined;
 }
 
-/** The audience's words — the option's, or the bare value for one nobody listed. */
-const audienceWords = (toolbar: PageToolbarState, texts: CustomizeTexts): string => {
-  const current = toolbar.audience.options.find((option) => option.value === toolbar.audience.value);
-  return current === undefined ? toolbar.audience.value : audienceText(current, texts);
-};
-
-/**
- * WHO the page is customized for: Only me, Everyone, a role — each with a line saying what it means — and "Add a
- * role". For somebody who may not edit it says "Showing as": they only look at the page as that audience sees it.
- */
-function AudienceSelect({ toolbar, texts, ui }: { toolbar: PageToolbarState; texts: CustomizeTexts; ui: CustomizeUi }) {
+/** The layout engine: a choice only while the layout is empty — after that it is a word of the page's text. */
+function EngineSelect({
+  choice: { engines, chosen },
+  onSelect,
+  texts,
+}: {
+  choice: NonNullable<PageToolbarState["engineChoice"]>;
+  onSelect: (name: string) => void;
+  texts: CustomizeTexts;
+}) {
   const id = useId();
-  const { audience, newRole, editLock } = toolbar;
-  const hint = (option: AudienceOption) =>
-    option.lock === undefined ? audienceHintText(option, texts) : texts.overlayLocks[option.lock];
   return (
-    <span className="ww-customize-audience" data-testid="edit-target" data-audience={audience.value}>
+    <span className="ww-customize-engine">
       <label htmlFor={id} className="ww-customize-label">
-        {editLock === "permission" ? texts.labels.audienceViewOnly : texts.labels.audience}
+        {texts.labels.layout}
       </label>
       <Select
         id={id}
-        data-testid="edit-audience"
-        className="ww-customize-audience-select"
-        popupMatchSelectWidth={false}
-        value={audience.value}
-        onChange={(value) => ui.guarded(() => audience.choose(value))}
-        // The label is the plain words: what the box shows, what a screen reader and a search read.
-        options={audience.options.map((option) => ({
-          value: option.value,
-          disabled: option.lock !== undefined,
-          title: audienceText(option, texts),
-          label: audienceText(option, texts),
-          hint: hint(option),
-        }))}
-        optionRender={(option) => (
-          <span className="ww-customize-option-block" data-testid="audience-option" data-audience={option.value}>
-            <span>{option.label}</span>
-            <span className="ww-customize-quiet ww-customize-hint">{option.data.hint}</span>
-          </span>
-        )}
-        popupRender={(menu) =>
-          newRole === undefined ? (
-            menu
-          ) : (
-            <>
-              {menu}
-              <Divider className="ww-customize-popup-divider" />
-              <div className="ww-customize-add-role">
-                <Input
-                  data-testid="add-role"
-                  size="small"
-                  prefix={<PlusOutlined />}
-                  placeholder={texts.addRole}
-                  aria-label={texts.addRole}
-                  aria-invalid={newRole.problem !== undefined}
-                  status={newRole.problem === undefined ? "" : "error"}
-                  value={newRole.name}
-                  // The list must not take the keys typed here (antd's Select listens for them) — but Escape
-                  // still closes it, as it does anywhere in the list.
-                  onKeyDown={(event) => {
-                    if (event.key !== "Escape") event.stopPropagation();
-                  }}
-                  onChange={(event) => newRole.change(event.target.value)}
-                  onPressEnter={newRole.add}
-                />
-                {newRole.problem === undefined ? null : (
-                  <Typography.Text type="danger" className="ww-customize-hint" data-testid="add-role-problem">
-                    {newRole.problem}
-                  </Typography.Text>
-                )}
-              </div>
-            </>
-          )
-        }
+        data-testid="engine-select"
+        className="ww-customize-engine-select"
+        placeholder={texts.labels.chooseLayout}
+        {...(chosen === undefined ? {} : { value: chosen })}
+        onChange={onSelect}
+        options={engines.map((name) => ({ value: name, label: name }))}
       />
     </span>
   );
 }
 
-/**
- * While the layout is edited: what, who sees it, how many changes are unsaved — and Save and Discard, always in
- * view. When the view shown is not the audience's own, it says that Save makes one: the copy is no surprise.
- */
-function EditBanner({
-  toolbar,
-  views,
-  structure,
-  texts,
-  ui,
-}: {
-  toolbar: PageToolbarState;
-  views: PageViewsState | undefined;
-  structure: PageStructureState | undefined;
-  texts: CustomizeTexts;
-  ui: CustomizeUi;
-}) {
-  const { labels } = texts;
-  const { pendingChanges } = toolbar;
-  const shown = views?.shown;
-  const problem = structure?.problem;
-  const makesCopy = shown !== undefined && views?.canRename === false && toolbar.audience.value !== "everyone";
+/** Inside a container (doc/ADR/0009-containers.md): the way back up, a crumb per layout. */
+function LayoutCrumbs({ toolbar: { crumbs, goTo }, ui }: { toolbar: PageToolbarState; ui: CustomizeUi }) {
+  const last = crumbs.length - 1;
   return (
-    <div
-      id={ui.bannerId}
-      tabIndex={-1}
-      className="ww-customize-banner"
-      role="region"
-      aria-label={labels.banner}
-      data-testid="edit-banner"
-    >
-      <EditOutlined className="ww-customize-banner-icon" />
-      <span className="ww-customize-banner-text">
-        <strong>{shown === undefined ? labels.editingLayout : filled(labels.editingView, { view: shown.name })}</strong>{" "}
-        {shown === undefined ? null : <Tag className="ww-customize-kind">{kindText(shown, texts)}</Tag>}{" "}
-        <span>· {filled(labels.seenBy, { audience: audienceWords(toolbar, texts) })}</span>
-      </span>
-      <span className="ww-customize-banner-count" data-testid="pending-changes" aria-live="polite">
-        {pendingChanges === 0 ? labels.noChanges : counted(pendingChanges, labels.unsaved, labels.unsavedMany)}
-      </span>
-      <span className="ww-customize-banner-actions">
-        {structure === undefined ? null : structure.open ? (
-          <>
-            <Button icon={<CopyOutlined />} data-testid="page-structure-copy" onClick={() => ui.copy(structure.text)}>
-              {labels.copy}
-            </Button>
-            {/* Outlined in the accent: seen before Copy and Discard, while Save stays the one filled button. */}
+    <Breadcrumb
+      data-testid="layout-crumbs"
+      items={crumbs.map((crumb, index) => ({
+        title:
+          index === last ? (
+            <span data-testid="layout-crumb">{crumb.label}</span>
+          ) : (
             <Button
-              color="primary"
-              variant="outlined"
-              icon={<DragOutlined />}
-              data-testid="page-structure-back"
-              onClick={ui.leaveStructure}
+              type="link"
+              size="small"
+              data-testid="layout-crumb"
+              className="ww-customize-crumb"
+              onClick={() => ui.savingEdit(() => goTo?.(crumb.at))}
             >
-              {labels.goBack}
+              {crumb.label}
             </Button>
-          </>
-        ) : (
-          <Button icon={<CodeOutlined />} data-testid="page-structure-show" onClick={structure.show}>
-            {labels.showStructure}
-          </Button>
-        )}
-        <Button data-testid="page-cancel" onClick={() => ui.guarded(toolbar.cancel)}>
-          {labels.discard}
-        </Button>
-        <Button
-          type="primary"
-          data-testid="page-save"
-          disabled={problem !== undefined}
-          {...(problem === undefined ? {} : { "aria-describedby": structure?.problemId })}
-          onClick={toolbar.save}
-        >
-          {pendingChanges === 0 ? labels.done : labels.saveChanges}
-        </Button>
-      </span>
-      {/* Always there while the text is: a line that comes and goes is not announced when it comes. */}
-      {structure?.open === true ? (
-        <span
-          id={structure.problemId}
-          className="ww-structure-problem"
-          data-testid="page-structure-problem"
-          role="status"
-        >
-          {problem === undefined ? null : structureProblemText(problem, texts)}
-        </span>
-      ) : null}
-      {makesCopy ? (
-        <span className="ww-customize-banner-note" data-testid="edit-banner-note">
-          {labels.makesCopy}
-        </span>
-      ) : null}
-    </div>
+          ),
+      }))}
+    />
   );
 }
 
@@ -264,22 +125,24 @@ export function CustomizeBar({
   importing,
   instructing,
   structure,
+  session,
+  onAddWidget,
+  cellTitle = titleOfCell,
   texts,
 }: CustomizeBarProps) {
   // The same words object while the host's are the same: what the hooks build from it keeps its identity.
   const words = useMemo(() => textsOf(texts), [texts]);
   const { labels } = words;
-  const ui = useCustomizeUi(toolbar, views, words, structure);
+  // The text knows what was typed in it; without a text the session's changes are all there is.
+  const history = structure ?? session;
+  const ui = useCustomizeUi(toolbar, views, words, structure, history);
   const dialogs = useDialogsAsked([views, exporting, importing, instructing]);
-  const engineId = useId();
-  const lockId = useId();
-  const { crumbs, engineChoice, engine, hasPage, editing, editLock } = toolbar;
-  const last = crumbs.length - 1;
-  const editReason = editLock === undefined ? undefined : words.editLocks[editLock];
+  const { engineChoice, hasPage, editing } = toolbar;
+  const audience = audienceShown(toolbar);
 
   const fileLock = (lock: PageExportState["editLock"]): string | undefined =>
     lock === undefined ? undefined : words.editLocks[lock];
-  const pageItems: MenuProps["items"] = [
+  const pageItems: NonNullable<MenuProps["items"]> = [
     ...(exporting === undefined
       ? []
       : [
@@ -325,6 +188,18 @@ export function CustomizeBar({
         ]),
   ];
 
+  const menu = <CustomizeMenu toolbar={toolbar} views={views} texts={words} ui={ui} admin={pageItems} />;
+  /** In a session that is told of it the engine is a change like another; else choosing it starts the layout over. */
+  const kept = session !== undefined && structure?.changed !== true;
+  const engine =
+    engineChoice === undefined ? null : (
+      <EngineSelect
+        choice={engineChoice}
+        texts={words}
+        onSelect={(name) => (kept ? toolbar.selectEngine(name) : ui.guarded(() => toolbar.selectEngine(name)))}
+      />
+    );
+
   return (
     <section
       className="ww-customize"
@@ -335,91 +210,39 @@ export function CustomizeBar({
       {ui.toastHolder}
       {ui.modalHolder}
       {ui.guardHolder}
-      {/* Inside a container (doc/ADR/0009-containers.md): the way back up, a crumb per layout. */}
-      {crumbs.length > 1 ? (
-        <Breadcrumb
-          data-testid="layout-crumbs"
-          items={crumbs.map((crumb, index) => ({
-            title:
-              index === last ? (
-                <span data-testid="layout-crumb">{crumb.label}</span>
-              ) : (
-                <Button
-                  type="link"
-                  size="small"
-                  data-testid="layout-crumb"
-                  className="ww-customize-crumb"
-                  onClick={() => ui.keepingEdit(() => toolbar.goTo?.(crumb.at))}
-                >
-                  {crumb.label}
-                </Button>
-              ),
-          }))}
+      {toolbar.crumbs.length > 1 ? <LayoutCrumbs toolbar={toolbar} ui={ui} /> : null}
+      {editing ? (
+        <EditStrip
+          toolbar={toolbar}
+          audience={audience}
+          views={views}
+          structure={structure}
+          session={session}
+          history={history}
+          onAddWidget={onAddWidget}
+          cellTitle={cellTitle}
+          texts={words}
+          ui={ui}
+          engine={engine}
+          menu={menu}
         />
-      ) : null}
-      <Flex wrap gap="middle" align="center" className="ww-customize-row">
-        {views === undefined ? null : <ViewSwitcher views={views} texts={words} ui={ui} admin={pageItems} />}
-        <span className="ww-customize-spacer" />
-        <AudienceSelect toolbar={toolbar} texts={words} ui={ui} />
-        {/* The layout engine is a choice only while the layout is empty; then it is a fact, said quietly. */}
-        {engineChoice ? (
-          <span className="ww-customize-engine">
-            <label htmlFor={engineId} className="ww-customize-label">
-              {labels.layout}
-            </label>
-            <Select
-              id={engineId}
-              data-testid="engine-select"
-              className="ww-customize-engine-select"
-              placeholder={labels.chooseLayout}
-              {...(engineChoice.chosen === undefined ? {} : { value: engineChoice.chosen })}
-              onChange={(name: string) => ui.guarded(() => toolbar.selectEngine(name))}
-              options={engineChoice.engines.map((name) => ({ value: name, label: name }))}
-            />
+      ) : (
+        <Flex wrap gap="middle" align="center" className="ww-customize-row">
+          <ViewSwitcher toolbar={toolbar} audience={audience} views={views} texts={words} ui={ui} />
+          <span className="ww-customize-begin">
+            {engine}
+            {menu}
+            {hasPage ? <CustomizeButton toolbar={toolbar} audience={audience} texts={words} ui={ui} /> : null}
           </span>
-        ) : (
-          <Tooltip title={labels.engineTip}>
-            <span className="ww-customize-quiet ww-customize-engine-name" data-testid="engine">
-              {engine ?? "—"}
-            </span>
-          </Tooltip>
-        )}
-        {hasPage && !editing ? (
-          <span className="ww-customize-edit">
-            <Button
-              id={ui.editId}
-              type="primary"
-              icon={<EditOutlined />}
-              data-testid="page-edit"
-              disabled={editLock !== undefined}
-              {...(editReason === undefined ? {} : { "aria-describedby": lockId })}
-              onClick={toolbar.edit}
-            >
-              {labels.edit}
-            </Button>
-            {/* Why it is locked, IN SIGHT: a disabled button takes no focus, so a tip it could show is never read. */}
-            {editReason === undefined ? null : (
-              <span id={lockId} className="ww-customize-quiet ww-customize-lock" data-testid="edit-lock-reason">
-                <LockOutlined /> {editReason}
-              </span>
-            )}
-          </span>
-        ) : null}
-        {/* With views, the page's file is the "Admin" submenu of the view's menu; a bar without views keeps its own. */}
-        {views !== undefined || pageItems.length === 0 ? null : (
-          <Dropdown menu={{ items: pageItems }} trigger={["click"]} placement="bottomRight">
-            <Button icon={<EllipsisOutlined />} data-testid="page-actions" aria-label={labels.pageActions} />
-          </Dropdown>
-        )}
-      </Flex>
-      {editing ? <EditBanner toolbar={toolbar} views={views} structure={structure} texts={words} ui={ui} /> : null}
+        </Flex>
+      )}
       {dialogs ? (
         <CustomizeDialogs
           views={views}
           exporting={exporting}
           importing={importing}
           instructing={instructing}
-          audience={audienceWords(toolbar, words)}
+          audience={forAudience(words.audiences, audience)}
           texts={words}
           ui={ui}
         />

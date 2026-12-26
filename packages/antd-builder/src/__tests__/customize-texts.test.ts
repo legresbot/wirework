@@ -4,7 +4,14 @@
  * it; and "Back to the original" says a sentence for each thing that goes.
  */
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CUSTOMIZE_TEXTS, originalTexts, textsOf, viewProblemText, viewTitle } from "../customize-texts";
+import {
+  DEFAULT_CUSTOMIZE_TEXTS,
+  forAudience,
+  originalTexts,
+  textsOf,
+  viewProblemText,
+  viewTitle,
+} from "../customize-texts";
 
 describe("viewProblemText", () => {
   it("fills a problem's facts into its words", () => {
@@ -29,14 +36,28 @@ describe("viewProblemText", () => {
 
 describe("textsOf", () => {
   it("lays a host's words over the defaults, one by one in every group", () => {
-    const texts = textsOf({ addRole: "Neue Rolle…", labels: { edit: "Anpassen" }, done: { rename: "Umbenannt" } });
+    const texts = textsOf({ addRole: "Neue Rolle…", labels: { undo: "Zurück" }, done: { rename: "Umbenannt" } });
     expect(texts.addRole).toBe("Neue Rolle…");
-    expect(texts.labels.edit).toBe("Anpassen");
+    expect(texts.labels.undo).toBe("Zurück");
     expect(texts.labels.discard).toBe(DEFAULT_CUSTOMIZE_TEXTS.labels.discard);
     expect(texts.done.rename).toBe("Umbenannt");
     // A host that worded what is done before there was "Back to the original" still says that one.
     expect(texts.done.original).toBe(DEFAULT_CUSTOMIZE_TEXTS.done.original);
     expect(textsOf(undefined)).toEqual(DEFAULT_CUSTOMIZE_TEXTS);
+  });
+
+  it("takes the words the bar said before it said whose page it changes, from a host that still gives them", () => {
+    const texts = textsOf({ kinds: { base: "Geteilt" }, labels: { edit: "Anpassen", audience: "Für" } });
+    expect(texts.customizeFor).toEqual(DEFAULT_CUSTOMIZE_TEXTS.customizeFor);
+  });
+});
+
+describe("forAudience", () => {
+  it("fills the role into the sentence for a role, and leaves the others as they are", () => {
+    const { customizeFor, whoSees } = DEFAULT_CUSTOMIZE_TEXTS;
+    expect(forAudience(customizeFor, { kind: "me" })).toBe("Customize for me");
+    expect(forAudience(customizeFor, { kind: "role", role: "qa" })).toBe("Customize for the qa role");
+    expect(forAudience(whoSees, { kind: "me" })).toBe("Nobody else will see it.");
   });
 });
 

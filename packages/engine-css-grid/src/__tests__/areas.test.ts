@@ -11,6 +11,7 @@ import {
   isTrackSize,
   placed,
   resizedSpan,
+  slotNames,
   spanOf,
   spanText,
   swapped,
@@ -125,6 +126,15 @@ describe("a resize", () => {
 });
 
 describe("the slot table", () => {
+  it("offers each widget by its name, and says the id too where two have the same one", () => {
+    const names: Record<string, string> = { a: "Team news", b: "Lunch", c: "Team news" };
+    expect(slotNames(["a", "b", "c"], (id) => names[id] ?? id)).toEqual([
+      { id: "a", name: "Team news (a)" },
+      { id: "b", name: "Lunch" },
+      { id: "c", name: "Team news (c)" },
+    ]);
+  });
+
   it("fills or empties one slot, growing the grid for a slot past its edge", () => {
     expect(withSlot(T, 1, 2, "b")).toEqual(tokensOf(["a a b", "c d b", "f f f"]));
     expect(withSlot(T, 0, 2, undefined)).toEqual(tokensOf(["a a .", "c d e", "f f f"]));

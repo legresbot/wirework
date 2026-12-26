@@ -17,7 +17,6 @@ import {
   resolveTemplate,
   shownView,
   updateWidgetTemplate,
-  widgetTemplates,
   type TemplateResolution,
 } from "@wirework/engine";
 import { templateOf, type WidgetSettings } from "./form-drafts";
@@ -78,8 +77,12 @@ export const placeWidgetOp = (ctx: EditContext, { cell, template, layouts }: New
 
 /* ---- a cell taken out, and back ---- */
 
-/** A cell the page has and the shown layout leaves out, with what its template says: a host names it to a person by that. */
-export type HiddenCell = CellBase & { viewModel: unknown };
+/**
+ * A cell the page has and the shown layout leaves out. `seen` are the session's last trees that show it, where it says
+ * what a person knows it by — their own words too, which go with it when it is hidden —; the present ones for a cell
+ * that was hidden before.
+ */
+export type HiddenCell = CellBase & { seen: EditableTrees };
 
 type Layout = Extract<TemplateResolution, { problem?: undefined }>;
 
@@ -104,6 +107,8 @@ export const below = (where: EditLocation): EditLocation => ({
 
 const identity = ({ id, widget, model, template }: CellBase): string => JSON.stringify([id, widget, model, template]);
 const sameCell = (a: CellBase, b: CellBase): boolean => identity(a) === identity(b);
+const holds = (layout: Layout | undefined, cell: CellBase): boolean =>
+  layout?.cells.some((other) => sameCell(other, cell)) === true;
 
 /** Whether the page gives the target this cell at the location, in any view: a person is held to it, whoever edits for others is not. */
 function gives(where: EditLocation, source: EditableTrees, cell: CellBase): boolean {
@@ -128,15 +133,17 @@ export function hiddenCells(where: EditLocation, states: readonly EditableTrees[
   const layout = shown === undefined ? undefined : layoutIn(where, shown);
   if (shown === undefined || layout === undefined || where.target === "base") return [];
   const known = new Set(layout.cells.map((cell) => cell.id));
-  return [layoutIn(below(where), shown), ...states.map((state) => layoutIn(where, state))]
+  const past = states.map((state) => ({ state, layout: layoutIn(where, state) }));
+  const lastSeen = [...past].reverse();
+  return [layoutIn(below(where), shown), ...past.map((step) => step.layout)]
     .flatMap((candidate) => candidate?.cells ?? [])
     .filter((cell) => !known.has(cell.id) && gives(where, shown, cell) && known.add(cell.id))
-    .map(({ id, widget, model, template }) => ({
-      id,
-      widget,
-      model,
-      template,
-      viewModel: widgetTemplates(shown.viewModels, model)?.[template],
+    .map((cell) => ({
+      id: cell.id,
+      widget: cell.widget,
+      model: cell.model,
+      template: cell.template,
+      seen: lastSeen.find((step) => holds(step.layout, cell))?.state ?? shown,
     }));
 }
 
@@ -149,10 +156,9 @@ interface Place {
 /** The session's last state that shows the cell — else the page's own layout, for one that was hidden and saved. */
 export function placeOf(where: EditLocation, states: readonly EditableTrees[], cell: CellBase): Place {
   const overlay = overlayTargetOf(where.target);
-  const holds = (layout: Layout | undefined) => layout?.cells.some((other) => sameCell(other, cell)) === true;
   for (const state of [...states].reverse()) {
     const layout = layoutIn(where, state);
-    if (layout === undefined || !holds(layout)) continue;
+    if (layout === undefined || !holds(layout, cell)) continue;
     return {
       like: layout.template,
       held: overlay?.read(state).pages?.[where.page]?.cells?.[chained(where.at, cell.id)],
@@ -160,7 +166,7 @@ export function placeOf(where: EditLocation, states: readonly EditableTrees[], c
   }
   const shown = states.at(-1);
   const page = shown === undefined ? undefined : layoutIn(below(where), shown);
-  return { like: holds(page) ? page?.template : undefined, held: undefined };
+  return { like: holds(page, cell) ? page?.template : undefined, held: undefined };
 }
 
 /**
