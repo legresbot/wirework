@@ -27,7 +27,9 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   doc/ADR/0032-ai-instructions.md; give `usePageInstructions` the exported
   `AI_HAND_BACK` as `handBack` — it names this bar's menu — and
   `usePageViews`' `shown` as `shown`) return, and `texts`
-  over `DEFAULT_CUSTOMIZE_TEXTS`. One line
+  over `DEFAULT_CUSTOMIZE_TEXTS` (type a translation as
+  `CustomizeTextsInput`: a word the bar gained since is then said in English;
+  `CustomizeTexts` asks for every word there is). One line
   above the page: what it is shown as — "Showing **Original page**" or **My
   version**, a list where there are several, with **Back to the original** —;
   a **⋯** menu (Save as a new view, Rename, Share as a file, Import a view,
@@ -98,8 +100,8 @@ through: `layout-toolbar` (with `data-mode`), `layout-crumbs`,
 `layout-crumb`, `engine-select` (while the layout is empty), `page-edit`,
 `edit-lock-reason` (its reason when locked, the button's
 `aria-describedby`), `edit-banner` (with `data-audience`: `me`, `everyone`
-or `role`), `edit-banner-note`, `page-save`, `page-cancel`,
-`pending-changes`, `page-undo`, `page-redo`, `page-hidden`, `hidden-widget`
+or `role`), `edit-banner-note`, `page-save`, `save-lock-reason` (why Save is
+locked while changes wait), `page-cancel`, `pending-changes`, `page-undo`, `page-redo`, `page-hidden`, `hidden-widget`
 (with `data-cell`), `page-add-widget`, `page-structure`,
 `page-structure-text` (the editor's text field), `page-structure-copy`,
 `page-structure-back`, `page-structure-show`, `page-structure-problem`,

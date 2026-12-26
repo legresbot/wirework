@@ -23,8 +23,11 @@ const commit = useCommit({ store, save });
 
 `save` is required and may be async. A rejection is reported to the console
 and the page on screen keeps its change; what to tell the user is your
-decision. Read the trees back when your application boots and start the
-store from them — nothing in this package restores anything.
+decision. `commit` answers `false` when nothing was written (what is stored is
+of a newer version), and one of your own may too: the session's `save` then
+answers `"refused"`, and nobody is told "Saved". Read the trees back when your
+application boots and start the store from them — nothing in this package
+restores anything.
 
 ## What a host provides
 
