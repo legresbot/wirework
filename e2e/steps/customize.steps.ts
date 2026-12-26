@@ -60,6 +60,14 @@ Then("the save button reads {string}", async ({ page }, label: string) => {
   await expect(page.getByTestId("page-save")).toHaveText(label);
 });
 
+/** Locked while changes wait, with the reason in sight — the text a screen reader reads as the button's description. */
+Then("saving the page is locked: {string}", async ({ page }, reason: string) => {
+  const save = page.getByTestId("page-save");
+  await expect(save).toBeDisabled();
+  await expect(page.getByTestId("save-lock-reason")).toBeVisible();
+  await expect(save).toHaveAccessibleDescription(new RegExp(reason));
+});
+
 Then("there is no edit banner", async ({ page }) => {
   await expect(page.getByTestId("edit-banner")).toHaveCount(0);
 });
