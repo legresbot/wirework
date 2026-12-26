@@ -108,6 +108,20 @@ are, and what each is bound to, is the page's word.
   disagree. The personal layer carries where it is being read (`Layer.own`,
   put on by `overlayLayers` and narrowed by `innerOverlays`); a stored
   document cannot say it — the schema refuses the key.
+- **A document the page refuses is refused for everybody who reads it.** A
+  personal document is refused WHOLE when it is not what the schema says —
+  wiring among a widget's settings, a key nobody knows — or of a format this
+  version does not read (`checkOverlay`). The check stands where the layers
+  are made (`overlayLayers`): such a document makes no layer, for the page,
+  for a layout inside a container opened with "Edit content", for the list of
+  views, Save as, Share and Import. What a page's plan was read through goes
+  with it (`ResolvedPage.overlays`), so what is inside its containers is
+  never read through anything else.
+- **Such a document is kept and not written over.** The page shows without
+  it and says why, inside a container too; "Edit layout" and the views are
+  locked for "Only me" (`EditLock` `"refused-data"`, `"newer-data"` for a
+  format from later), because an edit would be saved and never shown. The
+  way back to the page, and editing for a role or for everyone, stay open.
 - **A view file is refused at Import** when it holds such a cell, naming the
   first: a file is taken whole or not at all. It is held to what the people
   it is imported for are given — "Only me": the person's roles; a role: the
@@ -152,7 +166,8 @@ can still write them there (finding 7), and the server decides in any case.
   (`packages/engine/src/__tests__/hostile/`): a page, personal views that
   place a control over an echo or take another role's button — on the page,
   inside a card, in tabs, two deep, under a borrowed id —, and view files
-  that do the same. An entry is added, never edited to make a test pass.
+  that do the same; and personal documents that are refused whole
+  (`refused-documents.json`), read in every way there is. An entry is added, never edited to make a test pass.
   A page file that writes `roles` and a view with a tracking icon join it
   with findings 5 and 11.
 - Finding 1 in the browser: `e2e/features/own-view.feature`.
@@ -473,7 +488,7 @@ document back as unread; a view's name is a path segment.
   alone; the answer is parsed by a schema; everything renders as React
   text.
 - **An overlay cannot carry the wiring KEYS**, and an invalid one is
-  ignored whole, with a note. The keys are not the whole of wiring: a
+  ignored whole, by everybody who reads it, with a note. The keys are not the whole of wiring: a
   layout is held to the page's cells as well (finding 1).
 - **Reactions cannot write the view models** (`io.ts`, the store's `set`).
 - **Layouts nest four deep, at render and at validation** (`nesting.ts`).

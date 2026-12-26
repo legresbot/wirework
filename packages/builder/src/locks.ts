@@ -11,9 +11,10 @@ export type AddLock = "permission" | "editing" | "user-view";
 /**
  * Why the page cannot be edited: the user may not, whether they may is not
  * known yet, or what is stored was saved by a version this one cannot read
- * — and must not write over (doc/ADR/0017-versioning-and-upgrades.md).
+ * — and must not write over (doc/ADR/0017-versioning-and-upgrades.md) — or
+ * is refused by the page for what is in it (`personalDocumentLock`).
  */
-export type EditLock = "permission" | "loading" | "newer-data";
+export type EditLock = "permission" | "loading" | "newer-data" | "refused-data";
 
 /**
  * Why the layout engine can no longer be chosen: widgets are placed (there

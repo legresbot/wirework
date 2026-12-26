@@ -37,6 +37,7 @@ export {
   changeLayoutOp,
   overlayTargetOf,
   plannedInput,
+  personalDocumentLock,
   removeCellOp,
   roleOf,
   saveWidgetOp,

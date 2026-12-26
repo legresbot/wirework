@@ -14,6 +14,8 @@
  * arranges what the page gives them (given.ts, doc/ADR/0019-security.md).
  */
 import type { UserViewModels, ViewModels, WidgetUserViewModel } from "@wirework/schema";
+import type { Migrations } from "./migrations";
+import { checkOverlay } from "./overlay";
 import { deepMerge } from "./paths";
 
 /** A container's cell and the layout taken inside it: where the cells of a nested layout stand. */
@@ -50,15 +52,25 @@ export const ownLayer = (userViewModels: UserViewModels, roles: readonly string[
 /** Where the person's own layer stands, when there is one among the layers. */
 export const ownPlace = (overlays: Overlays): OwnPlace | undefined => overlays.at(-1)?.own;
 
-/** The whole fold: the entries of the roles held (a role without an entry is nothing), then the user's own overlay. */
+/**
+ * The whole fold: the entries of the roles held (a role without an entry is
+ * nothing), then the user's own overlay — as it was STORED: a document that
+ * is refused (`checkOverlay`) makes no layer here, so nobody who reads the
+ * page through its layers can read it all the same. `migrations` are the
+ * formats this version reads; absent, format 1 alone.
+ */
 export const overlayLayers = (
   viewModels: ViewModels,
   roles: readonly string[] | undefined,
   userViewModels: UserViewModels | undefined,
-): Overlays => [
-  ...(roles ?? []).map((role) => viewModels.roles?.[role]).filter((entry) => entry !== undefined),
-  ...(userViewModels === undefined ? [] : [ownLayer(userViewModels, roles)]),
-];
+  migrations?: Migrations,
+): Overlays => {
+  const { overlay } = checkOverlay(userViewModels, migrations);
+  return [
+    ...(roles ?? []).map((role) => viewModels.roles?.[role]).filter((entry) => entry !== undefined),
+    ...(overlay === undefined ? [] : [ownLayer(overlay, roles)]),
+  ];
+};
 
 /**
  * The layers as ONE VIEW of a page reads them: in every layer, what it

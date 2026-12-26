@@ -57,12 +57,15 @@ The base is read through LAYERS (doc/ADR/0012-roles.md): the entries of
 `viewModels.roles.<role>` for the roles the user holds (`ResolveInput.roles`,
 in the session's order from the broadest to the most specific), then the
 user's overlay — the last layer that sets a thing wins, per page view, cell
-template and setting. `overlayLayers(viewModels, roles, userViewModels)`
-builds the list (`Overlays`) and `pageTemplates(viewModels, overlays, page)`
+template and setting. `overlayLayers(viewModels, roles, userViewModels, migrations)`
+builds the list (`Overlays`) — without the user's document when it is refused:
+`checkOverlay(userViewModels, migrations)` says why — and `pageTemplates(viewModels, overlays, page)`
 layers the templates. The input says the layers ONE of two ways
 (`ResolveLayers`): `roles` and `userViewModels` for a page, or `overlays`
 ready-made for a layout inside a container (`innerOverlays`, or the
-`overlays` of what `locateLayoutAt` found). `updateRole` writes a role's entry with the same
+`overlays` of what `locateLayoutAt` found), with the `overlayProblem` its
+plan should say. A plan carries the layers it was read through
+(`ResolvedPage.overlays`). `updateRole` writes a role's entry with the same
 functions that write the user's overlay; `selectUserCellView` chooses a
 cell's template in an overlay.
 
@@ -82,7 +85,9 @@ Breaking since 26 December 2026: `innerOverlaysAt` is gone — `locateLayoutAt`
 returns the `overlays` its layout is read through; `innerOverlays` takes the
 container cell (`{ key, model, template }`) instead of its key;
 `CellProblem` has the kind `foreign-cell`; `viewLayoutCells` returns
-`foreign`.
+`foreign`; `ResolvedPage` has `overlays`, also on a page that cannot render;
+`overlayLayers` leaves out a user's document that is refused, and one stamped
+with a format above 1 unless you give it your `migrations`.
 
 Breaking since 6 November 2026: `pageTemplates` and `locateLayoutAt` take a
 list of overlays instead of one; `innerOverlayAt` became `innerOverlaysAt`

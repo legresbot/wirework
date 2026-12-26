@@ -85,6 +85,45 @@ Feature: A personal view stays within what the page gives me
     Then the cell "echo-session-roles" shows the problem "in your own view only"
     And the container "card-session" holds the cells "label-session-name"
 
+  Scenario: A view of mine that says what only the page may say is not used, inside a card either
+    # It gives the button inside the card another thing to do: pressed, it would make me an administrator.
+    Given my saved views are:
+      """
+      {
+        "pages": {
+          "flexlayout": {
+            "cells": {
+              "card-counter/button-reset-clicks": {
+                "settings": {
+                  "default": { "on": { "clicked": [{ "set": "app.user.roles", "value": ["qa", "admin"] }] } }
+                }
+              }
+            }
+          }
+        }
+      }
+      """
+    When I open the "flexlayout" page
+    And the server has had time to answer
+    Then the page says my own views were not applied: "user settings may not contain"
+    # Inside the card, seen as my own: the same answer as on the page.
+    When I edit for everyone
+    And I edit the page
+    And I edit the content of the cell "card-counter"
+    And I enable the user overlay
+    And I click the button "Reset"
+    Then the roles of the session are "qa"
+    And the page says my own views were not applied: "user settings may not contain"
+    # The way back is open, and leads to the page as everybody has it.
+    When I follow the breadcrumb "flexlayout"
+    Then the page has 3 cells
+    And the page uses the "default" view, which is "Shared"
+    And the cell "echo-session-roles" reads 'Roles (from the session):["qa"]'
+    And the page says my own views were not applied: "user settings may not contain"
+    And the page cannot be edited because "Your own view could not be applied"
+    When I disable the user overlay
+    Then the page can be edited
+
   Scenario: Another role's template of a card is not mine to choose
     Given my saved views are:
       """

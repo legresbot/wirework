@@ -27,6 +27,8 @@ export { resolveCells, resolvePage, shownLayers, shownView, widgetTemplates } fr
 export type { CellProblem, ResolvedCell, ResolvedCellOk, ResolvedPage, ResolveInput, ResolveLayers } from "./resolve";
 export { foldViewCells, overlayLayers, viewLayers } from "./layers";
 export type { Layer, Overlays } from "./layers";
+export { checkOverlay } from "./overlay";
+export type { CheckedOverlay } from "./overlay";
 export {
   MAX_LAYOUT_DEPTH,
   cellsWithin,

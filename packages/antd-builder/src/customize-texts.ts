@@ -146,6 +146,8 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     permission: "Your permissions do not include editing pages",
     loading: "Whether you may edit pages is not known yet",
     "newer-data": "Saved by a newer version of the application — it is kept as it is and cannot be changed here",
+    "refused-data":
+      "Your own view could not be applied — it is kept as it is and cannot be changed here. The page shows without it.",
   },
   overlayLocks: { "no-widgets": "Add a widget first — there is nothing to personalize yet" },
   viewsLocks: {

@@ -30,10 +30,10 @@ import { resolveTemplate } from "./layout-engines";
 import { issuesText } from "./messages";
 import { stampProblem } from "./migrations";
 import { MAX_LAYOUT_DEPTH, innerOverlay, innerOverlays, layoutsOf } from "./nesting";
+import { checkOverlay } from "./overlay";
 import { checkPageReactions } from "./page-events";
 import type { WidgetRegistry } from "./registry";
 import {
-  checkOverlay,
   checkTemplate,
   pickTemplate,
   resolveCells,

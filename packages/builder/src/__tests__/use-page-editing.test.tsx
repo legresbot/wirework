@@ -469,6 +469,65 @@ describe("usePageEditing — a personal view that holds what the page does not g
   });
 });
 
+describe("usePageEditing — a personal document the page refuses (doc/ADR/0019-security.md)", () => {
+  /** The boxed counter with wiring of the person's own: what a document of theirs cannot say. */
+  const treesWithWiring = () => {
+    const trees = treesWithBoxedCounter();
+    const wiring = {
+      inputs: { value: "app.token" },
+      on: { changed: [{ set: "app.user.roles", value: ["admin"] }] },
+    };
+    trees.userViewModels = {
+      pages: {
+        demo: {
+          view: "mine",
+          templates: { mine: { engine: "list", cells: [] } },
+          cells: { "custom-2/custom-1": { settings: { default: { ...wiring, label: "Mine" } } } },
+        },
+      },
+    };
+    return trees;
+  };
+  const counterInside = (result: { current: ReturnType<typeof usePageEditing> }) =>
+    result.current.cells.find((found) => found.key === "custom-1")?.viewModel;
+
+  it("regression: is refused inside a container as on the page, and the layout inside says why", () => {
+    const shared = setup({ target: "base", trees: treesWithBoxedCounter(), at: "custom-2" });
+    const { result, rerender, initialProps } = setup({ target: "user", trees: treesWithWiring(), at: "custom-2" });
+    expect(counterInside(result)).toMatchObject({ label: "Count" });
+    expect(counterInside(result)).toEqual(counterInside(shared.result));
+    expect(result.current.plan.overlayProblem).toMatch(/user settings may not contain inputs, on/);
+    expect(result.current.plan.overlays).toEqual([]);
+    // Back on the page: its own view, for the same reason.
+    rerender({ ...initialProps, at: undefined });
+    expect(result.current.cells.map(({ key }) => key)).toEqual(["custom-2"]);
+    expect(result.current.plan.overlayProblem).toMatch(/user settings may not contain inputs, on/);
+  });
+
+  it("regression: takes no edit, which would be saved and never shown — and stays as it is", () => {
+    const trees = treesWithWiring();
+    for (const at of [undefined, "custom-2"]) {
+      const { result, commit } = setup({ target: "user", trees, at });
+      act(() => result.current.startEditing());
+      expect(result.current.editing).toBe(false);
+      act(() => void result.current.save());
+      expect(commit).not.toHaveBeenCalled();
+      expect(result.current.shownTrees.userViewModels).toBe(trees.userViewModels);
+    }
+  });
+
+  it("does not keep the person from the shared page or a role's view", () => {
+    const { result, commit } = setup({ target: "base", trees: treesWithWiring() });
+    act(() => result.current.startEditing());
+    act(() => result.current.changeLayout(emptyList));
+    act(() => void result.current.save());
+    expect(commit).toHaveBeenCalledTimes(1);
+    const role = setup({ target: { role: "qa" }, roles: ["qa"], trees: treesWithWiring() });
+    act(() => role.result.current.startEditing());
+    expect(role.result.current.editing).toBe(true);
+  });
+});
+
 describe("usePageEditing — layouts inside containers (doc/ADR/0009-containers.md)", () => {
   it("shows the layout at a chain as the page, under its nested name, and edits it in place", () => {
     const { result, commit } = setup({ trees: treesWithBoxedCounter(), at: "custom-2" });

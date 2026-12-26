@@ -68,6 +68,9 @@ const viewFiles = Object.entries(
   >,
 );
 
+/** The boundary: a stored document may be anything, whatever its type says. */
+const refusedDocuments = Object.entries(hostile("refused-documents") as Record<string, UserViewModels>);
+
 const input = { viewModels, registry, layoutEngines, page: "desk" };
 
 /** Every cell of the page as a renderer meets them, the ones inside containers by their keys. */
@@ -186,6 +189,48 @@ describe("a person's own view reaches for what the page does not give them", () 
       ["roles", "foreign-cell"],
       ["note", undefined],
     ]);
+  });
+});
+
+describe("a person's document the page refuses", () => {
+  it.each(refusedDocuments)("regression: %s: makes no layer, for nobody who asks", (_, userViewModels) => {
+    const roles = ["qa", "admin"];
+    expect(overlayLayers(viewModels, roles, userViewModels)).toEqual(overlayLayers(viewModels, roles, undefined));
+  });
+
+  it.each(refusedDocuments)("%s: the page is as if there were none, and says why", (_, userViewModels) => {
+    const plan = resolvePage({ ...input, roles: ["qa"], userViewModels });
+    const without = resolvePage({ ...input, roles: ["qa"] });
+    expect(plan.overlayProblem).toMatch(/^user view models ignored: /);
+    expect({ ...plan, overlayProblem: undefined }).toEqual({ ...without, overlayProblem: undefined });
+  });
+
+  it("is said of a layout inside a container too: its layers are ready-made, so the reason comes with them", () => {
+    const plan = resolvePage({ ...input, overlays: [], overlayProblem: "ignored: a reason" });
+    expect(plan.overlayProblem).toBe("ignored: a reason");
+  });
+
+  it("is refused once and for all: what is changed in it afterwards is not read", () => {
+    const settings: Record<string, unknown> = { label: "Mine" };
+    const document: UserViewModels = { pages: { desk: { cells: { note: { settings: { default: settings } } } } } };
+    const before = overlayLayers(viewModels, [], document);
+    settings["inputs"] = { value: "app.user.roles" };
+    expect(before.at(-1)?.pages?.["desk"]?.cells?.["note"]?.settings).toEqual({ default: { label: "Mine" } });
+    expect(overlayLayers(viewModels, [], document)).toEqual(before);
+  });
+});
+
+describe("the plan of a page", () => {
+  it("carries the layers it was read through, as the shown view reads them: nobody folds them again", () => {
+    const own: UserViewModels = {
+      pages: {
+        desk: { view: "short", viewCells: { short: { note: { settings: { default: { label: "Short" } } } } } },
+      },
+    };
+    const plan = resolvePage({ ...input, roles: ["qa", "admin"], userViewModels: own });
+    expect(plan.overlays).toEqual(shownLayers(viewModels, overlayLayers(viewModels, ["qa", "admin"], own), "desk"));
+    expect(plan.overlays.at(-1)?.pages?.["desk"]?.cells).toHaveProperty("note");
+    expect(resolvePage({ ...input, page: "nowhere", userViewModels: own }).overlays).toEqual([]);
   });
 });
 

@@ -30,7 +30,6 @@
 import {
   getPath,
   isPlainObject,
-  userViewModelsSchema,
   validatorKeys,
   type AnyWidgetDefinition,
   type CellBase,
@@ -53,8 +52,9 @@ import {
   viewLayers,
   type Overlays,
 } from "./layers";
-import { errorText, issuesText, problemText } from "./messages";
+import { errorText, problemText } from "./messages";
 import { stampProblem, type Migrations } from "./migrations";
+import { checkOverlay } from "./overlay";
 import { checkPageReactions } from "./page-events";
 import { deepMerge } from "./paths";
 import { appearanceProblems, type AppearanceRegistry } from "./appearances";
@@ -122,6 +122,13 @@ interface ResolvedPageBase {
   /** Set when a user overlay was given but is invalid, so the page ignores ALL of it. */
   overlayProblem?: string;
   /**
+   * The layers the page was read through, as the shown view reads them
+   * (`viewLayers`): what the layouts inside its containers are read through
+   * too (`innerOverlays`). Taken from the plan, so that nobody folds them a
+   * second time and comes to another answer. None on a page that cannot render.
+   */
+  overlays: Overlays;
+  /**
    * The PAGE's own reactions (`viewModels.on.<page>`, e.g. what to load when
    * it opens), checked: empty when there are none or they are ignored —
    * then a warning on the plan says why (page-events.ts).
@@ -179,8 +186,19 @@ export interface ResolveCommon {
  *    in it is held to what the page gives them.
  */
 export type ResolveLayers =
-  | { roles?: readonly string[] | undefined; userViewModels?: UserViewModels | undefined; overlays?: undefined }
-  | { overlays: Overlays; roles?: undefined; userViewModels?: undefined };
+  | {
+      roles?: readonly string[] | undefined;
+      userViewModels?: UserViewModels | undefined;
+      overlays?: undefined;
+      overlayProblem?: undefined;
+    }
+  | {
+      overlays: Overlays;
+      /** Why the user's own document is not among the layers (`checkOverlay`): the plan says it, as a page's does. */
+      overlayProblem?: string | undefined;
+      roles?: undefined;
+      userViewModels?: undefined;
+    };
 
 export type ResolveInput = ResolveCommon & ResolveLayers;
 
@@ -191,31 +209,9 @@ export interface CheckRegistries {
   appearances?: AppearanceRegistry | undefined;
 }
 
-/**
- * The user overlay when it is structurally valid; otherwise undefined and
- * WHY — an invalid overlay is ignored as a whole, and that must be visible.
- */
-export function checkOverlay(
-  userViewModels: UserViewModels | undefined,
-  migrations?: Migrations,
-): {
-  overlay?: UserViewModels;
-  problem?: string;
-} {
-  if (userViewModels === undefined) return {};
-  // A document this version cannot read — saved by a newer one, say — is not guessed at
-  // (doc/ADR/0017-versioning-and-upgrades.md): the page shows without it, and it is never written over.
-  const unread = stampProblem((userViewModels as { versions?: unknown } | null)?.versions, migrations);
-  if (unread !== undefined) return { problem: `user view models ignored: ${unread}` };
-  const parsed = userViewModelsSchema.safeParse(userViewModels);
-  return parsed.success
-    ? { overlay: parsed.data }
-    : { problem: `user view models ignored: ${issuesText(parsed.error)}` };
-}
-
 /** The layers a resolution reads the base through: the ones given, else the fold of the roles' entries and the user's overlay. */
 const layersOf = (input: ResolveInput): Overlays =>
-  input.overlays ?? overlayLayers(input.viewModels, input.roles, input.userViewModels);
+  input.overlays ?? overlayLayers(input.viewModels, input.roles, input.userViewModels, input.migrations);
 
 /** The same resolution over layers given ready-made. */
 const withOverlays = (
@@ -442,17 +438,17 @@ export function resolvePage(input: ResolveInput): ResolvedPage {
   const { viewModels, page, layoutEngines } = input;
   // Checked once per page. A broken overlay is ignored here exactly as boot
   // validation ignores it — and the plan says so.
-  const { overlay: userViewModels, problem: overlayProblem } = checkOverlay(input.userViewModels, input.migrations);
+  const overlayProblem = input.overlayProblem ?? checkOverlay(input.userViewModels, input.migrations).problem;
   // The page's own reactions belong to the BASE view models only: a user's view never carries any.
   const pageReactions = checkPageReactions(viewModels, page, input.actions);
-  const notes = { on: pageReactions.on, ...(overlayProblem === undefined ? {} : { overlayProblem }) };
+  const notes = { on: pageReactions.on, overlays: [], ...(overlayProblem === undefined ? {} : { overlayProblem }) };
   // The shared tree itself from a format this version does not read: nothing of it is shown.
   const unread = stampProblem(viewModels.versions, input.migrations);
   if (unread !== undefined) {
     return { page, view: "default", problem: `The pages cannot be read: they were ${unread}`, ...notes };
   }
   // The layers: the roles' entries in the session's order, then the user's — made once, read everywhere below.
-  const overlays = input.overlays ?? overlayLayers(viewModels, input.roles, userViewModels);
+  const overlays = layersOf(input);
 
   // Base templates with the roles' and the user's own layered on top.
   const templates = pageTemplates(viewModels, overlays, page);
@@ -477,16 +473,18 @@ export function resolvePage(input: ResolveInput): ResolvedPage {
       ...notes,
     };
   }
+  // The cells are read as THIS view shows them: what a layer holds for the view alone on top of its cells.
+  const shown = viewLayers(overlays, page, picked.name);
   return {
     page,
     view: picked.name,
     ...(picked.fallback === undefined ? {} : { fallback: picked.fallback }),
     ...notes,
+    overlays: shown,
     engine: resolution.engine.name,
     template: resolution.template,
     warnings: [...resolution.warnings, ...(pageReactions.problem === undefined ? [] : [pageReactions.problem])],
-    // The cells are read as THIS view shows them: what a layer holds for the view alone on top of its cells.
-    cells: resolveCells(resolution.cells, withOverlays(input, viewLayers(overlays, page, picked.name))),
+    cells: resolveCells(resolution.cells, withOverlays(input, shown)),
   };
 }
 

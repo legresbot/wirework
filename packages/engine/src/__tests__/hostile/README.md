@@ -8,6 +8,9 @@ it gives them (doc/ADR/0019-security.md, "How the fixes are tested"):
   view, a card's template and a button.
 - `own-views.json` — a person's own views as they are saved. The page must
   show none of what they reach for; everything beside it still works.
+- `refused-documents.json` — a person's document that is refused WHOLE: it
+  says what such a document cannot say. Nobody reads any of it, on the page
+  or inside a container.
 - `view-files.json` — view files from somebody else. Import must refuse
   each, and name the cell.
 

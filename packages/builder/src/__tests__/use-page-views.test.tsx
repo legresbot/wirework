@@ -92,6 +92,28 @@ describe("usePageViews — the list", () => {
     expect(committedUser(commit)).toMatchObject({ view: "compact" });
   });
 
+  it("regression: offers, copies, shares and keeps nothing of a personal document the page refuses", () => {
+    const trees = treesWithViews();
+    const own = trees.userViewModels.pages?.["demo"];
+    trees.userViewModels = {
+      pages: { demo: { ...own, cells: { "custom-1": { settings: { default: { on: {} } } } } } },
+    };
+    const { result, commit } = setup({ trees, shown: "default" });
+    expect(result.current.views.map(({ name }) => name)).toEqual(["default", "compact"]);
+    expect(result.current.editLock).toBe("refused-data");
+    act(() => result.current.openSaveAs());
+    expect(result.current.panel).toBeUndefined();
+    act(() => result.current.openImport());
+    expect(result.current.panel).toBeUndefined();
+    act(() => result.current.select("compact"));
+    expect(commit).not.toHaveBeenCalled();
+    // The view on screen is the page's own: that one may be shared.
+    act(() => result.current.openShare());
+    expect(result.current.panel?.text).toContain('"name": "default"');
+    // And a view that is only in the refused document is no view.
+    expect(setup({ trees, shown: "mine" }).result.current.canShare).toBe(false);
+  });
+
   it("chooses nothing while the overlay is off", () => {
     const { result, commit } = setup({ target: "base" });
     act(() => result.current.select("compact"));

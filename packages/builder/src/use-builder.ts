@@ -192,7 +192,7 @@ export function useBuilder({
           },
         },
       });
-      const overlay = context === undefined ? undefined : overlayTargetOf(context.target);
+      const overlay = context === undefined ? undefined : overlayTargetOf(context.target, context.migrations);
       if (context !== undefined && overlay !== undefined) {
         // For a role (or a user's own view): the cell into the target's own view, the template shared.
         const place = pageOp(context, (engine, shown) => engine.appendCell(shown, cell, size));

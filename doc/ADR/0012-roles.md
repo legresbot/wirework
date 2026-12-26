@@ -143,9 +143,10 @@ widgets.pagination.table: {
 
 ### Resolution: base → roles → user
 
-`overlayLayers(viewModels, roles, userViewModels)` (engine, `layers.ts`)
-is the fold's input everywhere: the roles' entries that exist, in the
-order given, then the user's. Later wins, per thing:
+`overlayLayers(viewModels, roles, userViewModels, migrations)` (engine,
+`layers.ts`) is the fold's input everywhere: the roles' entries that exist,
+in the order given, then the user's — unless the user's document is refused
+(`checkOverlay`, ADR-0019): then there is none. Later wins, per thing:
 
 - **The page's templates** (`pageTemplates`): the base's, each layer's
   own templates laid on by name.
