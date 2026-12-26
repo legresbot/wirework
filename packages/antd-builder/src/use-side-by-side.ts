@@ -14,15 +14,16 @@ import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { BlockType, EditorView, keymap } from "@codemirror/view";
 import {
   COMPARISON,
+  inTheMiddle,
   lineMarks,
   nameUndo,
-  putBack,
-  showNextGroup,
+  putBackIn,
   undoButton,
   undoPressed,
   type Labels,
 } from "./structure-marks";
 import { attributes, jsonText, replaced, tells, type CodeMirrorInput, type TextEditor } from "./use-code-mirror";
+import { useDifferences } from "./use-differences";
 
 export interface SideBySideInput extends Pick<CodeMirrorInput, "saved" | "labels" | "invalid" | "describedBy"> {
   /** The editor whose text this is. */
@@ -74,6 +75,8 @@ const nowAttributes = ({ labels, invalid, describedBy }: Omit<SideBySideInput, "
 export function useSideBySide({ editor, saved, labels, invalid, describedBy }: SideBySideInput) {
   const parent = useRef<HTMLDivElement>(null);
   const drawn = useRef<{ merge: MergeView; said: Compartment } | undefined>(undefined);
+  const now = useCallback(() => drawn.current?.merge.b, []);
+  const { actions, bringBackButton, focusBringBack } = useDifferences(now, editor.view);
   // Read when a side is made or a button named: other words are no new comparison.
   const latest = useRef({ labels, invalid, describedBy });
   useEffect(() => {
@@ -133,17 +136,14 @@ export function useSideBySide({ editor, saved, labels, invalid, describedBy }: S
     dom.addEventListener("click", (event) => {
       const group = merge.chunks[Number(undoPressed(event)?.dataset["chunk"])];
       if (group === undefined) return;
-      b.dispatch(putBack(b.state, a.state.doc, group));
-      b.focus();
+      putBackIn(b, a.state.doc, group);
+      focusBringBack();
     });
     naming();
     const stop = editor.follow(b);
     // It opens on the first difference, and "Next" leads to the second.
     const [first] = merge.chunks;
-    if (first !== undefined) {
-      const effects = EditorView.scrollIntoView(first.fromB, { y: "center" });
-      b.dispatch({ selection: { anchor: first.fromB }, effects });
-    }
+    if (first !== undefined) b.dispatch({ selection: { anchor: first.fromB }, effects: inTheMiddle(first.fromB) });
     // The library measures its lines when their room changes, but not right after it has drawn: a quick pull, a phone
     // turned round and a window made larger at once would leave the sides as they were. So it is told to, each time.
     const resized = new ResizeObserver(() => {
@@ -160,7 +160,7 @@ export function useSideBySide({ editor, saved, labels, invalid, describedBy }: S
       drawn.current = undefined;
       merge.destroy();
     };
-  }, [editor]);
+  }, [editor, focusBringBack]);
 
   // Somebody saved the page meanwhile: the left side is what is saved now.
   useEffect(() => {
@@ -175,9 +175,5 @@ export function useSideBySide({ editor, saved, labels, invalid, describedBy }: S
     if (effects !== undefined) current?.merge.b.dispatch({ effects });
   }, [labels, invalid, describedBy]);
 
-  const showNext = useCallback(() => {
-    if (drawn.current !== undefined) showNextGroup(drawn.current.merge.b);
-  }, []);
-
-  return { parent, showNext };
+  return { parent, actions, bringBackButton };
 }

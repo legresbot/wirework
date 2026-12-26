@@ -160,7 +160,7 @@ describe("putBack", () => {
       const saved = layout(cells(60 + next(60)));
       let state = EditorState.create({
         doc: saved,
-        extensions: changeMarks(saved, () => DEFAULT_CUSTOMIZE_TEXTS.labels),
+        extensions: changeMarks({ saved, labels: () => DEFAULT_CUSTOMIZE_TEXTS.labels, onPutBack: () => undefined }),
       });
       expect(groupsIn(state)).toEqual([]);
       // Typed here and there: characters put in, stretches taken out, a cell pasted.

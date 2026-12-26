@@ -81,21 +81,26 @@ export interface CustomizeTexts {
     goBack: string;
     dropTextTitle: string;
     dropTextOk: string;
-    /** What differs from the saved layout: how many places, the way to the next, and each one's undo, whose `{lines}` are `atLine` or `atLines`. */
+    /** What differs from the saved layout: how many places, the one the caret is in, the way to the one before and after, and back again what was undone last. */
     difference: string;
     differences: string;
+    differenceAt: string;
+    noDifferences: string;
+    previousDifference: string;
     nextDifference: string;
+    bringBack: string;
+    bringBackHint: string;
+    /** … and each one's undo, whose `{lines}` are `atLine` or `atLines`. */
     undoChanged: string;
     undoAdded: string;
     undoRemoved: string;
     atLine: string;
     atLines: string;
-    /** The comparison side by side: the banner's button, the dialog's title, its two sides, what it says when they are the same, and its corner to pull. */
+    /** The comparison side by side: the banner's button, the dialog's title, its two sides, and its corner to pull. */
     compare: string;
     compareTitle: string;
     savedSide: string;
     nowSide: string;
-    noDifferences: string;
     resize: string;
     noChanges: string;
     /** … and of a text that is written differently and means the same: other spaces, another order. */
@@ -260,7 +265,12 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     dropTextOk: "Discard the text",
     difference: "{count} difference from the saved layout",
     differences: "{count} differences from the saved layout",
+    differenceAt: "Difference {current} of {count}",
+    noDifferences: "Nothing differs from the saved layout",
+    previousDifference: "Previous difference",
     nextDifference: "Next difference",
+    bringBack: "Bring back",
+    bringBackHint: "Bring back what you undid last",
     undoChanged: "Undo the change in {lines}",
     undoAdded: "Undo what was added in {lines}",
     undoRemoved: "Undo what was removed before {lines}",
@@ -270,7 +280,6 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     compareTitle: "The page's structure, compared with the saved layout",
     savedSide: "The saved layout",
     nowSide: "The text as it is now",
-    noDifferences: "Nothing differs from the saved layout",
     resize: "Resize: drag, or press the arrow keys",
     noChanges: "No changes yet",
     samePage: "The text differs, the page does not",

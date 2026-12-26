@@ -20,7 +20,12 @@ function twoViews(doc: string, saved = doc) {
   const main: EditorView = new EditorView({
     state: EditorState.create({
       doc,
-      extensions: [jsonText, history(), changeMarks(saved, () => labels), tells(() => side)],
+      extensions: [
+        jsonText,
+        history(),
+        changeMarks({ saved, labels: () => labels, onPutBack: () => undefined }),
+        tells(() => side),
+      ],
     }),
   });
   const side: EditorView = new EditorView({

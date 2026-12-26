@@ -6,8 +6,8 @@
  */
 import { useId } from "react";
 import { Modal } from "antd";
-import { Differences } from "./structure-differences";
-import type { Labels } from "./structure-marks";
+import { DifferencesBar } from "./structure-differences";
+import type { Differences, Labels } from "./structure-marks";
 import type { TextEditor } from "./use-code-mirror";
 import { EDGES, useResizable } from "./use-resizable";
 import { useSideBySide } from "./use-side-by-side";
@@ -19,8 +19,8 @@ export interface CompareDialogProps {
   editor: TextEditor;
   /** The text as it is saved. */
   saved: string;
-  /** How many groups of lines differ. */
-  differences: number;
+  /** What differs: the editor's own count, since the caret is in the same place in both. */
+  differences: Differences;
   /** Why the page cannot take the text as it is, in words. */
   problem: string | undefined;
   labels: Labels;
@@ -29,21 +29,27 @@ export interface CompareDialogProps {
 function SideBySide({ editor, saved, differences, problem, labels }: Omit<CompareDialogProps, "open" | "onClose">) {
   const problemId = useId();
   const invalid = problem !== undefined;
-  const { parent, showNext } = useSideBySide({ editor, saved, labels, invalid, describedBy: problemId });
+  const { parent, actions, bringBackButton } = useSideBySide({
+    editor,
+    saved,
+    labels,
+    invalid,
+    describedBy: problemId,
+  });
   return (
     <div className="ww-compare-panel" data-testid="structure-compare">
+      <DifferencesBar
+        testId="structure-compare-differences"
+        differences={differences}
+        labels={labels}
+        actions={actions}
+        bringBackButton={bringBackButton}
+      />
       <div className="ww-compare-heads">
         <span>{labels.savedSide}</span>
         <span>{labels.nowSide}</span>
       </div>
       <div ref={parent} className="ww-compare-sides ww-changes" />
-      <Differences
-        testId="structure-compare-differences"
-        differences={differences}
-        labels={labels}
-        none={labels.noDifferences}
-        onNext={showNext}
-      />
       {/* Always there: a line that comes and goes is not announced when it comes. */}
       <p id={problemId} className="ww-structure-problem" role="status" data-testid="structure-compare-problem">
         {problem}

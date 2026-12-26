@@ -105,13 +105,16 @@ When(
 const undoButtons = (page: Page) => editor(page).getByTestId("structure-undo");
 
 Then("the structure marks no change", async ({ page }) => {
-  await expect(page.getByTestId("structure-differences")).toBeEmpty();
+  await expect(page.getByTestId("structure-differences")).toHaveText("Nothing differs from the saved layout");
   await expect(undoButtons(page)).toHaveCount(0);
   await expect(editor(page).locator("[data-change]")).toHaveCount(0);
 });
 
+/** How many are said above the text — with which of them the caret is in, when it is in one. */
 Then("the structure marks {int} difference(s) from the saved layout", async ({ page }, count: number) => {
-  await expect(page.getByTestId("structure-differences")).toContainText(new RegExp(`^${count} differences?\\b`));
+  await expect(page.getByTestId("structure-differences")).toHaveText(
+    new RegExp(`^(${count} differences? from the saved layout|Difference \\d+ of ${count})$`),
+  );
 });
 
 When("I go to the next difference in the structure", async ({ page }) => {

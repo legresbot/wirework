@@ -2,15 +2,18 @@
  * What the structure's text shows of its CHANGES (doc/ADR/0033-page-structure-as-text.md, "What changed"), as
  * CodeMirror extensions over the comparison of `@codemirror/merge`: every group of changed lines is marked by its
  * kind — changed, added, removed —, with a bar beside the line numbers, and has one button that puts it back as it
- * is saved. The looks are styles.css's, by the classes given here.
+ * is saved. The one the caret is in is the CURRENT one: its bar is broader, and "Previous" and "Next" go on from it.
+ * The looks are styles.css's, by the classes given here.
  */
-import { isolateHistory } from "@codemirror/commands";
-import { getChunks, getOriginalDoc, goToNextChunk, unifiedMergeView, type Chunk } from "@codemirror/merge";
+import { isolateHistory, undoDepth } from "@codemirror/commands";
+import { getChunks, getOriginalDoc, unifiedMergeView, type Chunk } from "@codemirror/merge";
 import {
   RangeSet,
   RangeSetBuilder,
+  StateField,
   type EditorState,
   type Extension,
+  type StateEffect,
   type Text,
   type TransactionSpec,
 } from "@codemirror/state";
@@ -30,17 +33,30 @@ export const kindOf = ({ fromA, toA, fromB, toB }: Chunk): ChangeKind =>
 /** The groups of changed lines, from the first to the last. */
 export const groupsIn = (state: EditorState): readonly Chunk[] => getChunks(state)?.chunks ?? [];
 
-/** To the next group, and from the last to the first. */
-export function showNextGroup(view: EditorView): void {
-  goToNextChunk(view);
-  // In the middle: what was removed stands above the line the caret is in.
-  view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "center" }) });
-  view.focus();
+/** The group the caret is in, by its place among them; -1 where it is in none. */
+const currentIn = (state: EditorState): number => {
+  const { head } = state.selection.main;
+  return groupsIn(state).findIndex((group) => group.fromB <= head && head <= group.endB);
+};
+
+/** A group brought to the middle: what was removed stands above the line the caret is in. */
+export const inTheMiddle = (at: number): StateEffect<unknown> => EditorView.scrollIntoView(at, { y: "center" });
+
+/** The caret in the next group — from the last on to the first — or in the one before. The keyboard stays where it is. */
+export function showGroup(view: EditorView, which: "previous" | "next"): void {
+  const groups = groupsIn(view.state);
+  const { head } = view.state.selection.main;
+  const current = currentIn(view.state);
+  const before = groups.filter((group, at) => at < current || (current < 0 && group.fromB < head)).length;
+  const next = current < 0 ? before : before + 1;
+  const group = which === "next" ? (groups[next] ?? groups[0]) : (groups[before - 1] ?? groups.at(-1));
+  if (group === undefined) return;
+  view.dispatch({ selection: { anchor: group.fromB }, effects: inTheMiddle(group.fromB) });
 }
 
 /* ---- the undo of one group ---- */
 
-/** One group put back as it is saved — one step of its own for Undo, with the caret where it was. */
+/** One group put back as it is saved — one step of its own for Undo. */
 export function putBack(state: EditorState, saved: Text, { fromA, toA, endA, fromB, toB }: Chunk): TransactionSpec {
   const lines = saved.sliceString(fromA, endA);
   return {
@@ -55,6 +71,42 @@ export function putBack(state: EditorState, saved: Text, { fromA, toA, endA, fro
     userEvent: "revert",
   };
 }
+
+/** The same done, with the caret there first: Undo leads to where it was before the step — here, where the lines come back. */
+export function putBackIn(view: EditorView, saved: Text, group: Chunk): void {
+  view.dispatch({ selection: { anchor: group.fromB } });
+  view.dispatch(putBack(view.state, saved, group));
+}
+
+/** Of the steps Undo can take back, those that put a group back — each by how many there were with it. */
+const putBacks = StateField.define<readonly number[]>({
+  create: () => [],
+  update: (steps, tr) => {
+    if (!tr.docChanged || tr.isUserEvent("undo") || tr.isUserEvent("redo")) return steps;
+    const depth = undoDepth(tr.state);
+    // Fewer than before: the history is full and dropped its oldest, so the numbers mean other steps now.
+    const kept = depth < undoDepth(tr.startState) ? [] : steps.filter((step) => step < depth);
+    return tr.isUserEvent("revert") ? [...kept, depth] : kept;
+  },
+});
+
+/** What is said of a text's changes, beside it. */
+export interface Differences {
+  count: number;
+  /** Which of them the caret is in, counted from one. */
+  current: number | undefined;
+  /** The last thing done was to put one back, and Undo brings it again. */
+  undone: boolean;
+}
+
+export const differencesIn = (state: EditorState): Differences => {
+  const current = currentIn(state);
+  return {
+    count: groupsIn(state).length,
+    current: current < 0 ? undefined : current + 1,
+    undone: state.field(putBacks, false)?.includes(undoDepth(state)) ?? false,
+  };
+};
 
 const UNDO_WORDS = { changed: "undoChanged", added: "undoAdded", removed: "undoRemoved" } as const;
 /** As much of the saved lines as a screen reader says with the button. */
@@ -116,7 +168,12 @@ class Bar extends GutterMarker {
 
 const marksFor = (kind: ChangeKind) => {
   const name = `ww-structure-${kind}`;
-  return { line: Decoration.line({ class: name, attributes: { "data-change": kind } }), bar: new Bar(name) };
+  const attributes = { "data-change": kind };
+  return {
+    line: Decoration.line({ class: name, attributes }),
+    current: Decoration.line({ class: `${name} ww-structure-current`, attributes }),
+    bar: new Bar(name),
+  };
 };
 const MARKS = { changed: marksFor("changed"), added: marksFor("added"), removed: marksFor("removed") };
 
@@ -125,10 +182,12 @@ function marksIn({ state, viewport }: EditorView) {
   const lines = new RangeSetBuilder<Decoration>();
   const bars = new RangeSetBuilder<GutterMarker>();
   const saved = getChunks(state)?.side === "a";
-  for (const group of groupsIn(state)) {
+  const current = saved ? -1 : currentIn(state);
+  for (const [index, group] of groupsIn(state).entries()) {
     const [from, to] = saved ? [group.fromA, group.toA] : [group.fromB, group.toB];
     if (from > viewport.to) break;
-    const { line, bar } = MARKS[kindOf(group)];
+    const { bar, ...as } = MARKS[kindOf(group)];
+    const line = index === current ? as.current : as.line;
     for (let at = Math.max(from, viewport.from); at < Math.min(to, viewport.to + 1); at = state.doc.lineAt(at).to + 1) {
       lines.add(at, at, line);
       bars.add(at, at, bar);
@@ -143,8 +202,10 @@ const marks = ViewPlugin.fromClass(
     constructor(view: EditorView) {
       this.marks = marksIn(view);
     }
-    update({ view, docChanged, viewportChanged, startState, state }: ViewUpdate) {
-      if (docChanged || viewportChanged || groupsIn(startState) !== groupsIn(state)) this.marks = marksIn(view);
+    update({ view, docChanged, selectionSet, viewportChanged, startState, state }: ViewUpdate) {
+      if (docChanged || selectionSet || viewportChanged || groupsIn(startState) !== groupsIn(state)) {
+        this.marks = marksIn(view);
+      }
     }
   },
   { decorations: (plugin) => plugin.marks.lines },
@@ -165,13 +226,25 @@ export const lineMarks = ({ removedLines }: { removedLines: boolean }): Extensio
 
 /* ---- all of it, for one text ---- */
 
-/** The buttons in the text itself: made once for a group, they are named again whenever lines move. */
-class UndoButtons {
+export interface MarksInput {
+  /** The text as it is saved. */
+  saved: string;
+  labels: () => Labels;
+  /** A group was put back, and its button is gone: where the keyboard goes. */
+  onPutBack: () => void;
+}
+
+/**
+ * What was removed, between the lines: its undo button, made once for a group and named again whenever lines move, and
+ * its lines, which are only looked at. They are no text: a press on them takes the keyboard out of it, so no key changes anything.
+ */
+class RemovedLines {
   constructor(
     private readonly view: EditorView,
-    private readonly labels: () => Labels,
+    private readonly input: MarksInput,
   ) {
     view.contentDOM.addEventListener("click", this.press);
+    view.contentDOM.addEventListener("mousedown", this.leaveText);
     this.name();
   }
   update() {
@@ -179,7 +252,16 @@ class UndoButtons {
   }
   destroy() {
     this.view.contentDOM.removeEventListener("click", this.press);
+    this.view.contentDOM.removeEventListener("mousedown", this.leaveText);
   }
+  private readonly leaveText = (event: MouseEvent) => {
+    const { target } = event;
+    const lines = target instanceof Element ? target.closest<HTMLElement>(".cm-deletedChunk") : null;
+    if (lines === null || undoPressed(event) !== null) return;
+    event.preventDefault();
+    lines.tabIndex = -1;
+    lines.focus({ preventScroll: true });
+  };
   private groupOf(button: HTMLElement): Chunk | undefined {
     const at = this.view.posAtDOM(button);
     return groupsIn(this.view.state).find((group) => group.fromB === at);
@@ -188,20 +270,22 @@ class UndoButtons {
     const button = undoPressed(event);
     const group = button === null ? undefined : this.groupOf(button);
     if (group === undefined) return;
-    this.view.dispatch(putBack(this.view.state, getOriginalDoc(this.view.state), group));
-    this.view.focus();
+    putBackIn(this.view, getOriginalDoc(this.view.state), group);
+    this.input.onPutBack();
   };
   private readonly names = {
     key: this,
     read: () => undefined,
     write: () => {
       const { state, contentDOM } = this.view;
+      const current = groupsIn(state)[currentIn(state)];
       for (const button of contentDOM.querySelectorAll<HTMLElement>(".ww-structure-undo")) {
         const group = this.groupOf(button);
         const lines = button.closest<HTMLElement>(".cm-deletedChunk");
         if (group === undefined || lines === null) continue;
-        nameUndo(button, group, state.doc, getOriginalDoc(state), this.labels());
+        nameUndo(button, group, state.doc, getOriginalDoc(state), this.input.labels());
         lines.dataset["kind"] = kindOf(group);
+        lines.classList.toggle("ww-structure-current", group === current);
         if (group.fromA < group.toA) lines.dataset["change"] = "removed";
       }
     },
@@ -212,9 +296,9 @@ class UndoButtons {
 }
 
 /** The changes of a text against the saved one, in the text itself: the lines removed stand where they were. */
-export const changeMarks = (saved: string, labels: () => Labels): Extension => [
+export const changeMarks = (input: MarksInput): Extension => [
   unifiedMergeView({
-    original: saved,
+    original: input.saved,
     diffConfig: COMPARISON,
     gutter: false,
     // A few lines are not a JSON of their own: read as one, their names would have the colour of a value.
@@ -223,5 +307,6 @@ export const changeMarks = (saved: string, labels: () => Labels): Extension => [
     mergeControls: (type) => (type === "reject" ? undoButton() : document.createElement("span")),
   }),
   lineMarks({ removedLines: true }),
-  ViewPlugin.define((view) => new UndoButtons(view, labels)),
+  putBacks,
+  ViewPlugin.define((view) => new RemovedLines(view, input)),
 ];

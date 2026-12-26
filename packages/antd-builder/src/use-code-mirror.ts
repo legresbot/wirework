@@ -4,7 +4,8 @@
  * typed goes back through `onChange`; a value that is not what the editor shows (the page changed under it) is put
  * in as one change, which Undo takes back like any other.
  *
- * What differs from the `saved` text is marked where it is (structure-marks.ts), for as long as it differs. The same
+ * What differs from the `saved` text is marked where it is (structure-marks.ts), for as long as it differs, and the
+ * text opens on the first of it: what was done on the page before is what somebody looks for. The same
  * text can stand in a second view, the comparison side by side: `editor` is what that one holds on to.
  *
  * Tab is not taken: the keyboard leaves the editor as it leaves any field (doc/ADR/0026-customization-ux.md).
@@ -33,7 +34,8 @@ import {
   type Text,
 } from "@codemirror/state";
 import { EditorView, highlightActiveLine, keymap, lineNumbers } from "@codemirror/view";
-import { changeMarks, groupsIn, showNextGroup, type Labels } from "./structure-marks";
+import { changeMarks, differencesIn, groupsIn, inTheMiddle, type Differences, type Labels } from "./structure-marks";
+import { useDifferences, type DifferencesState } from "./use-differences";
 
 export interface CodeMirrorInput {
   value: string;
@@ -57,13 +59,11 @@ export interface TextEditor {
   refocus: () => void;
 }
 
-export interface CodeMirrorState {
+export interface CodeMirrorState extends Pick<DifferencesState, "actions" | "bringBackButton"> {
   /** Where the editor stands. */
   parent: RefObject<HTMLDivElement | null>;
-  /** How many groups of lines differ from the saved text. */
-  differences: number;
-  /** To the next of them, and from the last to the first. */
-  showNext: () => void;
+  /** What differs from the saved text; undefined until the editor is drawn. */
+  differences: Differences | undefined;
   editor: TextEditor;
 }
 
@@ -130,6 +130,18 @@ export const tells = (other: () => EditorView | undefined): Extension =>
 
 const TEST_ID = "page-structure-text";
 
+/** A text's state with the caret on the first group that differs. */
+function onTheFirst(state: EditorState) {
+  const [first] = groupsIn(state);
+  return first === undefined
+    ? { state }
+    : { state: state.update({ selection: { anchor: first.fromB } }).state, scrollTo: inTheMiddle(first.fromB) };
+}
+
+/** The same said again is no news: the component is drawn once for what a person sees, not once for every key. */
+const news = (now: Differences) => (was: Differences | undefined) =>
+  was?.count === now.count && was.current === now.current && was.undone === now.undone ? was : now;
+
 export function useCodeMirror({
   value,
   saved,
@@ -141,7 +153,9 @@ export function useCodeMirror({
   const parent = useRef<HTMLDivElement>(null);
   const drawn = useRef<{ view: EditorView; said: Compartment } | undefined>(undefined);
   const follower = useRef<EditorView | undefined>(undefined);
-  const [differences, setDifferences] = useState(0);
+  const [differences, setDifferences] = useState<Differences | undefined>(undefined);
+  const view = useCallback(() => drawn.current?.view, []);
+  const { actions, bringBackButton, focusBringBack } = useDifferences(view, view);
   // What the editor starts with and whom it tells, read when they are needed: a new function is no new editor.
   const latest = useRef({ value, saved, onChange, labels, invalid, describedBy });
   useEffect(() => {
@@ -152,33 +166,31 @@ export function useCodeMirror({
     if (parent.current === null) return undefined;
     const said = new Compartment();
     const { labels: words, ...rest } = latest.current;
-    const view = new EditorView({
-      parent: parent.current,
-      state: EditorState.create({
-        doc: latest.current.value,
-        extensions: [
-          jsonText,
-          foldGutter(),
-          history(),
-          highlightActiveLine(),
-          highlightSelectionMatches(),
-          keymap.of([...searchKeymap, ...defaultKeymap, ...historyKeymap, ...foldKeymap]),
-          changeMarks(latest.current.saved, () => latest.current.labels),
-          said.of(attributes({ name: words.structure, testId: TEST_ID, ...rest })),
-          tells(() => follower.current),
-          EditorView.updateListener.of((update) => {
-            setDifferences(groupsIn(update.state).length);
-            if (update.docChanged) latest.current.onChange(update.state.doc.toString());
-          }),
-        ],
-      }),
+    const state = EditorState.create({
+      doc: latest.current.value,
+      extensions: [
+        jsonText,
+        foldGutter(),
+        history(),
+        highlightActiveLine(),
+        highlightSelectionMatches(),
+        keymap.of([...searchKeymap, ...defaultKeymap, ...historyKeymap, ...foldKeymap]),
+        changeMarks({ saved: latest.current.saved, labels: () => latest.current.labels, onPutBack: focusBringBack }),
+        said.of(attributes({ name: words.structure, testId: TEST_ID, ...rest })),
+        tells(() => follower.current),
+        EditorView.updateListener.of((update) => {
+          setDifferences(news(differencesIn(update.state)));
+          if (update.docChanged) latest.current.onChange(update.state.doc.toString());
+        }),
+      ],
     });
+    const view = new EditorView({ parent: parent.current, ...onTheFirst(state) });
     drawn.current = { view, said };
     return () => {
       drawn.current = undefined;
       view.destroy();
     };
-  }, []);
+  }, [focusBringBack]);
 
   useEffect(() => {
     const view = drawn.current?.view;
@@ -201,12 +213,9 @@ export function useCodeMirror({
     current?.view.dispatch({ effects: current.said.reconfigure(now) });
   }, [labels, invalid, describedBy]);
 
-  const showNext = useCallback(() => {
-    if (drawn.current !== undefined) showNextGroup(drawn.current.view);
-  }, []);
   const editor = useMemo<TextEditor>(
     () => ({
-      view: () => drawn.current?.view,
+      view,
       follow: (other) => {
         follower.current = other;
         return () => {
@@ -217,8 +226,8 @@ export function useCodeMirror({
         if (document.activeElement === document.body) drawn.current?.view.focus();
       },
     }),
-    [],
+    [view],
   );
 
-  return { parent, differences, showNext, editor };
+  return { parent, differences, actions, bringBackButton, editor };
 }

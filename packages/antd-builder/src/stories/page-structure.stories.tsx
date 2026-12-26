@@ -72,6 +72,13 @@ function Customized({ onCommit, trees: start = treesWithViews, theirs }: Args) {
       )}
       <PageStructure structure={structure}>
         <p>The page: {editing.cells.length} cell(s)</p>
+        {editing.editing && editing.cells.length > 1
+          ? editing.cells.map(({ key }) => (
+              <button key={key} type="button" onClick={() => editing.removeCellById(key)}>
+                Take {key} out
+              </button>
+            ))
+          : null}
       </PageStructure>
     </>
   );
@@ -144,6 +151,8 @@ const CHANGED = textOf("uno", "three", "new", "four");
 
 type Canvas = Pick<ReturnType<typeof within>, "findByRole" | "queryAllByRole">;
 const field = (canvas: Canvas) => canvas.findByRole("textbox", { name: "The page's structure" });
+/** What is said of the differences, above the text. */
+const said = (canvas: Pick<ReturnType<typeof within>, "getByTestId">) => canvas.getByTestId("structure-differences");
 const undoButtons = (canvas: Canvas): HTMLElement[] => canvas.queryAllByRole("button", { name: /^Undo / });
 function lastUndo(canvas: Canvas): HTMLElement {
   const button = undoButtons(canvas).at(-1);
@@ -182,7 +191,7 @@ export const WhatChangedIsMarked: Story = {
     const text = await field(canvas);
     await expect(undoButtons(canvas)).toHaveLength(0);
     await expect(text.querySelectorAll("[data-change]")).toHaveLength(0);
-    await expect(canvas.getByTestId("structure-differences")).toBeEmptyDOMElement();
+    await expect(said(canvas)).toHaveTextContent("Nothing differs from the saved layout");
 
     await write(text, CHANGED);
     await waitFor(() =>
@@ -192,7 +201,7 @@ export const WhatChangedIsMarked: Story = {
         "Undo what was added in lines 16–21",
       ]),
     );
-    await expect(canvas.getByTestId("structure-differences")).toHaveTextContent("3 differences from the saved layout");
+    await expect(said(canvas)).toHaveTextContent("3 differences from the saved layout");
     await expect(marked(text, "changed")).toEqual(['      "id": "uno",']);
     await expect(characters(text)).toEqual(["uno"]);
     await expect(marked(text, "added")).toHaveLength(6);
@@ -209,16 +218,90 @@ export const WhatChangedIsMarked: Story = {
     await expect(await copied(text)).toBe(CHANGED);
     await waitFor(() => expect(undoButtons(canvas)).toHaveLength(3));
 
-    // One after the other, with the keyboard: the caret is in the text again after each, and at the end nothing is marked.
+    // One after the other, with the keyboard: it goes to "Bring back", and at the end nothing is marked.
     for (const left of [2, 1, 0]) {
       undoButtons(canvas)[0]?.focus();
       await userEvent.keyboard("{Enter}");
       await waitFor(() => expect(undoButtons(canvas)).toHaveLength(left));
-      await expect(text).toHaveFocus();
+      await expect(canvas.getByRole("button", { name: /^Bring back/ })).toHaveFocus();
     }
     await expect(text.querySelectorAll("[data-change]")).toHaveLength(0);
-    await expect(canvas.getByTestId("structure-differences")).toBeEmptyDOMElement();
+    await expect(said(canvas)).toHaveTextContent("Nothing differs from the saved layout");
     await expect(canvas.getByTestId("pending-changes")).toHaveTextContent("No changes yet");
+
+    // Written in another way, the text differs and the page does not: both are said, and there is nothing to save.
+    await write(text, JSON.stringify(layoutOf("one", "two", "three", "four")));
+    await waitFor(() => expect(said(canvas)).toHaveTextContent("Difference 1 of 1"));
+    await expect(canvas.getByTestId("pending-changes")).toHaveTextContent("The text differs, the page does not");
+    await expect(canvas.getByRole("button", { name: "Done" })).toBeEnabled();
+  },
+};
+
+/** The keyboard stays on the button it pressed: "Next" twice is two differences on, and never a line put in the text. */
+export const FromOneDifferenceToTheNext: Story = {
+  args: { trees: fourCells },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    const text = await field(canvas);
+    const next = canvas.getByRole("button", { name: "Next difference" });
+    const bringBack = canvas.getByRole("button", { name: /^Bring back/ });
+    await expect(next).toHaveAttribute("aria-disabled", "true");
+    await write(text, CHANGED);
+    await waitFor(() => expect(next).toHaveAttribute("aria-disabled", "false"));
+    next.focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(said(canvas)).toHaveTextContent("Difference 1 of 3"));
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(said(canvas)).toHaveTextContent("Difference 2 of 3"));
+    await expect(next).toHaveFocus();
+    await userEvent.click(canvas.getByRole("button", { name: "Previous difference" }));
+    await waitFor(() => expect(said(canvas)).toHaveTextContent("Difference 1 of 3"));
+
+    // Undone with its arrow, a difference can be brought back: with its button, or with the key for Undo pressed there.
+    await expect(bringBack).toHaveAttribute("aria-disabled", "true");
+    for (const again of ["{Enter}", "{Control>}z{/Control}{Meta>}z{/Meta}"]) {
+      await waitFor(() => expect(undoButtons(canvas)).toHaveLength(3));
+      await userEvent.click(canvas.getByRole("button", { name: /^Undo what was removed/ }));
+      await waitFor(() => expect(undoButtons(canvas)).toHaveLength(2));
+      await expect(bringBack).toHaveFocus();
+      await expect(bringBack).toHaveAttribute("aria-disabled", "false");
+      await userEvent.keyboard(again);
+      await waitFor(() => expect(said(canvas)).toHaveTextContent("Difference 2 of 3"));
+      await expect(bringBack).toHaveAttribute("aria-disabled", "true");
+    }
+
+    // The rows that were removed are no text: with a double click on them, a key changes nothing.
+    const [row] = text.querySelectorAll('[data-change="removed"] .cm-deletedLine');
+    if (row === undefined) throw new Error("nothing was removed");
+    await userEvent.dblClick(row);
+    await userEvent.keyboard("{Backspace}{Enter}x");
+    await expect(await copied(text)).toBe(CHANGED);
+  },
+};
+
+/** What was done in the visual editor is in sight when the text is shown again, however far down it is. */
+export const OpensOnTheFirstDifference: Story = {
+  args: {
+    trees: () => {
+      const { viewModels, userViewModels } = treesWithViews();
+      const ids = Array.from({ length: 60 }, (_, index) => `cell-${index + 1}`);
+      return { viewModels: { ...viewModels, pages: { demo: { default: layoutOf(...ids) } } }, userViewModels };
+    },
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /Visual editor/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Take cell-50 out" }));
+    await userEvent.click(canvas.getByRole("button", { name: /Text editor/ }));
+    const text = await field(canvas);
+    await waitFor(() => expect(said(canvas)).toHaveTextContent("Difference 1 of 1"));
+    const scroller = text.closest(".cm-scroller")?.getBoundingClientRect() ?? new DOMRect();
+    await waitFor(() => expect(undoButtons(canvas)).toHaveLength(1));
+    const { top, bottom } = lastUndo(canvas).getBoundingClientRect();
+    await expect(top).toBeGreaterThan(scroller.top);
+    await expect(bottom).toBeLessThan(scroller.bottom);
+    // How many there are, and the way to them, stand above the text.
+    await expect(said(canvas).getBoundingClientRect().bottom).toBeLessThanOrEqual(scroller.top);
   },
 };
 
@@ -262,8 +345,11 @@ export const InANarrowWindow: Story = {
     await write(text, textOf("one", "two", "three", "a cell of a very long name"));
     await waitFor(() => expect(undoButtons(canvas)).toHaveLength(1));
     await userEvent.click(canvas.getByRole("button", { name: /Next difference/ }));
-    await userEvent.keyboard("{End}{End}x");
-    // Lines are drawn after the key: until then there may be no button.
+    text.focus();
+    await userEvent.keyboard("{End}{End}");
+    // Put in as a clipboard's text: a key this driver only imitates writes where the browser's caret is, not the editor's.
+    await userEvent.paste("x");
+    await waitFor(() => expect(text).toHaveTextContent('long name",x'));
     await waitFor(() => expect(undoButtons(canvas)).toHaveLength(1));
     const numbers = scroller.querySelector(".cm-gutters")?.getBoundingClientRect();
     await expect(lastUndo(canvas).getBoundingClientRect().left).toBeGreaterThanOrEqual(numbers?.right ?? Infinity);
@@ -340,7 +426,7 @@ export const SideBySide: Story = {
     // The second one back: here and in the editor under the dialog, and the undo key takes it back in both.
     await userEvent.click(inside.getByRole("button", { name: /^Undo what was removed/ }));
     await waitFor(() => expect(undoButtons(inside)).toHaveLength(2));
-    await expect(now).toHaveFocus();
+    await expect(inside.getByRole("button", { name: /^Bring back/ })).toHaveFocus();
     await expect(await copied(now)).toBe(textOf("uno", "two", "three", "new", "four"));
     // The keyboard stays where the mouse put it, though the editor under the dialog is told of it.
     await expect(now).toHaveFocus();
