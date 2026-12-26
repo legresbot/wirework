@@ -141,6 +141,22 @@ const cell = (id: string, widget: string, template = "default"): CellBase => ({
 const mine = (template: { engine: string }, rest: object = {}): UserViewModels => ({
   pages: { desk: { view: "mine", templates: { mine: template }, ...rest } },
 });
+/** The page with the templates given for one of its widgets, beside the ones it has. */
+const withTemplates = (tree: ViewModels, name: string, templates: object): ViewModels => {
+  // The boundary: the page is a file of the corpus, and its widgets are templates by their names.
+  const desk = tree.widgets["desk"] as Record<string, object>;
+  return { ...tree, widgets: { desk: { ...desk, [name]: { ...desk[name], ...templates } } } };
+};
+/** The page with a layout in the second of its tabs: `tabs/tabs.1.content`. */
+const withTab = (tree: ViewModels, content: { engine: string }): ViewModels =>
+  withTemplates(tree, "tabs", {
+    default: {
+      tabs: [
+        { key: "one", content: list() },
+        { key: "two", content },
+      ],
+    },
+  });
 
 describe("a person's own view reaches for what the page does not give them", () => {
   const given = new Set([...working(everyCell(["qa"], undefined)), ...working(everyCell([], undefined))]);
@@ -357,16 +373,31 @@ describe("what a person's own view may do", () => {
     });
 
     it("that nobody is shown the cell in is warned about at the start, with what to do; one that a role is shown is not", () => {
-      const warnings = (tree: ViewModels) =>
-        validateViewModels({ ...input, viewModels: tree, userViewModels: loud })
-          .warnings.filter(({ location }) => location.startsWith("user "))
-          .map(({ message }) => message);
-      expect(new Set(warnings(viewModels))).toEqual(
-        new Set([
-          'template "loud" is not one the page shows this cell in at "widgets.desk.note" — falling back to "default"; to offer it, name it for this cell in a layout of the page',
-        ]),
+      const warnings = (tree: ViewModels, key: string, view: string) => {
+        const userViewModels = { pages: { desk: { cells: { [key]: { view } } } } };
+        const found = validateViewModels({ ...input, viewModels: tree, userViewModels }).warnings;
+        return new Set(found.flatMap(({ location, message }) => (location.startsWith("user ") ? [message] : [])));
+      };
+      const picked = (key: string, view: string) => role("lead", { cells: { [key]: { view } } });
+      const passedOver = (name: string, view: string) =>
+        `template "${view}" is not one the page shows this cell in at "widgets.desk.${name}" — falling back to "default"`;
+      expect(warnings(viewModels, "note", "loud")).toEqual(
+        new Set([`${passedOver("note", "loud")}; to offer it, name it for this cell in a layout of the page`]),
       );
-      expect(warnings(role("lead", { cells: { note: { view: "loud" } } }))).toEqual([]);
+      expect(warnings(page({ large: list(cell("note", "field", "loud")) }), "note", "loud")).toEqual(new Set());
+      expect(warnings(picked("note", "loud"), "note", "loud")).toEqual(new Set());
+      // Inside a card, and in a tab, a layout of the page offers nothing: there it takes a role.
+      for (const key of ["outer/panel", "tabs/tabs.1.content/panel"]) {
+        const tree = (from: ViewModels) => withTab(from, list(cell("panel", "box")));
+        const advised = new Set([`${passedOver("panel", "admin")}; to offer it, let a role pick it for this cell`]);
+        expect(warnings(tree(viewModels), key, "admin")).toEqual(advised);
+        expect(warnings(tree(page({ large: list(cell("panel", "box", "admin")) })), key, "admin")).toEqual(advised);
+        expect(warnings(tree(picked(key, "admin")), key, "admin")).toEqual(new Set());
+      }
+      // One that is not there cannot be offered.
+      expect(warnings(viewModels, "note", "gone")).toEqual(
+        new Set(['template "gone" missing at "widgets.desk.note" — falling back to "default"']),
+      );
     });
 
     it("regression: is the same in a card that is opened for editing, whatever else the page shows the cell in", () => {
@@ -615,5 +646,44 @@ describe("a view file from somebody else", () => {
     };
     expect(read(["qa"], list(cell("panel", "box")), cells, tree)).toMatchObject({ cells, foreign: [] });
     expect(read(["qa"], list(cell("panel", "box")), cells).foreign).toEqual(["panel"]);
+  });
+
+  /** A layout for the administrator's version of the panel. */
+  const forAdmin = { settings: { admin: { content: list(cell("approve", "button")) } } };
+
+  it("is refused for one template the card is not shown in, also after others that it is", () => {
+    const how = { content: list(cell("how", "echo")) };
+    const large = { desk: { ...viewModels.pages?.["desk"], large: list(cell("panel", "box", "wide")) } };
+    const tree = { ...withTemplates(viewModels, "panel", { wide: how }), pages: large };
+    const good = { default: how, wide: how };
+    const panel = list(cell("panel", "box"));
+    expect(read(["qa"], panel, { panel: { settings: good } }, tree).foreign).toEqual([]);
+    expect(read(["qa"], panel, { panel: { settings: { ...good, ...forAdmin.settings } } }, tree).foreign).toEqual([
+      "panel",
+    ]);
+  });
+
+  it("is held to the same for a card in a tab: the template a role of theirs picks for it THERE", () => {
+    const key = "tabs/tabs.1.content/panel";
+    const lead = { pages: { desk: { cells: { [key]: { view: "admin" } } } } };
+    const tree = withTab({ ...viewModels, roles: { ...viewModels.roles, lead } }, list(cell("panel", "box")));
+    const tabs = list(cell("tabs", "box"));
+    expect(read(["qa", "lead"], tabs, { [key]: forAdmin }, tree).foreign).toEqual([]);
+    expect(read(["qa"], tabs, { [key]: forAdmin }, tree).foreign).toEqual([key]);
+  });
+
+  it("is held to the version of the outer card its view names, not to another one", () => {
+    const wide = { wide: { content: list(cell("panel", "box", "admin")) } };
+    const large = { desk: { ...viewModels.pages?.["desk"], large: list(cell("outer", "box", "wide")) } };
+    const tree = { ...withTemplates(viewModels, "outer", wide), pages: large };
+    const inOuter = (template: string, name: string) =>
+      read(
+        ["qa"],
+        list(cell("outer", "box", template)),
+        { "outer/panel": { settings: { [name]: { content: list() } } } },
+        tree,
+      ).foreign;
+    expect([inOuter("default", "default"), inOuter("wide", "admin")]).toEqual([[], []]);
+    expect([inOuter("default", "admin"), inOuter("wide", "default")]).toEqual([["outer/panel"], ["outer/panel"]]);
   });
 });

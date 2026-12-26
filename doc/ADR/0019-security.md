@@ -107,8 +107,9 @@ the page's word.
   the way a missing template is. The rule asks what IS given, never whose
   else a template may be, so what it does not know of is not used. A page
   that leaves the choice to its people names the template in one of its
-  views. When a page author replaces a cell's template, personal views follow,
-  without the settings made for the old one; those stay in the document.
+  views; for a cell inside a container, a role picks it. When a page author
+  replaces a cell's template, personal views follow, without the settings made
+  for the old one; those stay in the document.
 - **While the roles are not known**, a cell that some role would give is
   told apart (`awaiting-roles`): its place says that it is for a role and
   that the roles are not known, and advises nothing. A session that has not
@@ -147,7 +148,11 @@ the page's word.
   a template, or a layout for a template its container is not shown in, naming
   the first: a file is taken whole or not at all. It is held to what the people
   it is imported for are given — "Only me": the person's roles; a role: the
-  roles up to it; everyone: the shared page.
+  roles up to it; everyone: the shared page. A layout for a container inside
+  another is held to the outer one as the file's view names it: one for a
+  template that only another version of the outer container shows it in is
+  refused too, although the builder can write such a file where two views show
+  the outer container in different templates.
 - **Boot validation does not know who is looking**, so it reports a personal
   view's cell that no role at all would give — as an error, like every cell
   that cannot be shown: `ok` is false for a personal view that still holds a

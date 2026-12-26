@@ -301,8 +301,10 @@ function validateCells(
     const templateMap = widgetTemplates(input.viewModels, resolved.model);
     if (resolved.fallback) {
       const { requested, used } = resolved.fallback;
+      // A layout inside a container is its template's, the same in every view: there a view of the page offers nothing.
+      const offer = depth === 0 ? "name it for this cell in a layout of the page" : "let a role pick it for this cell";
       const [why, advice] = hasTemplate(templateMap, requested)
-        ? ["is not one the page shows this cell in", "; to offer it, name it for this cell in a layout of the page"]
+        ? ["is not one the page shows this cell in", `; to offer it, ${offer}`]
         : ["missing", ""];
       warn(cellLocation, `template "${requested}" ${why} at "${resolved.model}" — falling back to "${used}"${advice}`);
     }
