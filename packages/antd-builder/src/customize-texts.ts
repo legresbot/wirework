@@ -125,8 +125,9 @@ export interface CustomizeTexts {
     hidden: string;
     discard: string;
     done: string;
-    /** Said when Save wrote nothing: the permission went meanwhile. */
+    /** Said when Save wrote nothing: it was refused — or what was changed comes to nothing. */
     notSaved: string;
+    nothingSaved: string;
     /** The page's structure as text: its name, the banner's ways to it (`showStructure`) and from it to the page to drag in (`goBack`), and the question before a text with a problem is dropped. */
     structure: string;
     showStructure: string;
@@ -251,6 +252,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     "inner-layouts":
       "This view has its own layouts inside {containers}, and a view made for everyone cannot keep them. Choose “Only me” or a role under ⋯ → See the page as, then import it.",
     permission: "Your permissions do not include editing pages",
+    "unsaved-changes": "Save or discard your changes first",
     "no-view": "There is no view on screen to use",
   },
   structureProblems: {
@@ -341,7 +343,8 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     hidden: "Hidden ({count})",
     discard: "Discard",
     done: "Done",
-    notSaved: "Not saved: you may no longer change this page.",
+    notSaved: "Not saved: this page cannot be changed now.",
+    nothingSaved: "Nothing to save: the page is as it was.",
     structure: "The page's structure",
     showStructure: "Edit as text",
     goBack: "Edit by drag and drop",

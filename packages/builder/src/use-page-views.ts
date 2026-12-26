@@ -180,8 +180,11 @@ export function usePageViews({
   const ownShown =
     shownView !== undefined &&
     (target === "user" ? shownView.kind === "user" : shownView.kind === "role" && shownView.role === role);
-  const canRename = canManage && ownShown;
-  const canRemove = canRename;
+  const canRemove = canManage && ownShown;
+  /** An open edit holds changes of the TARGET's, by the trees it shows: the view they are made in keeps its name until Save. */
+  const written = target === "user" ? "userViewModels" : "viewModels";
+  const unsaved = shownTrees !== undefined && shownTrees[written] !== trees[written];
+  const canRename = canRemove && !unsaved;
   const canShare = shownTemplate !== undefined;
 
   const [panel, setPanel] = useState<PageViewPanel | undefined>(undefined);
@@ -266,7 +269,7 @@ export function usePageViews({
     if (!canManage) return refuse({ kind: "permission" });
     const name = panel.name.trim();
     if (panel.kind === "rename") {
-      if (shown === undefined || !canRename) return refuse({ kind: "no-view" });
+      if (shown === undefined || !canRename) return refuse({ kind: unsaved ? "unsaved-changes" : "no-view" });
       const problem = nameProblem(name);
       if (problem) return refuse(problem);
       commitOverlay((entry) => renameUserPageTemplate(entry, page, shown, name));
@@ -311,6 +314,7 @@ export function usePageViews({
     succeeded,
     canManage,
     canRename,
+    unsaved,
     shown,
     shownTemplate,
     shownCells,
@@ -367,7 +371,9 @@ export function usePageViews({
     viewsLock,
     editLock,
     canManage,
+    /** The shown view's own name can be changed: it is the target's, and no edit of it is open with changes (`unsaved`). */
     canRename,
+    unsaved,
     canRemove,
     canShare,
     select,

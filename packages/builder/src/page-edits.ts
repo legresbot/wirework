@@ -146,11 +146,13 @@ export const overlayTargetOf = (target: EditTarget): OverlayTarget | undefined =
 };
 
 /**
- * What an edit hands to `commit`: for ONESELF one's own tree alone — whatever its changes did, the shared pages stay
- * as they are, and "Nobody else will see it" is true (doc/ADR/0026-customization-ux.md).
+ * What an edit hands to `commit`: the ONE tree its target writes. For oneself that is one's own — whatever the changes
+ * did, the shared pages stay as they are, and "Nobody else will see it" is true (doc/ADR/0026-customization-ux.md) —,
+ * for everyone and for a role the shared one, also for somebody whose own views a newer version saved: those are not
+ * touched, so they refuse nothing.
  */
-export const writtenBy = (target: EditTarget, next: EditableTrees): TreesChange =>
-  target === "user" ? { userViewModels: next.userViewModels } : next;
+export const writtenBy = (target: EditTarget, { viewModels, userViewModels }: EditableTrees): TreesChange =>
+  target === "user" ? { userViewModels } : { viewModels };
 
 /** One pure edit, replayed onto the store's current trees on every render and on Save. */
 export type Op = (trees: EditableTrees) => EditableTrees;

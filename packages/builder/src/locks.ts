@@ -52,6 +52,8 @@ export type ViewProblem =
   /** The file holds layouts inside these containers, and a view of the SHARED page holds none of its own: they would be lost. */
   | { kind: "inner-layouts"; containers: string[] }
   | { kind: "permission" }
+  /** The shown view is being changed: under another name what waits for Save would find nothing to change. */
+  | { kind: "unsaved-changes" }
   /** Nothing is shown to copy or share (the page did not resolve). */
   | { kind: "no-view" };
 

@@ -74,9 +74,10 @@ export interface TemplateChoice {
 
 /**
  * What Save did: the session's changes were COMMITTED (and handed to the
- * host), there was nothing to commit (no session, or one that changed
- * nothing), or the permission REFUSED it — the session ends either way, and
- * the host decides what to say and whether to reload.
+ * host), there was nothing to commit (no session, or one whose changes come
+ * to nothing), or the permission — or the write path — REFUSED it. The
+ * session ends either way, and the host decides what to say and whether to
+ * reload.
  */
 export type SaveOutcome = "committed" | "unchanged" | "refused";
 
@@ -241,19 +242,20 @@ export function usePageEditing({
       // Gated here too: a session opened before the permission changed must
       // not be able to write after it. And only a session that CHANGED
       // something commits — an untouched one has nothing to ask the host to
-      // persist (`steps` is `[]`, not null, while a session is open).
+      // persist (`steps` is `[]`, not null, while a session is open; and its
+      // changes may come to nothing: a widget moved there and back).
+      // "Saved" is said of what was written, and of nothing else.
+      const next = writtenBy(target, last === undefined ? shown : last(shown));
       let outcome: SaveOutcome;
       if (steps === null || (steps.length === 0 && last === undefined)) outcome = "unchanged";
       else if (!canEdit) outcome = "refused";
-      else {
-        commit(writtenBy(target, last === undefined ? shown : last(shown)));
-        outcome = "committed";
-      }
+      else if (sameContent(next, writtenBy(target, trees))) outcome = "unchanged";
+      else outcome = commit(next) === false ? "refused" : "committed";
       end();
       setSelected(null);
       return outcome;
     },
-    [steps, canEdit, shown, target, commit, end],
+    [steps, canEdit, shown, trees, target, commit, end],
   );
   // Takes nothing: a host may give it to a button as it is, and a press is no edit.
   const save = useCallback(() => finish(undefined), [finish]);

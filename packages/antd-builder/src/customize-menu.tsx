@@ -53,8 +53,9 @@ function viewItems(views: PageViewsState, texts: CustomizeTexts, ui: CustomizeUi
   const { labels } = texts;
   const { editLock, canManage, canRename, canRemove, canShare } = views;
   const manageLock = editLock === undefined ? undefined : texts.editLocks[editLock];
-  /** Rename and Delete: the permission first; then whether the view is the audience's own. */
-  const ownLock = manageLock ?? (canRename ? undefined : texts.notOwnView);
+  /** Rename and Delete: the permission first; then whether the view is the audience's own; Rename waits for an open edit's changes, too. */
+  const ownLock = manageLock ?? (canRemove ? undefined : texts.notOwnView);
+  const renameLock = ownLock ?? (canRename ? undefined : texts.problems["unsaved-changes"]);
   const noView = canShare ? undefined : texts.problems["no-view"];
   return [
     {
@@ -69,7 +70,7 @@ function viewItems(views: PageViewsState, texts: CustomizeTexts, ui: CustomizeUi
       key: "rename",
       icon: <EditOutlined />,
       disabled: !canRename,
-      label: <ActionLabel testId="view-rename" text={labels.rename} reason={ownLock} />,
+      label: <ActionLabel testId="view-rename" text={labels.rename} reason={renameLock} />,
       onClick: views.openRename,
     },
     {

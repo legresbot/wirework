@@ -113,11 +113,31 @@ describe("usePageEditing — the session", () => {
     });
     expect(outcome).toBe("committed");
     expect(commit).toHaveBeenCalledTimes(1);
+    // The tree it writes and no other: the person's own views are none of an edit for everyone.
     expect(commit.mock.calls[0]?.[0]).toEqual({
       viewModels: { ...initialProps.trees.viewModels, pages: { demo: { default: emptyList } } },
-      userViewModels: {},
     });
     expect(result.current.editing).toBe(false);
+  });
+
+  it("regression: says “committed” only of what was written — not of a change that comes to nothing, nor when the write path refuses", () => {
+    const saved = (commits: Commit, change: unknown) => {
+      const { result, commit } = setup();
+      commit.mockImplementation(commits);
+      let outcome;
+      act(() => result.current.startEditing());
+      act(() => result.current.changeLayout(change));
+      expect(result.current.pendingChanges).toBe(1);
+      act(() => {
+        outcome = result.current.save();
+      });
+      return { outcome, commits: commit.mock.calls.length };
+    };
+    const asItIs = { engine: "list", cells: [cell()] };
+    expect(saved(() => true, asItIs)).toEqual({ outcome: "unchanged", commits: 0 });
+    expect(saved(() => false, emptyList)).toEqual({ outcome: "refused", commits: 1 });
+    // A write path of before says nothing, and is taken to have written.
+    expect(saved(() => undefined, emptyList)).toEqual({ outcome: "committed", commits: 1 });
   });
 
   it("a change the engine refuses throws at the moment it is made, and counts nothing", () => {

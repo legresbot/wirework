@@ -19,6 +19,14 @@ const said = async (text: string) => {
   await waitFor(() => expect(screen.getByText(text)).toBeTruthy());
 };
 
+/** The page with a version of one's own that is shown, "mine": the counter "Visits" alone. */
+const withMine = () => {
+  const visits = { id: "visits", widget: "counter", model: "widgets.visits", template: "default" };
+  return twoCounters({
+    pages: { demo: { view: "mine", templates: { mine: { engine: "list", cells: [visits] } } } },
+  });
+};
+
 /** The dialogs are loaded when the first of them opens: once here, so that no test waits for the code. */
 beforeAll(() => import("../customize-dialogs"));
 
@@ -135,13 +143,25 @@ describe("the strip while the page is changed", () => {
     await said("Saved for the qa role. What a widget reads or does is changed for everyone.");
   });
 
-  it("says that nothing was saved when the host says so", async () => {
-    render(<Customized answers="refused" />);
+  it.each([
+    ["refused", "Not saved: this page cannot be changed now."],
+    ["unchanged", "Nothing to save: the page is as it was."],
+  ] as const)("regression: never says “Saved” when nothing was: %s", async (answers, words) => {
+    render(<Customized answers={answers} />);
     press(/Customize for me/);
     press("Take off visits");
     press("Save for me");
-    await said("Not saved: you may no longer change this page.");
+    await said(words);
     expect(screen.queryByText("Saved. Only you see the page like this.")).toBeNull();
+  });
+
+  it("regression: Rename waits for the changes of an open edit, and says why; Delete does not", async () => {
+    render(<Customized trees={withMine()} />);
+    press(/Customize for me/);
+    press("Take off visits");
+    press("More actions");
+    expect((await screen.findByTestId("view-rename-reason")).textContent).toBe("Save or discard your changes first");
+    expect(screen.queryByTestId("view-delete-reason")).toBeNull();
   });
 
   it("says which version is changed, or which one a new version begins with — where the page has several", async () => {
@@ -244,7 +264,8 @@ describe("a step that saves on its way", () => {
   it.each([
     ["committed", "Saved. Only you see the page like this."],
     [undefined, "Saved. Only you see the page like this."],
-    ["refused", "Not saved: you may no longer change this page."],
+    ["refused", "Not saved: this page cannot be changed now."],
+    ["unchanged", "Nothing to save: the page is as it was."],
   ])("asks for the host's own step too, and says what became of it: %s", async (outcome, words) => {
     function Page() {
       const guard = useSaveGuard(

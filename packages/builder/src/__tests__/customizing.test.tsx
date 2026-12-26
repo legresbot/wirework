@@ -109,6 +109,33 @@ describe("an edit for oneself never changes what everybody's widgets are made fr
   });
 });
 
+describe("the view that is being changed keeps its name until Save", () => {
+  const mine = { pages: { demo: { view: "mine", templates: { mine: list(placed("a"), placed("b")) } } } };
+  const admins = { ...treesOf().viewModels, roles: { admin: mine } };
+
+  it.each<[string, EditableTrees, Props]>([
+    ["one's own", treesOf(mine), { target: "user" }],
+    ["a role's", { viewModels: admins, userViewModels: {} }, { target: admin, roles: ["admin"] }],
+  ])(
+    "regression: %s is not renamed while an edit of it holds changes — they would be dropped",
+    (_whose, given, props) => {
+      const { result, committed } = customizing(given, props);
+      act(() => result.current.editing.startEditing());
+      expect(result.current.views.canRename).toBe(true);
+      act(() => result.current.views.openRename());
+      act(() => result.current.views.setName("other"));
+      act(() => result.current.editing.removeCellById("a"));
+      expect(result.current.views).toMatchObject({ canRename: false, canRemove: true, unsaved: true });
+      act(() => result.current.views.submit());
+      expect(result.current.views.panel?.problem).toEqual({ kind: "unsaved-changes" });
+      expect(committed).not.toHaveBeenCalled();
+      act(() => void result.current.structure.save());
+      expect(result.current.editing.cells.map((shown) => shown.key)).toEqual(["b"]);
+      expect(result.current.views.canRename).toBe(true);
+    },
+  );
+});
+
 describe("an administrator's edit for a role: what a widget reads or does is everyone's, and the session knows it", () => {
   const forAdmin = { target: admin, roles: ["admin"] };
 

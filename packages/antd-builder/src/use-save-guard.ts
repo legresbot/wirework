@@ -31,12 +31,14 @@ export function saveWords(toolbar: Saving, texts: CustomizeTexts): { save: strin
 }
 
 /**
- * What became of the changes that were to be saved, said once: that they are, and who sees them — or that they are
- * not, from a host that tells (`usePageEditing().save`'s outcome). A host that says nothing is taken to have saved.
+ * What became of the changes that were to be saved, said once: that they are, and who sees them — or, from a host that
+ * tells (`usePageEditing().save`'s outcome), that they were refused, or came to nothing. A text with a problem
+ * (`invalid`) says so itself, where it stands. A host that says nothing is taken to have saved.
  */
 export function sayOutcome(toast: MessageInstance, outcome: unknown, saved: string, { labels }: CustomizeTexts): void {
   if (outcome === "refused") void toast.error({ content: labels.notSaved, className: TOAST });
-  else if (outcome !== "unchanged") void toast.success({ content: saved, className: TOAST });
+  else if (outcome === "unchanged") void toast.info({ content: labels.nothingSaved, className: TOAST });
+  else if (outcome !== "invalid") void toast.success({ content: saved, className: TOAST });
 }
 
 export interface SaveGuard {
