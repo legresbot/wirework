@@ -131,6 +131,17 @@ export interface CustomizeTexts {
     goBack: string;
     dropTextTitle: string;
     dropTextOk: string;
+    /** The list beside the text: its name, for the page and for the layout inside a widget; what it is for, why it waits, that it is empty; its buttons. */
+    onThisPage: string;
+    insideWidget: string;
+    listHint: string;
+    listHintShared: string;
+    listWaits: string;
+    listWaitsBroken: string;
+    listEmpty: string;
+    hide: string;
+    remove: string;
+    showAgain: string;
     /** The question before a step that saves: to the layout inside a widget, or back up. */
     saveFirstTitle: string;
     saveFirstText: string;
@@ -329,6 +340,17 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     goBack: "Edit by drag and drop",
     dropTextTitle: "Discard what you changed in the text?",
     dropTextOk: "Discard the text",
+    onThisPage: "On this page",
+    insideWidget: "Inside this widget",
+    listHint: "Hide what you do not need. A name shows its place in the text.",
+    listHintShared: "Remove takes a widget off everyone's page. A name shows its place in the text.",
+    listWaits:
+      "You changed the text, so this list waits. Undo takes your change back; “Edit by drag and drop” keeps it and shows the page.",
+    listWaitsBroken: "The text cannot be used as it is, so this list waits. Put the text right, or press Undo.",
+    listEmpty: "There is nothing here yet.",
+    hide: "Hide",
+    remove: "Remove",
+    showAgain: "Show again",
     saveFirstTitle: "Save what you changed before you go on?",
     saveFirstText: "Each layout is saved by itself, and you are about to leave this one.",
     discardTitle: "Discard {count} unsaved change?",

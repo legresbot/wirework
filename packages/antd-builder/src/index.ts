@@ -30,6 +30,7 @@ export type { CustomizeSession } from "./edit-strip";
 // The page's structure as text, in the page's place while an edit shows it (doc/ADR/0033-page-structure-as-text.md).
 export { PageStructure } from "./page-structure";
 export type { PageStructureProps } from "./page-structure";
+export type { StructureListSession } from "./use-structure-list";
 export { AI_HAND_BACK, DEFAULT_CUSTOMIZE_TEXTS, textsOf, viewProblemText } from "./customize-texts";
 export type { CustomizeTexts, CustomizeTextsInput } from "./customize-texts";
 // The question before unsaved changes are lost — for what ends an edit from outside the bar (a host's sign-in, its router).

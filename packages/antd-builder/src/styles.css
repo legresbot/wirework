@@ -425,14 +425,95 @@
 /*
  * ---- the page's structure as text (doc/ADR/0033-page-structure-as-text.md) ----
  *
- * The editor in the page's place: a box of its own that scrolls inside itself, so the banner's buttons stay in
- * sight. `.cm-*` are CodeMirror's documented class names.
+ * The editor in the page's place: a box of its own that scrolls inside itself, so the strip's buttons stay in sight.
+ * The page's widgets are listed beside it, or above it where there is no room for both. `.cm-*` are CodeMirror's
+ * documented class names.
  */
 .ww-structure {
+  display: flex;
+  flex-wrap: wrap;
   overflow: hidden;
   border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
   border-radius: 0.5rem;
   background: var(--ant-color-bg-container, #ffffff);
+  container: ww-structure / inline-size;
+}
+
+/* The editor — and what stands for it until its code is there. */
+.ww-structure > :not(.ww-structure-list) {
+  flex: 3 1 24rem;
+  min-width: 0;
+}
+
+.ww-structure-list {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  gap: 0.35rem;
+  box-sizing: border-box;
+  /* A long name is cut short, never the list wider than its box. */
+  min-width: 0;
+  max-height: 65vh;
+  padding: 0.75rem;
+  border-inline-end: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+}
+
+/* Above the text the list is short, so the text begins on the same screen. */
+@container ww-structure (max-width: 38rem) {
+  .ww-structure-list {
+    max-height: 17rem;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  }
+}
+
+/* The widgets scroll under the list's words: why the list waits stays in sight. (The margin gives a focus ring its room.) */
+.ww-structure-list ul {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 -0.25rem;
+  padding: 0 0.25rem;
+  overflow: auto;
+  list-style: none;
+}
+
+.ww-structure-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+
+.ww-structure-name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0.1rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ww-structure-name:hover:enabled {
+  text-decoration: underline;
+}
+
+/* Hidden: still legible, and plainly not on the page. */
+.ww-structure-name:disabled {
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+  text-decoration: line-through;
+  cursor: default;
+}
+
+/* The place a name showed. */
+.ww-structure .cm-editor .cm-activeLine {
+  background: var(--ant-color-primary-bg, #e6f4ff);
 }
 
 .ww-structure .cm-editor {
@@ -447,7 +528,7 @@
 }
 
 /* The focus is seen as every other field's is. */
-.ww-structure:focus-within {
+.ww-structure:has(.cm-focused) {
   border-color: var(--ant-color-primary, #1677ff);
 }
 
