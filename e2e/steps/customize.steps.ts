@@ -236,6 +236,15 @@ Then("every widget of the page has a button that hides it", async ({ page }) => 
   await expect(removeButtons(page)).toHaveCount(await cells.count());
 });
 
+/** What the strip's hint says must be true of the narrowest widget too: a name to read, wide enough to take hold of. */
+Then("every widget of the page shows the name it is dragged by", async ({ page }) => {
+  const names = page.getByTestId("page").getByTestId("grid-handle-label");
+  await expect(names.first()).toBeVisible();
+  const narrowest = () =>
+    names.evaluateAll((labels) => Math.min(...labels.map((label) => label.getBoundingClientRect().width)));
+  await expect.poll(narrowest).toBeGreaterThan(50);
+});
+
 Then("{int} widgets of the page have a button that hides them", async ({ page }, count: number) => {
   await expect(removeButtons(page)).toHaveCount(count);
 });

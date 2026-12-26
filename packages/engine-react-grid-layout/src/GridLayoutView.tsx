@@ -56,7 +56,7 @@ export function GridLayoutView({
               >
                 {editable ? (
                   <div className="ww-grid-handle" data-testid="grid-handle">
-                    <span className="ww-grid-handle-label" title={name}>
+                    <span className="ww-grid-handle-label" data-testid="grid-handle-label" title={name}>
                       {name}
                     </span>
                     {cell ? renderChrome?.(cell) : null}

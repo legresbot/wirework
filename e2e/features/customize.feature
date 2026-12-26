@@ -328,6 +328,7 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
     Then no button of the bar or the page is cut off
     When I go back from the structure to the page
     Then every widget of the page has a button that hides it
+    And every widget of the page shows the name it is dragged by
     And no button of the bar or the page is cut off
 
   # A row whose cells are as wide as their content, and a tab of FlexLayout, which cuts off what does not fit.

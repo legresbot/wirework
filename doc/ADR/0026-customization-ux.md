@@ -284,7 +284,9 @@ it (`data-arrived`) until the next change, and gives its tools the focus.
 A handle, a tab, the list beside the text, a toast and the button that hides
 a widget call it by what a person knows it by: its title, label or text — or
 the data that stands in their place —, else its id in words (`cellTitle`).
-"custom-2" is "Infinite table 2".
+"custom-2" is "Infinite table 2". It is also what a widget is dragged by, so
+on a widget too narrow for its buttons beside it the name has a line of its
+own.
 
 ### Back to the original
 
