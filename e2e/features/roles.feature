@@ -286,6 +286,21 @@ Feature: Roles — one page, different for an admin and for everybody else
     And the state JSON does not contain 'Never saved'
     And the page uses the "admin" view, which is "For a role"
 
+  Scenario: regression: An edit for a role saved as a new view takes the added widget along, with what it says
+    Given I open the "settings" page
+    And I sign in as "admin"
+    And the server has had time to answer
+    When I edit the page
+    And I ask to add a widget
+    And I choose the "antd-label" widget
+    And I set the setting "text" to "Team news"
+    And I add the widget
+    And I save the view as "with-news"
+    Then there is no edit banner
+    And the page uses the "with-news" view, which is "For a role"
+    And the page has 14 cells
+    And the cell "custom-1" reads "Team news"
+
   Scenario: In the builder, editing for a role writes the role's configuration and shows the page as the role sees it
     Given I open the "builder" page
     And the store holds at "app.lists.roles":

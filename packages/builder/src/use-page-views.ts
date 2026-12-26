@@ -47,8 +47,9 @@ import {
   type PageViewChoice,
   type ViewFileDoor,
 } from "./page-views";
-import type { Commit, EditableTrees, TreesChange } from "./use-commit";
-import { isUnnamedView, originalUserPage, overlayTargetOf, roleOf, type EditTarget } from "./page-edits";
+import type { Commit, EditableTrees } from "./use-commit";
+import { withCopy } from "./page-copy";
+import { isUnnamedView, originalUserPage, overlayTargetOf, roleOf, writtenBy, type EditTarget } from "./page-edits";
 
 /** What the panel under the list is for. */
 export type PageViewPanelKind = "save-as" | "rename" | "import" | "share";
@@ -198,9 +199,9 @@ export function usePageViews({
   /** Commit a change of the target's overlay — the user's own, or the role's entry. The locks above keep the shared page out. */
   const commitOverlay = useCallback(
     (update: (entry: UserViewModels) => UserViewModels) => {
-      if (overlay !== undefined) commit(overlay.write(trees, update));
+      if (overlay !== undefined) commit(writtenBy(target, overlay.write(trees, update)));
     },
-    [overlay, trees, commit],
+    [target, overlay, trees, commit],
   );
 
   const select = useCallback(
@@ -213,15 +214,15 @@ export function usePageViews({
   );
 
   /**
-   * A new view, where the edit target says: the user's own or the role's
-   * (and shown at once) — with the `cells` it holds for itself alone, a
-   * copy's layouts inside its containers — or a prebuilt one (whose
-   * containers show the shared layouts: those are the widgets' templates).
+   * An IMPORTED view, where the edit target says: the user's own or the
+   * role's (and shown at once) — with the `cells` it holds for itself alone,
+   * the layouts inside its containers — or a prebuilt one (whose containers
+   * show the shared layouts: those are the widgets' templates).
    */
   const put = useCallback(
-    (name: string, template: PageViewModel, cells?: Record<string, WidgetUserViewModel>): TreesChange =>
+    (name: string, template: PageViewModel, cells?: Record<string, WidgetUserViewModel>): EditableTrees =>
       overlay === undefined
-        ? { viewModels: putPageTemplate(trees.viewModels, page, name, template) }
+        ? { ...trees, viewModels: putPageTemplate(trees.viewModels, page, name, template) }
         : overlay.write(trees, (entry) =>
             putUserViewCells(putUserPageTemplate(entry, page, name, template), page, name, cells),
           ),
@@ -280,7 +281,10 @@ export function usePageViews({
       const problem = nameProblem(name);
       if (problem) return refuse(problem);
       cancelEditing();
-      commit(put(name, shownTemplate, shownCells));
+      // The edit ends with it, so everything the edit holds goes along — not the layout alone.
+      const copy = { name, template: shownTemplate, cells: shownCells };
+      const where = { registry, layoutEngines, page, target, roles };
+      commit(writtenBy(target, withCopy(where, trees, shownTrees ?? trees, copy)));
       return succeeded("save-as", name);
     }
     const parsed = parsePageViewFile(panel.text, layoutEngines, door);
@@ -306,7 +310,7 @@ export function usePageViews({
     const problem = nameProblem(imported);
     if (problem) return refuse(problem);
     cancelEditing();
-    commit(put(imported, parsed.file.template, inside.cells));
+    commit(writtenBy(target, put(imported, parsed.file.template, inside.cells)));
     return succeeded("import", imported);
   }, [
     panel,
@@ -316,6 +320,7 @@ export function usePageViews({
     canRename,
     unsaved,
     shown,
+    shownTrees,
     shownTemplate,
     shownCells,
     nameProblem,

@@ -306,6 +306,8 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
     And I save the view as "mine"
     Then there is no edit banner
     And the page uses the "mine" view, which is "Only yours"
+    # What was set in a widget during the edit is in the copy too, not its layout alone.
+    And the label reads "My words"
     When I press "Back to the original" in the bar
     Then I am asked whether to go back to the original, and told "What you saved under a name stays in the list and keeps its layout, but loses what you set in its widgets: mine."
     When I go back to the original

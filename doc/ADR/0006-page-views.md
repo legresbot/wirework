@@ -170,7 +170,10 @@ One view is the page's layout AND the layouts inside its cards.
 - Rename and Delete move and drop the view's `viewCells` with it.
 - Save as copies what is ON SCREEN (`usePageViews`' `shownTrees`: the
   session's trees with its pending ops replayed) — the template and the
-  view's cells — into the new view only. The editing session then ends.
+  view's cells — into the new view only. The rest of what an open edit holds
+  is the page's and not a view's, and is written with it: what was set in a
+  widget, the templates of widgets that were added (`withCopy`). The view
+  the edit was of stays as it is stored. The editing session then ends.
 - The views row names the PAGE's view also from inside a container
   (`usePageEditing().pageView`; the nested plan has a view of its own).
 - "Reset to original" (`cell-reset-layout`) is in the chrome of every

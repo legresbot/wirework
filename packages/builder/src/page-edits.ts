@@ -311,8 +311,8 @@ export const pageOp =
   };
 
 /** Every widget template a cell of the page references — in any view of the layers, all of them unless told, down into its containers. */
-const referencedModels = (
-  { registry, layoutEngines, page }: EditContext,
+export const referencedModels = (
+  { registry, layoutEngines, page }: Pick<EditContext, "registry" | "layoutEngines" | "page">,
   source: EditableTrees,
   layers: Overlays = [...Object.values(source.viewModels.roles ?? {}), source.userViewModels],
 ): Set<string> =>

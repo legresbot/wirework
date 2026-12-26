@@ -298,9 +298,14 @@ another try.
 
 - **Save as a new view** — the name offered is what the shown view is called
   with "copy" ("Original page copy"), focused; under it "Saved for: Only me"
-  (`view-audience`): where the copy goes is no longer a guess. An open edit's
-  changes go with it, and the edit ends.
-- **Rename the view** — the name, focused.
+  (`view-audience`): where the copy goes is no longer a guess. Everything an
+  open edit holds goes with it, and the edit ends: the layout, the layouts
+  inside cards and tabs, the widgets that were added, the words set in a
+  widget (`withCopy`, `page-copy.ts`). The view the edit was of keeps its
+  layout; what is set in a widget is every version's (ADR-0006).
+- **Rename the view** — the name, focused. Locked while an edit of the view
+  holds changes ("Save or discard your changes first"): they are changes of
+  the view by its name.
 - **Share “default”** — what the file is for, the file's text, **Copy**
   (`view-copy`, a toast "Copied to the clipboard") and **Download**
   (`view-download`, `<page>.<view>.view.json`).

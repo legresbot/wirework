@@ -5,7 +5,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import type { UserViewModels, WidgetBindings } from "@wirework/schema";
+import { getPath, type UserViewModels, type WidgetBindings } from "@wirework/schema";
 import { DEFAULT_BUILDER_NAMING } from "../use-builder";
 import type { Commit, EditableTrees } from "../use-commit";
 import type { EditTarget } from "../page-edits";
@@ -106,6 +106,95 @@ describe("an edit for oneself never changes what everybody's widgets are made fr
     act(() => void result.current.structure.save());
     expect(result.current.trees.viewModels).toBe(viewModels);
     expect(committed.mock.calls.map(([change]) => Object.keys(change))).toEqual([["userViewModels"]]);
+  });
+});
+
+/** What a widget of the shown page says, by its cell; undefined where the page does not show it, or shows a problem. */
+const says = (result: Customizing, id: string) =>
+  getPath(result.current.editing.cells.find((shown) => shown.key === id)?.viewModel, "label");
+
+const saveAs = (result: Customizing, name: string) => {
+  act(() => result.current.views.openSaveAs());
+  act(() => result.current.views.setName(name));
+  act(() => result.current.views.submit());
+  expect(result.current.views.done).toMatchObject({ kind: "save-as", name });
+  expect(result.current.editing.editing).toBe(false);
+};
+
+describe("“Save as a new view” from an open edit keeps everything the edit holds, and leaves the view it was of", () => {
+  const stored = {
+    view: "mine",
+    templates: { mine: list(placed("a"), placed("b"), placed("card", "box")) },
+    cells: { b: { settings: { default: { label: "Kept" } } } },
+  };
+  const own = { pages: { demo: stored } };
+  const admins = { ...treesOf().viewModels, roles: { admin: own } };
+
+  it.each<[string, EditableTrees, Props, (trees: EditableTrees) => UserViewModels | undefined]>([
+    ["oneself", treesOf(own), { target: "user" }, (trees) => trees.userViewModels],
+    [
+      "a role",
+      { viewModels: admins, userViewModels: {} },
+      { target: admin, roles: ["admin"] },
+      (trees) => trees.viewModels.roles?.["admin"],
+    ],
+  ])("regression: for %s the words set in a widget go along", (_whose, given, props, entryOf) => {
+    const { result, rerender } = customizing(given, props);
+    act(() => result.current.editing.startEditing());
+    saveWidget(result, "a", wired("demo.a"), { label: "My words" });
+    act(() => result.current.editing.removeCellById("b"));
+    act(() => result.current.editing.cancel());
+    expect(says(result, "b")).toBe("Kept");
+
+    act(() => result.current.editing.startEditing());
+    rerender({ ...props, at: "card" });
+    saveWidget(result, "inside", wired("demo.inside"), { label: "In the card" });
+    rerender(props);
+    saveWidget(result, "a", wired("demo.a"), { label: "My words" });
+    act(() => result.current.editing.removeCellById("b"));
+    saveAs(result, "other");
+    expect(says(result, "a")).toBe("My words");
+    rerender({ ...props, at: "card" });
+    expect(says(result, "inside")).toBe("In the card");
+    rerender(props);
+    expect(result.current.editing.cells.map((shown) => shown.key)).toEqual(["a", "card"]);
+    // The version the edit was of stays as it was, with what was set in the widget that the copy leaves out.
+    const page = entryOf(result.current.trees)?.pages?.["demo"];
+    expect(page?.templates?.["mine"]).toEqual(stored.templates.mine);
+    expect(page?.cells).toMatchObject(stored.cells);
+  });
+
+  it.each<[string, Props]>([
+    ["a role", { target: admin, roles: ["admin"] }],
+    ["everyone", { target: "base" }],
+  ])(
+    "regression: for %s an added widget is in the copy with its template — no “Dangling model path”",
+    (_whose, props) => {
+      const { result } = customizing(treesOf(), props);
+      const { pages } = result.current.trees.viewModels;
+      act(() => result.current.editing.startEditing());
+      act(() => void result.current.editing.placeWidget("counter", wired("demo.new"), { label: "New" }));
+      saveAs(result, "other");
+      expect(result.current.trees.viewModels.widgets["custom"]).toMatchObject({
+        "custom-1": { default: { label: "New", inputs: { value: "demo.new" } } },
+      });
+      expect(result.current.trees.viewModels.pages["demo"]?.["default"]).toBe(pages["demo"]?.["default"]);
+      if (props.target !== "base") expect(says(result, "custom-1")).toBe("New");
+    },
+  );
+
+  it("regression: for everyone a widget the edit removed stays in the views that still show it, with its template", () => {
+    const { result } = customizing(treesOf(), { target: "base" });
+    act(() => result.current.editing.startEditing());
+    act(() => void result.current.editing.placeWidget("counter", wired("demo.new"), { label: "New" }));
+    act(() => void result.current.structure.save());
+    act(() => result.current.editing.startEditing());
+    act(() => result.current.editing.removeCellById("custom-1"));
+    saveAs(result, "without");
+    expect(says(result, "custom-1")).toBe("New");
+    expect(result.current.trees.viewModels.pages["demo"]?.["without"]).toEqual(
+      list(placed("a"), placed("b"), placed("card", "box")),
+    );
   });
 });
 
