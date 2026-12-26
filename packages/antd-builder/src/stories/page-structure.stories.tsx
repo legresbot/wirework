@@ -110,7 +110,7 @@ export const ATextWithAProblem: Story = {
       expect(canvas.getByTestId("page-structure-problem")).toHaveTextContent("The text is not valid JSON"),
     );
     await expect(canvas.getByTestId("page-save")).toBeDisabled();
-    await expect(canvas.getByTestId("pending-changes")).toHaveTextContent("1 unsaved change");
+    await expect(canvas.getByTestId("pending-changes")).toHaveTextContent("Unsaved changes");
     await userEvent.click(canvas.getByRole("button", { name: /Visual editor/ }));
     const question = await within(document.body).findByRole("dialog");
     await expect(question).toHaveTextContent("Discard what you changed in the text?");

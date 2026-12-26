@@ -34,11 +34,13 @@ export interface DiscardGuard {
 
 /**
  * The question asked before unsaved changes are lost — and, while there are any, the browser's own question before
- * the page is left or reloaded.
+ * the page is left or reloaded. `asText`: the edit shows the page's structure as text, so the question names no number
+ * (see `counted`).
  */
 export function useDiscardGuard(
   toolbar: Pick<PageToolbarState, "editing" | "pendingChanges">,
   texts: CustomizeTexts,
+  asText = false,
 ): DiscardGuard {
   const [modal, holder] = Modal.useModal();
   const { editing, pendingChanges } = toolbar;
@@ -59,7 +61,7 @@ export function useDiscardGuard(
         return;
       }
       void modal.confirm({
-        title: counted(unsaved, labels.discardTitle, labels.discardTitleMany),
+        title: counted(asText ? undefined : unsaved, labels.discardTitle, labels.discardTitleMany),
         content: labels.discardText,
         okText: labels.discardOk,
         okButtonProps: { danger: true },
@@ -68,7 +70,7 @@ export function useDiscardGuard(
         ...(keep === undefined ? {} : { onCancel: keep }),
       });
     },
-    [unsaved, modal, labels],
+    [unsaved, asText, modal, labels],
   );
   const guarded = useCallback((action: () => void) => ask(action), [ask]);
   return { holder, guarded, ask };
@@ -111,7 +113,8 @@ export function useCustomizeUi(
 ): CustomizeUi {
   const [toast, toastHolder] = message.useMessage();
   const [modal, modalHolder] = Modal.useModal();
-  const guard = useDiscardGuard(toolbar, texts);
+  const asText = structure?.open === true;
+  const guard = useDiscardGuard(toolbar, texts, asText);
   const { labels } = texts;
 
   // What succeeded is said once, when it happens — not again on a later render.
@@ -129,7 +132,7 @@ export function useCustomizeUi(
   const bannerId = useId();
   const editId = useId();
   const { editing } = toolbar;
-  const mode = editing ? (structure?.open === true ? "structure" : "page") : "view";
+  const mode = editing ? (asText ? "structure" : "page") : "view";
   const wasMode = useRef(mode);
   useEffect(() => {
     if (mode === wasMode.current) return;
@@ -178,13 +181,15 @@ export function useCustomizeUi(
     void modal.confirm({
       title: filled(labels.deleteTitle, { name }),
       content:
-        unsaved === 0 ? labels.deleteText : counted(unsaved, labels.deleteTextUnsaved, labels.deleteTextUnsavedMany),
+        unsaved === 0
+          ? labels.deleteText
+          : counted(asText ? undefined : unsaved, labels.deleteTextUnsaved, labels.deleteTextUnsavedMany),
       okText: labels.deleteOk,
       okButtonProps: { danger: true },
       cancelText: labels.keepIt,
       onOk: remove,
     });
-  }, [remove, name, modal, labels, unsaved]);
+  }, [remove, name, modal, labels, unsaved, asText]);
 
   const copy = useCallback(
     (text: string) => {

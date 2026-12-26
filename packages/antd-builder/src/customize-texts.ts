@@ -98,6 +98,8 @@ export interface CustomizeTexts {
     noDifferences: string;
     resize: string;
     noChanges: string;
+    /** … and of a text that is written differently and means the same: other spaces, another order. */
+    samePage: string;
     unsaved: string;
     unsavedMany: string;
     discard: string;
@@ -271,6 +273,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     noDifferences: "Nothing differs from the saved layout",
     resize: "Resize: drag, or press the arrow keys",
     noChanges: "No changes yet",
+    samePage: "The text differs, the page does not",
     unsaved: "{count} unsaved change",
     unsavedMany: "{count} unsaved changes",
     discard: "Discard",
@@ -333,9 +336,15 @@ export const textsOf = (own: CustomizeTextsInput | undefined): CustomizeTexts =>
   labels: { ...DEFAULT_CUSTOMIZE_TEXTS.labels, ...own?.labels },
 });
 
-/** A count's words: "1 unsaved change", "3 unsaved changes". */
-export const counted = (count: number, one: string, many: string): string =>
-  filled(count === 1 ? one : many, { count: String(count) });
+/**
+ * A count's words: "1 unsaved change", "3 unsaved changes" — and "Unsaved changes" for some, how many not said: while
+ * the page is shown as text, what differs there is counted, and a second number beside that one would contradict it.
+ */
+export const counted = (count: number | undefined, one: string, many: string): string => {
+  if (count !== undefined) return filled(count === 1 ? one : many, { count: String(count) });
+  const some = many.replace(/\{count\}\s*/, "");
+  return some.charAt(0).toUpperCase() + some.slice(1);
+};
 
 /** The words for a view's kind: "Role: admin" for a role's. */
 export const kindText = (view: PageViewChoice, texts: CustomizeTexts): string =>

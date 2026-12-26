@@ -69,7 +69,7 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
     reloadKey,
   } = usePlayground(playground, visit);
   // Leaving the page, or signing in as somebody else, with unsaved changes asks first (doc/ADR/0026).
-  const leave = useLeaveGuard(toolbar);
+  const leave = useLeaveGuard(toolbar, structure.open);
 
   return (
     /* Left: state tree (editable) + collapsed diagnostics. Right: the live app. */

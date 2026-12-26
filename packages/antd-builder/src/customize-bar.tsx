@@ -199,7 +199,11 @@ function EditBanner({
         <span>· {filled(labels.seenBy, { audience: audienceWords(toolbar, texts) })}</span>
       </span>
       <span className="ww-customize-banner-count" data-testid="pending-changes" aria-live="polite">
-        {pendingChanges === 0 ? labels.noChanges : counted(pendingChanges, labels.unsaved, labels.unsavedMany)}
+        {pendingChanges > 0
+          ? counted(structure?.open === true ? undefined : pendingChanges, labels.unsaved, labels.unsavedMany)
+          : structure?.open === true && structure.differs
+            ? labels.samePage
+            : labels.noChanges}
       </span>
       <span className="ww-customize-banner-actions">
         {structure === undefined ? null : structure.open ? (

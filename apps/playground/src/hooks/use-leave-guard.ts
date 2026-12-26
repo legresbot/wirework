@@ -1,15 +1,19 @@
 /**
  * What ends an edit from OUTSIDE the customize bar asks first, as the bar does (doc/ADR/0026-customization-ux.md):
  * leaving the page — the menu, Back, a link — while the layout holds unsaved changes is held by the router until
- * the person answers; "Sign in as" goes through `guarded`. The question is the antd builder's own.
+ * the person answers; "Sign in as" goes through `guarded`. The question is the antd builder's own; `asText`: the edit
+ * shows the page's structure as text.
  */
 import { useEffect, useRef } from "react";
 import { useBlocker } from "react-router";
 import type { PageToolbarState } from "@wirework/builder";
 import { DEFAULT_CUSTOMIZE_TEXTS, useDiscardGuard, type DiscardGuard } from "@wirework/antd-builder";
 
-export function useLeaveGuard(toolbar: Pick<PageToolbarState, "editing" | "pendingChanges">): DiscardGuard {
-  const guard = useDiscardGuard(toolbar, DEFAULT_CUSTOMIZE_TEXTS);
+export function useLeaveGuard(
+  toolbar: Pick<PageToolbarState, "editing" | "pendingChanges">,
+  asText: boolean,
+): DiscardGuard {
+  const guard = useDiscardGuard(toolbar, DEFAULT_CUSTOMIZE_TEXTS, asText);
   const unsaved = toolbar.editing && toolbar.pendingChanges > 0;
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) => unsaved && currentLocation.pathname !== nextLocation.pathname,
