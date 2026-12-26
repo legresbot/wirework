@@ -335,17 +335,15 @@ describe("usePageEditing — the ops", () => {
     });
   });
 
-  it("closes the editor when the edit target or the location changes under it", () => {
+  it("closes the editor when the location changes under it — and not when the host's audience does: the edit keeps its own", () => {
     const { result, rerender, initialProps } = setup({ trees: treesWithBoxedCounter(), at: "custom-2" });
     act(() => result.current.startEditing());
     act(() => result.current.selectCell("custom-1"));
     expect(result.current.editingCell).toBeDefined();
 
     rerender({ ...initialProps, target: "user" });
-    expect(result.current.editingCell).toBeUndefined();
-    rerender(initialProps);
-    act(() => result.current.selectCell("custom-1"));
     expect(result.current.editingCell).toBeDefined();
+    expect(result.current.target).toBe("base");
     rerender({ ...initialProps, at: undefined });
     expect(result.current.editingCell).toBeUndefined();
   });

@@ -47,7 +47,6 @@ import {
   replaceLayoutOp,
   resetLayoutOp,
   roleOf,
-  sameTarget,
   saveWidgetOp,
   setCellViewOp,
   wrapCellOp,
@@ -87,7 +86,19 @@ export type SaveOutcome = "committed" | "unchanged" | "refused";
 const statesOf = (trees: EditableTrees, steps: readonly { op: Op }[]): EditableTrees[] =>
   steps.reduce<EditableTrees[]>((states, { op }) => [...states, op(states.at(-1) ?? trees)], [trees]);
 
-export interface PageEditingInput {
+/** Whom a page is shown and edited for. */
+interface Audience {
+  /** Where edits go — and whether the user overlay is on: it is, exactly for the user's target. */
+  target: EditTarget;
+  /**
+   * The roles the page is shown AS (doc/ADR/0012-roles.md): the viewer's, in
+   * the session's order — or, editing for a role, the application's roles
+   * up to it. Their entries are read between the base and the user's overlay.
+   */
+  roles?: readonly string[] | undefined;
+}
+
+export interface PageEditingInput extends Audience {
   /** THE write path (use-commit): the session commits through it, never to a store itself. */
   commit: Commit;
   /**
@@ -108,14 +119,6 @@ export interface PageEditingInput {
   page: string;
   /** The layout edited: the page's own when absent, else the one inside the containers chained here. */
   at?: string | undefined;
-  /** Where edits go — and whether the user overlay is on: it is, exactly for the user's target. */
-  target: EditTarget;
-  /**
-   * The roles the page is shown AS (doc/ADR/0012-roles.md): the viewer's, in
-   * the session's order — or, editing for a role, the application's roles
-   * up to it. Their entries are read between the base and the user's overlay.
-   */
-  roles?: readonly string[] | undefined;
   trees: EditableTrees;
   /**
    * What a builder calls the things it creates (use-builder.ts) — and so
@@ -146,11 +149,10 @@ export function usePageEditing({
   migrations,
   page,
   at,
-  target,
-  roles,
   trees,
   naming,
   rewires = false,
+  ...asked
 }: PageEditingInput) {
   /** The session's changes, as a person counts them; `steps` is null in view mode, [] while nothing is changed yet. */
   const history = useEditHistory();
@@ -159,8 +161,18 @@ export function usePageEditing({
   const [arrived, setArrived] = useState<{ cellId: string } | undefined>(undefined);
   /** Which session is open, counted: one that follows another at once — an engine chosen, a widget added — is a new one. */
   const [session, setSession] = useState(0);
-  /** The cell the editor is open on, with where it was opened: another target or location closes it. */
-  const [selected, setSelected] = useState<{ cellId: string; target: EditTarget; at: string | undefined } | null>(null);
+  /**
+   * Whom the open session is for: as it was asked for when it began, until it ends. Who is signed in, or what they
+   * hold, may change meanwhile — what was changed for one is never saved for another. (Taken in the render that
+   * follows: a host that picks an audience and begins its edit in one press has both by then.)
+   */
+  const [begun, setBegun] = useState<Audience & { session: number }>();
+  if (steps !== null && begun?.session !== session) {
+    setBegun({ session, target: asked.target, roles: asked.roles });
+  }
+  const { target, roles } = steps !== null && begun?.session === session ? begun : asked;
+  /** The cell the editor is open on, with where it was opened: another location closes it. */
+  const [selected, setSelected] = useState<{ cellId: string; at: string | undefined } | null>(null);
 
   /** The store's current trees with the session's ops replayed — live rebase. */
   const states = useMemo(() => statesOf(trees, steps ?? []), [steps, trees]);
@@ -186,10 +198,10 @@ export function usePageEditing({
   );
 
   const editingCell = useMemo<EditableCell | undefined>(() => {
-    if (!selected || !sameTarget(selected.target, target) || selected.at !== at) return undefined;
+    if (!selected || selected.at !== at) return undefined;
     const cell = cells.find((candidate) => candidate.key === selected.cellId);
     return cell?.definition ? { ...cell, definition: cell.definition } : undefined;
-  }, [cells, selected, target, at]);
+  }, [cells, selected, at]);
 
   /**
    * Every edit is gated the same way, whatever control triggered it: there
@@ -211,22 +223,18 @@ export function usePageEditing({
    * What a widget reads or does is everyone's, also where the edit is a role's (`rewires`): whether that is so of the
    * widget the editor is open on, and whether the session has changed it for any — what Save then reaches.
    */
-  const everyones = useCallback(
-    (model: string, template: string | undefined) =>
-      rewires && template !== undefined && isEveryones(ctx, trees, model, template),
-    [rewires, ctx, trees],
-  );
-  const wiringIsEveryones = editingCell !== undefined && everyones(editingCell.model, editingCell.template);
+  const wiringIsEveryones =
+    rewires && editingCell?.template !== undefined && isEveryones(ctx, trees, editingCell.model, editingCell.template);
   const reachesEveryone = useMemo(
     () =>
       (steps ?? []).some(({ wires }) => {
-        if (wires === undefined || !everyones(wires.model, wires.template)) return false;
+        if (wires === undefined || !isEveryones(ctx, trees, wires.model, wires.template)) return false;
         const [before, now] = [trees, shown].map(
           (source) => widgetTemplates(source.viewModels, wires.model)?.[wires.template],
         );
         return !sameContent(before, now);
       }),
-    [steps, everyones, trees, shown],
+    [steps, ctx, trees, shown],
   );
 
   /* ---- session ---- */
@@ -448,9 +456,9 @@ export function usePageEditing({
 
   const selectCell = useCallback(
     (cellId: string) => {
-      if (mayEdit) setSelected({ cellId, target, at });
+      if (mayEdit) setSelected({ cellId, at });
     },
-    [mayEdit, target, at],
+    [mayEdit, at],
   );
   const clearCell = useCallback(() => setSelected(null), []);
 
@@ -458,6 +466,9 @@ export function usePageEditing({
     plan,
     /** What every op is made from — for a host whose builder places widgets for the same target (useBuilder's `context`). */
     context: ctx,
+    /** Whom the page is shown and edited for: the input's — or, while an edit is open, the one it was begun for. The host's toolbar and views go by these. */
+    target,
+    roles,
     /** The name the shown layout renders under: the page's, or the nested one of a layout inside a container. */
     layoutPage: chained(page, at),
     shownViewModels: shown.viewModels,

@@ -230,9 +230,11 @@ export function useCustomizeUi(
     [problem, endingEdit],
   );
   const { guarded: savingFirst } = saveGuard;
+  // What cannot be saved is not promised to be: the question is whether to let it go.
+  const canSave = problem === undefined && toolbar.editLock === undefined;
   const savingEdit = useCallback(
-    (action: () => unknown) => (problem === undefined ? savingFirst(action) : endingEdit(action)),
-    [problem, savingFirst, endingEdit],
+    (action: () => unknown) => (canSave ? savingFirst(action) : endingEdit(action)),
+    [canSave, savingFirst, endingEdit],
   );
   const inText = structure?.open === true;
   const leaveStructure = useCallback(

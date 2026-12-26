@@ -215,22 +215,16 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     setRoleTarget(ownRole);
     setOverlayWanted(ownRole === undefined && visit.userOverlayOnOpen);
   }
-  const target = useMemo<EditTarget>(
+  const wanted = useMemo<EditTarget>(
     () => (withUserOverlay ? "user" : roleTarget === undefined ? "base" : { role: roleTarget }),
     [withUserOverlay, roleTarget],
   );
-  const viewerRoles = useMemo(() => {
-    const role = roleOf(target);
-    if (role === undefined) return target === "user" ? roles : [];
+  const wantedRoles = useMemo(() => {
+    const role = roleOf(wanted);
+    if (role === undefined) return wanted === "user" ? roles : [];
     const held = knownRoles?.indexOf(role) ?? -1;
     return held === -1 ? [role] : knownRoles?.slice(0, held + 1);
-  }, [target, roles, knownRoles]);
-  /**
-   * An admin rewires a widget also while they edit for a ROLE: the wiring goes to the shared template, for everyone,
-   * the settings to the role — and every place that says who will see the change says so. In an edit for ONESELF
-   * nobody does: the owner's decision (doc/ADR/0026-customization-ux.md), so that "nobody else will see it" is true.
-   */
-  const rewiresForAll = isAdmin && roleOf(target) !== undefined;
+  }, [wanted, roles, knownRoles]);
   const editing = usePageEditing({
     commit,
     canEdit: canEditPages,
@@ -242,12 +236,20 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     migrations,
     page,
     at,
-    target,
-    roles: viewerRoles,
+    target: wanted,
+    roles: wantedRoles,
     trees,
     naming: DEFAULT_BUILDER_NAMING,
-    rewires: rewiresForAll,
+    // An admin's edit for a ROLE may change what a widget reads or does — for everyone, and every place that says who
+    // will see the change says so (doc/ADR/0026-customization-ux.md). In an edit for oneself nobody's does.
+    rewires: isAdmin,
   });
+  /**
+   * Whom the page is shown and changed for: the choice above — or, while an edit is open, whom it was begun for, also
+   * when the session says meanwhile that somebody else is signed in, or that they hold other roles. The strip, Save
+   * and where it writes all go by this one.
+   */
+  const { target, roles: viewerRoles } = editing;
 
   /**
    * "Customize for me" opens on the page's STRUCTURE as text (doc/ADR/0033-page-structure-as-text.md): the shown layout's
@@ -449,7 +451,7 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     onEdit: structure.edit,
     onSave: savePage,
     onCancel: cancelEditing,
-    overlay: withUserOverlay,
+    overlay: target === "user",
     overlayLock,
     onToggleOverlay: toggleUserOverlay,
     target,
@@ -565,9 +567,6 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     report,
     rejections,
     page,
-    target,
-    /** The roles the page is shown as (doc/ADR/0012-roles.md): the user's, or the one edited for. */
-    roles: viewerRoles,
     /** "Sign in as": the demo's people as options, the one signed in, and the switch — on the demo's pages only. */
     people,
     person,
@@ -595,7 +594,7 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     importing: administers ? importing : undefined,
     instructing: administers ? instructing : undefined,
     /** The editor's wiring fields are locked in an edit for oneself or for a role — except for an admin's for a role, which says whom it reaches. */
-    bindingsLocked: target !== "base" && !rewiresForAll,
+    bindingsLocked: target !== "base" && !(isAdmin && roleOf(target) !== undefined),
     ...editing,
     /** The edit session itself, for the bar's Undo and its hidden widgets. */
     session: editing,

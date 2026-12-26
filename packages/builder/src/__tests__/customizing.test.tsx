@@ -200,6 +200,46 @@ describe("“Save as a new view” from an open edit keeps everything the edit h
   });
 });
 
+describe("an edit stays for whom it was begun", () => {
+  it.each<[string, Props, Props, string]>([
+    ["a role's", { target: admin, roles: ["admin"] }, { target: "user", roles: ["qa"] }, "viewModels"],
+    ["one's own", { target: "user", roles: ["admin"] }, { target: "base", roles: [] }, "userViewModels"],
+  ])(
+    "regression: %s is saved there, though the host says another audience meanwhile — the next edit is for that one",
+    (_whose, begun, later, writes) => {
+      const { result, committed, rerender } = customizing(treesOf(), begun);
+      act(() => result.current.editing.startEditing());
+      act(() => result.current.editing.removeCellById("b"));
+      rerender(later);
+      expect(result.current.editing).toMatchObject({ ...begun, editing: true, pendingChanges: 1 });
+      act(() => result.current.editing.removeCellById("a"));
+      let outcome;
+      act(() => {
+        outcome = result.current.structure.save();
+      });
+      expect(outcome).toBe("committed");
+      expect(committed.mock.calls.map(([change]) => Object.keys(change))).toEqual([[writes]]);
+      const page =
+        begun.target === "user"
+          ? result.current.trees.userViewModels.pages?.["demo"]
+          : result.current.trees.viewModels.roles?.["admin"]?.pages?.["demo"];
+      expect(Object.values(page?.templates ?? {})).toEqual([list(placed("card", "box"))]);
+      expect(result.current.editing).toMatchObject(later);
+      act(() => result.current.editing.startEditing());
+      expect(result.current.editing).toMatchObject({ ...later, editing: true });
+    },
+  );
+
+  it("is for the audience picked in the same press that begins it", () => {
+    const { result, rerender } = customizing(treesOf(), { target: "user" });
+    act(() => {
+      result.current.editing.startEditing();
+      rerender({ target: admin, roles: ["admin"] });
+    });
+    expect(result.current.editing).toMatchObject({ target: admin, editing: true });
+  });
+});
+
 describe("the view a role sees is chosen in an edit for the role", () => {
   const layouts = { full: list(placed("a"), placed("b")), short: list(placed("a")) };
   const given: EditableTrees = {

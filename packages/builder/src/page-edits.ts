@@ -112,9 +112,6 @@ export function originalUserPage(entry: UserViewModels, page: string): UserViewM
 /** The role a target edits for, if it is one. */
 export const roleOf = (target: EditTarget): string | undefined =>
   typeof target === "object" ? target.role : undefined;
-/** Whether two targets are the same place. */
-export const sameTarget = (a: EditTarget, b: EditTarget): boolean =>
-  a === b || (roleOf(a) !== undefined && roleOf(a) === roleOf(b));
 
 /**
  * The OVERLAY a user or role target writes: how to read its entry out of

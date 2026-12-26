@@ -69,9 +69,15 @@ export function Customized({
   bar,
 }: CustomizedProps) {
   const [trees, setTrees] = useState<EditableTrees>(() => given ?? twoCounters());
-  const [target, setTarget] = useState<EditTarget>(first);
-  const role = roleOf(target);
-  const roles = useMemo(() => (role === undefined ? undefined : [role]), [role]);
+  const [wanted, setTarget] = useState<EditTarget>(first);
+  // Another one given later is a session that says somebody else is signed in now, as a host takes it.
+  const [startedAs, setStartedAs] = useState(first);
+  if (first !== startedAs) {
+    setStartedAs(first);
+    setTarget(first);
+  }
+  const role = roleOf(wanted);
+  const wantedRoles = useMemo(() => (role === undefined ? undefined : [role]), [role]);
   const commit: Commit = (change) => {
     onCommit?.(change);
     setTrees((current) => ({ ...current, ...change }));
@@ -83,12 +89,13 @@ export function Customized({
     layoutEngines: engines,
     actions: noActions,
     page: "demo",
-    target,
-    roles,
+    target: wanted,
+    roles: wantedRoles,
     trees,
     naming: DEFAULT_BUILDER_NAMING,
     rewires,
   });
+  const { target, roles } = editing;
   const structure = usePageStructure(editing);
   const save = text ? structure.save : editing.save;
   const toolbar = usePageToolbar({

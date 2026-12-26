@@ -143,6 +143,42 @@ describe("the strip while the page is changed", () => {
     await said("Saved for the qa role. What a widget reads or does is changed for everyone.");
   });
 
+  it("regression: an edit stays for whom it was begun, also when somebody else is signed in meanwhile — strip, Save, message", async () => {
+    const onCommit = vi.fn();
+    const props = { onCommit, knownRoles: ["qa"] };
+    const { rerender } = render(<Customized {...props} target={{ role: "qa" }} />);
+    press(/Customize for the qa role/);
+    press("Take off visits");
+    rerender(<Customized {...props} target="user" />);
+    const strip = screen.getByTestId("edit-banner");
+    expect(strip.dataset["audience"]).toBe("role");
+    expect(strip.textContent).toContain("You are changing this page for everybody with the qa role.");
+    press("Save for the qa role");
+    await said("Saved. Everybody with the qa role now starts from this page.");
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith({
+      viewModels: expect.objectContaining({ roles: { qa: expect.anything() } }),
+    });
+    // The edit is over: the page and its button are the person's who is signed in now.
+    expect(button(/Customize for me/).disabled).toBe(false);
+  });
+
+  it("regression: locks Save with the reason in sight when the permission goes while the page is changed", () => {
+    const { rerender } = render(<Customized />);
+    press(/Customize for me/);
+    rerender(<Customized editLock="permission" />);
+    // Nothing waits: the button only ends the edit.
+    expect(button("Done").disabled).toBe(false);
+    rerender(<Customized />);
+    press("Take off visits");
+    rerender(<Customized editLock="permission" />);
+    const save = button("Save for me");
+    expect(save.disabled).toBe(true);
+    const reason = screen.getByTestId("save-lock-reason");
+    expect(reason.textContent).toContain("Your permissions do not include editing pages");
+    expect(save.getAttribute("aria-describedby")).toBe(reason.id);
+    expect(button("Discard").disabled).toBe(false);
+  });
+
   it.each([
     ["refused", "Not saved: this page cannot be changed now."],
     ["unchanged", "Nothing to save: the page is as it was."],

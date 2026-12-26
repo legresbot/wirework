@@ -328,6 +328,26 @@ Feature: Roles — one page, different for an admin and for everybody else
       """
     Then the bar only says which view it is: "admin"
 
+  Scenario: regression: An edit stays for whom it was begun, also when the session says meanwhile that somebody else is signed in
+    Given I open the "settings" page
+    And I sign in as "admin"
+    And the server has had time to answer
+    When I edit the page
+    And I remove the cell "echo-permissions"
+    And the store holds at "app.user":
+      """
+      { "id": "qa", "roles": ["qa"] }
+      """
+    Then the edit banner says "You are changing this page for everybody with the admin role."
+    And the save button reads "Save for the admin role"
+    And the page has 12 cells
+    When I save the page
+    Then a toast says "Saved. Everybody with the admin role now starts from this page."
+    And the edit target is "Only me"
+    When I edit for the role "admin"
+    Then the page uses the "admin" view, which is "For a role"
+    And the page has 12 cells
+
   Scenario: In the builder, editing for a role writes the role's configuration and shows the page as the role sees it
     Given I open the "builder" page
     And the store holds at "app.lists.roles":

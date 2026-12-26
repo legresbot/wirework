@@ -5,7 +5,7 @@
  * whose button says once more for whom. Its buttons do not come and go with the first change, so the page under it
  * stays where it was: what has nothing to do yet is there, and disabled.
  */
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import {
   CodeOutlined,
   CopyOutlined,
@@ -13,6 +13,7 @@ import {
   EditOutlined,
   EyeInvisibleOutlined,
   EyeOutlined,
+  LockOutlined,
   PlusOutlined,
   RedoOutlined,
   UndoOutlined,
@@ -120,6 +121,10 @@ export function EditStrip({
   const problem = structure?.problem;
   const inText = structure?.open === true;
   const version = views === undefined ? undefined : versionText(views, audience, texts);
+  const lockId = useId();
+  // The permission may go while the edit is open: what waits cannot be saved then, and Save says why.
+  const lock = pendingChanges === 0 ? undefined : toolbar.editLock;
+  const saveBlockedBy = lock !== undefined ? lockId : problem !== undefined ? structure?.problemId : undefined;
   return (
     <div
       id={ui.bannerId}
@@ -211,13 +216,18 @@ export function EditStrip({
         <Button
           type="primary"
           data-testid="page-save"
-          disabled={problem !== undefined}
-          {...(problem === undefined ? {} : { "aria-describedby": structure?.problemId })}
+          disabled={saveBlockedBy !== undefined}
+          {...(saveBlockedBy === undefined ? {} : { "aria-describedby": saveBlockedBy })}
           onClick={ui.save}
         >
           {pendingChanges === 0 ? labels.done : saveWords(toolbar, texts).save}
         </Button>
       </div>
+      {lock === undefined ? null : (
+        <span id={lockId} className="ww-structure-problem" data-testid="save-lock-reason" role="status">
+          <LockOutlined /> {texts.editLocks[lock]}
+        </span>
+      )}
       {/* Always there while the text is: a line that comes and goes is not announced when it comes. */}
       {inText ? (
         <span
