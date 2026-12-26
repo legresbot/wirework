@@ -63,7 +63,7 @@ export interface WidgetStoryProps {
 }
 
 /** The cell the story's widget stands in, as a page would tell a container. */
-const STORY_CELL = { key: "story", model: "widgets.story", template: "default" };
+const STORY_CELL = { key: "story", widget: "story", model: "widgets.story", template: "default" };
 
 /** Same data, whatever the object identity: controls hand over fresh objects on every change. */
 const sameValue = (a: unknown, b: unknown): boolean => Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b);

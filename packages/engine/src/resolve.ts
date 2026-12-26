@@ -23,8 +23,9 @@
  * the last layer that sets a thing wins (`ResolveLayers`).
  *
  * The user's own layer ARRANGES what the page gives them: a cell the page
- * does not have at that place for them is a `foreign-cell` problem, and a
- * template only another role is given is passed over (given.ts,
+ * does not have at that place for them is a `foreign-cell` problem
+ * (`awaiting-roles` while their roles are not known), and a template counts
+ * only when the page shows them that cell in it (given.ts,
  * doc/ADR/0019-security.md, finding 1).
  */
 import {
@@ -61,20 +62,22 @@ import { appearanceProblems, type AppearanceRegistry } from "./appearances";
 import { whenProblems, type PredicateRegistry } from "./predicates";
 import { actionArguments, withDefaultReactions } from "./reactions";
 import type { WidgetRegistry } from "./registry";
-import { pageTemplates } from "./trees";
+import { hasTemplate, pageTemplates } from "./trees";
 
 export type CellProblem =
   | { kind: "unknown-widget"; widget: string }
   | { kind: "duplicate-cell-id"; id: string }
   /** A person's own view holds a cell the page does not have at that place for them. */
   | { kind: "foreign-cell"; id: string; widget: string; model: string }
+  /** The same, while the person's roles are not known: a role there is has the cell, and it may be theirs. */
+  | { kind: "awaiting-roles"; id: string; widget: string; model: string }
   | { kind: "dangling-model-path"; path: string }
   | { kind: "missing-template"; path: string; template: string }
   | { kind: "invalid-view-model"; message: string }
   /** The template parses, but the widget's CONTRACT is unmet (ports, events, actions). */
   | { kind: "unmet-contract"; message: string };
 
-/** Emitted when a requested template was absent — or another role's alone — and a fallback engaged. */
+/** Emitted when a requested template was absent — or not one the page shows the person this cell in — and a fallback engaged. */
 export interface FallbackNote {
   requested: string;
   used: string;
@@ -230,20 +233,17 @@ export function widgetTemplates(viewModels: ViewModels, model: string): Record<s
 
 /**
  * Shared template selection (used by resolve AND boot validation so the two
- * can never disagree): first candidate present, non-null and not `withheld` wins.
+ * can never disagree): first candidate present, non-null and `given` wins.
  */
 export function pickTemplate(
   templateMap: Record<string, unknown>,
   candidates: readonly (string | undefined)[],
-  withheld: (name: string) => boolean = () => false,
+  given: (name: string) => boolean = () => true,
 ): { name: string; fallback?: FallbackNote } | undefined {
   const requested = candidates.find((name): name is string => typeof name === "string");
   for (const name of candidates) {
     if (typeof name !== "string") continue;
-    // Own properties only: "valueOf" or "toString" would otherwise "resolve"
-    // to an inherited function and fail later with a confusing message.
-    const present = Object.hasOwn(templateMap, name) && templateMap[name] !== undefined && templateMap[name] !== null;
-    if (present && !withheld(name)) {
+    if (hasTemplate(templateMap, name) && given(name)) {
       return requested !== undefined && requested !== name ? { name, fallback: { requested, used: name } } : { name };
     }
   }
@@ -375,7 +375,8 @@ function resolveCell(
   }
   if (given !== undefined && !given.holds(cell)) {
     const { id, widget, model } = cell;
-    return { ...base, definition, problem: { kind: "foreign-cell", id, widget, model } };
+    const kind = given.awaits(cell) ? "awaiting-roles" : "foreign-cell";
+    return { ...base, definition, problem: { kind, id, widget, model } };
   }
 
   const templateMap = widgetTemplates(viewModels, cell.model);
@@ -385,10 +386,13 @@ function resolveCell(
 
   // Per-CELL customisation (two cells of one widget type stay independent).
   // Fallback chain: the user's view -> the roles' views, the last role's first -> cell template -> the page's own
-  // for the cell (when the user's layout names another) -> "default".
+  // for the cell (when the user's layout names another) -> "default". Read through a layer of the user's own, each
+  // counts only when the page shows them this cell in it.
   const wanted = cellViewCandidates(overlays, page, cell.id);
-  const picked = pickTemplate(templateMap, [...wanted, cell.template, given?.template(cell), "default"], (name) =>
-    given === undefined ? false : given.withholds(cell, name),
+  const picked = pickTemplate(
+    templateMap,
+    [...wanted, cell.template, given?.template(cell), "default"],
+    (name) => given === undefined || given.shows(cell, name),
   );
   if (!picked) {
     return {

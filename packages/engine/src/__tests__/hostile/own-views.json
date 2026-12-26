@@ -246,10 +246,12 @@
   },
   "another role's template of a card the page gives": {
     "refused": [],
+    "passedOver": ["panel"],
     "userViewModels": { "pages": { "desk": { "cells": { "panel": { "view": "admin" } } } } }
   },
   "another role's template, named by the layout": {
     "refused": [],
+    "passedOver": ["panel"],
     "userViewModels": {
       "pages": {
         "desk": {
@@ -278,6 +280,102 @@
                     "cells": [
                       { "id": "approve", "widget": "button", "model": "widgets.desk.approve", "template": "default" }
                     ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "a template that only another role's version of the card shows, for a cell inside it": {
+    "refused": [],
+    "passedOver": ["review/remark"],
+    "userViewModels": { "pages": { "desk": { "cells": { "review/remark": { "view": "approval" } } } } }
+  },
+  "the same for one view": {
+    "refused": [],
+    "passedOver": ["review/remark"],
+    "userViewModels": {
+      "pages": { "desk": { "viewCells": { "default": { "review/remark": { "view": "approval" } } } } }
+    }
+  },
+  "the same, named by a layout of their own inside the card": {
+    "refused": [],
+    "passedOver": ["review/remark"],
+    "userViewModels": {
+      "pages": {
+        "desk": {
+          "cells": {
+            "review": {
+              "settings": {
+                "default": {
+                  "content": {
+                    "engine": "list",
+                    "cells": [
+                      { "id": "remark", "widget": "field", "model": "widgets.desk.remark", "template": "approval" }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "another role's template of a card, where the card stands inside another one": {
+    "refused": [],
+    "passedOver": ["outer/panel"],
+    "userViewModels": { "pages": { "desk": { "cells": { "outer/panel": { "view": "admin" } } } } }
+  },
+  "the same, where the card has another id inside than on the page": {
+    "refused": [],
+    "passedOver": ["outer/panel-2"],
+    "userViewModels": { "pages": { "desk": { "cells": { "outer/panel-2": { "view": "admin" } } } } }
+  },
+  "the same, named by a layout of their own inside the outer card": {
+    "refused": [],
+    "passedOver": ["outer/panel"],
+    "userViewModels": {
+      "pages": {
+        "desk": {
+          "cells": {
+            "outer": {
+              "settings": {
+                "default": {
+                  "content": {
+                    "engine": "list",
+                    "cells": [{ "id": "panel", "widget": "box", "model": "widgets.desk.panel", "template": "admin" }]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "a template the page shows nobody": {
+    "refused": [],
+    "passedOver": ["note"],
+    "userViewModels": { "pages": { "desk": { "cells": { "note": { "view": "loud" } } } } }
+  },
+  "a layout under the name of every object's prototype": {
+    "refused": [],
+    "userViewModels": {
+      "pages": {
+        "desk": {
+          "cells": {
+            "session": {
+              "settings": {
+                "default": {
+                  "__proto__": {
+                    "content": {
+                      "engine": "list",
+                      "cells": [{ "id": "who", "widget": "field", "model": "widgets.desk.who", "template": "default" }]
+                    }
                   }
                 }
               }

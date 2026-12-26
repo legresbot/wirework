@@ -110,7 +110,8 @@ function FocusButton({ cellKey, alone, toggle }: { cellKey: string; alone: boole
   );
 }
 
-function problemMessage(problem: CellProblem): string {
+/** Why the widget is not there. What to do about it is said only where it can be done: while the layout is edited. */
+function problemMessage(problem: CellProblem, editable: boolean): string {
   switch (problem.kind) {
     case "unknown-widget":
       return `Unknown widget "${problem.widget}"`;
@@ -124,12 +125,16 @@ function problemMessage(problem: CellProblem): string {
       return `Unmet contract: ${problem.message}`;
     case "duplicate-cell-id":
       return `Duplicate cell id "${problem.id}" — ids must be unique on a page`;
-    case "foreign-cell":
-      return `"${problem.id}" is in your own view only: the page does not have it here for you. Edit the layout to remove it.`;
+    case "foreign-cell": {
+      const fact = `"${problem.id}" is in your own view only: the page does not have it here for you.`;
+      return editable ? `${fact} You can remove it.` : fact;
+    }
+    case "awaiting-roles":
+      return `"${problem.id}" is not shown yet: it is for a role, and your roles are not known.`;
   }
 }
 
-function ProblemCell({ cell, problem }: CellViewProps & { problem: CellProblem }) {
+function ProblemCell({ cell, problem, editable = false }: CellViewProps & { problem: CellProblem }) {
   return (
     <div
       role="alert"
@@ -139,7 +144,7 @@ function ProblemCell({ cell, problem }: CellViewProps & { problem: CellProblem }
       data-widget={cell.widget}
       data-problem={problem.kind}
     >
-      {problemMessage(problem)}
+      {problemMessage(problem, editable)}
     </div>
   );
 }

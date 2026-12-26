@@ -146,10 +146,12 @@ other settings. A cell the page does not have there for this person — by
 id, widget and model — is not shown: its place says it is in their own view
 only, and Edit layout removes it (ADR-0019, "A personal view arranges what
 the page gives"). So a personal view that still holds a cell the page's
-authors have removed or renamed shows that note in the cell's place.
+authors have removed or renamed shows that note in the cell's place. A cell
+the page has is shown in a template the page shows it in.
 
 - **A file is refused** when `template` or a layout in `cells` holds such a
-  cell; the dialog names the first. It is held to what the people it is
+  cell, or shows one of the page's in a template the page does not; the
+  dialog names the first. It is held to what the people it is
   imported for are given: the person's roles for "Only me", the roles up to
   it for a role, the shared page for everyone. A view of an admin's page
   that shows an admin's button is therefore not imported by somebody

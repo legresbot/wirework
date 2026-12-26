@@ -6,7 +6,7 @@
  * Cell checking is NOT re-implemented here: `resolveCells` is the single
  * pipeline and this pass maps its problems. What is added on top is what
  * only a whole-tree walk can see: structural shape of every tree, EVERY
- * template a cell could pick (a user may select any of them later), views
+ * template a cell could pick (a layer may select one of them later), views
  * that do not exist, and overlay config nobody reads.
  *
  * The LAYERS (doc/ADR/0012-roles.md): the shared page is checked as everyone
@@ -41,7 +41,7 @@ import {
   type CellProblem,
   type ResolveCommon,
 } from "./resolve";
-import { pageTemplates } from "./trees";
+import { hasTemplate, pageTemplates } from "./trees";
 
 export type ProblemSeverity = "error" | "warning";
 
@@ -93,6 +93,8 @@ function cellProblemMessage(problem: CellProblem, registry: WidgetRegistry): str
       return `duplicate cell id "${problem.id}" — cell ids must be unique per page`;
     case "foreign-cell":
       return `the page has no cell "${problem.id}" (${problem.widget} over ${problem.model}) here — a user's own view arranges the page's cells and adds none`;
+    case "awaiting-roles":
+      return `the cell "${problem.id}" is a role's, and the roles are not known`;
     case "dangling-model-path":
       return `dangling model path "${problem.path}"`;
     case "missing-template":
@@ -296,18 +298,17 @@ function validateCells(
         validateCells(inner.cells, innerLocation, innerInput, innerOwn, error, warn, depth + 1);
       }
     }
+    const templateMap = widgetTemplates(input.viewModels, resolved.model);
     if (resolved.fallback) {
-      warn(
-        cellLocation,
-        `template "${resolved.fallback.requested}" missing at "${resolved.model}" — falling back to "${resolved.fallback.used}"`,
-      );
+      const { requested, used } = resolved.fallback;
+      const why = hasTemplate(templateMap, requested) ? "is not one the page shows this cell in" : "missing";
+      warn(cellLocation, `template "${requested}" ${why} at "${resolved.model}" — falling back to "${used}"`);
     }
 
     // A repeated id was reported above; its templates belong to the first cell.
-    const templateMap = widgetTemplates(input.viewModels, resolved.model);
     if (!templateMap || !resolved.definition || resolved.problem?.kind === "duplicate-cell-id") return;
 
-    // The templates this cell does not show today: a user may select any of them.
+    // The templates this cell does not show today: a layer may select one of them.
     for (const [name, template] of Object.entries(templateMap)) {
       if (name === resolved.template || template === undefined || template === null) continue;
       const checked = checkTemplate(resolved.definition, template, foldSettings(overlays, page, resolved.key, name), {

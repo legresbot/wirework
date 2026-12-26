@@ -116,9 +116,9 @@ and the breadcrumb.
 ### The adapter (`@wirework/react`)
 
 - `PageContext` carries what `PageView` was given plus the depth;
-  `CellContext` tells a container which cell it is in: its key, its model
-  and the template it shows — what a personal layout inside it is held to
-  (ADR-0019).
+  `CellContext` tells a container which cell it is in: its key, its widget,
+  its model and the template it shows — what a personal layout inside it is
+  held to (ADR-0019).
 - `NestedLayout({ template, path })` resolves the template with the
   context's registries, binds the cells' reactions on the page's bus
   (`bindCellReactions`) and renders through the engine's renderer with

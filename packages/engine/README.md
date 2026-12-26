@@ -73,21 +73,32 @@ The user's own layer ARRANGES what the page gives them
 (doc/ADR/0019-security.md, "A personal view arranges what the page gives"). A
 cell in a layout read through it is the page's — the same id, widget and
 model at that place, in the shared page or in the views of the roles held —
-or a `foreign-cell` problem; a template only roles not held use is passed
-over like a missing one. `overlayLayers` marks that layer
+or a `foreign-cell` problem; `awaiting-roles` while the roles are
+`undefined` and some role would give it. It is shown in a template the page
+shows THAT cell in: one that a layout of the page names for it, or that a
+role held picks for it; any other name falls back to the page's own, with a
+`fallback` note. So to let people choose a template for a cell, name it in
+one of the page's views. `overlayLayers` marks that layer
 (`Layer.own`), so build the list with it: a layer you put together yourself
-and do not mark is read as a page author's. What a container holds by its
-schema's DEFAULT is not the page's: a layout the page means to give stands in
-the template. `viewLayoutCells` reports a view
-file's such cells as `foreign`; give it the `roles` of who it is for.
+and do not mark is read as a page author's, unchecked. A container's layout
+is found in its template or in its schema's default, by `contains`; one that
+the widget makes in its code is given to `innerOverlays` as its last
+argument, and counts while the person has no setting of that widget.
+`viewLayoutCells` reports a view file's such cells, and the ones in another
+template, as `foreign`; give it the `roles` of who it is for.
 
 Breaking since 26 December 2026: `innerOverlaysAt` is gone — `locateLayoutAt`
 returns the `overlays` its layout is read through; `innerOverlays` takes the
-container cell (`{ key, model, template }`) instead of its key;
-`CellProblem` has the kind `foreign-cell`; `viewLayoutCells` returns
-`foreign`; `ResolvedPage` has `overlays`, also on a page that cannot render;
-`overlayLayers` leaves out a user's document that is refused, and one stamped
-with a format above 1 unless you give it your `migrations`.
+container cell (`{ key, widget, model, template }`) instead of its key;
+`CellProblem` has the kinds `foreign-cell` and `awaiting-roles`; a user's
+choice of a template the page does not show them that cell in falls back;
+`viewLayoutCells` returns `foreign`; `ResolvedPage` has `overlays`, also on
+a page that cannot render; `overlayLayers` leaves out a user's document that
+is refused, and one stamped with a format above 1 unless you give it your
+`migrations`. `validateViewModels` reports a widget that a user's own view
+holds and the page no longer has as an ERROR, so `ok` is false: an
+application that does not start then should look at the `location` first
+(`user pages.…`).
 
 Breaking since 6 November 2026: `pageTemplates` and `locateLayoutAt` take a
 list of overlays instead of one; `innerOverlayAt` became `innerOverlaysAt`

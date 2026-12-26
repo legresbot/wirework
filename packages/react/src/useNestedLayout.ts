@@ -20,6 +20,7 @@ import {
   bindCellReactions,
   innerOverlays,
   layoutChain,
+  overlaysNamed,
   resolveCells,
   resolveTemplate,
   type Container,
@@ -44,7 +45,7 @@ export type NestedLayoutState =
     };
 
 /** No cell around the layout: nothing names it, and nothing is given in it. */
-const NOWHERE: Container = { key: "", model: "", template: "" };
+const NOWHERE: Container = { key: "", widget: "", model: "", template: "" };
 
 const countCells = (template: unknown): number => {
   const cells = (template as { cells?: unknown } | null)?.cells;
@@ -65,18 +66,21 @@ export function useNestedLayout(template: unknown, layoutPath: string): NestedLa
     const Renderer = resolved.engine.renderer as ComponentType<LayoutRendererProps> | undefined;
     if (!Renderer)
       return { kind: "problem" as const, message: `layout engine "${resolved.engine.name}" has no renderer` };
-    // The layout's own scope: the page's name with this container's id, every overlay layer narrowed to its cells.
+    // The layout's own scope: the page's name with this container's id, every overlay layer narrowed to its cells
+    // and kept under that same name — so a layout deeper down finds them too.
+    const page = `${outer.page}/${layoutChain(container.key, layoutPath)}`;
+    const inner = innerOverlays(outer.overlays, outer.page, container, layoutPath, template);
     const scope: PageScope = {
       ...outer,
-      page: `${outer.page}/${layoutChain(container.key, layoutPath)}`,
-      overlays: innerOverlays(outer.overlays, outer.page, container, layoutPath),
+      page,
+      overlays: overlaysNamed(inner, outer.page, page),
       depth: outer.depth + 1,
     };
     const { viewModels, overlays, registry, layoutEngines, actions, predicates, appearances } = scope;
     const cells = resolveCells(resolved.cells, {
       viewModels,
       overlays,
-      page: outer.page,
+      page,
       registry,
       layoutEngines,
       actions,

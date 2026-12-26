@@ -18,20 +18,38 @@ import type { Migrations } from "./migrations";
 import { checkOverlay } from "./overlay";
 import { deepMerge } from "./paths";
 
+/**
+ * The chain step for a layout inside a container cell: the cell's id, with
+ * the layout's path when it is not the one `content` — `card-1`,
+ * `tabs-1/tabs.0.content`. Chains join with "/".
+ */
+export const layoutChain = (container: string, layoutPath: string): string =>
+  layoutPath === "content" ? container : `${container}/${layoutPath}`;
+
+/**
+ * The key of an inner cell in the overlays of its page: the chain to its
+ * layout, then its id — `card-1/button`, `tabs-1/tabs.0.content/button`.
+ */
+export const innerCellKey = (container: string, layoutPath: string, cell: string): string =>
+  `${layoutChain(container, layoutPath)}/${cell}`;
+
 /** A container's cell and the layout taken inside it: where the cells of a nested layout stand. */
 export interface ContainerPlace {
   /** The page's own name, however deep the layout is. */
   readonly page: string;
   /** The container as the page's overlays key it: `card-1`, `card-1/card-2`. */
   readonly key: string;
+  readonly widget: string;
   readonly model: string;
   readonly template: string;
   readonly layoutPath: string;
+  /** The layout itself, while the person's own layer has no setting of the widget: nothing of theirs can be in it, so it is the page's as it stands — one the widget makes in its code too. */
+  readonly layout?: unknown;
 }
 
-/** Where a person's own layer is read: with which roles, and inside which container — none on the page itself. */
+/** Where a person's own layer is read: with which roles — undefined while they are not known —, and inside which container, none on the page itself. */
 export interface OwnPlace {
-  readonly roles: readonly string[];
+  readonly roles: readonly string[] | undefined;
   readonly inside?: ContainerPlace;
 }
 
@@ -43,10 +61,10 @@ export interface Layer extends UserViewModels {
 /** The overlays a page is read through, in the order they apply; the person's own is the last. */
 export type Overlays = readonly Layer[];
 
-/** The person's own overlay as a layer, with the roles they hold: what the page gives them is measured by both. */
+/** The person's own overlay as a layer, with the roles they hold — undefined while nobody knows them: what the page gives them is measured by both. */
 export const ownLayer = (userViewModels: UserViewModels, roles: readonly string[] | undefined): Layer => ({
   ...userViewModels,
-  own: { roles: roles ?? [] },
+  own: { roles },
 });
 
 /** Where the person's own layer stands, when there is one among the layers. */

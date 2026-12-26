@@ -46,7 +46,7 @@ export interface ViewLayouts {
   beside: readonly string[];
   /** The layouts their engines refuse, each at its place — kept as they were given. */
   problems: readonly string[];
-  /** The cells of the view the page does not have at their place, or has in another role's template — by their overlay keys (`label`, `card-1/button`). */
+  /** The cells of the view the page does not have at their place, or does not show in the template they name — by their overlay keys (`label`, `card-1/button`). */
   foreign: readonly string[];
 }
 
@@ -69,7 +69,7 @@ function narrowed(
   layoutEngines: LayoutEngineRegistry,
   key: string,
   entry: WidgetUserViewModel,
-  model: string,
+  { widget, model }: CellBase,
   definition: AnyWidgetDefinition | undefined,
   foreignCells: ForeignCells,
 ): Narrowed {
@@ -90,7 +90,7 @@ function narrowed(
       const resolved = resolveTemplate(layoutEngines, template);
       if (resolved.problem === undefined) {
         checked = setPath(checked, path, resolved.template);
-        foreign.push(...foreignCells(resolved.cells, { key, model, template: name, layoutPath: path }));
+        foreign.push(...foreignCells(resolved.cells, { key, widget, model, template: name, layoutPath: path }));
       } else problems.push(`${key}: ${path}: ${resolved.problem}`);
     }
     return [[name, checked] as const];
@@ -116,9 +116,9 @@ export function viewLayoutCells(
 ): ViewLayouts {
   const foreignCells: ForeignCells = (found, inside) => {
     const place = inside === undefined ? { roles } : { roles, inside: { ...inside, page } };
-    const given = givenAt({ viewModels, layoutEngines, page }, place);
+    const given = givenAt({ viewModels, layoutEngines, registry, page }, place);
     return found
-      .filter((cell) => !given.holds(cell) || given.withholds(cell, cell.template))
+      .filter((cell) => !given.shows(cell, cell.template))
       .map((cell) => (inside === undefined ? cell.id : innerCellKey(inside.key, inside.layoutPath, cell.id)));
   };
   const outside = foreignCells(resolveTemplate(layoutEngines, template).cells ?? []);
@@ -138,7 +138,7 @@ export function viewLayoutCells(
   const read = Object.entries(cells).flatMap(([key, entry]) => {
     const cell = cellAt(key);
     if (cell === undefined) return [];
-    return [{ key, ...narrowed(layoutEngines, key, entry, cell.model, registry.get(cell.widget), foreignCells) }];
+    return [{ key, ...narrowed(layoutEngines, key, entry, cell, registry.get(cell.widget), foreignCells) }];
   });
   const kept = read.flatMap(({ key, kept: entry }) => (entry === undefined ? [] : [[key, entry] as const]));
   return {

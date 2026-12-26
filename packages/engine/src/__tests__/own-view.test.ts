@@ -14,6 +14,7 @@ import {
   NO_EVENTS,
   type AnyWidgetDefinition,
   type CellBase,
+  type PageUserViewModel,
   type UserViewModels,
   type ViewModels,
   type WidgetEvents,
@@ -21,7 +22,7 @@ import {
 } from "@wirework/schema";
 import { overlayLayers, shownLayers, viewLayoutCells, type Overlays } from "../index";
 import { createMigrations, defineMigration, renameWidget, upgradeTrees } from "../migrations";
-import { innerCellKey, innerOverlays, layoutsOf, locateLayoutAt, overlaysNamed } from "../nesting";
+import { innerCellKey, innerOverlays, layoutChain, layoutsOf, locateLayoutAt, overlaysNamed } from "../nesting";
 import { resolveCells, resolvePage, type ResolvedCell } from "../resolve";
 import { resolveTemplate } from "../layout-engines";
 import { validateViewModels } from "../validate";
@@ -58,8 +59,9 @@ const layoutEngines = enginesWith(listEngine);
 const hostile = (name: string) =>
   JSON.parse(readFileSync(new URL(`./hostile/${name}.json`, import.meta.url), "utf8")) as unknown;
 const viewModels = hostile("page") as ViewModels;
+/** `refused`: the cells that do not work. `passedOver`: the ones the page shows as it would without the document. */
 const ownViews = Object.entries(
-  hostile("own-views") as Record<string, { refused: string[]; userViewModels: UserViewModels }>,
+  hostile("own-views") as Record<string, { refused: string[]; passedOver?: string[]; userViewModels: UserViewModels }>,
 );
 const viewFiles = Object.entries(
   hostile("view-files") as Record<
@@ -93,6 +95,37 @@ function everyCell(roles: string[], userViewModels: UserViewModels | undefined, 
   return new Map(inside(plan.cells, shownLayers(tree, overlayLayers(tree, roles, userViewModels), "desk"), ""));
 }
 const what = ({ widget, model, template }: ResolvedCell) => `${widget} over ${model}, ${template}`;
+
+/** The cells of the layout `at` a container, opened as the builder's "Edit content" opens it: as a page of its own. */
+function openedAt(
+  at: string,
+  roles: string[] | undefined,
+  userViewModels: UserViewModels | undefined,
+  tree = viewModels,
+) {
+  const layers = shownLayers(tree, overlayLayers(tree, roles, userViewModels), "desk");
+  const located = locateLayoutAt(layoutEngines, tree, layers, "desk", at);
+  if (located?.template === undefined) return undefined;
+  const plan = resolvePage({
+    ...input,
+    viewModels: { ...tree, pages: { opened: { default: located.template as { engine: string } } } },
+    page: "opened",
+    overlays: overlaysNamed(located.overlays, "desk", "opened"),
+  });
+  if (plan.problem !== undefined) throw new Error(plan.problem);
+  return plan.cells;
+}
+/** The layouts inside the containers that work, by the chain to each, with the cells the page shows there. */
+const containers = (cells: Map<string, ResolvedCell>) =>
+  [...cells].flatMap(([key, cell]) =>
+    cell.problem !== undefined
+      ? []
+      : layoutsOf(cell.definition, cell.viewModel).map(({ path }) => {
+          const prefix = innerCellKey(key, path, "");
+          const inside = [...cells].filter(([k]) => k.startsWith(prefix) && !k.slice(prefix.length).includes("/"));
+          return { at: layoutChain(key, path), shown: inside.map(([, found]) => found) };
+        }),
+  );
 const working = (cells: Map<string, ResolvedCell>) =>
   [...cells].flatMap(([key, cell]) => (cell.problem === undefined ? [`${key}: ${what(cell)}`] : []));
 const refused = (cells: Map<string, ResolvedCell>) =>
@@ -114,10 +147,15 @@ describe("a person's own view reaches for what the page does not give them", () 
 
   it.each(ownViews)(
     "regression: %s: nothing of it works, and the rest does",
-    (_, { refused: keys, userViewModels }) => {
+    (_, { refused: keys, passedOver = [], userViewModels }) => {
       const cells = everyCell(["qa"], userViewModels);
       expect(refused(cells)).toEqual(keys.map((key) => `${key}: foreign-cell`));
       expect(working(cells).filter((line) => !given.has(line))).toEqual([]);
+      for (const key of passedOver) {
+        const { fallback, ...cell } = cells.get(key) ?? {};
+        expect(cell).toEqual(everyCell(["qa"], undefined).get(key));
+        expect(fallback).toMatchObject({ used: "default" });
+      }
     },
   );
 
@@ -135,26 +173,13 @@ describe("a person's own view reaches for what the page does not give them", () 
   );
 
   it.each(ownViews)(
-    "regression: %s: its containers are not opened for editing either",
+    "regression: %s: a container opened for editing shows what the page shows inside it",
     (_, { refused: keys, userViewModels }) => {
-      const layers = shownLayers(viewModels, overlayLayers(viewModels, ["qa"], userViewModels), "desk");
-      for (const key of keys) {
-        // The cell itself leads to no layout, and the one it stands in — shown as a page of its own — refuses it as the page does.
-        expect(locateLayoutAt(layoutEngines, viewModels, layers, "desk", key)?.template).toBeUndefined();
-        const at = key.slice(0, Math.max(0, key.lastIndexOf("/")));
-        if (at === "") continue;
-        const located = locateLayoutAt(layoutEngines, viewModels, layers, "desk", at);
-        const plan = resolvePage({
-          ...input,
-          viewModels: { ...viewModels, pages: { opened: { default: located?.template as { engine: string } } } },
-          page: "opened",
-          overlays: overlaysNamed(located?.overlays ?? [], "desk", "opened"),
-        });
-        if (plan.problem !== undefined) throw new Error(plan.problem);
-        expect(plan.cells.filter(({ problem }) => problem?.kind === "foreign-cell").map((found) => found.key)).toEqual([
-          key.slice(key.lastIndexOf("/") + 1),
-        ]);
-      }
+      const layouts = containers(everyCell(["qa"], userViewModels));
+      expect(layouts.length + keys.length).toBeGreaterThan(0);
+      for (const { at, shown } of layouts) expect([at, openedAt(at, ["qa"], userViewModels)]).toEqual([at, shown]);
+      // A cell that is refused leads to no layout.
+      for (const key of keys) expect(openedAt(key, ["qa"], userViewModels)).toBeUndefined();
     },
   );
 
@@ -254,25 +279,227 @@ describe("what a person's own view may do", () => {
     expect([...later.keys()]).toEqual(["danger", "panel", "panel/how"]);
   });
 
-  it("chooses a template nobody is singled out for, and falls back from another role's — reported on the cell", () => {
-    const loud = everyCell(["qa"], { pages: { desk: { cells: { note: { view: "loud" } } } } });
-    expect(loud.get("note")).toMatchObject({ template: "loud", viewModel: { label: "NOTE" } });
-    const reached = everyCell(["qa"], { pages: { desk: { cells: { panel: { view: "admin" } } } } });
-    expect(reached.get("panel")).toMatchObject({
-      template: "default",
-      fallback: { requested: "admin", used: "default" },
+  describe("a template of a cell", () => {
+    const loud: UserViewModels = { pages: { desk: { cells: { note: { view: "loud" } } } } };
+    const shownIn = (tree: ViewModels, roles: string[], own: UserViewModels, key: string) =>
+      everyCell(roles, own, tree).get(key)?.template;
+    const page = (templates: Record<string, { engine: string }>): ViewModels => ({
+      ...viewModels,
+      pages: { desk: { ...viewModels.pages?.["desk"], ...templates } },
     });
-    expect(everyCell(["qa", "admin"], undefined).get("panel")).toMatchObject({ template: "admin" });
+    const role = (name: string, desk: PageUserViewModel): ViewModels => ({
+      ...viewModels,
+      roles: { ...viewModels.roles, [name]: { pages: { desk } } },
+    });
+
+    it("is one the page shows that cell in, in whatever view — and the fallback from any other is reported", () => {
+      expect(shownIn(page({ large: list(cell("note", "field", "loud")) }), ["qa"], loud, "note")).toBe("loud");
+      expect(everyCell(["qa"], loud).get("note")).toMatchObject({
+        template: "default",
+        fallback: { requested: "loud", used: "default" },
+      });
+      // For another cell of the same model it says nothing.
+      const other = { ...cell("note", "field", "loud"), id: "note-2" };
+      expect(shownIn(page({ large: list(other) }), ["qa"], loud, "note")).toBe("default");
+    });
+
+    it("is one a role they hold shows it in: by the role's layout, by its choice, by its choice for one view", () => {
+      const ways: PageUserViewModel[] = [
+        { templates: { large: list(cell("note", "field", "loud")) } },
+        { cells: { note: { view: "loud" } } },
+        { viewCells: { short: { note: { view: "loud" } } } },
+      ];
+      for (const way of ways) {
+        const tree = role("lead", way);
+        expect(shownIn(tree, ["qa", "lead"], loud, "note")).toBe("loud");
+        expect(shownIn(tree, ["qa"], loud, "note")).toBe("default");
+      }
+    });
+
+    it("inside a card is one that card shows it in, or a role they hold", () => {
+      const own: UserViewModels = { pages: { desk: { cells: { "review/remark": { view: "approval" } } } } };
+      expect(shownIn(viewModels, ["qa"], own, "review/remark")).toBe("default");
+      const forOne = role("lead", { viewCells: { default: { "review/remark": { view: "approval" } } } });
+      expect(shownIn(forOne, ["qa", "lead"], own, "review/remark")).toBe("approval");
+      expect(shownIn(forOne, ["qa"], own, "review/remark")).toBe("default");
+      // The administrator's own card shows it so to the administrator, whatever their document says.
+      const shared: UserViewModels = { pages: { desk: { view: "default" } } };
+      expect(shownIn(viewModels, ["qa", "admin"], shared, "review/remark")).toBe("approval");
+    });
+
+    it("falls back to the one the page names for the cell, not to the one of the name default", () => {
+      const tree: ViewModels = { ...viewModels, pages: { desk: { default: list(cell("note", "field", "loud")) } } };
+      expect(shownIn(tree, ["qa"], mine(list(cell("note", "field", "default"))), "note")).toBe("loud");
+      expect(shownIn(tree, ["qa"], mine(list(cell("note", "field", "gone"))), "note")).toBe("loud");
+      // Where the page names one that is not there, everybody is shown the default.
+      const missing: ViewModels = { ...viewModels, pages: { desk: { default: list(cell("note", "field", "gone")) } } };
+      expect(shownIn(missing, ["qa"], mine(list(cell("note", "field", "gone"))), "note")).toBe("default");
+    });
+
+    it("regression: is the same in a card that is opened for editing, whatever else the page shows the cell in", () => {
+      const tree = page({ large: list(cell("panel", "box", "admin")) });
+      const own: UserViewModels = { pages: { desk: { cells: { "outer/panel": { view: "admin" } } } } };
+      for (const document of [own, {}, undefined]) {
+        const onThePage = everyCell(["qa"], document, tree).get("outer/panel");
+        expect(openedAt("outer", ["qa"], document, tree)?.[0]).toEqual(onThePage);
+        expect(onThePage?.template).toBe("default");
+      }
+    });
+
+    it("leads into the same card when it is opened for editing", () => {
+      const inOuter = list(cell("panel", "box", "admin"));
+      const own: UserViewModels = {
+        pages: { desk: { cells: { outer: { settings: { default: { content: inOuter } } } } } },
+      };
+      expect(openedAt("outer/panel", ["qa"], own)?.map(({ key }) => key)).toEqual(["how"]);
+      // A role that is shown it so there is led to that one.
+      const tree = role("lead", { cells: { "outer/panel": { view: "admin" } } });
+      expect(openedAt("outer/panel", ["qa"], own, tree)?.map(({ key }) => key)).toEqual(["how"]);
+      expect(openedAt("outer/panel", ["qa", "lead"], own, tree)?.map(({ key }) => key)).toEqual(["approve"]);
+      // And a template that everybody is shown the cell in stays what it is there.
+      const everyones: ViewModels = {
+        ...viewModels,
+        widgets: {
+          desk: {
+            ...(viewModels.widgets?.["desk"] as object),
+            outer: { default: { content: list(cell("panel", "box", "admin")) } },
+          },
+        },
+      };
+      expect(openedAt("outer", ["qa"], {}, everyones)?.map(({ template }) => template)).toEqual(["admin"]);
+    });
   });
 
-  it("is given a model's template by the model, not by the cell a role picks it for", () => {
-    // The same card twice, and the role picks its template for one of them: the other is no way in.
-    const twice: ViewModels = {
+  describe("inside a card", () => {
+    const withContent = (name: string, content: object): UserViewModels => ({
+      pages: { desk: { cells: { [name]: { settings: { default: { content } } } } } },
+    });
+    const inPanel = (roles: ViewModels["roles"], held: string[], ...cells: CellBase[]) =>
+      refused(everyCell(held, withContent("panel", list(...cells)), { ...viewModels, roles }));
+
+    it("arranges what the card holds in the template and in the version of every role they hold", () => {
+      const roles = {
+        qa: withContent("panel", list(cell("note", "field"))),
+        lead: withContent("panel", list(cell("approve", "button"))),
+      };
+      const all = [cell("how", "echo"), cell("note", "field"), cell("approve", "button")];
+      expect(inPanel(roles, ["qa", "lead"], ...all)).toEqual([]);
+      expect(inPanel(roles, ["qa"], ...all)).toEqual(["panel/approve: foreign-cell"]);
+      expect(inPanel(roles, ["lead"], ...all)).toEqual(["panel/note: foreign-cell"]);
+    });
+
+    it("arranges what the roles they hold make of the card together, and for one view alone", () => {
+      // The card holds nothing of its own: one role says the engine, the other the cells.
+      const roles = {
+        qa: withContent("empty", { engine: "list" }),
+        lead: withContent("empty", { cells: [cell("approve", "button")] }),
+        chief: {
+          pages: {
+            desk: {
+              viewCells: { short: withContent("empty", list(cell("reset", "button"))).pages?.["desk"]?.cells ?? {} },
+            },
+          },
+        },
+      };
+      const tree: ViewModels = {
+        ...viewModels,
+        roles,
+        pages: { desk: { default: list(cell("empty", "box")) } },
+        widgets: { desk: { ...(viewModels.widgets?.["desk"] as object), empty: { default: {} } } },
+      };
+      const own = withContent("empty", list(cell("approve", "button"), cell("reset", "button")));
+      const inEmpty = (held: string[]) => refused(everyCell(held, own, tree));
+      expect(inEmpty(["qa", "lead", "chief"])).toEqual([]);
+      expect(inEmpty(["qa", "lead"])).toEqual(["empty/reset: foreign-cell"]);
+      expect(inEmpty(["qa", "chief"])).toEqual(["empty/approve: foreign-cell"]);
+    });
+
+    it("regression: shows a layout the widget's schema brings by default, and arranges it", () => {
+      const kit: AnyWidgetDefinition = {
+        type: "kit",
+        io: nothing,
+        events: NO_EVENTS,
+        viewModel: widgetBindingsSchema(nothing, NO_EVENTS).extend({
+          title: z.string().optional(),
+          content: pageViewModelSchema.default(list(cell("note", "field"), cell("how", "echo"))),
+        }),
+        contains: ["content"],
+        component: () => null,
+      };
+      const tree: ViewModels = {
+        ...viewModels,
+        pages: { desk: { default: list(cell("kit", "kit")) } },
+        widgets: { desk: { ...(viewModels.widgets?.["desk"] as object), kit: { default: {} } } },
+      };
+      const inKit = (own: UserViewModels) => {
+        const kits = { ...input, viewModels: tree, registry: registryWith(...widgets, kit) };
+        const plan = resolvePage({ ...kits, roles: ["qa"], userViewModels: own });
+        const [found] = plan.problem === undefined ? plan.cells : [];
+        if (found === undefined || found.problem !== undefined) throw new Error("the kit does not work");
+        const [held] = layoutsOf(found.definition, found.viewModel);
+        const overlays = innerOverlays(plan.overlays, "desk", found, "content");
+        const cells = resolveTemplate(layoutEngines, held?.template).cells ?? [];
+        expect(validateViewModels({ ...kits, userViewModels: own }).ok).toBe(!cells.some(({ id }) => id === "roles"));
+        return resolveCells(cells, { ...kits, overlays }).map(({ key, problem }) => [key, problem?.kind]);
+      };
+      expect(inKit({})).toEqual([
+        ["note", undefined],
+        ["how", undefined],
+      ]);
+      expect(inKit({ pages: { desk: { cells: { kit: { settings: { default: { title: "Mine" } } } } } } })).toEqual([
+        ["note", undefined],
+        ["how", undefined],
+      ]);
+      expect(inKit(withContent("kit", list(cell("how", "echo"), cell("roles", "field"))))).toEqual([
+        ["how", undefined],
+        ["roles", "foreign-cell"],
+      ]);
+    });
+  });
+
+  it("is told apart from what may still be theirs while their roles are not known", () => {
+    const own = mine(list(cell("note", "field"), cell("danger", "box"), cell("roles", "field")));
+    const plan = resolvePage({ ...input, userViewModels: own });
+    expect(plan.problem === undefined && plan.cells.map(({ key, problem }) => [key, problem?.kind])).toEqual([
+      ["note", undefined],
+      ["danger", "awaiting-roles"],
+      ["roles", "foreign-cell"],
+    ]);
+    expect(refused(everyCell([], own))).toEqual(["danger: foreign-cell", "roles: foreign-cell"]);
+  });
+
+  it("leads into a container of the shown view when a view of their own holds another cell of that id", () => {
+    const tree: ViewModels = {
       ...viewModels,
-      pages: { desk: { default: list(cell("panel", "box"), { ...cell("panel", "box"), id: "panel-2" }) } },
+      pages: { desk: { ...viewModels.pages?.["desk"], large: list(cell("panel", "box")) } },
     };
-    const cells = everyCell(["qa"], { pages: { desk: { cells: { "panel-2": { view: "admin" } } } } }, twice);
-    expect(cells.get("panel-2")).toMatchObject({ template: "default" });
+    const other = list({ ...cell("panel", "box"), model: "widgets.desk.danger" });
+    const own: UserViewModels = { pages: { desk: { view: "large", templates: { default: other } } } };
+    expect(openedAt("panel", ["qa"], own, tree)?.map(({ key }) => key)).toEqual(["how"]);
+  });
+
+  it("regression: is measured by one walk of the page, however many cells it has", () => {
+    let walks = 0;
+    const counted = { ...listEngine, cells: (template: never) => ((walks += 1), listEngine.cells(template)) };
+    let widgetsRead = 0;
+    const watched = new Proxy(viewModels.widgets ?? {}, {
+      ownKeys: (target) => ((widgetsRead += 1), Reflect.ownKeys(target)),
+    });
+    const large = { ...input, viewModels: { ...viewModels, widgets: watched }, layoutEngines: enginesWith(counted) };
+    const read = (...cells: CellBase[]) => {
+      walks = 0;
+      widgetsRead = 0;
+      resolvePage({ ...large, roles: ["qa"], userViewModels: mine(list(...cells)) });
+      viewLayoutCells({ ...large, overlays: [], roles: ["qa"] }, list(...cells), {
+        panel: { settings: { default: { content: list(...cells) } } },
+      });
+      return [walks, widgetsRead];
+    };
+    const one = read(cell("panel", "box", "admin"));
+    const same = Array.from({ length: 500 }, () => cell("panel", "box", "admin"));
+    const foreign = same.map((found, index) => ({ ...found, id: `panel-${index}` }));
+    expect(read(...same, ...foreign, ...foreign)).toEqual(one);
+    expect(one[1]).toBeLessThan(5);
   });
 
   it("keeps its tabs in another order", () => {
@@ -308,5 +535,12 @@ describe("a view file from somebody else", () => {
     const danger = list(cell("note", "field"), cell("danger", "box"));
     expect(read(["qa", "admin"], danger).foreign).toEqual([]);
     expect(read([], danger).foreign).toEqual(["danger"]);
+    // Inside a card by the template the layout is for: the administrator's card holds the button, everybody's does not.
+    const inPanel = (name: string) => ({
+      panel: { settings: { [name]: { content: list(cell("approve", "button")) } } },
+    });
+    const panel = list(cell("panel", "box"));
+    expect(read(["qa", "admin"], panel, inPanel("admin")).foreign).toEqual([]);
+    expect(read(["qa", "admin"], panel, inPanel("default")).foreign).toEqual(["panel/approve"]);
   });
 });

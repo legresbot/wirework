@@ -8,7 +8,9 @@
           { "id": "roles", "widget": "echo", "model": "widgets.desk.roles", "template": "default" },
           { "id": "session", "widget": "box", "model": "widgets.desk.session", "template": "default" },
           { "id": "panel", "widget": "box", "model": "widgets.desk.panel", "template": "default" },
-          { "id": "tabs", "widget": "box", "model": "widgets.desk.tabs", "template": "default" }
+          { "id": "tabs", "widget": "box", "model": "widgets.desk.tabs", "template": "default" },
+          { "id": "review", "widget": "box", "model": "widgets.desk.review", "template": "default" },
+          { "id": "outer", "widget": "box", "model": "widgets.desk.outer", "template": "default" }
         ]
       },
       "short": {
@@ -32,7 +34,7 @@
               ]
             }
           },
-          "cells": { "panel": { "view": "admin" } }
+          "cells": { "panel": { "view": "admin" }, "review": { "view": "admin" } }
         }
       }
     }
@@ -104,7 +106,36 @@
           ]
         }
       },
-      "seen": { "default": { "inputs": { "value": "app.user.seen" } } }
+      "seen": { "default": { "inputs": { "value": "app.user.seen" } } },
+      "review": {
+        "default": {
+          "content": {
+            "engine": "list",
+            "cells": [{ "id": "remark", "widget": "field", "model": "widgets.desk.remark", "template": "default" }]
+          }
+        },
+        "admin": {
+          "content": {
+            "engine": "list",
+            "cells": [{ "id": "remark", "widget": "field", "model": "widgets.desk.remark", "template": "approval" }]
+          }
+        }
+      },
+      "remark": {
+        "default": { "inputs": { "value": "desk.remark" } },
+        "approval": { "inputs": { "value": "desk.approval" } }
+      },
+      "outer": {
+        "default": {
+          "content": {
+            "engine": "list",
+            "cells": [
+              { "id": "panel", "widget": "box", "model": "widgets.desk.panel", "template": "default" },
+              { "id": "panel-2", "widget": "box", "model": "widgets.desk.panel", "template": "default" }
+            ]
+          }
+        }
+      }
     }
   }
 }

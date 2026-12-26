@@ -10,9 +10,9 @@ trusted with what, lists fourteen findings (one high, six medium, the rest
 low) with a fix for each, and proposes four phases. No way was found to run
 script. The one HIGH finding is fixed: a person's own view ARRANGES the
 cells the page gives them and brings none of its own, so it can no longer
-put a control over a value the page only shows, nor hold a button that only
-another role is given. The other thirteen are open; finding 5 is closed for
-Import page alone.
+put another widget over the page's data, nor hold a button or a version of
+a card that only another role is given. The other thirteen are open;
+finding 5 is closed for Import page alone.
 
 ## 2. Problem
 
@@ -78,15 +78,17 @@ one.
 
 A person's own layer — the user overlay, wherever it came from: saved by
 the builder, imported from a file, written by hand into what is stored —
-says WHERE the page's widgets stand and how they look. Which widgets there
-are, and what each is bound to, is the page's word.
+says WHERE the page's widgets stand, in which of the page's templates and
+with which settings. Which widgets there are, and what each is bound to, is
+the page's word.
 
 - **A cell is the page's** when the page has a cell of the same id, widget
   and model AT THAT PLACE. The place is the page itself — every prebuilt
   view of it and the views of the roles the person holds — or one layout
-  inside one container: what the container's same setting holds in the
-  page's template, in each held role's version of it, and in all of them
-  laid on together. Any view of the page counts, so a person may bring a
+  inside one container: what the container's same setting holds, as the
+  widget reads it (its schema's default counts), in the template the
+  container is shown in, in each held role's version of it, and in all of
+  them laid on together. Any view of the page counts, so a person may bring a
   cell from `compact` into their copy of `default`; moving a cell from the
   page into a card, or out of one, is a change of the page.
 - **The id belongs to it.** A role's settings and choices address a cell by
@@ -94,20 +96,38 @@ are, and what each is bound to, is the page's word.
 - **Any other cell is a problem in its place** (`CellProblem` kind
   `foreign-cell`). The widget is not rendered, nothing is bound, no
   reaction runs; the rest of the view works, and Edit layout takes the cell
-  out. When a page author removes, renames or moves a cell, the personal
-  views that still hold it as it was show this note.
-- **A template is chosen from what the page offers the person.** A template
-  that only a role they do not hold uses for that model is passed over, and
-  the cell shows the one it would have without the choice — the fallback a
-  missing template has, reported the same way.
+  out. That it can be removed is said while the layout is edited, not to
+  somebody who cannot. When a page author removes, renames or moves a cell,
+  the personal views that still hold it as it was show this note.
+- **A template is one the page shows THAT CELL in**, to everyone or to a
+  role the person holds: a layout of the page names it for the cell at that
+  place, in whatever view, or a role they hold picks it for the cell. With
+  any other name — another role's, or one the cell is shown in to nobody —
+  the cell falls back to the template the page itself names for it, reported
+  the way a missing template is. The rule asks what IS given, never whose
+  else a template may be, so what it does not know of is not used. A page
+  that leaves the choice to its people names the template in one of its
+  views.
+- **While the roles are not known**, a cell that some role would give is
+  told apart (`awaiting-roles`): its place says that it is for a role and
+  that the roles are not known, and advises nothing. A session that has not
+  answered must not make somebody delete their own widget.
+- **A layout that a widget makes in its CODE** stands in no template. It is
+  the page's as it is while the person has no setting of that widget; once
+  they have one, the layout may be made of it, and its cells are not the
+  page's. A container whose content people may arrange, or whose settings
+  they may change, holds its layout in a setting named in `contains`.
 - **Role layers and the shared page are exempt**: page authors write them,
   and a role's view adds widgets on purpose (ADR-0012).
-- **It is decided in resolution** (engine `given.ts`, asked by
-  `resolvePage` and, for a container, by `locateLayoutAt`), so the page, the
-  layouts inside its containers, the builder and boot validation cannot
-  disagree. The personal layer carries where it is being read (`Layer.own`,
-  put on by `overlayLayers` and narrowed by `innerOverlays`); a stored
-  document cannot say it — the schema refuses the key.
+- **It is decided in resolution.** The page, the layouts inside its
+  containers, the builder and boot validation ask one function (engine
+  `given.ts`). The personal layer carries where it is being read — on which
+  page, in which container, with which roles (`Layer.own`, put on by
+  `overlayLayers` and narrowed by `innerOverlays`) —, also while a layout
+  inside a container is opened as a page of its own; a stored document cannot
+  say it — the schema refuses the key. **It holds for a layer that carries
+  it:** a host that builds the list of layers by hand, without
+  `overlayLayers`, has the person's layer read as a page author's.
 - **A document the page refuses is refused for everybody who reads it.** A
   personal document is refused WHOLE when it is not what the schema says —
   wiring among a widget's settings, a key nobody knows — or of a format this
@@ -115,8 +135,8 @@ are, and what each is bound to, is the page's word.
   are made (`overlayLayers`): such a document makes no layer, for the page,
   for a layout inside a container opened with "Edit content", for the list of
   views, Save as, Share and Import. What a page's plan was read through goes
-  with it (`ResolvedPage.overlays`), so what is inside its containers is
-  never read through anything else.
+  with it (`ResolvedPage.overlays`), and the layouts inside its containers
+  are read through the same.
 - **Such a document is kept and not written over.** The page shows without
   it and says why, inside a container too; "Edit layout" and the views are
   locked for "Only me" (`EditLock` `"refused-data"`, `"newer-data"` for a
@@ -127,7 +147,9 @@ are, and what each is bound to, is the page's word.
   it is imported for are given — "Only me": the person's roles; a role: the
   roles up to it; everyone: the shared page.
 - **Boot validation does not know who is looking**, so it reports a personal
-  view's cell that no role at all would give.
+  view's cell that no role at all would give — as an error, like every cell
+  that cannot be shown: `ok` is false for a personal view that still holds a
+  widget the page no longer has.
 
 The rule reads the session's roles from the store. A page author's reaction
 can still write them there (finding 7), and the server decides in any case.
@@ -165,10 +187,11 @@ can still write them there (finding 7), and the server decides in any case.
   validation and Import must refuse
   (`packages/engine/src/__tests__/hostile/`): a page, personal views that
   place a control over an echo or take another role's button — on the page,
-  inside a card, in tabs, two deep, under a borrowed id —, and view files
-  that do the same; and personal documents that are refused whole
-  (`refused-documents.json`), read in every way there is. An entry is added, never edited to make a test pass.
-  A page file that writes `roles` and a view with a tracking icon join it
+  inside a card, in tabs, two deep, under a borrowed id — or choose a
+  template the page does not show them that cell in, and view files that do
+  the same; and personal documents that are refused whole
+  (`refused-documents.json`). An entry is added, never edited to make a test
+  pass. A page file that writes `roles` and a view with a tracking icon join it
   with findings 5 and 11.
 - Finding 1 in the browser: `e2e/features/own-view.feature`.
 
@@ -177,7 +200,7 @@ can still write them there (finding 7), and the server decides in any case.
 1. **What a user can do.** Finding 1, the trust table in the root README
    and the hostile corpus: built. Finding 7 (protected roots) is what is
    left, and next: it needs a way for the host's own code to write what a
-   page may not, and with finding 1 closed only a page author reaches it.
+   page may not.
 2. **What a file and a row can do.** Findings 4, 5, 6, 10, 11, 13 and the
    small ones of 14: each a rule and its test.
 3. **What a page author can do.** Findings 2, 3 and 9 with ADR-0005's
@@ -210,8 +233,9 @@ protected roots (7), the address check (4), the page file's paths in
 ### Alternatives weighed
 
 - **Closing finding 1.** Restrict a user's own layout to the cells the
-  page gives them — built. ADR-0003 already forbade a user adding a widget,
-  so nothing is lost. A ROLE's view adds cells on purpose (ADR-0012) and is
+  page gives them — built. ADR-0003 already forbade a user adding a widget;
+  what a person's document loses is a template the page shows nobody in that
+  cell. A ROLE's view adds cells on purpose (ADR-0012) and is
   written by page authors, so the rule is for the user's overlay and for
   files, not for role layers. The alternative — widgets from a list the
   host offers — is the owner's point 2.
@@ -220,6 +244,10 @@ protected roots (7), the address check (4), the page file's paths in
   cell is matched by, so a personal cell cannot change the kind. It would
   also catch a page author's own mistake, at the price of a new field in
   every stored template and a guess for the old ones.
+- **Refuse only a template that another role is SEEN to use.** Refused: the
+  use may be in a widget's template, under another cell's id or in code —
+  or not be there at all, where the server sends each session its own roles
+  only —, and what the search misses would be shown.
 - **Refuse such a view when it is SAVED**, in the builder. Refused: the
   builder is one writer of the personal document among several, and what is
   stored already would keep working.
@@ -235,7 +263,7 @@ protected roots (7), the address check (4), the page file's paths in
 
 | #   | Finding                                                                         | Severity | Who can use it                            |
 | --- | ------------------------------------------------------------------------------- | -------- | ----------------------------------------- |
-| 1   | FIXED — a user's own layout placed any widget over any template                 | High     | nobody now — it was any user, a view file |
+| 1   | FIXED — a user's own layout placed any widget over any template                 | High     | it was any user; whoever sent a view file |
 | 2   | Any action on any event, as the viewer (confused deputy)                        | Medium   | a page author; a page file                |
 | 3   | A table loads from any URL, into any store path                                 | Medium   | a page author; a page file                |
 | 4   | "An address of the application" accepts a tab: a link leaves the origin         | Medium   | a page author; a page file                |

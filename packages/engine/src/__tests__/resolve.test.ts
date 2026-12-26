@@ -183,10 +183,13 @@ describe("resolvePage", () => {
   });
 
   it("applies a valid overlay: selected view and per-cell settings", () => {
+    const shared = page([cell()], {
+      counter: { ...templates.counter, loud: { ...templates.counter.default, label: "LOUD" } },
+    });
+    const large = { engine: "list", cells: [cell({ template: "loud" })] };
     const resolved = plan({
-      viewModels: page([cell()], {
-        counter: { ...templates.counter, loud: { ...templates.counter.default, label: "LOUD" } },
-      }),
+      // Another view of the page shows the cell in that template: it is one of the page's for it (given.ts).
+      viewModels: { ...shared, pages: { demo: { ...shared.pages.demo, large } } },
       userViewModels: {
         pages: { demo: { cells: { c1: { view: "loud", settings: { loud: { label: "OVERRIDE" } } } } } },
       },

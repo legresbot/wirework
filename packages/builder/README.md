@@ -79,8 +79,9 @@ where the files go. A file is somebody else's: on Import its `cells` are
 narrowed by the engine's `viewLayoutCells` to the layouts inside the view's
 containers, and a file that holds anything beside them — a widget template
 chosen, another setting, a layout its engine refuses — is refused, and so is
-one with a cell the page does not have there for the people it is imported
-for (`foreign-cell`, naming the cell; doc/ADR/0019-security.md). A view
+one with a cell the page does not have there, or not in that template, for the
+people it is imported for (`foreign-cell`, naming the cell;
+doc/ADR/0019-security.md). A view
 made for everyone (the shared page) keeps no layouts of its own inside
 containers, so such a file is imported for a user or a role only.
 
@@ -110,7 +111,9 @@ view and takes no edit: with the target `"user"` `usePageEditing` and
 `personalDocumentLock(userViewModels, migrations)` gives the reason for your
 toolbar's `editLock` while the overlay is on.
 
-Breaking since 26 December 2026: `EditLock` has the code `"refused-data"` —
+Breaking since 26 December 2026: `setCellView` with the target `"user"` stores
+the choice as before, and the page follows it only to a template it shows
+that person the cell in; `EditLock` has the code `"refused-data"` —
 a UI with words of its own needs one for it; `usePageViews` reads the user's
 document in the formats of its `door`, so give it one when your application
 has `migrations`.

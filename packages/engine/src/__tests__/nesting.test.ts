@@ -225,7 +225,7 @@ describe("the layout at a chain — located, as the user sees it, and the user's
     ]);
     expect(seen([overlay], "nobody")).toEqual([]);
     expect(seen([], "box-1")).toEqual([]);
-    const container = { key: "box-1", model: "widgets.box-1", template: "default" };
+    const container = { key: "box-1", widget: "box", model: "widgets.box-1", template: "default" };
     expect(innerOverlays([role, overlay], "demo", container, "content")).toEqual([
       { pages: { demo: { cells: { mine: { view: "role" } } } } },
       innerOverlay(overlay, "demo", "box-1", "content"),
@@ -234,19 +234,16 @@ describe("the layout at a chain — located, as the user sees it, and the user's
 
   it("keeps the person's own layer whatever it says of the cells inside, with where they are", () => {
     const own = ownLayer({ pages: { demo: { view: "x" } } }, ["qa"]);
-    const inner1 = innerOverlays(
-      [own],
-      "demo",
-      { key: "box-1", model: "widgets.box-1", template: "a" },
-      "tabs.0.content",
-    );
-    const place = { page: "demo", key: "box-1", model: "widgets.box-1", template: "a", layoutPath: "tabs.0.content" };
+    const box = { widget: "box", model: "widgets.box-1", template: "a" };
+    const inner1 = innerOverlays([own], "demo", { key: "box-1", ...box }, "tabs.0.content");
+    const place = { page: "demo", key: "box-1", ...box, layoutPath: "tabs.0.content" };
     expect(inner1).toEqual([{ pages: {}, own: { roles: ["qa"], inside: place } }]);
     // One level deeper the page's name an adapter gives is the nested one; the place keeps the page's own.
-    const container = { key: "inner", model: "widgets.inner", template: "default" };
+    const container = { key: "inner", widget: "box", model: "widgets.inner", template: "default" };
     expect(innerOverlays(inner1, "demo/box-1", container, "content")[0]?.own?.inside).toEqual({
       page: "demo",
       key: "box-1/tabs.0.content/inner",
+      widget: "box",
       model: "widgets.inner",
       template: "default",
       layoutPath: "content",

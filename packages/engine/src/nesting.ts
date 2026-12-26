@@ -14,7 +14,7 @@ import {
   type ViewModels,
 } from "@wirework/schema";
 import { givenAt, layoutsUnder, type HeldLayout } from "./given";
-import { foldSettings, ownPlace, type Layer, type Overlays } from "./layers";
+import { foldSettings, innerCellKey, ownPlace, type Layer, type Overlays } from "./layers";
 import { cellsOf, type LayoutEngineRegistry } from "./layout-engines";
 import { deepMerge } from "./paths";
 import type { WidgetRegistry } from "./registry";
@@ -24,6 +24,7 @@ import { pageTemplates, updateUserViewCellSettings } from "./trees";
 export const MAX_LAYOUT_DEPTH = 4;
 
 export type { HeldLayout } from "./given";
+export { innerCellKey, layoutChain } from "./layers";
 
 /**
  * The layouts a resolved view model holds, by the definition's `contains`:
@@ -32,21 +33,6 @@ export type { HeldLayout } from "./given";
  */
 export const layoutsOf = (definition: AnyWidgetDefinition, viewModel: unknown): HeldLayout[] =>
   (definition.contains ?? []).flatMap((setting) => layoutsUnder(setting, viewModel));
-
-/**
- * The chain step for a layout inside a container cell: the cell's id, with
- * the layout's path when it is not the one `content` — `card-1`,
- * `tabs-1/tabs.0.content`. Chains join with "/".
- */
-export const layoutChain = (container: string, layoutPath: string): string =>
-  layoutPath === "content" ? container : `${container}/${layoutPath}`;
-
-/**
- * The key of an inner cell in the user overlay of its page: the chain to
- * its layout, then its id — `card-1/button`, `tabs-1/tabs.0.content/button`.
- */
-export const innerCellKey = (container: string, layoutPath: string, cell: string): string =>
-  `${layoutChain(container, layoutPath)}/${cell}`;
 
 /** One step of a chain of containers: the container's cell and the layout taken inside it. */
 export interface ChainStep {
@@ -101,7 +87,8 @@ export interface LocatedLayout {
  * below are read from the widget templates, each under the overlays'
  * settings for its container — the roles' then the user's (layers.ts),
  * none for the shared page as it is. A person's own layer leads into no
- * container the page does not give them there (given.ts).
+ * container the page does not give them there, and into one it gives by the
+ * template the page shows it in, as on the page (given.ts).
  */
 export function locateLayoutAt(
   layoutEngines: LayoutEngineRegistry,
@@ -117,12 +104,13 @@ export function locateLayoutAt(
   for (const [index, step] of steps.entries()) {
     const own = ownPlace(layers);
     const given = own === undefined ? undefined : givenAt({ viewModels, layoutEngines, page }, own);
-    const cell = cellsOf(layoutEngines, templates).find(
-      (candidate) =>
-        candidate.id === step.cell &&
-        (given === undefined || (given.holds(candidate) && !given.withholds(candidate, candidate.template))),
+    const found = cellsOf(layoutEngines, templates).find(
+      (candidate) => candidate.id === step.cell && (given === undefined || given.holds(candidate)),
     );
-    if (!cell) return undefined;
+    if (!found) return undefined;
+    const shown = given === undefined || given.shows(found, found.template) ? found.template : given.template(found);
+    if (shown === undefined) return undefined;
+    const cell = { ...found, template: shown };
     // The container's overlay key: the chain above it, then its id (`innerCellKey` of the layout above).
     const above = steps[index - 1];
     const key = above === undefined ? step.cell : `${above.at}/${step.cell}`;
@@ -182,6 +170,7 @@ export const overlaysNamed = (overlays: Overlays, page: string, name: string): O
 /** What a layer is narrowed to a container by: its cell's id, and the template it shows. A resolved cell is one. */
 export interface Container {
   readonly key: string;
+  readonly widget: string;
   readonly model: string;
   readonly template: string;
 }
@@ -192,25 +181,34 @@ export interface Container {
  * own: with nothing to say of the cells it may still have put them there, so
  * it goes along and says WHERE they are (`OwnPlace`), which is how the
  * resolver knows what the page gives inside this container.
+ *
+ * `layout` is the layout as the widget renders it. A widget may make it in
+ * its code, and then no template says what the page gives there: it counts
+ * as the page's while the person's own layer has no setting of the widget —
+ * nothing of theirs can be in it.
  */
 export const innerOverlays = (
   overlays: Overlays,
   page: string,
   container: Container,
   layoutPath: string,
+  layout?: unknown,
 ): readonly Layer[] =>
   overlays.flatMap((overlay): Layer[] => {
     const inner = innerOverlay(overlay, page, container.key, layoutPath);
     const { own } = overlay;
     if (own === undefined) return inner === undefined ? [] : [inner];
-    const { key, model, template } = container;
+    const { key, widget, model, template } = container;
     const outer = own.inside;
+    const settings = overlay.pages?.[page]?.cells?.[key]?.settings?.[template] ?? {};
     const inside = {
       page: outer?.page ?? page,
       key: outer === undefined ? key : innerCellKey(outer.key, outer.layoutPath, key),
+      widget,
       model,
       template,
       layoutPath,
+      ...(layout === undefined || Object.keys(settings).length > 0 ? {} : { layout }),
     };
     return [{ ...(inner ?? { pages: {} }), own: { roles: own.roles, inside } }];
   });

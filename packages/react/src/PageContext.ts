@@ -24,7 +24,7 @@ export interface PageScope {
   /** The page's name — with the containers' ids appended for the layouts inside (`overview/card-1`). */
   page: string;
   viewModels: ViewModels;
-  /** The overlay layers — the user's roles' entries, then the user's own — as the cells of THIS layout see them (narrowed for the ones inside a container). */
+  /** The overlay layers — the user's roles' entries, then the user's own — as the cells of THIS layout see them (narrowed for the ones inside a container), under the name in `page`. */
   overlays: Overlays;
   registry: WidgetRegistry;
   layoutEngines: LayoutEngineRegistry;

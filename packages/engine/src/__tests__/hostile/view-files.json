@@ -23,6 +23,51 @@
       "cells": [{ "id": "panel", "widget": "box", "model": "widgets.desk.panel", "template": "admin" }]
     }
   },
+  "a template that only another role's version of the card shows": {
+    "refused": "review/remark",
+    "template": {
+      "engine": "list",
+      "cells": [{ "id": "review", "widget": "box", "model": "widgets.desk.review", "template": "default" }]
+    },
+    "cells": {
+      "review": {
+        "settings": {
+          "default": {
+            "content": {
+              "engine": "list",
+              "cells": [{ "id": "remark", "widget": "field", "model": "widgets.desk.remark", "template": "approval" }]
+            }
+          }
+        }
+      }
+    }
+  },
+  "another role's template of a card inside a card": {
+    "refused": "outer/panel",
+    "template": {
+      "engine": "list",
+      "cells": [{ "id": "outer", "widget": "box", "model": "widgets.desk.outer", "template": "default" }]
+    },
+    "cells": {
+      "outer": {
+        "settings": {
+          "default": {
+            "content": {
+              "engine": "list",
+              "cells": [{ "id": "panel", "widget": "box", "model": "widgets.desk.panel", "template": "admin" }]
+            }
+          }
+        }
+      }
+    }
+  },
+  "a template the page shows nobody": {
+    "refused": "note",
+    "template": {
+      "engine": "list",
+      "cells": [{ "id": "note", "widget": "field", "model": "widgets.desk.note", "template": "loud" }]
+    }
+  },
   "a control inside a card": {
     "refused": "session/who",
     "template": {

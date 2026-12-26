@@ -164,7 +164,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     "invalid-template": "The layout cannot be used here: {detail}",
     "not-a-layout": "This file holds more than a layout, so it is not imported: {detail}",
     "foreign-cell":
-      'This view places the widget "{cell}", which this page does not have there for you. A view arranges the widgets of the page and brings none of its own, so it is not imported.',
+      'This page does not have the widget "{cell}" there for you, or not in this form. A view arranges the widgets of the page and brings none of its own, so it is not imported.',
     "inner-layouts":
       "This view has its own layouts inside {containers}, and a view made for everyone cannot keep them. Choose “Only me” or a role under Customizing for, then import it.",
     permission: "Your permissions do not include editing pages",

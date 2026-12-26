@@ -39,10 +39,9 @@ permission and every row**, whatever a page shows or hides.
   actions you registered. Give that right to people you trust with the
   sessions of everyone who opens the page.
 - **A user** arranges a page for themselves: places, views, settings. Their
-  own view brings no widget the page does not give them, and never a binding
-  or a reaction.
-- **A file from somebody else** is read as data, checked, and refused when it
-  carries more than its kind says.
+  own view brings no widget the page does not give them.
+- **A file from somebody else** is read as data and checked before it is
+  used.
 - **A server's answer** is shown as text.
 
 The full table, what was found against it and what is still open:
