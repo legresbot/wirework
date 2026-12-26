@@ -42,10 +42,15 @@ describe("WidgetEditor", () => {
     fireEvent.change(screen.getByTestId(settingFieldId("label")), { target: { value: "Total" } });
     fireEvent.click(screen.getByTestId("widget-save"));
     expect(onSave).toHaveBeenCalledTimes(1);
-    const [saved, bindings, settings] = onSave.mock.calls[0] ?? [];
+    const [saved, bindings, settings, rewired] = onSave.mock.calls[0] ?? [];
     expect(saved).toBe(cell);
     expect(bindings).toEqual({ inputs: { value: "demo.count" }, on: { changed: [{ set: "demo.count" }] } });
     expect(settings).toEqual({ label: "Total" });
+    expect(rewired).toBe(false);
+    // … and says so when what the widget reads was changed: that is everyone's, whoever the settings are for.
+    fireEvent.change(screen.getByTestId(reactionFieldId("changed", "set")), { target: { value: "demo.other" } });
+    fireEvent.click(screen.getByTestId("widget-save"));
+    expect(onSave.mock.calls[1]?.[3]).toBe(true);
   });
 
   it("cancels without saving", () => {
@@ -58,8 +63,25 @@ describe("WidgetEditor", () => {
   it("locks the bindings for a user's own view", () => {
     renderEditor(true);
     expect(screen.getByTestId<HTMLInputElement>(reactionFieldId("changed", "set")).disabled).toBe(true);
-    expect(screen.getByTestId("bindings-locked")).toBeTruthy();
+    expect(screen.getByTestId("bindings-locked").textContent).toContain("customize it for everyone to change them");
     expect(screen.queryByTestId("cell-template")).toBeNull();
+  });
+
+  it("says that what a widget reads and does changes for everyone, where the settings are a role's", () => {
+    render(
+      <WidgetEditor
+        cell={placedCounter()}
+        store={createStore({})}
+        actions={actions()}
+        bindingsLocked={false}
+        wiringIsEveryones
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId("wiring-for-everyone").textContent).toContain("change for everyone");
+    expect(screen.getByTestId<HTMLInputElement>(reactionFieldId("changed", "set")).disabled).toBe(false);
+    expect(screen.queryByTestId("bindings-locked")).toBeNull();
   });
 
   it("offers the cell's templates when the editing hook gives them (a role's view for the cell)", () => {

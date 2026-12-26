@@ -649,6 +649,11 @@ Then("the widget editor keeps inputs and reactions read-only", async ({ page }) 
   await expect(page.getByTestId(conditionFieldId("add"))).toBeDisabled();
 });
 
+/** What the editor says of whom a change of the widget's wiring reaches — or of where it can be made. */
+Then("the widget editor says {string}", async ({ page }, words: string) => {
+  await expect(page.getByTestId("widget-editor")).toContainText(words);
+});
+
 When("I save the widget", async ({ page }) => {
   await page.getByTestId("widget-save").click();
   await expect(page.getByTestId("widget-editor")).toHaveCount(0);

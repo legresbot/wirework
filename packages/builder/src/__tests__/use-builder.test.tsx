@@ -136,6 +136,26 @@ describe("useBuilder — for a role (doc/ADR/0012-roles.md)", () => {
     expect(store.get("viewModels.widgets.custom.custom-2")).toEqual({ default: { ...bindings, label: "Admins too" } });
     expect(onAdded).toHaveBeenCalledWith({ id: "custom-2", widget: "counter", layouts: [] });
   });
+
+  it("regression: writes nothing in an edit for oneself — a widget's template and the page's engine are everyone's", () => {
+    const forMe: EditContext = {
+      layoutEngines,
+      registry,
+      page: "builder",
+      at: undefined,
+      target: "user",
+      roles: ["admin"],
+      naming: DEFAULT_BUILDER_NAMING,
+      view: "default",
+    };
+    const { result, store, saved, onAdded } = setup(emptyPage(), true, undefined, forMe);
+    act(() => result.current.addWidget("counter", bindings, {}));
+    act(() => result.current.setEngine("grid"));
+    expect(store.get("viewModels")).toEqual(emptyPage());
+    expect(store.get("userViewModels")).toEqual({});
+    expect(saved).toEqual([]);
+    expect(onAdded).not.toHaveBeenCalled();
+  });
 });
 
 describe("useBuilder — containers (doc/ADR/0009-containers.md)", () => {

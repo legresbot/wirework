@@ -15,13 +15,12 @@ import type { PageStructureState, PageToolbarState, PageViewChoice, PageViewsSta
 import {
   counted,
   filled,
-  forAudience,
   originalTexts,
   structureProblemText,
   viewTitle,
   type CustomizeTexts,
 } from "./customize-texts";
-import { audienceShown, sayOutcome, useSaveGuard } from "./use-save-guard";
+import { saveWords, sayOutcome, useSaveGuard } from "./use-save-guard";
 import { TOAST } from "./widget-words";
 
 /** The text onto the clipboard; false where the browser refuses (a page not served over https, a denied permission). */
@@ -257,7 +256,7 @@ export function useCustomizeUi(
 
   const unsaved = toolbar.editing ? toolbar.pendingChanges : 0;
   const { save: commitEdit } = toolbar;
-  const saved = forAudience(texts.saved, audienceShown(toolbar));
+  const { saved } = saveWords(toolbar, texts);
   const save = useCallback(() => {
     const outcome = commitEdit();
     if (unsaved > 0) sayOutcome(toast, outcome, saved, texts);

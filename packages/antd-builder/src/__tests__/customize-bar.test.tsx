@@ -102,6 +102,39 @@ describe("the strip while the page is changed", () => {
     expect(button(/Back to the original/).disabled).toBe(false);
   });
 
+  it.each([
+    ["user", /Customize for me/, "Save for me", "Saved. Only you see the page like this."],
+    ["base", /Customize for everyone/, "Save for everyone", "Saved. Everyone now starts from this page."],
+    [
+      { role: "qa" },
+      /Customize for the qa role/,
+      "Save for the qa role",
+      "Saved. Everybody with the qa role now starts from this page.",
+    ],
+  ] as const)("names on Save, and after it, whose page it is: %j", async (target, customize, save, saved) => {
+    render(<Customized target={target} knownRoles={["qa"]} />);
+    press(customize);
+    // Nothing to save yet: the button ends the edit, and says no more than that.
+    expect(screen.getByTestId("page-save").textContent).toBe("Done");
+    press("Take off visits");
+    expect(screen.getByTestId("page-save").textContent).toBe(save);
+    press(save);
+    await said(saved);
+  });
+
+  it("regression: says that a role's edit is everyone's too once it changes what a widget reads — in the strip, on Save, after it", async () => {
+    render(<Customized target={{ role: "qa" }} knownRoles={["qa"]} rewires />);
+    press(/Customize for the qa role/);
+    const strip = screen.getByTestId("edit-banner");
+    press("Take off orders");
+    expect(strip.textContent).not.toContain("changes for everyone");
+    expect(screen.getByTestId("page-save").textContent).toBe("Save for the qa role");
+    press("Rewire visits");
+    expect(strip.textContent).toContain("You also changed what a widget reads or does: that changes for everyone.");
+    press("Save for the qa role and everyone");
+    await said("Saved for the qa role. What a widget reads or does is changed for everyone.");
+  });
+
   it("says that nothing was saved when the host says so", async () => {
     render(<Customized answers="refused" />);
     press(/Customize for me/);

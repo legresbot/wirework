@@ -60,6 +60,7 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
     session,
     structure,
     bindingsLocked,
+    wiringIsEveryones,
     shownViewModels,
     shownUserViewModels,
     editing,
@@ -190,8 +191,10 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
               actions={actions}
               predicates={predicates}
               appearances={appearances}
-              /* An overlay — the user's own view, a role's — carries settings (and, for a role, a template choice), never wiring. */
+              /* An overlay — the user's own view, a role's — carries settings (and, for a role, a template choice), never
+                 wiring: locked, or — an administrator's, for a role — everyone's, and the form says so. */
               bindingsLocked={bindingsLocked}
+              wiringIsEveryones={wiringIsEveryones}
               templates={templateChoice}
               onSave={saveWidget}
               onCancel={clearCell}

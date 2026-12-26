@@ -26,9 +26,12 @@ export interface WidgetEditorProps {
   appearances?: AppearanceRegistry | undefined;
   /** Editing a user's own view: settings only, inputs, reactions and conditions read-only. */
   bindingsLocked: boolean;
+  /** Editing for a role: inputs, reactions and conditions change for everyone (`usePageEditing().wiringIsEveryones`), and the form says so. */
+  wiringIsEveryones?: boolean | undefined;
   /** The cell's templates to pick from, when the editing hook offers them (a role's `view` for the cell). */
   templates?: TemplateChoice | undefined;
-  onSave: (cell: EditableCell, bindings: WidgetBindings, settings: WidgetSettings) => void;
+  /** `rewired`: whether inputs, reactions or conditions were changed at all. */
+  onSave: (cell: EditableCell, bindings: WidgetBindings, settings: WidgetSettings, rewired: boolean) => void;
   onCancel: () => void;
 }
 
@@ -39,6 +42,7 @@ export function WidgetEditor({
   predicates,
   appearances,
   bindingsLocked,
+  wiringIsEveryones = false,
   templates,
   onSave,
   onCancel,
@@ -75,7 +79,7 @@ export function WidgetEditor({
               />
             </Form.Item>
           ) : null}
-          <WidgetForm form={form} bindingsLocked={bindingsLocked} />
+          <WidgetForm form={form} bindingsLocked={bindingsLocked} wiringIsEveryones={wiringIsEveryones} />
           {/* What is still needed — always there, so a change of it is announced, and Save's description. */}
           <Flex gap="small" justify="end" align="center" wrap className="ww-add-footer">
             <span id={neededId} className="ww-add-quiet" data-testid="widget-save-missing" aria-live="polite">

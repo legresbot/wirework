@@ -86,6 +86,28 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
     Then the edit target is "Only me"
     And the page uses the "default" view, which is "For everyone"
 
+  # The owner's decision: "Nobody else will see it" is true without exceptions, also of an administrator's edit.
+  Scenario: For myself I change what a widget says, never what it reads or does — that is everybody's, and changed for everyone
+    Given I open the "settings" page
+    And I sign in as "admin"
+    When I enable the user overlay
+    And I edit the page
+    And I edit the cell "counter-main"
+    Then the widget editor keeps inputs and reactions read-only
+    And the widget editor says "belong to the page everyone has — customize it for everyone to change them"
+    When I set the setting "label" to "Mine alone"
+    And I save the widget
+    And I save the page
+    Then a toast says "Saved. Only you see the page like this."
+    # The place the reason names is the one where it can be changed.
+    When I customize for "Everyone"
+    And I go back from the structure to the page
+    And I edit the cell "counter-main"
+    And I set the "input" port "value" to "demo.elsewhere"
+    And I save the widget
+    And I save the page
+    Then the state editor "views" contains '"value": "demo.elsewhere"'
+
   Scenario: Leaving the page by the menu with unsaved changes asks first, and staying keeps them
     Given I open the "settings" page
     When I edit the page

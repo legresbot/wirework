@@ -11,8 +11,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Op } from "./page-edits";
 
+/** What a change says of itself beside what it does. */
+export interface ChangeNote {
+  /** The widget template whose wiring it writes: the model's path and the template's name. */
+  wires?: { model: string; template: string };
+}
+
 /** One change: what it does, and the press it came from. */
-interface Step {
+interface Step extends ChangeNote {
   op: Op;
   press: number;
 }
@@ -58,8 +64,8 @@ export function useEditHistory() {
 
   /** A change the person made. Outside a session it goes nowhere. */
   const push = useCallback(
-    (op: Op) => {
-      const step: Step = { op, press: presses.current };
+    (op: Op, note: ChangeNote = {}) => {
+      const step: Step = { ...note, op, press: presses.current };
       setHistory((current) =>
         current === null ? null : { done: [...current.done, step], undone: [], revision: current.revision + 1 },
       );

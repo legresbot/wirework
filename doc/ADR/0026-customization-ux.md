@@ -225,6 +225,22 @@ The other ways out of the edit — another view, another audience — are not in
 it: whose page is changed was said when it began, and Discard, which asks, is
 the way there.
 
+### What an edit reaches
+
+What a widget READS or DOES — its ports, its reactions, its condition — is
+written in one place, the shared template, and is everyone's (ADR-0003). The
+owner decided what an edit for somebody does with that (26 December 2026):
+
+- **For oneself** it is shown and locked, with the reason and the place where
+  it can be changed: an edit for everyone. That is so for an administrator
+  too, and in the ops as well as in the form: such an edit writes the person's
+  own tree and nothing else, whatever way a change took. "Nobody else will see
+  it" has no exception.
+- **For a role** an administrator may still change it, and is told that it is
+  everyone's, four times: in the editor before anything is typed
+  (`wiring-for-everyone`), in the strip, on Save ("Save for the admin role and
+  everyone") and after it.
+
 ### One press is one change
 
 `usePageEditing` keeps the session as a list of changes and a list of those

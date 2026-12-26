@@ -225,6 +225,12 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     const held = knownRoles?.indexOf(role) ?? -1;
     return held === -1 ? [role] : knownRoles?.slice(0, held + 1);
   }, [target, roles, knownRoles]);
+  /**
+   * An admin rewires a widget also while they edit for a ROLE: the wiring goes to the shared template, for everyone,
+   * the settings to the role — and every place that says who will see the change says so. In an edit for ONESELF
+   * nobody does: the owner's decision (doc/ADR/0026-customization-ux.md), so that "nobody else will see it" is true.
+   */
+  const rewiresForAll = isAdmin && roleOf(target) !== undefined;
   const editing = usePageEditing({
     commit,
     canEdit: canEditPages,
@@ -240,8 +246,7 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     roles: viewerRoles,
     trees,
     naming: DEFAULT_BUILDER_NAMING,
-    // An admin rewires a widget from any session: the wiring goes to the shared template, the settings to the target.
-    rewires: isAdmin,
+    rewires: rewiresForAll,
   });
 
   /**
@@ -439,6 +444,7 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     onSelectEngine: setEngine,
     editing: editing.editing,
     pendingChanges: structure.pendingChanges,
+    reachesEveryone: editing.reachesEveryone,
     editLock,
     onEdit: structure.edit,
     onSave: savePage,
@@ -585,8 +591,8 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     exporting: administers ? exporting : undefined,
     importing: administers ? importing : undefined,
     instructing: administers ? instructing : undefined,
-    /** The editor's wiring fields are locked in an overlay's session — a user's own view, a role's — except for an admin. */
-    bindingsLocked: target !== "base" && !isAdmin,
+    /** The editor's wiring fields are locked in an edit for oneself or for a role — except for an admin's for a role, which says whom it reaches. */
+    bindingsLocked: target !== "base" && !rewiresForAll,
     ...editing,
     /** The edit session itself, for the bar's Undo and its hidden widgets. */
     session: editing,

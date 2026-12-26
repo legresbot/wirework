@@ -80,9 +80,12 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   `gapText` and `stillNeeded` for a host's own UI. `WidgetEditor` says what
   Save still needs the same way (`widget-save-missing`).
 - `WidgetEditor` takes the cell, the store, the actions, the predicates,
-  `bindingsLocked`, optionally `templates` (the builder's `TemplateChoice`:
-  the cell's widget templates to pick from when editing for a role, shown
-  as `cell-template`) and `onSave` / `onCancel`.
+  `bindingsLocked` (what the widget reads and does is shown, locked, with
+  where it can be changed), optionally `wiringIsEveryones` (it is open, in
+  an edit for a role, and changes for everyone: `wiring-for-everyone` says
+  so), `templates` (the builder's `TemplateChoice`: the cell's widget
+  templates to pick from when editing for a role, shown as
+  `cell-template`) and `onSave` / `onCancel`.
   It is a panel the host places above the page, never a drawer over it.
 
 The edit session and where pages are saved are the host's — see
@@ -130,7 +133,7 @@ of its own, `page-actions`), `page-export-panel`,
 `add-widget-locked`, `add-widget-missing`, `widget-selected` (with
 `data-widget`), `widget-change`, `widget-inputs`, `widget-palette`, `widget-search`,
 `widget-browse`, `widget-card`, `widget-editor`, `cell-template`, `widget-save`,
-`widget-cancel`, `bindings-locked`, `widget-conditions`,
+`widget-cancel`, `bindings-locked`, `wiring-for-everyone`, `widget-conditions`,
 `widget-conditions-always`, `widget-condition` (with `data-index`), and per
 field `port-input-<port>`, `setting-<name>` (a named list's entries under
 it: `setting-<name>-label`, `setting-<name>-2-label`, an entry's other

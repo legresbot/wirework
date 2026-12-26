@@ -291,13 +291,21 @@ save is for the host's server.
   writes the role's view, not a `my-own` copy. Everybody else starts with
   their own view. The button's arrow has the others: "Only me" gives an
   admin their own views, "Everyone" the shared page.
-- **An admin rewires a widget from any session.** For others the editor
-  locks ports, reactions and the condition whenever the target is an
-  overlay (`bindingsLocked` is `target !== "base"`). For an admin they
-  are open, and the overlay still carries no wiring: `saveWidgetOp` with
-  `rewires` writes the form's SETTINGS to the target and its WIRING into
-  the shared template, for everyone who uses it
-  (`usePageEditing({ rewires })`).
+- **An admin rewires a widget for everyone or for a role, never for
+  themselves** (the owner's decision, 26 December 2026). An overlay carries
+  no wiring, so what a widget reads or does is everyone's wherever it is
+  changed:
+  - _for oneself_ ports, reactions and the condition are shown and locked,
+    for an admin as for anybody, and the lock's words say where they are
+    changed: in an edit for everyone. The lock is in the ops too — an edit
+    for oneself hands over the person's own tree and nothing else
+    (`writtenBy`) —, so "Nobody else will see it" has no exception;
+  - _for a role_ they are open to an admin (`usePageEditing({ rewires })`):
+    `saveWidgetOp` writes the form's SETTINGS to the role and its WIRING
+    into the shared template. The editor says so (`wiringIsEveryones`), and
+    once such a change waits the strip, Save and the toast say "and
+    everyone" (`reachesEveryone`). A template only that role's layouts use —
+    a widget added for it — reaches nobody else, and nothing is said.
 - **"Sign in as"** (`sign-in-as`, the demo's three people) sends the
   session request again and then opens the page at its address: a fresh
   visit, its data started over, loaded by the new roles.

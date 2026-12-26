@@ -791,14 +791,11 @@ describe("usePageEditing — layouts inside containers (doc/ADR/0009-containers.
   });
 
   it("the user's commit under a container carries the user's copy and nothing else; a container's own form keeps its layout", () => {
-    const { result, commit, initialProps } = setup({ trees: treesWithBoxedCounter(), at: "custom-2", target: "user" });
+    const { result, commit } = setup({ trees: treesWithBoxedCounter(), at: "custom-2", target: "user" });
     act(() => result.current.startEditing());
     act(() => result.current.changeLayout(emptyList));
     act(() => result.current.save());
-    expect(commit.mock.calls[0]?.[0]).toEqual({
-      viewModels: initialProps.trees.viewModels,
-      userViewModels: { pages: { demo: boxedOwn("my-own") } },
-    });
+    expect(commit.mock.calls[0]?.[0]).toEqual({ userViewModels: { pages: { demo: boxedOwn("my-own") } } });
 
     // On the shared page, saving the box's own form (no layout in it) keeps the layout the box holds.
     const base = setup({ trees: treesWithBoxedCounter() });

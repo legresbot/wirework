@@ -339,11 +339,16 @@ Feature: Roles — one page, different for an admin and for everybody else
     And the user overlay is available and off
     When I edit the page
     And I edit the cell "echo-counter"
-    # The wiring is not locked for an admin: it goes into the shared template, the settings stay the role's.
-    And I set the "input" port "value" to "app.settings.note"
+    # The wiring is not locked for an admin: it goes into the shared template, the settings stay the role's — said in
+    # the form, in the strip, on Save and after it.
+    Then the widget editor says "What the widget reads, what happens and when it shows change for everyone."
+    When I set the "input" port "value" to "app.settings.note"
     And I save the widget
-    And I save the page
-    Then the state editor "views" contains '"value": "app.settings.note"'
+    Then the edit banner says "You also changed what a widget reads or does: that changes for everyone."
+    And the save button reads "Save for the admin role and everyone"
+    When I save the page
+    Then a toast says "Saved for the admin role. What a widget reads or does is changed for everyone."
+    And the state editor "views" contains '"value": "app.settings.note"'
     # A QA, whose edits are their own view, sees the rewired widget too: the template is everyone's.
     When I sign in as "qa"
     And the server has had time to answer

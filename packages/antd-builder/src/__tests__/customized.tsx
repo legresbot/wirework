@@ -50,6 +50,8 @@ export interface CustomizedProps {
   tellsSession?: boolean | undefined;
   /** What the host's Save answers, in place of the session's own outcome. */
   answers?: SaveOutcome | undefined;
+  /** An administrator's: each widget has a button that changes what it reads. */
+  rewires?: boolean | undefined;
   onCommit?: ((change: unknown) => void) | undefined;
   bar?: Partial<CustomizeBarProps> | undefined;
 }
@@ -62,6 +64,7 @@ export function Customized({
   text = false,
   tellsSession = true,
   answers,
+  rewires = false,
   onCommit,
   bar,
 }: CustomizedProps) {
@@ -84,6 +87,7 @@ export function Customized({
     roles,
     trees,
     naming: DEFAULT_BUILDER_NAMING,
+    rewires,
   });
   const structure = usePageStructure(editing);
   const save = text ? structure.save : editing.save;
@@ -95,6 +99,7 @@ export function Customized({
     onSelectEngine: () => undefined,
     editing: editing.editing,
     pendingChanges: text ? structure.pendingChanges : editing.pendingChanges,
+    reachesEveryone: editing.reachesEveryone,
     editLock,
     onEdit: text ? structure.edit : editing.startEditing,
     onSave: () => {
@@ -129,6 +134,20 @@ export function Customized({
           <button type="button" onClick={() => editing.removeCellById(cell.key)}>
             Take off {cell.key}
           </button>
+          {rewires && cell.definition !== undefined ? (
+            <button
+              type="button"
+              onClick={() =>
+                editing.saveWidget(
+                  { ...cell, definition: cell.definition ?? counter },
+                  { inputs: { value: "demo.other" }, on: { changed: [{ set: "demo.other" }] } },
+                  {},
+                )
+              }
+            >
+              Rewire {cell.key}
+            </button>
+          ) : null}
         </li>
       ))}
     </ul>

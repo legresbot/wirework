@@ -27,6 +27,7 @@ import type {
 } from "@wirework/builder";
 import { counted, filled, forAudience, structureProblemText, viewTitle, type CustomizeTexts } from "./customize-texts";
 import type { CustomizeUi, EditHistory } from "./use-customize-ui";
+import { saveWords } from "./use-save-guard";
 import type { CellTitle } from "./widget-words";
 
 /** What the open edit takes back, and what it hides and shows again: what `usePageEditing` returns. */
@@ -115,6 +116,7 @@ export function EditStrip({
 }: EditStripProps) {
   const { labels } = texts;
   const { pendingChanges } = toolbar;
+  const alsoEveryone = audience.kind === "role" && toolbar.reachesEveryone;
   const problem = structure?.problem;
   const inText = structure?.open === true;
   const version = views === undefined ? undefined : versionText(views, audience, texts);
@@ -132,6 +134,7 @@ export function EditStrip({
         <span>
           <EditOutlined className="ww-customize-banner-icon" /> <strong>{forAudience(texts.changing, audience)}</strong>{" "}
           {forAudience(texts.whoSees, audience)}
+          {alsoEveryone ? ` ${texts.alsoEveryone.whoSees}` : null}
           {version === undefined ? null : <span data-testid="edit-banner-note"> {version}</span>}
         </span>
         <span>
@@ -212,7 +215,7 @@ export function EditStrip({
           {...(problem === undefined ? {} : { "aria-describedby": structure?.problemId })}
           onClick={ui.save}
         >
-          {pendingChanges === 0 ? labels.done : forAudience(texts.saveFor, audience)}
+          {pendingChanges === 0 ? labels.done : saveWords(toolbar, texts).save}
         </Button>
       </div>
       {/* Always there while the text is: a line that comes and goes is not announced when it comes. */}

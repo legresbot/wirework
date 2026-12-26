@@ -110,7 +110,8 @@ export interface BuilderInput {
    * placed widget's cell lands in the role's own view — a copy of the shown
    * layout when the role has none yet — through the same op every edit for
    * a role uses; its template is everyone's, as every template is. Absent,
-   * or with the shared page as the target, the cell goes to the shared page.
+   * or with the shared page as the target, the cell goes to the shared page;
+   * with the user's own view, nothing is placed.
    */
   context?: EditContext | undefined;
 }
@@ -128,6 +129,8 @@ export function useBuilder({
   onAdded,
   context,
 }: BuilderInput) {
+  // What is written here is the shared page, or a template everyone's widgets are made from: in an edit for oneself, nothing.
+  const mayWrite = canEdit && context?.target !== "user";
   // Rendered facts follow the store.
   const viewModels = useStorePath<ViewModels>(store, "viewModels") ?? NO_VIEW_MODELS;
   const resolved = builderPage(layoutEngines, viewModels, page, naming, at);
@@ -144,7 +147,7 @@ export function useBuilder({
 
   const setEngine = useCallback(
     (name: string) => {
-      if (!canEdit) return;
+      if (!mayWrite) return;
       const engine = layoutEngines.get(name);
       const prev = store.get<ViewModels>("viewModels");
       if (!engine || !prev) return;
@@ -154,7 +157,7 @@ export function useBuilder({
       cancelEditing();
       commit({ viewModels: setPath(prev, path, engine.empty()) });
     },
-    [canEdit, layoutEngines, store, page, at, naming, commit, cancelEditing],
+    [mayWrite, layoutEngines, store, page, at, naming, commit, cancelEditing],
   );
 
   /**
@@ -165,7 +168,7 @@ export function useBuilder({
    */
   const addWidget = useCallback(
     (widgetType: string, bindings: WidgetBindings, settings: WidgetSettings) => {
-      if (!canEdit) return;
+      if (!mayWrite) return;
       const prev = store.get<ViewModels>("viewModels");
       if (!prev) return;
       const path = builderLayoutPath(layoutEngines, prev, page, naming, at);
@@ -185,7 +188,7 @@ export function useBuilder({
       const { cell, template, layouts } = placed;
       const overlay = context === undefined ? undefined : overlayTargetOf(context.target);
       if (context !== undefined && overlay !== undefined) {
-        // For a role (or a user's own view): the cell into the target's own view, the template shared.
+        // For a role: the cell into the role's own view, the template shared.
         const place = placeWidgetOp(context, placed);
         commit(place({ viewModels: prev, userViewModels: store.get<UserViewModels>("userViewModels") ?? {} }));
       } else {
@@ -196,7 +199,7 @@ export function useBuilder({
       }
       onAdded({ id: cell.id, widget: widgetType, layouts });
     },
-    [canEdit, store, commit, registry, layoutEngines, page, at, naming, onAdded, context],
+    [mayWrite, store, commit, registry, layoutEngines, page, at, naming, onAdded, context],
   );
 
   return { hasCells, engineLock, setEngine, addWidget };

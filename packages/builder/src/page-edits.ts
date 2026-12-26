@@ -81,7 +81,7 @@ import {
 } from "@wirework/engine";
 import { freeTemplateName } from "./page-views";
 import { modelNamespaceOf, withEmptyLayouts, type BuilderNaming } from "./naming";
-import type { EditableTrees } from "./use-commit";
+import type { EditableTrees, TreesChange } from "./use-commit";
 import type { EditableCell } from "./use-widget-editor";
 import { templateOf, type WidgetSettings } from "./form-drafts";
 
@@ -144,6 +144,13 @@ export const overlayTargetOf = (target: EditTarget): OverlayTarget | undefined =
     copyName: role,
   };
 };
+
+/**
+ * What an edit hands to `commit`: for ONESELF one's own tree alone — whatever its changes did, the shared pages stay
+ * as they are, and "Nobody else will see it" is true (doc/ADR/0026-customization-ux.md).
+ */
+export const writtenBy = (target: EditTarget, next: EditableTrees): TreesChange =>
+  target === "user" ? { userViewModels: next.userViewModels } : next;
 
 /** One pure edit, replayed onto the store's current trees on every render and on Save. */
 export type Op = (trees: EditableTrees) => EditableTrees;
@@ -301,15 +308,28 @@ export const pageOp =
     return overlay.write(source, (entry) => intoOwn(entry, edited));
   };
 
-/** Every widget template a cell of the page references — in any view of any layer, down into its containers. */
-const referencedModels = ({ registry, layoutEngines, page }: EditContext, source: EditableTrees): Set<string> => {
-  const everyLayer = [...Object.values(source.viewModels.roles ?? {}), source.userViewModels];
-  return new Set(
-    Object.values(pageTemplates(source.viewModels, everyLayer, page) ?? {}).flatMap((raw) =>
+/** Every widget template a cell of the page references — in any view of the layers, all of them unless told, down into its containers. */
+const referencedModels = (
+  { registry, layoutEngines, page }: EditContext,
+  source: EditableTrees,
+  layers: Overlays = [...Object.values(source.viewModels.roles ?? {}), source.userViewModels],
+): Set<string> =>
+  new Set(
+    Object.values(pageTemplates(source.viewModels, layers, page) ?? {}).flatMap((raw) =>
       cellsWithin(registry, layoutEngines, source.viewModels, raw).map((cell) => cell.model),
     ),
   );
-};
+
+/**
+ * Whether a widget template, as it is stored, is anybody's but the ROLE's that is edited for: the wiring in it is then
+ * everyone's who has the widget. One a builder made for the role alone is the role's; one not stored yet is nobody's.
+ */
+export function isEveryones(ctx: EditContext, source: EditableTrees, model: string, template: string): boolean {
+  const role = roleOf(ctx.target);
+  if (role === undefined || widgetTemplates(source.viewModels, model)?.[template] === undefined) return false;
+  const others = Object.entries(source.viewModels.roles ?? {}).flatMap(([name, entry]) => (name === role ? [] : entry));
+  return !model.startsWith(`${modelNamespaceOf(ctx.naming)}.`) || referencedModels(ctx, source, others).has(model);
+}
 
 /** Builder-owned template maps an op stopped referencing — a removed cell's, a removed tab's — go with it. */
 const withoutOrphans = (ctx: EditContext, before: EditableTrees, after: EditableTrees): EditableTrees => {
@@ -439,11 +459,13 @@ export function wrapCellOp(ctx: EditContext, cellId: string, widget: string): Op
  * starts empty, on the engine of the layout the cell is in) or REMOVED one
  * (the templates of the cells inside it go, as with a removed cell).
  *
- * `rewires` — an ADMINISTRATOR's edit from an overlay's session
+ * `rewires` — an ADMINISTRATOR's edit from a ROLE's session
  * (doc/ADR/0012-roles.md, "Amended (17 November 2026)"): the overlay still
  * gets the settings and nothing else, and the form's WIRING — the ports,
  * the reactions, the condition, the appearance — is written into the
- * SHARED template, for everyone who uses it. Wiring is never an overlay's.
+ * SHARED template, for everyone who uses it. Wiring is never an overlay's,
+ * and an edit for ONESELF never writes it, whoever makes it
+ * (doc/ADR/0026-customization-ux.md): "Nobody else will see it" holds.
  */
 export function saveWidgetOp(
   ctx: EditContext,
@@ -463,7 +485,7 @@ export function saveWidgetOp(
       const written = overlay.write(source, (entry) =>
         updateUserCellSettings(entry, ctx.page, overlayKey, template, { ...layouts, ...settings }),
       );
-      if (!rewires) return written;
+      if (!rewires || ctx.target === "user") return written;
       return {
         ...written,
         viewModels: updateWidgetTemplate(written.viewModels, model, template, (current) => ({

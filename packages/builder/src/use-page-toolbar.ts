@@ -62,6 +62,11 @@ export interface PageToolbarInput {
   onSelectEngine: (engine: string) => void;
   editing: boolean;
   pendingChanges: number;
+  /**
+   * What waits for Save in a ROLE's edit is partly everyone's: what a widget reads or does was changed
+   * (`usePageEditing().reachesEveryone`). The strip, Save and what is said after it then say so.
+   */
+  reachesEveryone?: boolean | undefined;
   editLock: EditLock | undefined;
   onEdit: () => void;
   /**
@@ -101,6 +106,7 @@ export function usePageToolbar({
   onSelectEngine,
   editing,
   pendingChanges,
+  reachesEveryone = false,
   editLock,
   onEdit,
   onSave,
@@ -171,6 +177,7 @@ export function usePageToolbar({
     mode: editing ? ("editing" as const) : ("view" as const),
     editing,
     pendingChanges,
+    reachesEveryone,
     editLock,
     edit: onEdit,
     save: onSave,

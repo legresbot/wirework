@@ -9,13 +9,25 @@ import { createElement, Fragment, useCallback, type ReactNode } from "react";
 import { message, Modal } from "antd";
 import type { MessageInstance } from "antd/es/message/interface";
 import type { AudienceOption, PageToolbarState } from "@wirework/builder";
-import { forAudience, type CustomizeTexts } from "./customize-texts";
+import { filled, forAudience, type CustomizeTexts } from "./customize-texts";
 import { TOAST } from "./widget-words";
 
 /** Who the page is customized for, as the host lists them — or, for a role nobody listed, by the choice itself. */
 export function audienceShown({ audience }: Pick<PageToolbarState, "audience">): AudienceOption {
   const listed = audience.options.find((option) => option.value === audience.value);
   return listed ?? { value: audience.value, kind: "role", role: audience.value.replace(/^role:/, "") };
+}
+
+/** What the toolbar says of an edit that Save's words depend on. A host's own toolbar may leave the last one out. */
+type Saving = Pick<PageToolbarState, "audience"> & Partial<Pick<PageToolbarState, "reachesEveryone">>;
+
+/** What Save says, before and after it: for whom — everyone too, where a role's edit changed what a widget reads or does. */
+export function saveWords(toolbar: Saving, texts: CustomizeTexts): { save: string; saved: string } {
+  const audience = audienceShown(toolbar);
+  const { saveFor, saved } = texts.alsoEveryone;
+  return audience.kind === "role" && toolbar.reachesEveryone === true
+    ? { save: filled(saveFor, { role: audience.role ?? "" }), saved: filled(saved, { role: audience.role ?? "" }) }
+    : { save: forAudience(texts.saveFor, audience), saved: forAudience(texts.saved, audience) };
 }
 
 /**
@@ -38,16 +50,14 @@ export interface SaveGuard {
 }
 
 export function useSaveGuard(
-  toolbar: Pick<PageToolbarState, "editing" | "pendingChanges" | "audience">,
+  toolbar: Pick<PageToolbarState, "editing" | "pendingChanges"> & Saving,
   texts: CustomizeTexts,
 ): SaveGuard {
   const [modal, modalHolder] = Modal.useModal();
   const [toast, toastHolder] = message.useMessage();
   const unsaved = toolbar.editing && toolbar.pendingChanges > 0;
-  const audience = audienceShown(toolbar);
   // The words and not the audience, which is another object at every render: a host gives `guarded` to its page.
-  const save = forAudience(texts.saveFor, audience);
-  const saved = forAudience(texts.saved, audience);
+  const { save, saved } = saveWords(toolbar, texts);
   const guarded = useCallback(
     (action: () => unknown) => {
       if (!unsaved) {

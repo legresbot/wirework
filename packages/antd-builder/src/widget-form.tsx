@@ -341,6 +341,8 @@ export interface WidgetFormProps {
   form: WidgetFormState;
   /** Ports and reactions are read-only (the user overlay changes settings only). */
   bindingsLocked?: boolean;
+  /** Changed here, they change for EVERYONE, while the settings are the role's that is edited for: said at the top. */
+  wiringIsEveryones?: boolean;
 }
 
 interface ReactionRowProps {
@@ -627,7 +629,7 @@ function ItemsEditor({ form, setting }: ItemsEditorProps) {
   );
 }
 
-export function WidgetForm({ form, bindingsLocked = false }: WidgetFormProps) {
+export function WidgetForm({ form, bindingsLocked = false, wiringIsEveryones = false }: WidgetFormProps) {
   const {
     definition,
     fields,
@@ -656,6 +658,13 @@ export function WidgetForm({ form, bindingsLocked = false }: WidgetFormProps) {
           showIcon
           data-testid="bindings-locked"
           title="Here you change this widget's settings. What it reads, what happens and when it shows belong to the page everyone has — customize it for everyone to change them."
+        />
+      ) : wiringIsEveryones ? (
+        <Alert
+          type="warning"
+          showIcon
+          data-testid="wiring-for-everyone"
+          title="The settings are for this role only. What the widget reads, what happens and when it shows change for everyone."
         />
       ) : null}
       {settings.length > 0 ? (

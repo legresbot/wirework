@@ -31,6 +31,8 @@ export interface CustomizeTexts {
   /** Save, which says once more for whom — and what is said when it is done. */
   saveFor: ByAudience;
   saved: ByAudience;
+  /** The same for a ROLE's edit that also changed what a widget reads or does, which is everyone's: in the strip, on Save, after it. */
+  alsoEveryone: { whoSees: string; saveFor: string; saved: string };
   /** Before the name of the view the page is shown in: "Showing", "The admin role sees". */
   showing: ByAudience;
   /** The caption of each group of the view list. */
@@ -217,6 +219,11 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     me: "Saved. Only you see the page like this.",
     everyone: "Saved. Everyone now starts from this page.",
     role: "Saved. Everybody with the {role} role now starts from this page.",
+  },
+  alsoEveryone: {
+    whoSees: "You also changed what a widget reads or does: that changes for everyone.",
+    saveFor: "Save for the {role} role and everyone",
+    saved: "Saved for the {role} role. What a widget reads or does is changed for everyone.",
   },
   showing: { me: "Showing", everyone: "Showing everyone's page", role: "The {role} role sees" },
   groups: { base: "For everyone", role: "For a role", user: "Only yours" },

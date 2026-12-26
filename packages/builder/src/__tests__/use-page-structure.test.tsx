@@ -435,8 +435,8 @@ describe("usePageStructure — where the text's change goes", () => {
     const hook = setup({ target: "user" });
     editAs(hook, EMPTY);
     act(() => void hook.result.current.structure.save());
-    expect(hook.commit.mock.calls[0]?.[0]).toMatchObject({
-      viewModels: { pages: { demo: { default: listOf(cell()) } } },
+    // The person's own tree and nothing else is handed over.
+    expect(hook.commit.mock.calls[0]?.[0]).toEqual({
       userViewModels: { pages: { demo: { view: "my-own", templates: { "my-own": EMPTY } } } },
     });
   });
@@ -517,11 +517,11 @@ describe("usePageStructure — where the text's change goes", () => {
     act(() => void inside.result.current.structure.save());
     const saved = committed(inside)?.userViewModels;
     expect(JSON.stringify(saved)).not.toContain("Mine");
-    // The layout inside the container is the person's own view's; the shared template is as it was.
+    // The layout inside the container is the person's own view's; the shared template is not even handed over.
     expect(saved?.pages?.["demo"]?.viewCells?.["my-own"]).toEqual({
       "custom-2": { settings: { default: { content: EMPTY } } },
     });
-    expect(committed(inside)?.viewModels).toEqual(treesWithBoxedCounter().viewModels);
+    expect(committed(inside)).not.toHaveProperty("viewModels");
   });
 
   it("does not hold whoever edits the shared page to its cells", () => {

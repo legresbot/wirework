@@ -38,6 +38,7 @@ import {
   chained,
   changeLayoutOp,
   holdsOwnLayout,
+  isEveryones,
   layersOf,
   plannedInput,
   removeCellOp,
@@ -48,6 +49,7 @@ import {
   saveWidgetOp,
   setCellViewOp,
   wrapCellOp,
+  writtenBy,
   type EditContext,
   type EditLocation,
   type EditTarget,
@@ -56,9 +58,10 @@ import {
 import { hiddenCells, newWidget, placeOf, placeWidgetOp, restoreCellOp } from "./page-cells";
 import { readStructure, structureText, type StructureReading } from "./page-structure";
 import { modelNamespaceOf } from "./naming";
+import { sameContent } from "./same-content";
 import type { BuilderNaming, PlacedWidget } from "./use-builder";
 import type { Commit, EditableTrees } from "./use-commit";
-import { useEditHistory } from "./use-edit-history";
+import { useEditHistory, type ChangeNote } from "./use-edit-history";
 import type { EditableCell } from "./use-widget-editor";
 import type { WidgetSettings } from "./form-drafts";
 
@@ -120,10 +123,10 @@ export interface PageEditingInput {
    */
   naming: BuilderNaming;
   /**
-   * Whether the widget editor may save WIRING from an overlay's session —
-   * an administrator's: the ports, reactions and condition go into the
-   * shared template, for everyone; the settings stay the target's. Absent:
-   * an overlay's session saves settings only (the host locks the wiring
+   * Whether the widget editor may save WIRING from a ROLE's session — an
+   * administrator's: the ports, reactions and condition go into the shared
+   * template, for everyone; the settings stay the role's. Absent, and
+   * always in an edit for oneself: settings only (the host locks the wiring
    * fields: `bindingsLocked`).
    */
   rewires?: boolean | undefined;
@@ -193,12 +196,34 @@ export function usePageEditing({
   const inSession = steps !== null;
   const mayEdit = inSession && canEdit;
   const push = useCallback(
-    (op: Op | undefined, brings?: string) => {
+    (op: Op | undefined, { brings, ...note }: ChangeNote & { brings?: string } = {}) => {
       if (op === undefined) return;
-      record(op);
+      record(op, note);
       setArrived(brings === undefined ? undefined : { cellId: brings });
     },
     [record],
+  );
+
+  /**
+   * What a widget reads or does is everyone's, also where the edit is a role's (`rewires`): whether that is so of the
+   * widget the editor is open on, and whether the session has changed it for any — what Save then reaches.
+   */
+  const everyones = useCallback(
+    (model: string, template: string | undefined) =>
+      rewires && template !== undefined && isEveryones(ctx, trees, model, template),
+    [rewires, ctx, trees],
+  );
+  const wiringIsEveryones = editingCell !== undefined && everyones(editingCell.model, editingCell.template);
+  const reachesEveryone = useMemo(
+    () =>
+      (steps ?? []).some(({ wires }) => {
+        if (wires === undefined || !everyones(wires.model, wires.template)) return false;
+        const [before, now] = [trees, shown].map(
+          (source) => widgetTemplates(source.viewModels, wires.model)?.[wires.template],
+        );
+        return !sameContent(before, now);
+      }),
+    [steps, everyones, trees, shown],
   );
 
   /* ---- session ---- */
@@ -221,14 +246,14 @@ export function usePageEditing({
       if (steps === null || (steps.length === 0 && last === undefined)) outcome = "unchanged";
       else if (!canEdit) outcome = "refused";
       else {
-        commit(last === undefined ? shown : last(shown));
+        commit(writtenBy(target, last === undefined ? shown : last(shown)));
         outcome = "committed";
       }
       end();
       setSelected(null);
       return outcome;
     },
-    [steps, canEdit, shown, commit, end],
+    [steps, canEdit, shown, target, commit, end],
   );
   // Takes nothing: a host may give it to a button as it is, and a press is no edit.
   const save = useCallback(() => finish(undefined), [finish]);
@@ -305,7 +330,9 @@ export function usePageEditing({
   const restoreCell = useCallback(
     (cellId: string) => {
       const cell = hidden.find((candidate) => candidate.id === cellId);
-      if (mayEdit && cell !== undefined) push(restoreCellOp(ctx, cell, placeOf(where, states, cell)), cellId);
+      if (mayEdit && cell !== undefined) {
+        push(restoreCellOp(ctx, cell, placeOf(where, states, cell)), { brings: cellId });
+      }
     },
     [hidden, mayEdit, ctx, where, states, push],
   );
@@ -321,7 +348,7 @@ export function usePageEditing({
       const taken = Object.keys(widgetTemplates(shown.viewModels, modelNamespaceOf(naming)) ?? {});
       const placed = newWidget(ctx, plugin, [...taken, ...cells.map((cell) => cell.key)], widget, bindings, settings);
       setSelected(null);
-      push(placeWidgetOp(ctx, placed), placed.cell.id);
+      push(placeWidgetOp(ctx, placed), { brings: placed.cell.id });
       return { id: placed.cell.id, widget, layouts: placed.layouts };
     },
     [mayEdit, engine, layoutEngines, target, shown, naming, cells, ctx, push],
@@ -363,10 +390,14 @@ export function usePageEditing({
     [cells, ctx, shown],
   );
 
+  /** The widget editor's form taken into the session. Told that the wiring was left alone (`rewired`), it writes none. */
   const saveWidget = useCallback(
-    (cell: EditableCell, bindings: WidgetBindings, settings: WidgetSettings) => {
-      if (!mayEdit || cell.template === undefined) return;
-      push(saveWidgetOp(ctx, { ...cell, template: cell.template }, bindings, settings, rewires));
+    (cell: EditableCell, bindings: WidgetBindings, settings: WidgetSettings, rewired = true) => {
+      const { model, template } = cell;
+      if (!mayEdit || template === undefined) return;
+      const wires = rewires && rewired;
+      const op = saveWidgetOp(ctx, { ...cell, template }, bindings, settings, wires);
+      push(op, wires ? { wires: { model, template } } : {});
       setSelected(null);
     },
     [mayEdit, ctx, push, rewires],
@@ -415,6 +446,8 @@ export function usePageEditing({
     session,
     /** Changes made in the open session, as a person counts them: one press is one (0 when nothing changed yet). */
     pendingChanges: steps?.length ?? 0,
+    reachesEveryone,
+    wiringIsEveryones,
     startEditing,
     save,
     saveWith,
