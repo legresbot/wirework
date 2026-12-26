@@ -320,8 +320,12 @@ export function usePageViews({
     if (overlay === undefined && inside.cells !== undefined) {
       return refuse({ kind: "inner-layouts", containers: Object.keys(inside.cells) });
     }
-    const imported = name === "" ? parsed.file.name : name;
-    const problem = nameProblem(imported);
+    // A version nobody named, shared by somebody else: nobody names it here either, so it gets the name an edit would
+    // give a view of this target — a free one, never in the place of a version that is there.
+    const unnamed = name === "" && isUnnamedView(parsed.file.name);
+    const given = name === "" ? parsed.file.name : name;
+    const imported = unnamed ? freeTemplateName(overlay?.copyName ?? "shared-view", taken) : given;
+    const problem = unnamed ? undefined : nameProblem(imported);
     if (problem) return refuse(problem);
     cancelEditing();
     commit(writtenBy(target, put(imported, parsed.file.template, inside.cells)));
@@ -337,6 +341,7 @@ export function usePageViews({
     shownTrees,
     shownTemplate,
     shownCells,
+    taken,
     nameProblem,
     commit,
     commitOverlay,

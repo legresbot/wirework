@@ -112,6 +112,26 @@ Feature: Page views
     And the page has 1 cell
     And the label reads "WIREWORK PLAYGROUND!!!"
 
+  Scenario: regression: "My version", shared, is imported as it is: nobody has to give it a name first
+    Given I open the "settings" page
+    When I edit the page
+    And I remove the cell "echo-demo"
+    And I save the page
+    And I share the view
+    And I keep the shared view
+    # A fresh opening of the page is a colleague's browser.
+    And I open the "settings" page
+    Then the page has 12 cells
+    When I import the kept view
+    Then the view panel is closed
+    And the page uses the "my-own" view, which is "Only yours"
+    And the page has 11 cells
+    # One of theirs is never put in its place.
+    When I import the kept view
+    Then the view panel is closed
+    And the page uses the "my-own-2" view, which is "Only yours"
+    And the view list offers "my-own" as "Only yours"
+
   Scenario: An import is refused when the text is not a view, is for another page, or takes a name in use
     Given I open the "settings" page
     When I import the view:

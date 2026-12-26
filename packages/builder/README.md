@@ -254,7 +254,8 @@ are kept.
   the panel they open; `customized` — what is the person's own on this page:
   views nobody named, named ones, settings — and `backToOriginal`, which
   drops all but the named ones. A name an edit gives (`my-own`) is refused
-  where a person types one (`reserved-name`).
+  where a person types one (`reserved-name`); a file that carries one is
+  imported under a free one.
 - `usePageExport` — the whole shared page as a file to download and hand to
   a developer: `canExport`, the panel with the text, `download`.
 - `usePageImport` — a page file pasted or picked, checked as a file from

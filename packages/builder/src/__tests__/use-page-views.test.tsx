@@ -323,7 +323,8 @@ describe("usePageViews — the original page (doc/ADR/0026-customization-ux.md)"
     expect(result.current.panel?.problem).toEqual({ kind: "reserved-name", name: "my-own" });
 
     act(() => result.current.openImport());
-    act(() => result.current.setText(exportPageView(pageViewFile("demo", "my-own-3", compact))));
+    act(() => result.current.setText(exportPageView(pageViewFile("demo", "from Bob", compact))));
+    act(() => result.current.setName("my-own-3"));
     act(() => result.current.submit());
     expect(result.current.panel?.problem).toEqual({ kind: "reserved-name", name: "my-own-3" });
     expect(commit).not.toHaveBeenCalled();
@@ -376,6 +377,27 @@ describe("usePageViews — Share and Import", () => {
     act(() => result.current.submit());
     expect(result.current.panel).toBeUndefined();
     expect(committedUser(commit)).toEqual({ view: "pasted", templates: { mine: compact, pasted: compact } });
+  });
+
+  it.each<[string, Partial<Props>, readonly string[], string]>([
+    ["is one more of mine that nobody named", { target: "user" }, ["my-own"], "my-own-2"],
+    ["is my own when I have none", { target: "user" }, [], "my-own"],
+    ["is the role's", { target: { role: "qa" }, roles: ["qa"] }, [], "qa"],
+    ["is one of the team's", { target: "base" }, [], "shared-view"],
+  ])("regression: a version nobody named, shared, is imported as it is: it %s", (_what, whose, mine, name) => {
+    const trees = treesWithViews();
+    const templates = Object.fromEntries(mine.map((view) => [view, compact]));
+    trees.userViewModels = { pages: { demo: { templates } } };
+    const { result, commit } = setup({ ...whose, trees, shown: "default" });
+    act(() => result.current.openImport());
+    act(() => result.current.setText(exportPageView(pageViewFile("demo", "my-own", compact))));
+    act(() => result.current.submit());
+    expect(result.current.panel).toBeUndefined();
+    expect(result.current.done).toMatchObject({ kind: "import", name });
+    // The view that was there keeps its place, and its layout.
+    if (whose.target === "user") {
+      expect(committedUser(commit)).toEqual({ view: name, templates: { ...templates, [name]: compact } });
+    }
   });
 
   it("refuses a file that is not a view, one for another page, and one its engine rejects", () => {

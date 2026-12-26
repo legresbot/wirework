@@ -191,19 +191,24 @@ When("I keep the shared view", async ({ page }) => {
   await expect(page.getByTestId("page-view-panel")).toHaveCount(0);
 });
 
-/** The kept file pasted and imported under a name; a refusal leaves the dialog open (see "the view panel says"). */
+/** A view's file pasted and imported, under the file's own name; a refusal leaves the dialog open (see "the view panel says"). */
+async function importView(page: Page, json: string) {
+  await viewDialog(page, "import", "view-import");
+  await page.getByTestId("view-json").fill(json);
+  await page.getByTestId("view-apply").click();
+}
+
+When("I import the kept view", ({ page }) => importView(page, keptViews.get(page) ?? ""));
+
+/** The same, under a name of my own. */
 When("I import the kept view as {string}", async ({ page }, name: string) => {
   await viewDialog(page, "import", "view-import");
   await page.getByTestId("view-json").fill(keptViews.get(page) ?? "");
   await nameAndApply(page, name);
 });
 
-/** Paste a view file (the step's doc string) and import it under the file's own name. */
-When("I import the view:", async ({ page }, json: string) => {
-  await viewDialog(page, "import", "view-import");
-  await page.getByTestId("view-json").fill(json);
-  await page.getByTestId("view-apply").click();
-});
+/** Paste a view file: the step's doc string. */
+When("I import the view:", ({ page }, json: string) => importView(page, json));
 
 /** The same, under a name of my own. */
 When("I import the view as {string}:", async ({ page }, name: string, json: string) => {

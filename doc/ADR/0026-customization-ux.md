@@ -298,7 +298,8 @@ nothing is asked: the original page is chosen.
 
 What an edit names itself — `my-own`, `my-own-2` — is how it is known that
 nobody did. So those names are refused where a person types one
-(`reserved-name`): a version somebody called that would go without a word.
+(`reserved-name`): a version somebody called that would go without a word. A
+shared "My version" is imported as one more of them (ADR-0006).
 
 ### The dialogs
 
