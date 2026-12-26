@@ -3,8 +3,11 @@
  * it, offers Undo, Redo and the hidden widgets of the open edit, keeps the keyboard's place, says "Saved" only when
  * something was, and asks before a step that saves. A host that does not tell it of the session is promised nothing.
  */
+import type { ReactNode } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { ConfigProvider } from "antd";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { getPath } from "@wirework/schema";
 import { usePageToolbar } from "@wirework/builder";
 import { CustomizeBar } from "../customize-bar";
 import { DEFAULT_CUSTOMIZE_TEXTS } from "../customize-texts";
@@ -49,6 +52,36 @@ describe("the page at rest", () => {
     expect(strip.dataset["audience"]).toBe("role");
     expect(strip.textContent).toContain("You are changing this page for everybody with the qa role.");
     expect(strip.textContent).toContain("They will see it as soon as you save");
+  });
+
+  it.each([
+    ["everyone", /Customize for everyone/, "base"],
+    ["the qa role", /Customize for the qa role/, { role: "qa" }],
+  ] as const)(
+    "regression: says of an edit for %s who will not see it, whatever version they use",
+    (_whom, begin, target) => {
+      render(<Customized target={target} />);
+      press(begin);
+      // Their own, a role's above, another one they chose: its LAYOUT stays — what is set in a widget reaches them too.
+      expect(screen.getByTestId("edit-banner").textContent).toContain(
+        "They will see it as soon as you save. Anyone who uses another version, such as their own, keeps its layout.",
+      );
+    },
+  );
+
+  it("regression: my own version is locked with the reason behind the arrow, too, when a newer version saved it", async () => {
+    render(<Customized target={{ role: "qa" }} ownEditLock="newer-data" />);
+    press("Customize for somebody else");
+    const [mine, everyone] = await screen.findAllByTestId("audience-option");
+    expect(mine?.textContent).toContain("Customize for me");
+    expect(mine?.textContent).toContain("Saved by a newer version of the application");
+    expect(mine?.closest("[role=menuitem]")?.getAttribute("aria-disabled")).toBe("true");
+    expect(everyone?.closest("[role=menuitem]")?.getAttribute("aria-disabled")).not.toBe("true");
+    fireEvent.click(screen.getByText("Customize for me"));
+    expect(screen.queryByTestId("edit-banner")).toBeNull();
+    // The page can be SEEN as one's own all the same.
+    press("Show my page");
+    expect(screen.getByTestId("edit-target").dataset["audience"]).toBe("me");
   });
 
   it("locks the button with the reason in sight, and offers no arrow, without the permission", () => {
@@ -112,12 +145,12 @@ describe("the strip while the page is changed", () => {
 
   it.each([
     ["user", /Customize for me/, "Save for me", "Saved. Only you see the page like this."],
-    ["base", /Customize for everyone/, "Save for everyone", "Saved. Everyone now starts from this page."],
+    ["base", /Customize for everyone/, "Save for everyone", "Saved. This is now everyone's page."],
     [
       { role: "qa" },
       /Customize for the qa role/,
       "Save for the qa role",
-      "Saved. Everybody with the qa role now starts from this page.",
+      "Saved. This is now the page of the qa role.",
     ],
   ] as const)("names on Save, and after it, whose page it is: %j", async (target, customize, save, saved) => {
     render(<Customized target={target} knownRoles={["qa"]} />);
@@ -154,7 +187,7 @@ describe("the strip while the page is changed", () => {
     expect(strip.dataset["audience"]).toBe("role");
     expect(strip.textContent).toContain("You are changing this page for everybody with the qa role.");
     press("Save for the qa role");
-    await said("Saved. Everybody with the qa role now starts from this page.");
+    await said("Saved. This is now the page of the qa role.");
     expect(onCommit).toHaveBeenCalledExactlyOnceWith({
       viewModels: expect.objectContaining({ roles: { qa: expect.anything() } }),
     });
@@ -253,6 +286,68 @@ describe("saving under a name", () => {
     await said("Saved the view “mine”");
     expect(screen.queryByTestId("edit-banner")).toBeNull();
     expect(screen.getByTestId("page-views").dataset["shown"]).toBe("mine");
+  });
+});
+
+describe("a question that stands for a while", () => {
+  /** What was saved on another page while the question stood. */
+  const meanwhile = { view: "compact" };
+  const ownPages = (change: unknown) => getPath(change, "userViewModels.pages");
+
+  it("regression: Back to the original acts on the page as it is by the answer — and hands the keyboard to Customize", async () => {
+    const onCommit = vi.fn();
+    const mine = { engine: "list", cells: [] };
+    const own = { view: "my-own", templates: { "my-own": mine } };
+    // Without motions: jsdom never says that one has ended, and a question is gone only then.
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <ConfigProvider theme={{ token: { motion: false } }}>{children}</ConfigProvider>
+    );
+    const { rerender } = render(<Customized trees={twoCounters({ pages: { demo: own } })} onCommit={onCommit} />, {
+      wrapper,
+    });
+    button(/Back to the original/).focus();
+    press(/Back to the original/);
+    const question = await screen.findByRole("dialog");
+    rerender(<Customized trees={twoCounters({ pages: { demo: own, other: meanwhile } })} onCommit={onCommit} />);
+    fireEvent.click(within(question).getByRole("button", { name: "Back to the original" }));
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    expect(ownPages(onCommit.mock.calls[0]?.[0])).toEqual({ demo: { templates: {} }, other: meanwhile });
+    await waitFor(() => expect(document.activeElement).toBe(button(/Customize for me/)));
+  });
+
+  it("regression: Delete takes away the view that the question named, whichever is shown by the answer", async () => {
+    const onCommit = vi.fn();
+    const layout = { engine: "list", cells: [] };
+    const templates = { doomed: layout, dear: layout };
+    const own = (view: string) => twoCounters({ pages: { demo: { view, templates } } });
+    const { rerender } = render(<Customized trees={own("doomed")} onCommit={onCommit} />);
+    press("More actions");
+    fireEvent.click(await screen.findByText("Delete view…"));
+    const question = await screen.findByRole("dialog");
+    expect(question.textContent).toContain("Delete the view “doomed”?");
+    rerender(<Customized trees={own("dear")} onCommit={onCommit} />);
+    fireEvent.click(within(question).getByRole("button", { name: "Delete view" }));
+    expect(ownPages(onCommit.mock.calls[0]?.[0])).toEqual({ demo: { view: "dear", templates: { dear: layout } } });
+  });
+
+  it.each([
+    ["Back to the original, with nothing to ask", "user"],
+    ["Show my page", "base"],
+  ] as const)("regression: %s goes away with its press, and hands the keyboard on", (name, target) => {
+    const own = { pages: { demo: { view: "mine", templates: { mine: { engine: "list", cells: [] } } } } };
+    const words = target === "user" ? /Back to the original/ : "Show my page";
+    render(<Customized trees={twoCounters(own)} target={target} />);
+    button(words).focus();
+    press(words);
+    expect(screen.queryByRole("button", { name: words }), name).toBeNull();
+    expect(document.activeElement).toBe(button(/Customize for me/));
+  });
+
+  it("hands it to the three dots where Customize is locked", () => {
+    render(<Customized editLock="permission" target="base" />);
+    button("Show my page").focus();
+    press("Show my page");
+    expect(document.activeElement).toBe(button("More actions"));
   });
 });
 

@@ -71,6 +71,10 @@ function AddRole({ newRole, open, onClose, onClosed, onAdded, texts }: AddRolePr
   );
 }
 
+/** Why the page cannot be customized for an audience: it cannot be seen as theirs, or theirs cannot be changed. */
+const lockedBecause = ({ lock, editLock }: AudienceOption, texts: CustomizeTexts): string | undefined =>
+  lock !== undefined ? texts.overlayLocks[lock] : editLock !== undefined ? texts.editLocks[editLock] : undefined;
+
 export interface CustomizeButtonProps {
   toolbar: PageToolbarState;
   audience: AudienceOption;
@@ -91,12 +95,12 @@ export function CustomizeButton({ toolbar, audience, texts, ui }: CustomizeButto
   const items: MenuProps["items"] = [
     ...others.map((option) => ({
       key: option.value,
-      disabled: option.lock !== undefined,
+      disabled: lockedBecause(option, texts) !== undefined,
       label: (
         <span className="ww-customize-action" data-testid="audience-option" data-audience={option.value}>
           <span>{forAudience(texts.customizeFor, option)}</span>
           <span className="ww-customize-action-reason">
-            {option.lock === undefined ? forAudience(texts.audienceHints, option) : texts.overlayLocks[option.lock]}
+            {lockedBecause(option, texts) ?? forAudience(texts.audienceHints, option)}
           </span>
         </span>
       ),

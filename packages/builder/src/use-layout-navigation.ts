@@ -20,7 +20,7 @@
  *   <PageView onEditLayout={layout.editLayout} … />
  *   usePageToolbar({ …, at, onGoTo: layout.goTo })
  */
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { layoutChain } from "@wirework/engine";
 import type { EditTarget } from "./page-edits";
 import type { PlacedWidget } from "./use-builder";
@@ -75,13 +75,19 @@ export function useLayoutNavigation({
   addsToPage,
   onChanged,
 }: LayoutNavigationInput): LayoutNavigation {
+  // A move may wait for a question to be answered (antd-builder's useSaveGuard): what is saved then is the page as it
+  // is by then, not as it was when the person was asked.
+  const latest = useRef(save);
+  useEffect(() => {
+    latest.current = save;
+  }, [save]);
   const goTo = useCallback(
     (next: string | undefined) => {
-      const outcome = save();
+      const outcome = latest.current();
       onAt(next);
       return outcome;
     },
-    [save, onAt],
+    [onAt],
   );
   /** The chain to a layout inside a container of the layout shown now: one level further down. */
   const layoutIn = useCallback(

@@ -93,7 +93,7 @@ export function ViewSwitcher({ toolbar, audience, views, texts, ui }: Props) {
           type="link"
           className="ww-customize-link"
           data-testid="page-mine"
-          onClick={() => ui.guarded(() => toolbar.audience.choose(mine.value))}
+          onClick={() => ui.leaving(() => toolbar.audience.choose(mine.value))}
         >
           {labels.seeMine}
         </Button>

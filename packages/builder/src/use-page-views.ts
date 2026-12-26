@@ -86,6 +86,10 @@ export interface CustomizedPage {
   named: readonly string[];
 }
 
+/** Whether a view is the TARGET's own: the user's with the user target, the role's with that role's. None is the shared page's. */
+const isOwn = (view: PageViewChoice, target: EditTarget): boolean =>
+  target === "user" ? view.kind === "user" : view.kind === "role" && view.role === roleOf(target);
+
 export interface PageViewsInput {
   /** THE write path (use-commit): every change of a view commits through it. */
   commit: Commit;
@@ -189,11 +193,7 @@ export function usePageViews({
   const mayChoose = target === "user" || (canManage && chooseForRole !== undefined);
   const viewsLock: ViewsLock | undefined =
     views.length === 0 ? "no-page" : target === "base" ? "overlay-off" : mayChoose ? undefined : "look-only";
-  /** The shown view is the TARGET's own: the user's with the user target, the role's with that role's. */
-  const ownShown =
-    shownView !== undefined &&
-    (target === "user" ? shownView.kind === "user" : shownView.kind === "role" && shownView.role === role);
-  const canRemove = canManage && ownShown;
+  const canRemove = canManage && shownView !== undefined && isOwn(shownView, target);
   /** An open edit holds changes of the TARGET's, by the trees it shows: the view they are made in keeps its name until Save. */
   const written = target === "user" ? "userViewModels" : "viewModels";
   const unsaved = shownTrees !== undefined && shownTrees[written] !== trees[written];
@@ -352,13 +352,20 @@ export function usePageViews({
     door,
   ]);
 
-  /** Delete the shown view (the target's own only): the page goes back to its default. */
-  const remove = useCallback(() => {
-    if (!canRemove || shown === undefined) return;
-    cancelEditing();
-    commitOverlay((entry) => removeUserPageTemplate(entry, page, shown));
-    succeeded("delete", shown);
-  }, [canRemove, shown, commitOverlay, page, cancelEditing, succeeded]);
+  /**
+   * Delete a view of the target's own — the shown one, or the one a question named: another may be shown by the time it
+   * is answered. The page goes back to its default.
+   */
+  const remove = useCallback(
+    (name: string | undefined = shown) => {
+      const asked = views.find((view) => view.name === name);
+      if (!canManage || asked === undefined || !isOwn(asked, target)) return;
+      cancelEditing();
+      commitOverlay((entry) => removeUserPageTemplate(entry, page, asked.name));
+      succeeded("delete", asked.name);
+    },
+    [canManage, views, target, shown, commitOverlay, page, cancelEditing, succeeded],
+  );
 
   /** What the user changed on this page for themselves — for nobody else there is a page of one's own to give back. */
   const customized = useMemo((): CustomizedPage | undefined => {

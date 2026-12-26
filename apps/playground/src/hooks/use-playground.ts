@@ -448,6 +448,8 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     pendingChanges: structure.pendingChanges,
     reachesEveryone: editing.reachesEveryone,
     editLock,
+    // Also while the page is seen as somebody else has it: the way back to one's own version leads to no edit that cannot be saved.
+    ownEditLock: unreadViews === undefined ? undefined : "newer-data",
     onEdit: structure.edit,
     onSave: savePage,
     onCancel: cancelEditing,

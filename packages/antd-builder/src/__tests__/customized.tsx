@@ -43,6 +43,7 @@ export interface CustomizedProps {
   trees?: EditableTrees | undefined;
   target?: EditTarget | undefined;
   editLock?: EditLock | undefined;
+  ownEditLock?: EditLock | undefined;
   knownRoles?: readonly string[] | undefined;
   /** With the text of the page's structure, which an edit then opens on. */
   text?: boolean | undefined;
@@ -60,6 +61,7 @@ export function Customized({
   trees: given,
   target: first = "user",
   editLock,
+  ownEditLock,
   knownRoles,
   text = false,
   tellsSession = true,
@@ -70,11 +72,13 @@ export function Customized({
 }: CustomizedProps) {
   const [trees, setTrees] = useState<EditableTrees>(() => given ?? twoCounters());
   const [wanted, setTarget] = useState<EditTarget>(first);
-  // Another one given later is a session that says somebody else is signed in now, as a host takes it.
-  const [startedAs, setStartedAs] = useState(first);
-  if (first !== startedAs) {
-    setStartedAs(first);
-    setTarget(first);
+  // Another target given later is a session that says somebody else is signed in now, as a host takes it; other trees
+  // are what somebody else saved meanwhile.
+  const [started, setStarted] = useState({ first, given });
+  if (first !== started.first || given !== started.given) {
+    setStarted({ first, given });
+    if (first !== started.first) setTarget(first);
+    if (given !== undefined && given !== started.given) setTrees(given);
   }
   const role = roleOf(wanted);
   const wantedRoles = useMemo(() => (role === undefined ? undefined : [role]), [role]);
@@ -108,6 +112,7 @@ export function Customized({
     pendingChanges: text ? structure.pendingChanges : editing.pendingChanges,
     reachesEveryone: editing.reachesEveryone,
     editLock,
+    ownEditLock,
     onEdit: text ? structure.edit : editing.startEditing,
     onSave: () => {
       const outcome = save();

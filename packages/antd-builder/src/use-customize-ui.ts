@@ -91,6 +91,8 @@ export interface CustomizeUi {
   guardHolder: ReactNode;
   /** Run an action whose own hook ends the edit (another view, another audience) — asking first. */
   guarded: (action: () => void) => void;
+  /** The same for a button that goes away with what it does: the keyboard's focus goes on to another of the bar. */
+  leaving: (action: () => void) => void;
   /**
    * Run an action that ends the edit only LATER (a dialog that replaces the page when submitted) — asking first,
    * and ending the edit when the person answers "Discard changes", so the answer is true at once.
@@ -122,9 +124,10 @@ export interface CustomizeUi {
   copy: (text: string) => void;
   /** A dropped or chosen file's text, handed to `take`; false keeps antd's upload from sending it anywhere. */
   readFile: (file: File, take: (text: string) => void) => false;
-  /** The ids of where the keyboard goes: to the strip when an edit begins, back to Customize when it ends; Undo, Redo. */
+  /** The ids of where the keyboard goes: to the strip when an edit begins, back to Customize when it ends — or to the three dots, while that is locked; Undo, Redo. */
   bannerId: string;
   editId: string;
+  menuId: string;
   undoId: string;
   redoId: string;
 }
@@ -214,6 +217,35 @@ export function useCustomizeUi(
 
   const { cancel } = toolbar;
   const { guarded } = guard;
+
+  // "Back to the original" and "Show my page" go with what they did, and the focus with them: it goes on to Customize —
+  // or, where that is locked, to the three dots.
+  const menuId = useId();
+  const keepPlace = useCallback(() => {
+    // Gone with its button — or still on the button of a question that has just been answered.
+    const focused = document.activeElement;
+    const lost = focused === null || focused === document.body || focused.closest("[role=dialog]") !== null;
+    if (!lost) return;
+    [editId, menuId]
+      .map((id) => document.getElementById(id))
+      .find((button) => button instanceof HTMLButtonElement && !button.disabled)
+      ?.focus();
+  }, [editId, menuId]);
+  const leaves = useRef(false);
+  const leaving = useCallback(
+    (action: () => void) =>
+      guarded(() => {
+        leaves.current = true;
+        action();
+      }),
+    [guarded],
+  );
+  const customized = views?.customized;
+  useEffect(() => {
+    if (leaves.current) keepPlace();
+    leaves.current = false;
+  }, [customized, target, keepPlace]);
+
   const endingEdit = useCallback(
     (action: () => void) =>
       guarded(() => {
@@ -275,9 +307,15 @@ export function useCustomizeUi(
     setName(freeTemplateName(filled(labels.copyName, { name }), names));
   }, [openSaveAs, setName, taken, name, labels]);
 
-  const remove = views?.remove;
+  // A question may stand for a while: its answer acts on the page as it is by then — and on the view it named.
+  const latest = useRef(views);
+  useEffect(() => {
+    latest.current = views;
+  }, [views]);
+
+  const asked = views?.canRemove === true ? views.shown?.name : undefined;
   const confirmDelete = useCallback(() => {
-    if (remove === undefined || name === undefined) return;
+    if (asked === undefined || name === undefined) return;
     void modal.confirm({
       title: filled(labels.deleteTitle, { name }),
       content:
@@ -285,16 +323,16 @@ export function useCustomizeUi(
       okText: labels.deleteOk,
       okButtonProps: { danger: true },
       cancelText: labels.keepIt,
-      onOk: remove,
+      onOk: () => latest.current?.remove(asked),
+      afterClose: keepPlace,
     });
-  }, [remove, name, modal, labels, unsaved]);
+  }, [asked, name, modal, labels, unsaved, keepPlace]);
 
-  const customized = views?.customized;
-  const backToOriginal = views?.backToOriginal;
   const confirmOriginal = useCallback(() => {
-    if (customized === undefined || backToOriginal === undefined) return;
+    if (customized === undefined) return;
+    const backToOriginal = () => latest.current?.backToOriginal();
     // Only versions with a name, and they stay: another view is chosen, nothing is lost.
-    if (!customized.settings && customized.unnamed.length === 0) return guarded(backToOriginal);
+    if (!customized.settings && customized.unnamed.length === 0) return leaving(backToOriginal);
     void modal.confirm({
       title: labels.originalTitle,
       content: originalTexts(customized, texts).map((sentence) => createElement("p", { key: sentence }, sentence)),
@@ -302,8 +340,9 @@ export function useCustomizeUi(
       okButtonProps: { danger: true },
       cancelText: labels.originalKeep,
       onOk: backToOriginal,
+      afterClose: keepPlace,
     });
-  }, [customized, backToOriginal, modal, labels, texts, guarded]);
+  }, [customized, modal, labels, texts, leaving, keepPlace]);
 
   const copy = useCallback(
     (text: string) => {
@@ -329,6 +368,7 @@ export function useCustomizeUi(
     modalHolder,
     guardHolder: createElement(Fragment, null, guard.holder, saveGuard.holder),
     guarded,
+    leaving,
     endingEdit,
     keepingEdit,
     savingEdit,
@@ -341,6 +381,7 @@ export function useCustomizeUi(
     readFile,
     bannerId,
     editId,
+    menuId,
     ...stepping,
   };
 }

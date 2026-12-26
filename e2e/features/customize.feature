@@ -72,18 +72,19 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
   Scenario: A change for somebody else begins at once, in another colour, and says who will see it
     Given I open the "settings" page
     When I customize for "Role: admin"
-    Then the edit banner says "You are changing this page for everybody with the admin role. They will see it as soon as you save, unless they have a version of their own."
+    Then the edit banner says "You are changing this page for everybody with the admin role. They will see it as soon as you save. Anyone who uses another version, such as their own, keeps its layout."
     And the edit banner is yellow
     When I cancel the page edit
     Then the edit target is "Role: admin"
     And the bar says "The admin role sees"
     When I customize for "Everyone"
-    Then the edit banner says "You are changing this page for everyone. They will see it as soon as you save, unless they or their role have a version of their own."
+    Then the edit banner says "You are changing this page for everyone. They will see it as soon as you save. Anyone who uses another version, such as their own, keeps its layout."
     And the edit banner is yellow
     When I cancel the page edit
     Then the bar says "Showing everyone's page"
     When I press "Show my page" in the bar
     Then the edit target is "Only me"
+    And the button to customize holds the keyboard's focus
     And the page uses the "default" view, which is "For everyone"
 
   # The owner's decision: "Nobody else will see it" is true without exceptions, also of an administrator's edit.
@@ -291,6 +292,8 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
     When I press "Back to the original" in the bar
     And I go back to the original
     Then a toast says "This is the original page again"
+    # The link went with what it did, and the keyboard is on the button beside it.
+    And the button to customize holds the keyboard's focus
     And the page uses the "default" view, which is "For everyone"
     And the page has 12 cells
     And the label reads "Wirework playground"

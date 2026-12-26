@@ -342,7 +342,7 @@ Feature: Roles — one page, different for an admin and for everybody else
     And the save button reads "Save for the admin role"
     And the page has 12 cells
     When I save the page
-    Then a toast says "Saved. Everybody with the admin role now starts from this page."
+    Then a toast says "Saved. This is now the page of the admin role."
     And the edit target is "Only me"
     When I edit for the role "admin"
     Then the page uses the "admin" view, which is "For a role"

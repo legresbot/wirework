@@ -183,7 +183,8 @@ Its rules:
   the same for everybody else the host lists (`audience-option`), each with a
   line saying what it means ("The shared page everybody starts from";
   "Everybody who has the role admin") and each beginning at once. "Only me"
-  while there is nothing to personalise is greyed with the reason. **Add a
+  is greyed with the reason while there is nothing to personalise, and while
+  the person's saved views are of a newer version (`ownEditLock`). **Add a
   role…** (`add-role-open`) asks for the name in a dialog. Everybody who may
   edit has the arrow, as everybody had the list before it: who may change a
   role's page is the server's to say, and limiting it here is a change of
@@ -204,7 +205,9 @@ with `data-audience`, stands in the line's place:
 
 - **Whose page, and who will see it**, as sentences: "You are changing this
   page for everybody with the admin role. They will see it as soon as you
-  save, unless they have a version of their own." For anybody but oneself the
+  save. Anyone who uses another version, such as their own, keeps its
+  layout." — its LAYOUT: what is set in a widget is every version's
+  (ADR-0006) and reaches them too. For anybody but oneself the
   strip is the theme's warning colour. Then, where the page has several
   versions, which one (`edit-banner-note`): "Version: mine" — or "Starting
   from “Original page”. A changed layout becomes a new version."
@@ -332,7 +335,9 @@ another try.
 
 - Customize goes away when pressed: the focus moves to the strip (a
   region that takes it, `tabIndex=-1`), and back to Customize after Save
-  or Discard — never to the top of the page.
+  or Discard — never to the top of the page. "Back to the original" and "Show
+  my page" go with what they did, and hand the focus to Customize too — to the
+  three dots where it is locked.
 - A widget hidden takes its button, and the focus, with it: the focus goes on
   to the next widget's. Undo and Redo hand it to each other when there is no
   more of the one pressed.
@@ -367,9 +372,12 @@ package exports: the playground asks before "Sign in as" and holds its
 router's navigation away (`useBlocker`) until the person answers; a reload
 or a closed tab gets the browser's own question (`beforeunload`).
 
-The strip says when saving makes a NEW version: changing a view that is not
-the audience's own — the team's "default" for oneself — Save keeps the
-changes as a new view, and the strip says so before it happens. Saved, a
+A question may stand for a while, and the page may change under it. The answer
+acts on the page as it is by then, and Delete on the view the question named.
+
+The strip says when a NEW version is made: a layout changed in a view that is
+not the audience's own — the team's "default" for oneself — is kept as a new
+view, and the strip says so before it happens. Saved, a
 toast says who sees it: "Saved. Only you see the page like this."
 
 ### Adding a widget

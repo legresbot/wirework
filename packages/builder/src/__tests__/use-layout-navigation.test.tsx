@@ -43,6 +43,20 @@ describe("useLayoutNavigation", () => {
     expect(layout.editLayout("card-1", "content")).toBe("refused");
   });
 
+  it("regression: a move made after a question saves the page as it is by then, not as it was when it was asked", () => {
+    const [asked, answered] = [vi.fn(), vi.fn(() => "committed")];
+    const input = { at: undefined, onAt: () => undefined, startEditing: () => undefined, addsToPage: false };
+    const { result, rerender } = renderHook(
+      ({ save }: { save: () => unknown }) => useLayoutNavigation({ ...input, target: "user", save }),
+      { initialProps: { save: asked } },
+    );
+    const { goTo, editLayout } = result.current;
+    rerender({ save: answered });
+    expect(goTo(undefined)).toBe("committed");
+    expect(editLayout("card-1", "content")).toBe("committed");
+    expect(asked).not.toHaveBeenCalled();
+  });
+
   it("chains one level further down from the layout shown, naming a layout that is not the one content", () => {
     const { layout, onAt } = navigation({ at: "card-1" });
     layout.editLayout("tabs-1", "tabs.0.content");

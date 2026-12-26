@@ -243,7 +243,9 @@ are kept.
 - `usePageToolbar` — what the toolbar above a page offers: the breadcrumb
   from the page down to the layout shown (`crumbs`, `goTo`), the engine
   choice, Edit / Save / Cancel with the pending count, the overlay switch and
-  where edits go, each lock as a reason.
+  where edits go, each lock as a reason. `ownEditLock` is why the person's own
+  version cannot be changed while the page still can for others (their saved
+  views are of a newer version).
 - `usePageViews` — the page's views: the list with each one's kind, the
   shown one, choosing another, Save as / Rename / Delete / Share / Import and
   the panel they open; `customized` — what is the person's own on this page:

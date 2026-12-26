@@ -35,6 +35,8 @@ export interface AudienceOption {
   role?: string;
   /** Why it cannot be chosen now: the overlay's lock, for `me`. */
   lock?: OverlayLock;
+  /** Why the page cannot be CHANGED for it, though it can be seen as they have it: `ownEditLock`, for `me`. */
+  editLock?: EditLock;
 }
 
 /** The audience the edit target is. */
@@ -68,6 +70,11 @@ export interface PageToolbarInput {
    */
   reachesEveryone?: boolean | undefined;
   editLock: EditLock | undefined;
+  /**
+   * Why the person's OWN version cannot be changed, whoever the page is seen as now: their saved views are of a newer
+   * version (`"newer-data"`). The page can still be changed for everyone and for a role.
+   */
+  ownEditLock?: EditLock | undefined;
   onEdit: () => void;
   /**
    * Save the edit. It may return what became of it (`usePageEditing().save`'s outcome): then the bar says "Saved" only
@@ -108,6 +115,7 @@ export function usePageToolbar({
   pendingChanges,
   reachesEveryone = false,
   editLock,
+  ownEditLock,
   onEdit,
   onSave,
   onCancel,
@@ -147,7 +155,12 @@ export function usePageToolbar({
         ? known
         : [...known, chosenRole];
   const audienceOptions: AudienceOption[] = [
-    { value: "me", kind: "me", ...(overlayLock === undefined ? {} : { lock: overlayLock }) },
+    {
+      value: "me",
+      kind: "me",
+      ...(overlayLock === undefined ? {} : { lock: overlayLock }),
+      ...(ownEditLock === undefined ? {} : { editLock: ownEditLock }),
+    },
     { value: "everyone", kind: "everyone" },
     ...roleOptions.map((role): AudienceOption => ({ value: `role:${role}`, kind: "role", role })),
   ];

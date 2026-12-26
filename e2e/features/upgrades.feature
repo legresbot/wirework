@@ -40,3 +40,5 @@ Feature: What I saved under an older version still opens, and what a newer versi
     # The shared page is another document: without my overlay it is edited as ever.
     When I disable the user overlay
     Then the page can be edited
+    # My own version is not, from here either: behind the arrow it says why.
+    And customizing for "Only me" is explained as "Saved by a newer version of the application"

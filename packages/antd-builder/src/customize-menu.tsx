@@ -148,6 +148,7 @@ export function CustomizeMenu({ toolbar, views, texts, ui, admin }: CustomizeMen
     <Dropdown menu={{ items }} trigger={["click"]} placement="bottomRight" autoFocus>
       {/* Three dots and no word: its name is for a screen reader. */}
       <Button
+        id={ui.menuId}
         icon={<EllipsisOutlined />}
         data-testid={views === undefined ? "page-actions" : "view-actions"}
         aria-label={views === undefined ? labels.pageActions : labels.viewActions}
