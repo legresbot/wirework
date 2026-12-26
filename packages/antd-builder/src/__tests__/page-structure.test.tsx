@@ -61,8 +61,8 @@ describe("the list beside the text", () => {
     expect(line()).toBe('"id": "visits",');
 
     // The text shown again later begins at its top, not at what was looked for before.
-    fireEvent.click(button(/Edit by drag and drop/));
-    fireEvent.click(button(/Edit as text/));
+    fireEvent.click(button(/Visual editor/));
+    fireEvent.click(button(/Text editor/));
     const again = EditorView.findFromDOM(screen.getByTestId("page-structure-text"));
     expect(again?.state.selection.main.head).toBe(0);
   });

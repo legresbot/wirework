@@ -9,9 +9,9 @@
 page's current STRUCTURE: the shown layout as JSON, in a CodeMirror editor
 where the page was. It is read, copied and changed there. Beside it stands
 the LIST of the page's widgets by the words they show, each with **Hide** and
-its place in the text one press away. **Edit by drag and drop** shows the page
-itself, to drag and resize in as before; **Edit as text** leads to the text
-again. **Undo**, **Discard** and **Save** are the edit's own. A text the page
+its place in the text one press away. **Visual editor** shows the page itself,
+to move, resize and set up its widgets in as before; **Text editor** leads to
+the text again. **Undo**, **Discard** and **Save** are the edit's own. A text the page
 cannot take says why and is not saved. The editor's code is loaded when it is
 first shown.
 
@@ -42,7 +42,7 @@ replaces the whole page. To set three widths, that is a long way round.
 
 - Customize shows the structure of what is on the screen, at once.
 - One press copies the whole text; one press, on a button that says so,
-  leads to the page to drag and drop in.
+  leads to the page itself, to work on by hand.
 - A widget is hidden, and shown again, without reading a line of the text.
 - What was changed in the text is then on the page, and is one of the unsaved
   changes the strip counts.
@@ -75,7 +75,7 @@ There is one edit session, `usePageEditing`'s, and the text is a part of it:
   outside — a widget hidden from the list, an Undo — do not enter the
   EDITOR's own history: Ctrl+Z there takes back what was typed and nothing
   else, and never makes a change of its own.
-- Edit by drag and drop makes it a change of the session like a drag: the
+- Visual editor makes it a change of the session like a drag: the
   shown layout replaced whole (`replaceLayoutOp`). So what somebody else
   changes on the page between that press and Save is replaced too; while the
   text is still open, it is noticed (`page-changed`, below).
@@ -135,8 +135,8 @@ codes, `StructureProblem`, and the bar says them in words):
 
 A fault or a broken cell that was there before may stay.
 
-While there is a problem, Save is locked and the reason stands under it. Edit
-by drag and drop asks before it drops the text.
+While there is a problem, Save is locked and the reason stands under it.
+Visual editor asks before it drops the text.
 
 ### Security
 
@@ -153,10 +153,12 @@ shared page are not held to it: whoever edits those may place widgets.
 ### On the screen
 
 - The strip holds the buttons, so there is one Undo, one Discard and one
-  Save: **Edit by drag and drop** (`page-structure-back`) and **Copy**
-  (`page-structure-copy`) while the text is shown, **Edit as text**
-  (`page-structure-show`) while the page is. Edit by drag and drop comes first
-  and is outlined in the theme's accent: it is seen before every other, and
+  Save: **Visual editor** (`page-structure-back`) and **Copy**
+  (`page-structure-copy`) while the text is shown, **Text editor**
+  (`page-structure-show`) while the page is. The owner chose the two names
+  (26 December 2026): the first ones, "Edit by drag and drop" and "Edit as
+  text", said less than one can do there — a widget's settings and data are
+  changed on the page too. Visual editor comes first and is outlined in the theme's accent: it is seen before every other, and
   Save stays the one filled button. The keyboard's focus stays with the strip
   when the two change places. Tab leaves the editor, as it leaves any field.
 - The page stays mounted under the text, unseen and inert, as wide as it
@@ -194,8 +196,8 @@ stories (`page-structure.stories.tsx`) and
 1. Whether everybody who may edit starts on the text, or administrators
    only: ADR-0026 is for any user, and JSON is not what most of them expect
    to see first. **Decided by the owner on 26 December 2026:** everybody
-   starts on the text, and drag and drop is one clearly named button away —
-   Edit by drag and drop.
+   starts on the text, and the page itself is one clearly named button away —
+   Visual editor.
 2. Whether the text should hold the widgets' settings too. Open. Built: the
    layout alone.
 

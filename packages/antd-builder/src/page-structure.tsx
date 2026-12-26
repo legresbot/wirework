@@ -1,7 +1,7 @@
 /**
  * The page's STRUCTURE as text, in the page's place — render-only (doc/ADR/0033-page-structure-as-text.md): while
  * the open edit shows the text (`usePageStructure`'s `open`) a CodeMirror editor stands where the page is; its
- * buttons — Copy, Edit by drag and drop, and the edit's own Undo, Discard and Save — are in the bar's strip above it.
+ * buttons — Copy, Visual editor, and the edit's own Undo, Discard and Save — are in the bar's strip above it.
  * Beside it, given the edit session, stand the page's widgets by their names, to hide and to show again
  * (structure-list.tsx).
  *

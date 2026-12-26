@@ -176,8 +176,8 @@ Its rules:
 - **Customize for me** (`page-edit`, wrapper `edit-target` with
   `data-audience`), primary: "Customize for everyone", "Customize for the
   admin role" when the page is seen as theirs. With a host that gives the bar
-  `structure` it opens on the page's structure as text, drag and drop on the
-  page itself one press away (ADR-0033). Its arrow (`edit-audience`) opens
+  `structure` it opens on the page's structure as text, the page itself one
+  press away ("Visual editor", ADR-0033). Its arrow (`edit-audience`) opens
   the same for everybody else the host lists (`audience-option`), each with a
   line saying what it means ("The shared page everybody starts from";
   "Everybody who has the role admin") and each beginning at once. "Only me"
@@ -210,9 +210,8 @@ with `data-audience`, stands in the line's place:
   changes yet." / "3 changes, not saved yet.", what can be done here, and —
   where the host gives the bar its `session` — "Nothing is kept until you
   save."
-- **The ways between the page and its text** (ADR-0033): **Edit by drag and
-  drop** and **Copy** while the text is shown, **Edit as text** while the
-  page is. **Add a widget** (`page-add-widget`) where the host offers it.
+- **The ways between the page and its text** (ADR-0033): **Visual editor**
+  and **Copy** while the text is shown, **Text editor** while the page is. **Add a widget** (`page-add-widget`) where the host offers it.
 - **Undo** (`page-undo`), **Redo** (`page-redo`) and, beside the page,
   **Hidden (1)** (`page-hidden`): the widgets taken out of this layout, each
   brought back by its name.

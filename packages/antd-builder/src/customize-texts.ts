@@ -128,7 +128,7 @@ export interface CustomizeTexts {
     /** Said when Save wrote nothing: it was refused — or what was changed comes to nothing. */
     notSaved: string;
     nothingSaved: string;
-    /** The page's structure as text: its name, the banner's ways to it (`showStructure`) and from it to the page to drag in (`goBack`), and the question before a text with a problem is dropped. */
+    /** The page's structure as text: its name, the banner's ways to it (`showStructure`) and from it to the page itself (`goBack`), and the question before a text with a problem is dropped. */
     structure: string;
     showStructure: string;
     goBack: string;
@@ -334,8 +334,8 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     noChanges: "No changes yet.",
     unsaved: "{count} change, not saved yet.",
     unsavedMany: "{count} changes, not saved yet.",
-    textHint: "Below is what the page is made of. To move or resize its widgets, choose “Edit by drag and drop”.",
-    dragHint: "Drag a widget by its name to move it.",
+    textHint: "Below is what the page is made of. To move, resize or set up its widgets, choose “Visual editor”.",
+    dragHint: "Drag a widget by its name to move it, or press Edit on it to set it up.",
     saveHint: "Nothing is kept until you save.",
     addWidget: "Add a widget",
     undo: "Undo",
@@ -346,8 +346,8 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     notSaved: "Not saved: this page cannot be changed now.",
     nothingSaved: "Nothing to save: the page is as it was.",
     structure: "The page's structure",
-    showStructure: "Edit as text",
-    goBack: "Edit by drag and drop",
+    showStructure: "Text editor",
+    goBack: "Visual editor",
     dropTextTitle: "Discard what you changed in the text?",
     dropTextOk: "Discard the text",
     onThisPage: "On this page",
@@ -355,7 +355,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     listHint: "Hide what you do not need. A name shows its place in the text.",
     listHintShared: "Remove takes a widget off everyone's page. A name shows its place in the text.",
     listWaits:
-      "You changed the text, so this list waits. Undo takes your change back; “Edit by drag and drop” keeps it and shows the page.",
+      "You changed the text, so this list waits. Undo takes your change back; “Visual editor” keeps it and shows the page.",
     listWaitsBroken: "The text cannot be used as it is, so this list waits. Put the text right, or press Undo.",
     listEmpty: "There is nothing here yet.",
     hide: "Hide",

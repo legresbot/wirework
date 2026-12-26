@@ -311,8 +311,8 @@ Then("there are no drag handles", async ({ page }) => {
 
 /**
  * "Customize for …", and on to the page itself: the banner in the bar's place says whose page is changed, and Save and
- * Discard are in it. The edit opens on the page's structure as text (structure.steps.ts); "Edit by drag and drop"
- * shows the page.
+ * Discard are in it. The edit opens on the page's structure as text (structure.steps.ts); "Visual editor" shows
+ * the page.
  */
 When("I edit the page", async ({ page }) => {
   await page.getByTestId("page-edit").click();

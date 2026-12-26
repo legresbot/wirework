@@ -1,6 +1,6 @@
 /**
  * The page's STRUCTURE as text (doc/ADR/0033-page-structure-as-text.md): what "Customize for me" opens on — a
- * CodeMirror editor in the page's place with the page's widgets listed beside it, and Copy and "Edit by drag and drop"
+ * CodeMirror editor in the page's place with the page's widgets listed beside it, and Copy and "Visual editor"
  * in the banner beside the edit's Undo, Discard and Save. The editor draws only the lines in sight, so the whole text
  * is read the way a person takes it: with Copy.
  */

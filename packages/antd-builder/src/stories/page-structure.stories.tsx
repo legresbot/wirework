@@ -3,7 +3,7 @@ import { expect, fn, waitFor, within } from "storybook/test";
 import { Customized } from "../__tests__/customized";
 
 /**
- * The page's structure as text, on live hooks: what a change opens on, with Copy and Edit by drag and drop in the
+ * The page's structure as text, on live hooks: what a change opens on, with Copy and Visual editor in the
  * strip — and beside the text the page's widgets by their names.
  */
 const meta = {
@@ -15,17 +15,17 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A change shows the structure in the page's place; Edit by drag and drop shows the page, still being changed. */
+/** A change shows the structure in the page's place; Visual editor shows the page, still being changed. */
 export const OpensOnTheStructure: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
     const text = await canvas.findByRole("textbox", { name: "The page's structure" });
     await expect(text).toHaveTextContent('"widget": "counter"');
     await expect(canvas.getByTestId("shown-cells")).not.toBeVisible();
-    await userEvent.click(canvas.getByRole("button", { name: /Edit by drag and drop/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /Visual editor/ }));
     await expect(canvas.getByRole("button", { name: "Take off visits" })).toBeVisible();
     await expect(canvas.queryByRole("textbox")).toBeNull();
-    await expect(canvas.getByRole("button", { name: /Edit as text/ })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: /Text editor/ })).toBeVisible();
   },
 };
 
@@ -59,7 +59,7 @@ export const ATextWithAProblem: Story = {
     await expect(canvas.getByTestId("page-structure-list-hint")).toHaveTextContent(
       "The text cannot be used as it is, so this list waits.",
     );
-    await userEvent.click(canvas.getByRole("button", { name: /Edit by drag and drop/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /Visual editor/ }));
     const question = await within(document.body).findByRole("dialog");
     await expect(question).toHaveTextContent("Discard what you changed in the text?");
     await userEvent.click(within(question).getByRole("button", { name: "Keep editing" }));

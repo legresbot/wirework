@@ -50,9 +50,9 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
 - `PageStructure` (doc/ADR/0033-page-structure-as-text.md) goes AROUND the
   page, and takes what `usePageStructure` returns (`structure`) — which the
   bar is given too. An edit then opens on the page's structure as text, a
-  CodeMirror editor in the page's place, with Edit by drag and drop and Copy
+  CodeMirror editor in the page's place, with Visual editor and Copy
   in the strip; the page, and whatever else is inside, stays mounted under
-  it, and Edit as text leads from there to the text again. With `session` and
+  it, and Text editor leads from there to the text again. With `session` and
   `cellTitle` the page's widgets are listed beside the text, each with Hide
   and Show again. The editor's code is a chunk of its own, asked for when it
   is first shown.

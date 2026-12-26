@@ -45,9 +45,8 @@ export interface CustomizeBarProps {
   /** The instructions for an AI agent that is to change the page — offered beside the page's file when given. */
   instructing?: PageInstructionsState | undefined;
   /**
-   * The page's structure as text (doc/ADR/0033-page-structure-as-text.md): the strip's Copy and "Edit by drag and
-   * drop" while the edit shows it, "Edit as text" while it shows the page. The text itself is `PageStructure`'s,
-   * around the page.
+   * The page's structure as text (doc/ADR/0033-page-structure-as-text.md): the strip's Copy and "Visual editor" while
+   * the edit shows it, "Text editor" while it shows the page. The text itself is `PageStructure`'s, around the page.
    */
   structure?: PageStructureState | undefined;
   /**

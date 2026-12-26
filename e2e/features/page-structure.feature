@@ -3,20 +3,20 @@ Feature: The page's structure as text — what "Customize for me" opens on
   JSON, in an editor where the page was. It is there to read, to copy — for a
   colleague, a ticket, an AI assistant — and to change. Beside it stand the
   page's widgets by their names, to hide and to show again without reading
-  the text. "Edit by drag and drop" shows the page itself, to drag and resize
-  in as before, with what was changed in the text; "Edit as text" leads to
-  the text again. Undo, Save and Discard are the edit's own. A text the page
+  the text. "Visual editor" shows the page itself, to move, resize and set up
+  its widgets in as before, with what was changed in the text; "Text editor"
+  leads to the text again. Undo, Save and Discard are the edit's own. A text the page
   cannot take says why and is not saved. (doc/ADR/0033-page-structure-as-text.md)
 
-  Scenario: The button "Edit by drag and drop" leads from the text to dragging, and "Edit as text" to the text again
+  Scenario: The button "Visual editor" leads from the text to the page itself, and "Text editor" to the text again
     Given I open the "settings" page
     When I open the page's structure with Customize
-    And I press the button "Edit by drag and drop" in the edit banner
+    And I press the button "Visual editor" in the edit banner
     Then the page is shown to be edited, and not its structure
     When I drag the cell "counter-main" onto the cell "label-main"
     Then the cell "counter-main" is placed at x 0 y 0 w 6 h 2
     And the edit banner counts unsaved changes
-    When I press the button "Edit as text" in the edit banner
+    When I press the button "Text editor" in the edit banner
     Then the page's structure is shown in the page's place
 
   Scenario: Beside the text a widget is hidden and found by its name, by somebody who reads no JSON
