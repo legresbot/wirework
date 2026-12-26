@@ -6,8 +6,17 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
-import { chooseOption, closeDropdown, dropdown, option } from "../support/antd";
-import { discardingChanges, keepPage, keptPage, lockedAction, pageAction, viewAction } from "../support/customize";
+import { chooseOption, closeDropdown, dropdown, option, optionGroup } from "../support/antd";
+import {
+  discardingChanges,
+  keepPage,
+  keptPage,
+  lockedAction,
+  pageAction,
+  VIEW_KINDS,
+  viewAction,
+  viewWords,
+} from "../support/customize";
 
 const { Given, When, Then } = createBdd();
 
@@ -45,44 +54,46 @@ Then("the page cannot be edited because {string}", async ({ page }, reason: stri
 
 /** The choice is made in the list; whether the page follows is for the next step to say. */
 When("I try to choose the view {string}", async ({ page }, name: string) => {
-  await discardingChanges(page, () => chooseOption(page, "page-view-select", name));
+  await chooseOption(page, "page-view-select", viewWords(name));
 });
 
 /* ------------------------------- the list ------------------------------- */
 
 When("I choose the view {string}", async ({ page }, name: string) => {
-  await discardingChanges(page, () => chooseOption(page, "page-view-select", name));
+  await chooseOption(page, "page-view-select", viewWords(name));
   await expect(page.getByTestId("page")).toHaveAttribute("data-view", name);
 });
 
-/** The list's entry for a view carries its kind beside the name: "prebuilt" or "mine". */
+/** The list says a view by its words, under the caption of whose it is: "For everyone", "For a role", "Only yours". */
 Then("the view list offers {string} as {string}", async ({ page }, name: string, kind: string) => {
   await page.getByTestId("page-view-select").click();
   await expect(dropdown(page)).toBeVisible();
-  await expect(option(page, name)).toContainText(kind);
+  await expect(option(page, viewWords(name))).toHaveCount(1);
+  await expect(optionGroup(option(page, viewWords(name)))).toHaveText(kind);
   await closeDropdown(page);
 });
 
 Then("the view list does not offer {string}", async ({ page }, name: string) => {
   await page.getByTestId("page-view-select").click();
   await expect(dropdown(page)).toBeVisible();
-  await expect(option(page, name)).toHaveCount(0);
+  await expect(option(page, viewWords(name))).toHaveCount(0);
   await closeDropdown(page);
 });
 
-/** The page shows the view, and the list says what kind it is. */
+/** The page shows the view, and the bar says it: the view by its words — and everyone's page as just that. */
 Then("the page uses the {string} view, which is {string}", async ({ page }, name: string, kind: string) => {
   await expect(page.getByTestId("page")).toHaveAttribute("data-view", name);
-  await expect(page.getByTestId("page-view-kind")).toHaveText(kind);
+  const bar = page.getByTestId("page-views");
+  await expect(bar).toHaveAttribute("data-shown", name);
+  await expect(bar).toHaveAttribute("data-kind", VIEW_KINDS[kind] ?? `(no such kind: ${kind})`);
+  const everyone = (await bar.getAttribute("data-audience")) === "everyone";
+  await expect(bar).toContainText(everyone ? "Showing everyone's page" : viewWords(name));
 });
 
-/** The list is out of reach, and says why: the page is everyone's, and shows its default. */
+/** Nothing to choose, and no list that says so: the page is everyone's, and the bar says that. */
 Then("no view can be chosen", async ({ page }) => {
-  await expect(page.getByTestId("page-view-select")).toHaveClass(/disabled/);
-  await expect(page.locator('[data-testid="page-views"] [data-reason]')).toHaveAttribute(
-    "data-reason",
-    /customizing for everyone/,
-  );
+  await expect(page.getByTestId("page-views")).toContainText("Showing everyone's page");
+  await expect(page.getByTestId("page-view-select")).toHaveCount(0);
 });
 
 Then("views cannot be saved", async ({ page }) => {

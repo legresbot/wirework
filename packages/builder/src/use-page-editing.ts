@@ -1,6 +1,6 @@
 /**
  * The edit SESSION (guidelines: render-only components, logic in hooks):
- * ONE per page, engine-agnostic. "Edit page" opens it; every move/resize
+ * ONE per page, engine-agnostic. "Customize" opens it; every move/resize
  * (the engine's change payload), widget edit and cell removal becomes a
  * pure op (page-edits.ts); the page renders the store's CURRENT trees with
  * the ops replayed on top (so an inspector edit made meanwhile shows

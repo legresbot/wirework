@@ -1,7 +1,7 @@
 # @wirework/antd-builder
 
 The Wirework page builder as Ant Design components: the customize bar (the
-page's views, who it is customized for, Edit layout and the page as a
+version of the page that is shown, "Customize for me" and the page as a
 file), a palette of live widget previews, the shared widget form
 (input ports, settings, per event the write-back it does by default and
 its list of reactions, each with the chosen action's parameters, and the
@@ -27,25 +27,39 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   doc/ADR/0032-ai-instructions.md; give `usePageInstructions` the exported
   `AI_HAND_BACK` as `handBack` — it names this bar's menu — and
   `usePageViews`' `shown` as `shown`) return, and `texts`
-  over `DEFAULT_CUSTOMIZE_TEXTS`. One bar
-  above the page: **View** — the list grouped into Shared, role and Personal
-  views with their kinds as chips, and an **Actions** menu (Save as a new
-  view, Rename, Share as a file, Import a view, Delete view, each locked one
-  saying why under its name) —; **Customizing for** — Only me, Everyone or a
-  role, each with a line saying what it means, and "Add a role…" at its
-  foot —; the layout engine; **Edit layout**; and a **⋯** menu with the page
-  as a file (export, import). While editing, a banner under it says what is
-  edited, for whom and how many changes are unsaved, with Discard and Save.
-  Every action asks in a dialog, every success is a toast, and nothing that
-  would throw changes away happens without asking.
+  over `DEFAULT_CUSTOMIZE_TEXTS`. One line
+  above the page: what it is shown as — "Showing **Original page**" or **My
+  version**, a list where there are several, with **Back to the original** —;
+  a **⋯** menu (Save as a new view, Rename, Share as a file, Import a view,
+  Delete view, See the page as, the page as a file under "Admin", each locked
+  one saying why under its name); the layout engine while the layout is
+  empty; and **Customize for me**, with everyone and every role behind its
+  arrow, each with a line saying what it means, and "Add a role…" at the foot.
+  While the page is changed, a strip in its place says for whom, who will see
+  it and how many changes wait, with Discard and Save. Every action asks in a
+  dialog — loaded with the first one opened —, every success is a toast, and
+  nothing that would throw changes away happens without asking.
+- `CustomizeBar`'s `session` (what `usePageEditing` returns) puts **Undo**,
+  **Redo** and **Hidden** into the strip, and the sentence "Nothing is kept
+  until you save": give it only where that is true, an added widget included
+  (`placeWidget` of `usePageEditing`). `onAddWidget` is what **Add a widget**
+  in the strip does. `cellTitle` calls a widget by the words it shows
+  (`cellTitle(id, cell, read)`; give it the store's `get`). Without them the
+  bar has neither the buttons nor the sentence — Undo and Redo it has with
+  `structure` alone, too.
 - `PageStructure` (doc/ADR/0033-page-structure-as-text.md) goes AROUND the
   page, and takes what `usePageStructure` returns (`structure`) — which the
-  bar is given too. Edit layout then opens on the page's structure as text, a
-  CodeMirror editor in the page's place, with Copy and Edit by drag and drop
-  in the banner; the page, and whatever else is inside, stays mounted under
-  it, and Edit as text leads from there to the text again. The editor's code
-  is a chunk of its own, asked for when it is first shown.
-- `useDiscardGuard(toolbar, texts)` is that question on its own, for what
+  bar is given too. An edit then opens on the page's structure as text, a
+  CodeMirror editor in the page's place, with Edit by drag and drop and Copy
+  in the strip; the page, and whatever else is inside, stays mounted under
+  it, and Edit as text leads from there to the text again. With `session` and
+  `cellTitle` the page's widgets are listed beside the text, each with Hide
+  and Show again. The editor's code is a chunk of its own, asked for when it
+  is first shown.
+- `useSaveGuard(toolbar, texts)` asks before a step that SAVES on its way
+  (`guarded(step)`, `holder`): "Edit content" of a container.
+- `useDiscardGuard(toolbar, texts)` is the question before changes are
+  thrown away, on its own, for what
   ends an edit from OUTSIDE the bar — a host's sign-in, its router leaving
   the page: `guarded(action)` asks before running it while changes are
   unsaved, `ask(discard, keep)` says which was answered, `holder` is
@@ -78,17 +92,25 @@ The edit session and where pages are saved are the host's — see
 
 These components expose `data-testid`s that a suite drives the builder
 through: `layout-toolbar` (with `data-mode`), `layout-crumbs`,
-`layout-crumb`, `engine-select`, `engine`, `page-edit`, `edit-lock-reason`
-(its reason when locked, the button's `aria-describedby`), `edit-banner`,
-`edit-banner-note`, `page-save`, `page-cancel`, `pending-changes`,
-`page-structure`, `page-structure-text` (the editor's text field),
-`page-structure-copy`, `page-structure-back`, `page-structure-show`,
-`page-structure-problem`, `page-structure-page` (what is under the text),
-`edit-target` (with `data-audience`), `edit-audience`, `audience-option`
-(with `data-audience`), `add-role`, `add-role-problem`, `page-views`, `page-view-select` (with
-`data-kind`), `page-view-kind`, `view-actions` (three dots and no word) and
+`layout-crumb`, `engine-select` (while the layout is empty), `page-edit`,
+`edit-lock-reason` (its reason when locked, the button's
+`aria-describedby`), `edit-banner` (with `data-audience`: `me`, `everyone`
+or `role`), `edit-banner-note`, `page-save`, `page-cancel`,
+`pending-changes`, `page-undo`, `page-redo`, `page-hidden`, `hidden-widget`
+(with `data-cell`), `page-add-widget`, `page-structure`,
+`page-structure-text` (the editor's text field), `page-structure-copy`,
+`page-structure-back`, `page-structure-show`, `page-structure-problem`,
+`page-structure-page` (what is under the text), `page-structure-list`,
+`page-structure-list-hint`, `list-row` (with `data-cell` and `data-hidden`),
+`list-find`, `list-hide`, `list-show`, `edit-target` (with `data-audience`,
+while nothing is edited), `edit-audience` (the arrow), `audience-option`
+(with `data-audience`), `add-role-open`, `add-role`, `add-role-problem`,
+`page-views` (with `data-audience`, `data-kind` and `data-shown`),
+`page-view-select` (where there is a choice) or `page-view-only`,
+`page-original`, `page-mine`, `view-actions` (three dots and no word) and
 the actions in its menu `view-save-as`, `view-rename`, `view-share`,
-`view-import`, `view-delete` (a locked one's reason `<id>-reason`) and its
+`view-import`, `view-delete` (a locked one's reason `<id>-reason`), its
+submenu `page-see-as` with `see-as-<audience>`, and its
 "Admin" submenu `view-admin`, `page-view-panel` (with
 `data-panel`), `view-name`, `view-audience`, `view-json`, `view-drop`,
 `view-copy`, `view-download`, `view-problem`, `view-apply`, `view-cancel`,

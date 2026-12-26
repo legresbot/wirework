@@ -5,22 +5,32 @@
 
 ## 1. Decision
 
-Everything a person does to a page's layout is in ONE bar above the page,
-read left to right as a sentence:
+Everything a person does to a page's layout is in ONE line above the page.
+It says what the page is shown as, and has one button that says whose page
+it changes:
 
-> **View** [Compact ▾] `Shared` [⋯] · · · **Customizing for** [Only me ▾] · react-grid-layout · [✎ Edit layout]
+> Showing **My version** · ↶ Back to the original · · · [⋯] [✎ Customize for me | ▾]
 
-While the layout is edited, a banner under the bar says what is edited, for
-whom and how many changes are unsaved, with **Discard** and **Save
-changes**. A view's actions — save a copy, rename, share, import, delete —
-are ONE menu behind three dots beside the list and open DIALOGS; the page
-as a file — export and import — is that menu's **Admin** submenu. What succeeded is confirmed in a toast;
-nothing is thrown away without asking; an action that cannot be used says
-why under its name. The words are plain: a view is **Shared**, **Personal**
-or a **role's**; the page is customized for **Only me**, **Everyone** or a
-**role**. The antd package's four components (`PageToolbar`, `PageViews`,
-`PageExport`, `PageImport`) are replaced by one, `CustomizeBar`; the
-headless hooks keep their logic and gain two facts.
+Behind the button's arrow is the same for somebody else — everyone, a
+role —, each beginning at once. While the page is changed a STRIP takes the
+line's place: "**You are changing this page for yourself.** Nobody else will
+see it.", how many changes wait, **Undo**, **Redo**, **Discard** and **Save
+for me** — in another colour when it is anybody else's page. NOTHING IS KEPT
+BEFORE SAVE, an added widget neither; one press is one change, and one Undo
+takes one back.
+
+What is seldom needed — save a copy, rename, share, import, delete, see the
+page as somebody else — is ONE menu behind three dots and opens DIALOGS; the
+page as a file is that menu's **Admin** submenu. What succeeded is confirmed
+in a toast; nothing is thrown away without asking; an action that cannot be
+used says why under its name. The words are plain: the page is the
+**Original page** or **My version**, and widgets go by the words they show.
+The antd package has one component for it, `CustomizeBar`; the logic is the
+headless hooks'.
+
+The bar of the first version read "View · Customizing for · Edit layout":
+three facts to set before anything could be changed. "What changed after
+use" says what people met there.
 
 ## 2. Problem
 
@@ -52,10 +62,14 @@ loses their work, and they never trust it again.
 **Acceptance criteria.**
 
 - Everything about a page's layout is in one bar, in everyday words.
-- One control answers "who am I changing this page for?": only me,
-  everyone, or a role.
-- While the layout is edited, the page says what is being edited, for
-  whom, and how many changes are not saved yet.
+- The button that begins a change says whose page it changes: mine,
+  everyone's, or a role's.
+- While the page is changed, it says for whom, who will see it, and how
+  many changes are not saved yet. That is true of every change: none is
+  kept, or seen by anybody, before Save.
+- Whatever was done last is taken back in one press.
+- A person who changed their page can have the original back, and reads
+  first what goes with it.
 - Anything that would throw unsaved changes away asks first.
 - Every success is confirmed with a short message.
 - A control that cannot be used says why, in sight and for screen
@@ -85,21 +99,40 @@ What a UX review of the existing controls found:
 - **Locks explained in native tooltips** — a `title` that appears after a
   second's hover and that a keyboard never reaches.
 
+### What changed after use
+
+The first version put all of it into one bar, and three designs were then
+tried against each other on the demo's pages, by steps and by what a person
+who sees it for the first time has to know. What they found in the first one:
+
+- **A choice before the work.** Whom the page is for was set in a list and
+  then forgotten: the button said "Edit layout" whoever it was for, and the
+  strip looked the same for one's own page and for everybody's.
+- **No way back.** A wrong drag was undone by hand or by discarding
+  everything. A widget taken off was gone: to have it again a person deleted
+  their whole view.
+- **Two truths about Save.** The banner counted unsaved changes; an added
+  widget was saved at once, for a role that saw it before anybody had said
+  Save.
+- **Ids on the screen.** Handles, tabs and messages said `button-reset` and
+  `custom-1`, cut off.
+
 ## 3. Details
 
 ### The panel
 
-The review was made by a panel of five: an interaction designer (the flow
-and its states), an information architect (what is grouped with what), a
-content designer (every word), an accessibility specialist (keyboard,
+The first review was made by a panel of five: an interaction designer (the
+flow and its states), an information architect (what is grouped with what),
+a content designer (every word), an accessibility specialist (keyboard,
 screen reader, focus) and a visual designer (hierarchy, density, colour).
 Its rules:
 
-1. **One question, one control.** Who the page is for is one list.
+1. **One question, one control.** Whose page is changed is said by the
+   button that begins it.
 2. **Say it as the person would.** No engine word on the screen.
-3. **One primary action at a time.** Edit layout; while editing, Save.
-4. **Show the state, not the switch.** The banner says what is edited, for
-   whom, and how much is unsaved.
+3. **One primary action at a time.** Customize; while changing, Save.
+4. **Show the state, not the switch.** The strip says whose page is changed,
+   who will see it, and how much is unsaved.
 5. **Destructive means asked.** Discarding changes, deleting a view and
    replacing the shared page each ask, name what is lost and offer the safe
    way out first.
@@ -108,19 +141,30 @@ Its rules:
 
 ### The bar (`CustomizeBar`)
 
-- **View**: the list of views (antd `Select`, searchable, grouped
-  "Shared views", "Role views", "Your views", each with its kind as a
-  coloured chip — grey Shared, purple role, blue Personal), the shown
-  view's chip beside it (`page-view-kind`), and **⋯** (`view-actions` — three
-  dots and no word; "More actions" to a screen reader): Save as a new
-  view…, Rename…, Share as a file…, Import a view…, Delete view…, and under
-  a line the submenu **Admin** (`view-admin`): Export full page…, Import
+- **What the page is shown as** (`page-views`, with `data-audience`,
+  `data-kind` and `data-shown`): "Showing **Original page**". A list
+  (`page-view-select`, an antd `Select`) only where there is something to
+  choose between, its groups captioned by whose the views are — "For
+  everyone", "For a role", "Only yours"; one view alone is a word. The names
+  an edit gives are never shown: `default` is "Original page", `my-own` "My
+  version", a role's "Page of the admin role" (`viewTitle`); a name somebody
+  typed is said as they typed it. Seen as somebody else has it, the page says
+  so ("The admin role sees …", "Showing everyone's page") with **Show my
+  page** (`page-mine`) beside it.
+- **Back to the original** (`page-original`), while the person sees anything
+  of their own.
+- **⋯** (`view-actions` — three dots and no word; "More actions" to a screen
+  reader): Save as a new view…, Rename…, Share as a file…, Import a view…,
+  Delete view…; under a line the submenu **See the page as**
+  (`page-see-as`): Only me, Everyone and every role — the page only LOOKED at
+  as they have it, which is then also whom the button beside it changes it
+  for; and the submenu **Admin** (`view-admin`): Export full page…, Import
   full page… — what is done with the page itself, one level down, because
-  it is not what a person does with a view and not for everybody. The
+  it is not what a person does with a view and not for everybody. A
   submenu opens under the pointer, antd's way (opened by a press it is not
   closed with the menu: antd leaves its list on the screen alone). THE
-  SUBMENU IS AN ADMINISTRATOR'S ONLY, and who that is is the HOST's to say:
-  the bar knows no roles and shows the submenu to whoever it is given
+  ADMIN SUBMENU IS AN ADMINISTRATOR'S ONLY, and who that is is the HOST's to
+  say: the bar knows no roles and shows the submenu to whoever it is given
   `exporting` / `importing` for — a host leaves them out for everybody
   else, and their menu has no "Admin" at all. The playground gives them to
   a session that holds the `admin` role and on the builder's own page.
@@ -129,46 +173,118 @@ Its rules:
   server's to refuse. An administrator without the editing permission still
   sees the two actions, locked, each with its reason. A locked
   action is greyed and its reason is a line under it (`<action>-reason`).
-  While the page is customized for everyone the list is locked and says why
-  in a tip (`data-reason`).
-- **Customizing for** (`edit-audience`, wrapper `edit-target` with
-  `data-audience`): Only me, Everyone, and every role the host lists, each
-  with a line saying what it means ("Your own layout — nobody else sees
-  it"; "The shared page everybody starts from"; "Everybody who has the role
-  admin"). "Only me" while there is nothing to personalise is greyed with
-  the reason. **Add a role…** is a field at the foot of the list.
-- **Layout engine**: a choice while the layout is empty ("Layout"), then a
-  quiet fact (`engine`).
-- **Edit layout** (`page-edit`), primary — with a host that gives the bar
-  `structure`, it opens on the page's structure as text, drag and drop on the
-  page itself one press away (ADR-0033); locked, its reason is IN SIGHT
-  beside it (`edit-lock-reason`, the button's `aria-describedby`).
-- A bar given no views has no view menu: the page's file is then a **⋯** of
-  the bar's own (`page-actions`), each action with its reason when locked.
+- **Customize for me** (`page-edit`, wrapper `edit-target` with
+  `data-audience`), primary: "Customize for everyone", "Customize for the
+  admin role" when the page is seen as theirs. With a host that gives the bar
+  `structure` it opens on the page's structure as text, drag and drop on the
+  page itself one press away (ADR-0033). Its arrow (`edit-audience`) opens
+  the same for everybody else the host lists (`audience-option`), each with a
+  line saying what it means ("The shared page everybody starts from";
+  "Everybody who has the role admin") and each beginning at once. "Only me"
+  while there is nothing to personalise is greyed with the reason. **Add a
+  role…** (`add-role-open`) asks for the name in a dialog. Everybody who may
+  edit has the arrow, as everybody had the list before it: who may change a
+  role's page is the server's to say, and limiting it here is a change of
+  rights of its own. Locked, the button's reason is IN SIGHT beside it
+  (`edit-lock-reason`, the button's `aria-describedby`).
+- **Layout engine** ("Layout", `engine-select`): a choice while the layout is
+  empty, and nothing after that — it is a word of the page's text then.
+- A bar given no views has no view menu: See the page as and the page's file
+  are then a **⋯** of the bar's own (`page-actions`), each action with its
+  reason when locked.
 - The bar says its mode as `data-mode` (`view` / `editing`) on
   `layout-toolbar`.
 
-### The banner
+### The strip
 
-`edit-banner`, a region named "Editing the layout": "**Editing “default”**
-`Shared` · seen by Only me", then "No changes yet" or "3 unsaved changes"
-(`pending-changes`, polite live region), then **Discard** (`page-cancel`)
-and **Done** / **Save changes** (`page-save`) — Done while nothing changed —
-and, when the view is not the audience's own, a line of its own: "Saving
-keeps your changes as a new view of its own" (`edit-banner-note`). Before
-Discard stand the ways between the page and its structure as text: **Copy**
-and **Edit by drag and drop** while the text is shown, **Edit as text** while
-the page is (ADR-0033).
+While the page is changed `edit-banner`, a region named "Changing this page"
+with `data-audience`, stands in the line's place:
+
+- **Whose page, and who will see it**, as sentences: "You are changing this
+  page for everybody with the admin role. They will see it as soon as you
+  save, unless they have a version of their own." For anybody but oneself the
+  strip is the theme's warning colour. Then, where the page has several
+  versions, which one (`edit-banner-note`): "Version: mine" — or "Starting
+  from “Original page”. Saving makes a new version."
+- **How many changes wait** (`pending-changes`, polite live region): "No
+  changes yet." / "3 changes, not saved yet.", what can be done here, and —
+  where the host gives the bar its `session` — "Nothing is kept until you
+  save."
+- **The ways between the page and its text** (ADR-0033): **Edit by drag and
+  drop** and **Copy** while the text is shown, **Edit as text** while the
+  page is. **Add a widget** (`page-add-widget`) where the host offers it.
+- **Undo** (`page-undo`), **Redo** (`page-redo`) and, beside the page,
+  **Hidden (1)** (`page-hidden`): the widgets taken out of this layout, each
+  brought back by its name.
+- **Discard** (`page-cancel`) and **Save for me** (`page-save`), which says
+  once more for whom — **Done** while nothing changed.
+
+Its buttons do not come and go with the first change: what has nothing to do
+yet is there and disabled, so the page under the strip stays where it was.
+The other ways out of the edit — another view, another audience — are not in
+it: whose page is changed was said when it began, and Discard, which asks, is
+the way there.
+
+### One press is one change
+
+`usePageEditing` keeps the session as a list of changes and a list of those
+taken back (`useEditHistory`). A layout library answers a change with one of
+its own — a cell is hidden, the grid closes the gap and reports where the
+others went —, and that is the same press: what the layout reports during the
+press that made the last change joins it, and what it reports after an Undo
+is the echo of the page it was just given and no change at all. So hiding a
+widget counts 1 in every engine and one Undo brings it back. A change typed
+in the text is one more, taken back first (ADR-0033).
+
+### Hidden, not gone
+
+In a view of one's own or a role's, the button on a widget says **Hide**; on
+the shared page, where the widget goes for everybody, **Remove**. What is
+hidden is what the page gives the person and their layout leaves out — read
+from the shared page and the roles below them, NEVER from their own copy: a
+widget taken from the page since, or never theirs, is not offered and does
+not come back (ADR-0019, finding 1).
+
+Shown again, a widget is where it was, as wide and as high, with the words
+the person had given it. When nothing else changed since, the layout is the
+old one itself, whatever the engine; else the engine makes room
+(`placeCell`, ADR-0003 — react-grid-layout, gridstack, flex rows), and one
+that has no such method appends the cell. The page then scrolls to it, frames
+it (`data-arrived`) until the next change, and gives its tools the focus.
+
+### Widgets by the words they show
+
+A handle, a tab, the list beside the text, a toast and the button that hides
+a widget call it by what a person knows it by: its title, label or text — or
+the data that stands in their place —, else its id in words (`cellTitle`).
+"custom-2" is "Infinite table 2".
+
+### Back to the original
+
+The person's layouts that nobody named and everything they set in the page's
+widgets go; what they saved under a name stays in the list and keeps its
+layout. Widget settings belong to the page and not to a view (ADR-0006), so
+the named ones lose them too, and THE QUESTION SAYS SO: "What you saved under
+a name stays in the list and keeps its layout, but loses what you set in its
+widgets: mine." With only named views and no settings nothing is lost, and
+nothing is asked: the original page is chosen.
+
+What an edit names itself — `my-own`, `my-own-2` — is how it is known that
+nobody did. So those names are refused where a person types one
+(`reserved-name`): a version somebody called that would go without a word.
 
 ### The dialogs
 
-antd `Modal`s: focus moves in, Escape and Cancel close, Enter submits the
-name. A refusal is said under the field (`view-problem`) and the field is
-marked invalid; the dialog stays for another try.
+antd `Modal`s, their code loaded with the first one opened (`lazyComponent`:
+when it does not arrive, a problem with "Load again"): focus moves in, Escape
+and Cancel close, Enter submits the name. A refusal is said under the field
+(`view-problem`) and the field is marked invalid; the dialog stays for
+another try.
 
-- **Save as a new view** — the name offered is the shown view's with
-  `-copy`, focused; under it "Saved for: Only me" (`view-audience`): where
-  the copy goes is no longer a guess.
+- **Save as a new view** — the name offered is what the shown view is called
+  with "copy" ("Original page copy"), focused; under it "Saved for: Only me"
+  (`view-audience`): where the copy goes is no longer a guess. An open edit's
+  changes go with it, and the edit ends.
 - **Rename the view** — the name, focused.
 - **Share “default”** — what the file is for, the file's text, **Copy**
   (`view-copy`, a toast "Copied to the clipboard") and **Download**
@@ -185,15 +301,17 @@ marked invalid; the dialog stays for another try.
 
 ### The keyboard and a screen reader
 
-- Edit layout goes away when pressed: the focus moves to the banner (a
-  region that takes it, `tabIndex=-1`), and back to Edit layout after Save
+- Customize goes away when pressed: the focus moves to the strip (a
+  region that takes it, `tabIndex=-1`), and back to Customize after Save
   or Discard — never to the top of the page.
-- A locked control's reason is IN SIGHT: beside Edit layout (`edit-lock-reason`,
-  its `aria-describedby`), under a menu action, in the audience list's
-  option. A disabled control takes no focus, so a tip alone is never read.
-  The view list's reason is also a visually hidden description.
-- The audience list's options are plain words — what a screen reader
-  reads —, the line under each is drawn beside them.
+- A widget hidden takes its button, and the focus, with it: the focus goes on
+  to the next widget's. Undo and Redo hand it to each other when there is no
+  more of the one pressed.
+- Every widget has the same buttons, so each says of which widget it is
+  ("Hide: Team news").
+- A locked control's reason is IN SIGHT: beside Customize (`edit-lock-reason`,
+  its `aria-describedby`), under a menu action, under an entry behind the
+  arrow. A disabled control takes no focus, so a tip alone is never read.
 - Quiet text that means something — a hint, a count, a reason — is the
   theme's secondary colour (about 5.7:1 on white), never the description
   grey under AA; the count of unsaved changes is full text colour.
@@ -201,27 +319,38 @@ marked invalid; the dialog stays for another try.
 
 ### Who may only look
 
-A person without the editing permission is not "customizing": the list's
-label is **Showing as** — they still choose to see the page as everyone or
-a role sees it.
+A person without the editing permission has Customize locked, its reason
+beside it, and no arrow. They still choose another view, and see the page as
+everyone or a role has it (⋯ → See the page as).
 
 ### Nothing lost without asking
 
-An action that ends an edit — another view, another audience, Discard,
-Import a view, Import a page file — asks first when changes are unsaved:
-"Discard 3 unsaved changes?" — **Keep editing** / **Discard changes**
-(danger). Delete view says in its own question that the open edit's changes
-go with it. With no changes nothing is asked. What ends an edit from
+An action that ends an edit — Discard, Import a view, Import a page file —
+asks first when changes are unsaved: "Discard 3 unsaved changes?" — **Keep
+editing** / **Discard changes** (danger). Delete view says in its own question
+that the open edit's changes go with it. With no changes nothing is asked. A
+step that SAVES on its way — into the layout inside a widget and back up
+(ADR-0009) — asks too, "Save what you changed before you go on?", because the
+strip says that nothing is kept until Save (`useSaveGuard`, exported for the
+host's "Edit content"). What ends an edit from
 OUTSIDE the bar asks the same question through `useDiscardGuard`, which the
 package exports: the playground asks before "Sign in as" and holds its
 router's navigation away (`useBlocker`) until the person answers; a reload
 or a closed tab gets the browser's own question (`beforeunload`).
 
-The banner says when saving makes a COPY: editing a view that is not the
-audience's own — the team's "default" for "Only me" — Save keeps the
-changes as a new view, and the banner says so before it happens.
+The strip says when saving makes a NEW version: changing a view that is not
+the audience's own — the team's "default" for oneself — Save keeps the
+changes as a new view, and the strip says so before it happens. Saved, a
+toast says who sees it: "Saved. Only you see the page like this."
 
 ### Adding a widget
+
+On a page of an application a widget is added IN an edit: **Add a widget** in
+the strip shows the form, the added widget is a change like any other
+(`placeWidget` of `usePageEditing`) — counted, taken back by Undo, dropped by
+Discard, nobody's before Save —, and the page leads to it and frames it. On a
+page that is a builder and has no edit open, as the playground's `/builder`,
+Add places the widget at once, as it did.
 
 Adding a widget is part of the same work, and the review found the same
 faults there: an "Add widget" button beside the search before anything was
@@ -243,10 +372,11 @@ engine words ("input: text *", "Emits"). Now `WidgetBuilder` is one card,
   cannot be pressed the line beside it says what is still needed
   (`add-widget-missing`: "Choose a widget first." or "Still needed: the
   setting “text”, what happens on “refresh”"). An added widget is a toast,
-  "Added “Label” to the page"; the card starts over.
+  "Added “Label” to the page" — in an edit with "It is kept when you save" —;
+  the card starts over.
 - A lock is an alert at the top in words (`add-widget-locked`), the
-  overlay's lock in the bar's words: "choose “Everyone” under Customizing
-  for".
+  overlay's lock in the bar's words: "Choose “Everyone” under ⋯ → See the
+  page as".
 
 - **2 · Set it up** is there before a choice too: a quiet line says the
   widget's needs are asked there once one is chosen.
@@ -290,35 +420,57 @@ The logic stays in `@wirework/builder`:
   no role, overlay off; a role: that role). `audienceOf(target)` names a
   target.
 - `usePageViews` returns `done: { kind, name, seq }`, the last action that
-  succeeded, and `page`.
+  succeeded, `page`, `customized` — what is the person's own on the page:
+  settings, views without a name, named ones — and `backToOriginal`.
+- `usePageEditing` returns `undo`, `redo`, `canUndo`, `canRedo`,
+  `hiddenCells`, `restoreCell`, `placeWidget`, `chooseEngine` and `arrived`,
+  and `save` answers what became of it: `committed`, `unchanged`, `refused`.
 
 What is the screen's — toasts, the questions, the clipboard, reading a
 dropped file, the keyboard's place — is `useCustomizeUi` in the antd
-package; its `useDiscardGuard` is exported. Every word is in
-`customize-texts.ts` (`DEFAULT_CUSTOMIZE_TEXTS`), which a host overrides
-through `texts` — the `labels` one by one.
+package; its `useDiscardGuard` and `useSaveGuard` are exported. Every word is
+in `customize-texts.ts` (`DEFAULT_CUSTOMIZE_TEXTS`), which a host overrides
+through `texts` — each group word by word.
+
+### A host that gives the bar less
+
+`session` and `onAddWidget` are options. Without `session` the strip has no
+Hidden, and Undo and Redo only where the host gives the page's structure as
+text, which knows them too — and it does not say "Nothing is kept until you
+save", because in such a host an added widget still may be. Without
+`onAddWidget` there is no Add a widget. Without `PageView`'s `cellTitle` and
+`removeLabel` the widgets go by their ids and the button says Remove. Words a host gave for controls that are gone are
+taken and not used; a host that translated the bar has new words to
+translate, and reads them in English until it does.
 
 ### How it is proven
 
-- `customize.feature` (nineteen scenarios): the bar's words and what each
-  audience means, the one menu behind three dots with the page's file under
-  "Admin", the banner — its counts, the copy it warns of, the
-  keyboard's place —, Discard / another audience / another view / Import a
-  view / Delete / the menu / "Sign in as" asking before changes are lost,
-  the toasts, Delete asking, Save as saying for whom, Enter and Escape in a
-  dialog, a shared view's file name, a locked action's reason, "Showing as"
-  for somebody who may not edit, a refused name, Import page saying what the
-  file holds before its destructive button is offered.
-- The scenarios that used the old controls drive the new ones through
-  `e2e/support/customize.ts` (`viewAction`, `pageAction`, `lockedAction`,
-  `chooseAudience`, `discardingChanges`), their words now the bar's
-  ("Shared", "Personal", "Role: admin", "Only me", "Everyone").
-- Five stories (`customize-bar.stories.tsx`) and the hooks' unit tests.
+- `customize.feature`: what the bar and the strip say for each audience, one
+  press and one Undo in all five engines, a widget shown again, the way back
+  to the original and what it says first, no button cut off in a narrow
+  window, the one menu behind three dots with the page's file under "Admin",
+  the keyboard's place, everything that asks before changes are lost, the
+  toasts, Save as saying for whom, a locked action's reason, a refused name,
+  Import page saying what the file holds before its destructive button is
+  offered. `roles.feature` and `containers.feature`: an added widget is
+  nobody's before Save; the way into a card asks first.
+- The other scenarios drive the bar through `e2e/support/customize.ts`
+  (`viewAction`, `pageAction`, `lockedAction`, `chooseAudience`,
+  `discardingChanges`, `viewWords`).
+- The stories (`customize-bar.stories.tsx`) and the unit tests of the hooks,
+  the engines and the bar.
 
 ### Not built
 
-- **Undo** after a delete, instead of the question. It needs the trees'
-  history; a question is enough while there is none.
+- **Tools on the page itself**: moving and sizing by keyboard, a widget added
+  under the one pointed at. The best next step.
+- **One line per widget in the text.** Beside the list the text is about 48
+  characters wide: the place would be out of sight. It wants line wrapping
+  first.
+- **Settings of a widget per view**, so that Back to the original leaves the
+  named ones as they were (ADR-0006).
+- **Undo** after a view is deleted, instead of the question: what is saved has
+  no history.
 - **Per-view actions in the list** (a ⋯ on every line): the hook acts on the
   shown view only.
 - **A preview of a view before choosing it.**
@@ -332,7 +484,10 @@ through `texts` — the `labels` one by one.
 | C. One bar, menus for the actions, dialogs, a banner | Chosen. The two facts that matter in sight; the rest one click away; the edit's state impossible to miss.           |
 | D. The overlay and the role kept as two controls     | Declined. One question — who is this for — answered by one list.                                                    |
 | E. Inline panels kept, made prettier                 | Declined. They push the page, can stack, and trap neither focus nor Escape.                                         |
-| F. Undo instead of confirmations                     | Declined for now. It needs a history the trees do not keep; a question is honest about what is lost.                |
+| F. Undo instead of confirmations                     | Both. An open edit has Undo; what is saved has no history, and there a question is honest about what is lost.       |
 | G. The confirmations in the headless hooks           | Declined. Asking is the screen's business: the hooks stay the same for a host whose design system asks differently. |
 | H. Two menus: "Actions" for the view, ⋯ for the page | Declined after use. Two buttons that both open a list of actions; one ⋯, the page's file a level down under Admin.  |
 | I. The catalog open until the focus leaves it        | Declined after use. The list stood between a choice and its form, and closing late moved the form under a click.    |
+| J. Whom it is for as a list, set before the edit     | Declined after use. It was set, forgotten, and the button said nothing of it. Now the button says it.               |
+| K. The page's own tools beside the text, all at once | Declined. Eleven controls, the text and the page on the first screen; the page began under its lower edge.          |
+| L. Settings tied to a view instead of the page       | Not now. It changes what is stored; the question before Back to the original says what goes.                        |

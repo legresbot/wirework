@@ -1,5 +1,5 @@
 /**
- * ALL logic of the page's structure as text lives here (guidelines: render-only components): "Edit layout" opens the
+ * ALL logic of the page's structure as text lives here (guidelines: render-only components): "Customize" opens the
  * edit session on the shown layout's JSON (doc/ADR/0033-page-structure-as-text.md), a text to read, to copy and to
  * change; going back shows the page itself, with what was changed in the text among the session's changes.
  *
@@ -88,7 +88,7 @@ export function usePageStructure({
   const problem = reading?.problem;
   const op = reading === undefined || reading.problem !== undefined || reading.same ? undefined : reading.op;
 
-  /** "Edit layout": the session opens on the text. */
+  /** "Customize": the session opens on the text. */
   const edit = useCallback(() => {
     startEditing();
     setWanted(true);

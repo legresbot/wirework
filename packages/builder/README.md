@@ -179,11 +179,20 @@ are kept.
 - `useWidgetEditor` — the form prefilled from a placed widget.
 - `usePageEditing` — the edit session: layout changes, widget edits and
   removals as pure ops replayed over the live trees, committed on Save;
-  `wrapCell(cellId, widget)` puts a cell into a new container. The ops
+  `wrapCell(cellId, widget)` puts a cell into a new container. `undo` and
+  `redo` (`canUndo`, `canRedo`) take back and give back ONE PRESS — what a
+  layout library reports of the change just made belongs to the press that
+  made it. `hiddenCells` are the cells the page gives this person and their
+  layout leaves out, `restoreCell(id)` puts one back where it was
+  (`placeCell` of the engine, appended without it), `placeWidget` adds a
+  widget as a change of the session, `chooseEngine` is an empty layout's,
+  and `arrived` names the cell a change brought (`PageView`'s prop). `save`
+  answers `"committed"`, `"unchanged"` or `"refused"`. The ops
   themselves are `page-edits.ts`, pure functions of an `EditContext` (the
   location, the widgets, the naming, the shown view) and plain trees —
   `changeLayoutOp`, `removeCellOp`, `wrapCellOp`, `saveWidgetOp`,
-  `setCellViewOp`, and `plannedInput` for the shown layout's plan — so the
+  `setCellViewOp`, those that bring a cell (`page-cells.ts`:
+  `placeWidgetOp`, `restoreCellOp`), and `plannedInput` for the shown layout's plan — so the
   routing by target and location is tested without a hook. With `rewires`
   (optional, for a host's administrators) a widget edit made from an
   overlay's session writes the form's wiring into the SHARED template and
@@ -200,28 +209,36 @@ are kept.
   layout's JSON (`open`, `text`), `change` takes what was typed, `goBack`
   shows the page with the change among the session's, `show` leads to the
   text again. A text the page cannot take has a `problem` (a
-  `StructureProblem` code) and `save` answers `"invalid"`. Use its `save`,
-  `pendingChanges` and `shownTrees` in place of the session's, and `edit`
-  for Edit layout.
+  `StructureProblem` code) and `save` answers `"invalid"`. `undo` takes the
+  typed text back first, `redo` gives it back. Use its `save`,
+  `pendingChanges`, `shownTrees`, `undo` and `redo` in place of the
+  session's, and `edit` for the button that begins an edit.
 - `useBuilder` — the layout being built (the page, or the one `at` a chain),
-  its engine choice while it is empty, and placing a widget — a container's
-  layouts started empty on the same engine, its cell appended tall, and
-  `onAdded` told the id and those layouts so a host can open it at once.
+  its engine choice while it is empty, and placing a widget AT ONCE, with no
+  edit open — a container's layouts started empty on the same engine, its
+  cell appended tall, and `onAdded` told the id and those layouts so a host
+  can open it at once. In an open edit use the session's `placeWidget` and
+  `chooseEngine`: they wait for Save.
 - `useLayoutNavigation` — moving between the page and the layouts INSIDE its
   containers: given the host's `at` state and its Save page, it returns
   `goTo` (a breadcrumb's step), `editLayout` (for `PageView`'s
   `onEditLayout`: "Edit content" opens the layout inside in edit mode),
   `onAdded` (for `useBuilder`: a container just placed opens at once),
   `adding` (whether to offer the palette here) and `addAt` (`useBuilder`'s
-  `at`). Every move saves the open session first; widgets are added inside
-  a container on the shared page only.
+  `at`). Every move saves the open session first, and `goTo` and
+  `editLayout` answer what the save did — ask before them while changes are
+  unsaved (antd-builder's `useSaveGuard`); widgets are added inside a
+  container on the shared page only.
 - `usePageToolbar` — what the toolbar above a page offers: the breadcrumb
   from the page down to the layout shown (`crumbs`, `goTo`), the engine
   choice, Edit / Save / Cancel with the pending count, the overlay switch and
   where edits go, each lock as a reason.
 - `usePageViews` — the page's views: the list with each one's kind, the
   shown one, choosing another, Save as / Rename / Delete / Share / Import and
-  the panel they open.
+  the panel they open; `customized` — what is the person's own on this page:
+  views nobody named, named ones, settings — and `backToOriginal`, which
+  drops all but the named ones. A name an edit gives (`my-own`) is refused
+  where a person types one (`reserved-name`).
 - `usePageExport` — the whole shared page as a file to download and hand to
   a developer: `canExport`, the panel with the text, `download`.
 - `usePageImport` — a page file pasted or picked, checked as a file from

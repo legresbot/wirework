@@ -1,7 +1,8 @@
 /**
- * The page's STRUCTURE as text (doc/ADR/0033-page-structure-as-text.md): what "Edit layout" opens on — a CodeMirror
- * editor in the page's place, with Copy and "Edit by drag and drop" in the banner beside the edit's Discard and
- * Save. The editor draws only the lines in sight, so the whole text is read the way a person takes it: with Copy.
+ * The page's STRUCTURE as text (doc/ADR/0033-page-structure-as-text.md): what "Customize for me" opens on — a
+ * CodeMirror editor in the page's place with the page's widgets listed beside it, and Copy and "Edit by drag and drop"
+ * in the banner beside the edit's Undo, Discard and Save. The editor draws only the lines in sight, so the whole text
+ * is read the way a person takes it: with Copy.
  */
 import { expect, type Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
@@ -27,7 +28,7 @@ async function write(page: Page, text: string): Promise<void> {
   await page.keyboard.insertText(text);
 }
 
-When("I open the page's structure with Edit layout", async ({ page }) => {
+When("I open the page's structure with Customize", async ({ page }) => {
   await page.getByTestId("page-edit").click();
   await expect(editor(page)).toBeVisible();
 });
@@ -113,6 +114,62 @@ When("I write {string} as the structure", async ({ page }, text: string) => {
 Then("the structure's problem says {string}", async ({ page }, words: string) => {
   await expect(page.getByTestId("page-structure-problem")).toContainText(words);
   await expect(editor(page)).toHaveAttribute("aria-invalid", "true");
+});
+
+/** The keys an editor undoes with, pressed in the text. */
+When("I press the undo keys in the text", async ({ page }) => {
+  await editor(page).click();
+  await page.keyboard.press("ControlOrMeta+z");
+});
+
+/** The whole text as it is now, to compare with later: what came back is where it was, or it is not. */
+const keptStructures = new WeakMap<Page, string>();
+
+When("I keep the structure", async ({ page }) => {
+  keptStructures.set(page, await structureOf(page));
+});
+
+Then("the structure is the one I kept", async ({ page }) => {
+  expect(await structureOf(page)).toBe(keptStructures.get(page));
+});
+
+/* ------------------------------ the list beside the text ------------------------------ */
+
+const list = (page: Page) => page.getByTestId("page-structure-list");
+const row = (page: Page, id: string) => list(page).locator(`[data-testid="list-row"][data-cell="${id}"]`);
+
+Then("the list beside the text calls the cell {string} {string}", async ({ page }, id: string, name: string) => {
+  await expect(row(page, id).getByTestId("list-find")).toHaveText(name);
+});
+
+/** Its row stays, to show it again: the next one does not slide under the same press. */
+When("I hide the cell {string} in the list", async ({ page }, id: string) => {
+  await row(page, id).getByTestId("list-hide").click();
+  await expect(row(page, id)).toHaveAttribute("data-hidden", "true");
+});
+
+When("I show the cell {string} again in the list", async ({ page }, id: string) => {
+  await row(page, id).getByTestId("list-show").click();
+  await expect(row(page, id)).toHaveAttribute("data-hidden", "false");
+});
+
+When("I find the cell {string} in the text", async ({ page }, id: string) => {
+  await row(page, id).getByTestId("list-find").click();
+});
+
+/** Only the lines in sight are drawn: a line that is there to be seen was gone to. */
+Then("the text shows the place of the cell {string}", async ({ page }, id: string) => {
+  await expect(editor(page).getByText(`"id": "${id}"`)).toBeInViewport();
+});
+
+/** While the text itself is changed the list waits, and says why beside its locked buttons. */
+Then("the list beside the text waits: {string}", async ({ page }, reason: string) => {
+  await expect(list(page).getByTestId("page-structure-list-hint")).toContainText(reason);
+  for (const button of await list(page).getByTestId("list-hide").all()) await expect(button).toBeDisabled();
+});
+
+Then("the list beside the text says {string}", async ({ page }, words: string) => {
+  await expect(list(page).getByTestId("page-structure-list-hint")).toHaveText(words);
 });
 
 Then("the page cannot be saved", async ({ page }) => {

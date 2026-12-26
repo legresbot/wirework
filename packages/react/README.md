@@ -12,7 +12,12 @@ import "@wirework/react/styles.css";
 
 - `PageView` (`PageViewProps`) — renders a resolved page with its layout
   engine, binds its reactions and fires its load events; `editable` adds the
-  cell chrome (`onEditCell`, `onRemoveCell`, `onLayoutChange`); `reloadKey`
+  cell chrome (`onEditCell`, `onRemoveCell`, `onLayoutChange`), whose
+  handles and buttons name their widget when `cellTitle` is given (a handle
+  shows the cell's id without it) and say `removeLabel` where "Remove" is not
+  the word; `arrived` (`ArrivedCell`) is
+  the cell the last edit brought: scrolled into view, framed, its tools
+  given the focus (`useCellPlace.ts`, doc/ADR/0026-customization-ux.md); `reloadKey`
   makes the page load again in place; `focusable` gives every cell of the
   page a "Show alone" button that shows that widget alone across the page,
   under a bar with "Show all widgets" (Escape too; never in edit mode —

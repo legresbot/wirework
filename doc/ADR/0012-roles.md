@@ -252,8 +252,8 @@ sees, every time.
   locked. `naming.ts` holds the builder's names, so the hook uses the ops
   without a module cycle.
 - **Adding a role.** The builder page starts with `app-user` and `admin`
-  in `app.lists.roles` (`BUILDER_ROLES`). The toolbar's "add a role"
-  field (`onAddRole` on `usePageToolbar`; `roleNameProblem`: kebab-case,
+  in `app.lists.roles` (`BUILDER_ROLES`). The bar's "Add a role…", behind
+  the arrow (`onAddRole` on `usePageToolbar`; `roleNameProblem`: kebab-case,
   not already there) lets the host put a name into the list. In a real
   host the list comes from the server; until the server knows the role,
   validation keeps saying "is held by nobody".
@@ -266,26 +266,31 @@ role check in the browser they are presentation — what a session may
 save is for the host's server.
 
 - **Widgets are added in edit mode only, and by admins only** (the
-  owner's rule). The palette shows while a layout that takes widgets is
-  in an edit session of somebody whose session holds `admin`. Such a
-  layout is a page edited for a role, or the layout inside a container of
-  the shared page (`addsToPage` of `useLayoutNavigation`). In view mode,
-  and for anybody else, there is no palette.
-- **Add keeps the admin in edit mode.** A placed widget is a commit of
-  its own: Add saves what the session has pending, places the widget and
-  opens the session again. Cancel afterwards drops only what changed
-  since. Choosing the engine of an empty layout does the same.
+  owner's rule). **Add a widget** is in the strip while a layout that takes
+  widgets is in an edit session of somebody whose session holds `admin`,
+  and shows the palette. Such a layout is a page edited for a role, or the
+  layout inside a container of the shared page (`addsToPage` of
+  `useLayoutNavigation`). In view mode, and for anybody else, there is no
+  button and no palette.
+- **An added widget is a change of the edit.** Add places it in the session
+  (`placeWidget` of `usePageEditing`): it is counted with the others, Undo
+  takes it back, Discard drops it, and nobody has it before Save — the
+  strip says so. Choosing the engine of an empty layout in an edit waits
+  for Save the same way. A container added so is on the page like any other
+  widget; "Edit content" is the way into it, which saves first and asks
+  (ADR-0009).
 - **Edited for everyone, a page's own layout has no palette**: it is the
   application's configuration.
 - **The BUILDER page** has no session, so nobody there holds a role: its
-  palette is always there, and Add waits for an open page edit to end.
+  palette is always there, Add places at once, and it waits for an open page
+  edit to end.
 - **An admin's edits are their ROLE's from the start.** When the session
   says who is signed in, the host starts an admin with the overlay OFF
   and their most specific role as the edit target (`admin`, or
-  `wirework-admin`). Edit page then writes the role's view, not a
-  `my-own` copy. Everybody else starts with their own view. The toolbar
-  still switches: the overlay on gives an admin their own views,
-  "everyone" the shared page.
+  `wirework-admin`). The button then says "Customize for the admin role" and
+  writes the role's view, not a `my-own` copy. Everybody else starts with
+  their own view. The button's arrow has the others: "Only me" gives an
+  admin their own views, "Everyone" the shared page.
 - **An admin rewires a widget from any session.** For others the editor
   locks ports, reactions and the condition whenever the target is an
   overlay (`bindingsLocked` is `target !== "base"`). For an admin they

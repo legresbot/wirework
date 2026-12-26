@@ -82,14 +82,15 @@ Feature: User view models
     Then the label reads "WIREWORK PLAYGROUND!!!"
     And the page has 12 cells
 
-  Scenario: Turning the overlay off ends the session and closes the editor
+  Scenario: Discard ends the session and closes the editor, and then the page can be seen as everybody has it
     Given I open the "settings" page
     When I edit the page
     And I edit the cell "label-main"
-    And I disable the user overlay
+    And I cancel the page edit
     Then the widget editor is closed
     And the page mode is "view"
-    And the edit target is "Everyone"
+    When I disable the user overlay
+    Then the edit target is "Everyone"
     And the label reads "Wirework playground"
 
   Scenario: Layout edits on a demo page become the user's own template

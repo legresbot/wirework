@@ -7,7 +7,7 @@ Feature: Pages as code — the whole page as a file
   developer, who merges it into the application's view models. The user's
   own views are never in the file; exporting is offered to administrators
   only — under "Admin" in the view's menu — and waits for the editing
-  permission, like Edit page.
+  permission, like Customize.
 
   Scenario: A page's view models come from its folder when the page opens — that page's alone
     # Every demo page is a folder of the application's source, pages/<page>/ — page.json, viewModel.json,
@@ -26,7 +26,7 @@ Feature: Pages as code — the whole page as a file
     Given I open the "settings" page
     And the server has had time to answer
     When I save the view as "mine-only"
-    Then the page uses the "mine-only" view, which is "Personal"
+    Then the page uses the "mine-only" view, which is "Only yours"
     # The page's file is an administrator's. The same browser, signed in as one: what was saved here as somebody's
     # own is still the browser's — and is not in the file.
     When I sign in as "admin"
@@ -124,7 +124,7 @@ Feature: Pages as code — the whole page as a file
     And I see a widget "antd-input"
     When I edit for the role "admin"
     Then the page has 2 cells
-    And the page uses the "admin" view, which is "Role: admin"
+    And the page uses the "admin" view, which is "For a role"
     And I see a widget "antd-echo"
 
   Scenario: A page file is somebody else's — one of another page, or one that writes more than a page, is refused

@@ -135,13 +135,17 @@ layout classes only)`): a warning above the page while it is edited, an
   so a typo never takes a page down.
 - `appendCell` starts a row per cell. The size hint is ignored: a flex
   cell sizes to its content.
+- `placeCell` puts a cell that was taken out back into the row that still
+  holds a cell it stood beside, else into a row of its own with that row's
+  classes, below the rows that were above it (ADR-0026, "Hidden, not gone").
 
 ### Edit mode (`FlexRowsView`, `ClassesInput`)
 
 Every row grows a BAR (`flex-row-bar`) with "row n" and a field for its
-classes. Every cell grows a HANDLE (`flex-handle`) with its id, a field
+classes. Every cell grows a HANDLE (`flex-handle`) with its name, a field
 for its classes and the adapter's chrome (Edit, Remove, Edit content,
-Wrap in a card). Outside edit mode the rows render bare.
+Wrap in a card), and is never wider than its row, whose edge would cut the
+handle off. Outside edit mode the rows render bare.
 
 The field is a plain text input with the whole vocabulary as a
 `<datalist>`. It commits ONE change on Enter or when it loses focus,

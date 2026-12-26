@@ -1,16 +1,19 @@
-# ADR-0033: The page's structure as text — what "Edit layout" opens on
+# ADR-0033: The page's structure as text — what "Customize" opens on
 
 - **Status:** Proposed — built, waiting for the owner's review
 - **Deciders:** the product owner
 
 ## 1. Decision
 
-"Edit layout" opens on the page's current STRUCTURE: the shown layout as
-JSON, in a CodeMirror editor where the page was. It is read, copied and
-changed there. **Edit by drag and drop** shows the page itself, to drag and
-resize in as before; **Edit as text** leads to the text again. **Discard**
-and **Save changes** are the edit's own. A text the page cannot take says why
-and is not saved. The editor's code is loaded when it is first shown.
+"Customize for me" — or for everyone, or a role (ADR-0026) — opens on the
+page's current STRUCTURE: the shown layout as JSON, in a CodeMirror editor
+where the page was. It is read, copied and changed there. Beside it stands
+the LIST of the page's widgets by the words they show, each with **Hide** and
+its place in the text one press away. **Edit by drag and drop** shows the page
+itself, to drag and resize in as before; **Edit as text** leads to the text
+again. **Undo**, **Discard** and **Save** are the edit's own. A text the page
+cannot take says why and is not saved. The editor's code is loaded when it is
+first shown.
 
 ## 2. Problem
 
@@ -28,20 +31,23 @@ replaces the whole page. To set three widths, that is a long way round.
 **Scope.**
 
 - In: the layout shown — the page's, or the one inside a container — as
-  text to read, copy and change; the way between the text and the page;
-  what is checked before a text is taken.
+  text to read, copy and change; its widgets as a list, for whoever does not
+  read JSON; the way between the text and the page; what is checked before a
+  text is taken.
 - Not in: the widgets' own settings, data and reactions, which the widget
   editor changes and the page file carries (ADR-0011); completion or help
   while typing; a comparison with what was saved.
 
 **Acceptance criteria.**
 
-- Edit layout shows the structure of what is on the screen, at once.
+- Customize shows the structure of what is on the screen, at once.
 - One press copies the whole text; one press, on a button that says so,
   leads to the page to drag and drop in.
+- A widget is hidden, and shown again, without reading a line of the text.
 - What was changed in the text is then on the page, and is one of the unsaved
-  changes the banner counts.
-- Discard leaves the page as it was, and asks first.
+  changes the strip counts.
+- Undo takes back what was typed, a broken text too. Discard leaves the page
+  as it was, and asks first.
 - A text the page cannot take is never saved, and says what is wrong.
 - Nobody can do more through the text than they could without it.
 - A page nobody customizes downloads nothing more.
@@ -60,9 +66,15 @@ changed the text it follows the page.
 
 There is one edit session, `usePageEditing`'s, and the text is a part of it:
 
-- A changed text is ONE unsaved change, however much was typed. The banner
-  counts it, and everything that asks before changes are lost — another
-  view, another audience, the menu, "Sign in as", a reload — asks for it too.
+- A changed text is ONE unsaved change, however much was typed. The strip
+  counts it, and everything that asks before changes are lost — Discard, the
+  menu, "Sign in as", a reload — asks for it too.
+- **Undo** (`page-undo`) takes the typed text back first, then the changes
+  before it, one a press; **Redo** gives it back as it was typed. So a text
+  that is broken is one press from the last good one. The text's changes from
+  outside — a widget hidden from the list, an Undo — do not enter the
+  EDITOR's own history: Ctrl+Z there takes back what was typed and nothing
+  else, and never makes a change of its own.
 - Edit by drag and drop makes it a change of the session like a drag: the
   shown layout replaced whole (`replaceLayoutOp`). So what somebody else
   changes on the page between that press and Save is replaced too; while the
@@ -81,6 +93,23 @@ an overlay, with the builder's own templates on the shared page. A cell
 under another id is another cell: the settings kept for the old id go. An
 engine that places its cells in a part of its own — FlexLayout's `model`,
 css-grid's `areas` — wants the cell taken out of both, and says so.
+
+### The list beside the text
+
+`structure-list.tsx`, with the bar's `session` (ADR-0026): "On this page",
+every widget of the layout by the words it shows (`cellTitle`), in the
+layout's order. Beside the text where there is room for both, above it and
+short where there is not; its rows scroll inside it.
+
+- A name is a button: its place in the text is found, in sight and marked.
+- **Hide** — **Remove** on the shared page — is a change like any other:
+  counted, taken back by Undo. The text follows. The focus goes on to the
+  next row's button.
+- What is hidden stays in the list, struck out, with **Show again**: only
+  what the page still gives this person (ADR-0026, "Hidden, not gone").
+- While the text is changed, or cannot be taken, the list waits and says why:
+  a widget hidden then would be hidden from a text nobody has read yet.
+- An empty page says that there is nothing on it yet.
 
 ### What is checked
 
@@ -123,19 +152,19 @@ shared page are not held to it: whoever edits those may place widgets.
 
 ### On the screen
 
-- The banner holds the buttons, so there is one Discard and one Save:
-  **Copy** (`page-structure-copy`) and **Edit by drag and drop**
-  (`page-structure-back`) while the text is shown, **Edit as text**
-  (`page-structure-show`) while the page is. Edit by drag and drop is outlined
-  in the theme's accent: it is seen before Copy and Discard, and Save stays
-  the one filled button. The keyboard's focus stays with the banner when the
-  two change places. Tab leaves the editor, as it leaves any field.
+- The strip holds the buttons, so there is one Undo, one Discard and one
+  Save: **Edit by drag and drop** (`page-structure-back`) and **Copy**
+  (`page-structure-copy`) while the text is shown, **Edit as text**
+  (`page-structure-show`) while the page is. Edit by drag and drop comes first
+  and is outlined in the theme's accent: it is seen before every other, and
+  Save stays the one filled button. The keyboard's focus stays with the strip
+  when the two change places. Tab leaves the editor, as it leaves any field.
 - The page stays mounted under the text, unseen and inert, as wide as it
   was: its widgets ask for nothing again on the way back, and a form half
   filled in is kept. So what a host shows beside the page — the form that
   adds a widget, the widget editor — goes into `PageStructure` with it.
-- "Edit content" of a container and the edit that goes on after a widget is
-  added open on the page, not on the text: the person is at work in it.
+- "Edit content" of a container and a widget added open the page, not the
+  text: the person is at work in it.
 
 ### The editor
 
@@ -149,13 +178,16 @@ own; `pnpm check:bundle` fails when it gets into the entry.
 - `@wirework/builder`: `usePageStructure` (given what `usePageEditing`
   returns), `readStructure`, `structureText`, `replaceLayoutOp`.
 - `@wirework/antd-builder`: `PageStructure` around the page, the
-  `structure` prop of `CustomizeBar`. A host that gives neither keeps an
-  Edit layout that opens on the page.
+  `structure` prop of `CustomizeBar`. A host that gives neither has a
+  Customize that opens on the page. `PageStructure`'s `session` and
+  `cellTitle` are options: without `session` the text stands alone, without
+  the list.
 - `@wirework/engine`: `cellProblemMessage`, the boot report's words for a
   cell's problem.
 
-Tested by `use-page-structure.test.tsx`, two stories
-(`page-structure.stories.tsx`) and `e2e/features/page-structure.feature`.
+Tested by `use-page-structure.test.tsx`, `page-structure.test.tsx`, the
+stories (`page-structure.stories.tsx`) and
+`e2e/features/page-structure.feature`.
 
 ### For the owner to decide
 
@@ -178,3 +210,4 @@ Tested by `use-page-structure.test.tsx`, two stories
 | What an own view may hold       | Whatever the engine takes, as Import does; the page's cells | The page's cells: a text field is a shorter way to ADR-0019's finding 1 than a file.                                                        |
 | The editor                      | A plain text area; CodeMirror; Monaco                       | CodeMirror: folding, search and colours for a layout of hundreds of lines, at a fraction of Monaco's size and without its workers.          |
 | The page while the text is seen | Taken away; kept, unseen                                    | Kept: taken away, every widget would ask the server again on the way back.                                                                  |
+| For who does not read JSON      | The page first; a list beside the text; one line per widget | A list: the owner wants the text first for everybody. One line per widget is too wide beside it until lines wrap.                           |

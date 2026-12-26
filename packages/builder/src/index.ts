@@ -55,7 +55,7 @@ export type { HiddenCell, NewWidget } from "./page-cells";
 export { usePageEditing } from "./use-page-editing";
 export type { PageEditingInput, SaveOutcome, TemplateChoice } from "./use-page-editing";
 
-// The page's structure as text: what "Edit layout" opens on (doc/ADR/0033-page-structure-as-text.md).
+// The page's structure as text: what "Customize" opens on (doc/ADR/0033-page-structure-as-text.md).
 export { readStructure, structureText } from "./page-structure";
 export type { StructureInput, StructureReading } from "./page-structure";
 export { usePageStructure } from "./use-page-structure";

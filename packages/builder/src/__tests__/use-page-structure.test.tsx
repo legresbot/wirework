@@ -1,5 +1,5 @@
 /**
- * usePageStructure — "Edit layout" opens the edit session on the shown layout's JSON
+ * usePageStructure — "Customize" opens the edit session on the shown layout's JSON
  * (doc/ADR/0033-page-structure-as-text.md): the text follows the page until it is changed; a change is one unsaved
  * change more, kept by going back and committed by Save; a text the page cannot take says why and is never saved;
  * the session's end is the text's end. Where the change is written is the edit target's to say, and a user's own
@@ -84,7 +84,7 @@ function setup(overrides: Partial<Props> = {}) {
 }
 
 type Hook = ReturnType<typeof setup>;
-/** Edit layout, and the text changed to `value`. */
+/** The edit opened on the text, and the text changed to `value`. */
 function editAs({ result }: Hook, value: unknown) {
   act(() => result.current.structure.edit());
   act(() => result.current.structure.change(typeof value === "string" ? value : JSON.stringify(value, null, 2)));

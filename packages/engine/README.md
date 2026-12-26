@@ -142,7 +142,8 @@ be read is a problem with the reason, and never holds.
 ## Trees and paths
 
 `pageTemplates`, `updatePageTemplate`, `updateWidgetTemplate`,
-`updateUserPageTemplate`, `updateUserCellSettings`, `removeUserCell` — pure
-edits of the trees; `suggestedInputPaths`, `boundPaths`,
+`updateUserPageTemplate`, `updateUserCellSettings`, `removeUserCell`,
+`putUserCell` (what a cell had, given back as it was) — pure edits of the
+trees; `suggestedInputPaths`, `boundPaths`,
 `compatibleStorePaths` — the store paths a builder proposes, holds and
 offers.

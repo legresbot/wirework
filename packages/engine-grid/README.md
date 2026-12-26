@@ -17,7 +17,7 @@ export const myGridEngine = defineLayoutEngine<MyGridPage, GridPlacements>({
   name: "my-grid",
   template: myGridPageSchema, // z.object({ engine: z.literal("my-grid"), cols: …, cells: z.array(gridCellSchema) })
   change: gridPlacementsSchema,
-  ...grid, // empty, cells, appendCell, removeCell, applyChange, validate
+  ...grid, // empty, cells, appendCell, placeCell, removeCell, applyChange, validate
   renderer: MyGridView,
 });
 ```
@@ -28,5 +28,7 @@ Exports: `gridPlacementSchema` / `GridPlacement`, `gridPlacementsSchema` /
 `DEFAULT_GRID_CELL_ROWS`. An appended cell is a full-width band below the
 lowest one, `cellRows` high — twice that when appended `"tall"` (a
 `CellSize`: a builder asks it for a container, whose layout needs room);
+`placeCell` puts a cell that was taken out back where another layout has it,
+and the cells around it make room;
 `applyChange` moves the cells a change names and ignores unknown ids;
 `validate` names a cell wider than the grid.

@@ -5,17 +5,19 @@
  */
 import { expect, type Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
-import { chooseOption, closeDropdown } from "../support/antd";
+import { chooseOption } from "../support/antd";
 import { samplePeople, type DemoRole } from "@wirework/view-data-models-examples";
 import {
-  AUDIENCE,
-  audienceOption,
+  audienceLine,
+  closeAudiences,
   keptPage,
   lockedAction,
   openAdminSubmenu,
+  openAudiences,
   pageAction,
   viewAction,
 } from "../support/customize";
+import { cutOffButtons } from "../support/cut-off";
 import { menuItem, popupMenuItems } from "../support/menu";
 
 const { When, Then } = createBdd();
@@ -27,12 +29,27 @@ Then("the edit banner says {string}", async ({ page }, text: string) => {
 });
 
 Then("the edit banner counts no changes", async ({ page }) => {
-  await expect(page.getByTestId("pending-changes")).toHaveText("No changes yet");
+  await expect(page.getByTestId("pending-changes")).toHaveText("No changes yet.");
 });
 
-/** Some changes unsaved — how many a removal or a move makes is the engine's business, not the banner's. */
+/** Some changes unsaved — how many is another step's ("the edit banner counts 2 changes"). */
 Then("the edit banner counts unsaved changes", async ({ page }) => {
-  await expect(page.getByTestId("pending-changes")).toHaveText(/^\d+ unsaved changes?$/);
+  await expect(page.getByTestId("pending-changes")).toHaveText(/^\d+ changes?, not saved yet\.$/);
+});
+
+/** One press is one change, whatever the engine made of it. */
+Then("the edit banner counts {int} change(s)", async ({ page }, count: number) => {
+  await expect(page.getByTestId("pending-changes")).toHaveText(
+    `${count} change${count === 1 ? "" : "s"}, not saved yet.`,
+  );
+});
+
+/** The theme's ground for something to know, and the one for something to mind. */
+const BANNER_COLOURS: Record<string, string> = { blue: "rgb(230, 244, 255)", yellow: "rgb(255, 251, 230)" };
+
+/** A change of anybody else's page has another colour than one of my own. */
+Then(/^the edit banner is (blue|yellow)$/, async ({ page }, colour: string) => {
+  await expect(page.getByTestId("edit-banner")).toHaveCSS("background-color", BANNER_COLOURS[colour] ?? "");
 });
 
 /** How many the banner says are unsaved — what a question about losing them must say too. */
@@ -63,11 +80,6 @@ Then("I am asked to discard the unsaved changes", async ({ page }) => {
   await expect(discardQuestion(page)).toContainText(`Discard ${count} unsaved change${count === 1 ? "" : "s"}?`);
 });
 
-/** The view chosen in the list, with no answer given to whatever is asked. */
-When("I pick the view {string} in the list", async ({ page }, name: string) => {
-  await chooseOption(page, "page-view-select", name);
-});
-
 When("I keep editing", async ({ page }) => {
   await discardQuestion(page).getByRole("button", { name: "Keep editing" }).click();
   await expect(discardQuestion(page)).toHaveCount(0);
@@ -78,16 +90,179 @@ When("I discard the changes", async ({ page }) => {
   await expect(discardQuestion(page)).toHaveCount(0);
 });
 
-/** The audience chosen, with no answer given to whatever is asked. */
-When("I try to customize for {string}", async ({ page }, label: string) => {
-  await chooseOption(page, AUDIENCE, label);
+/* ------------------------- whose page is changed ------------------------- */
+
+/** Behind the arrow of the button: a change for somebody else, begun at once. */
+When("I customize for {string}", async ({ page }, label: string) => {
+  await openAudiences(page);
+  await audienceLine(page, label).click();
+  await expect(page.getByTestId("edit-banner")).toBeVisible();
 });
 
 /** What an audience means, in the line under it in the list. */
 Then("customizing for {string} is explained as {string}", async ({ page }, label: string, hint: string) => {
-  const line = await audienceOption(page, label);
-  await expect(line).toContainText(hint);
-  await closeDropdown(page);
+  await openAudiences(page);
+  await expect(audienceLine(page, label)).toContainText(hint);
+  await closeAudiences(page);
+});
+
+/** Whose page is changed was chosen when the edit began: it says so, and nothing on it leads to another page's. */
+Then("the page cannot be switched to another view or audience", async ({ page }) => {
+  await expect(page.getByTestId("edit-banner")).toBeVisible();
+  for (const testId of ["page-view-select", "page-mine", "page-original", "edit-audience"]) {
+    await expect(page.getByTestId(testId)).toHaveCount(0);
+  }
+  await page.getByTestId("view-actions").click();
+  await expect(page.getByTestId("view-save-as")).toBeVisible();
+  await expect(page.getByTestId("page-see-as")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("view-save-as")).toBeHidden();
+});
+
+/** Somebody who may not edit: the button is there, locked, and there is nobody else to customize for. */
+Then("nobody else can be customized for", async ({ page }) => {
+  await expect(page.getByTestId("page-edit")).toBeDisabled();
+  await expect(page.getByTestId("edit-audience")).toHaveCount(0);
+});
+
+/** What stands before the version's name — or, for everyone's page, alone: "Showing", "The admin role sees". */
+Then("the bar says {string}", async ({ page }, sentence: string) => {
+  await expect(page.getByTestId("page-views")).toContainText(sentence);
+});
+
+/* ------------------------- the original page ------------------------- */
+
+const originalQuestion = (page: Page) => page.getByRole("dialog").filter({ hasText: "Go back to the original page?" });
+
+When("I press {string} in the bar", async ({ page }, words: string) => {
+  await page.getByTestId("layout-toolbar").getByRole("button", { name: words }).click();
+});
+
+Then("the way back to the original is not offered", async ({ page }) => {
+  await expect(page.getByTestId("page-views")).toBeVisible();
+  await expect(page.getByTestId("page-original")).toHaveCount(0);
+});
+
+Then("I am asked whether to go back to the original, and told {string}", async ({ page }, sentence: string) => {
+  await expect(originalQuestion(page)).toContainText(sentence);
+});
+
+When("I go back to the original", async ({ page }) => {
+  await originalQuestion(page).getByRole("button", { name: "Back to the original" }).click();
+  await expect(originalQuestion(page)).toHaveCount(0);
+});
+
+When("I keep my version", async ({ page }) => {
+  await originalQuestion(page).getByRole("button", { name: "Keep my version" }).click();
+  await expect(originalQuestion(page)).toHaveCount(0);
+});
+
+/* ------------------------- Undo, Redo and the hidden widgets ------------------------- */
+
+When("I press Undo", async ({ page }) => {
+  await page.getByTestId("page-undo").click();
+});
+
+When("I press Redo", async ({ page }) => {
+  await page.getByTestId("page-redo").click();
+});
+
+Then("there is nothing to undo", async ({ page }) => {
+  await expect(page.getByTestId("page-undo")).toBeDisabled();
+});
+
+/** "Hidden (1)" in the strip: a widget taken out of this layout, brought back by its name. */
+When("I show the hidden widget {string} again", async ({ page }, id: string) => {
+  await page.getByTestId("page-hidden").click();
+  await page
+    .getByRole("menuitem")
+    .filter({ has: page.locator(`[data-testid="hidden-widget"][data-cell="${id}"]`) })
+    .click();
+});
+
+Then("no widget is hidden", async ({ page }) => {
+  await expect(page.getByTestId("page-hidden")).toHaveText("Hidden (0)");
+  await expect(page.getByTestId("page-hidden")).toBeDisabled();
+});
+
+/** A widget that came back is brought into sight and marked, wherever its engine put it. */
+Then("the cell {string} is marked as the one that came", async ({ page }, id: string) => {
+  // The engine's own element for the cell — or, in a tab that is not the open one, the tools in the tab.
+  const arrived = page.locator(
+    `[data-arrived="true"][data-cell="${id}"], [data-arrived="true"]:has([data-cell="${id}"])`,
+  );
+  await expect(arrived).toHaveCount(1);
+  await expect(arrived).toBeInViewport();
+});
+
+/* ------------------------- a widget's own tools ------------------------- */
+
+const removeButtons = (page: Page) => page.getByTestId("page").getByTestId("cell-remove");
+
+/** A widget goes by the words it shows — for a screen reader too, which hears of which widget each button is. */
+Then("the tools of the cell {string} name it {string}", async ({ page }, id: string, name: string) => {
+  const remove = removeButtons(page).and(page.locator(`[data-cell="${id}"]`));
+  await expect(remove).toHaveAccessibleName(new RegExp(`^(Hide|Remove): ${name}$`));
+});
+
+/** By the names their buttons give them: a widget in a tab that is not the open one is on the page too. */
+Then("the widgets on the page are {string}", async ({ page }, names: string) => {
+  const hide = removeButtons(page);
+  const shown = () =>
+    hide.evaluateAll((buttons) =>
+      buttons.map((button) => (button.getAttribute("aria-label") ?? "").replace(/^(Hide|Remove): /, "")).sort(),
+    );
+  await expect.poll(shown).toEqual(names.split(", ").sort());
+});
+
+When("I hide the cell {string} with the keyboard", async ({ page }, id: string) => {
+  const hide = removeButtons(page).and(page.locator(`[data-cell="${id}"]`));
+  await hide.focus();
+  await hide.press("Enter");
+  await expect(hide).toHaveCount(0);
+});
+
+/** The button pressed went with its widget: the focus is on the next one's, never back at the top of the page. */
+Then("the button that hides another widget holds the keyboard's focus", async ({ page }) => {
+  await expect(removeButtons(page).and(page.locator(":focus"))).toHaveCount(1);
+});
+
+Then("every widget of the page has a button that hides it", async ({ page }) => {
+  // The page's own cells: a card's are the card's, and are changed inside it.
+  const cells = page
+    .getByTestId("page")
+    .locator('xpath=.//*[@data-testid="grid-item" and not(ancestor::*[@data-testid="layout"])]');
+  await expect(cells.first()).toBeVisible();
+  await expect(removeButtons(page)).toHaveCount(await cells.count());
+});
+
+Then("{int} widgets of the page have a button that hides them", async ({ page }, count: number) => {
+  await expect(removeButtons(page)).toHaveCount(count);
+});
+
+/** Polled: the layout follows the window a moment later, and a grid moves its items there. */
+Then("no button of the bar or the page is cut off", async ({ page }) => {
+  await expect.poll(() => cutOffButtons(page)).toEqual([]);
+});
+
+/* ------------------------- a step that saves on its way ------------------------- */
+
+const saveQuestion = (page: Page) => page.getByRole("dialog").filter({ hasText: "Save what you changed" });
+
+Then("I am asked to save what I changed first", async ({ page }) => {
+  await expect(saveQuestion(page)).toBeVisible();
+});
+
+When("I keep editing instead", async ({ page }) => {
+  await saveQuestion(page).getByRole("button", { name: "Keep editing" }).click();
+  await expect(saveQuestion(page)).toHaveCount(0);
+});
+
+When("I save and go on", async ({ page }) => {
+  await saveQuestion(page)
+    .getByRole("button", { name: /^Save for/ })
+    .click();
+  await expect(saveQuestion(page)).toHaveCount(0);
 });
 
 /* ------------------------------- the dialogs ------------------------------- */
@@ -117,7 +292,7 @@ Then("the dialog says the new view is saved for {string}", async ({ page }, audi
   await expect(page.getByTestId("view-audience")).toHaveText(`Saved for: ${audience}`);
 });
 
-/** The name the dialog offers: the shown view's with "-copy" — focused, to be typed over. */
+/** The name the dialog offers: what the shown view is called on screen, with "copy" — focused, to be typed over. */
 Then("the name offered is {string}", async ({ page }, name: string) => {
   await expect(page.getByTestId("view-name")).toHaveValue(name);
   await expect(page.getByTestId("view-name")).toBeFocused();
@@ -152,9 +327,9 @@ Then("the import button reads {string}", async ({ page }, label: string) => {
   await expect(page.getByTestId("page-import-apply")).toHaveText(label);
 });
 
-Then("the edit banner says nothing of a copy", async ({ page }) => {
-  await expect(page.getByTestId("edit-banner")).toBeVisible();
-  await expect(page.getByTestId("edit-banner-note")).toHaveCount(0);
+/** Which version is changed — and, when saving makes a new one, what it begins with. */
+Then("the edit banner says of the version {string}", async ({ page }, words: string) => {
+  await expect(page.getByTestId("edit-banner-note")).toHaveText(words);
 });
 
 /* ------------------------- the keyboard's place ------------------------- */
@@ -163,7 +338,7 @@ Then("the edit banner holds the keyboard's focus", async ({ page }) => {
   await expect(page.getByTestId("edit-banner")).toBeFocused();
 });
 
-Then("Edit layout holds the keyboard's focus", async ({ page }) => {
+Then("the button to customize holds the keyboard's focus", async ({ page }) => {
   await expect(page.getByTestId("page-edit")).toBeFocused();
 });
 
@@ -200,11 +375,7 @@ When("I start importing a view", async ({ page }) => {
 });
 
 Then("the delete dialog says the unsaved changes are discarded too", async ({ page }) => {
-  await expect(deleteDialog(page)).toContainText(/the \d+ unsaved changes of your open edit are discarded/);
-});
-
-Then("the audience list is labelled {string}", async ({ page }, label: string) => {
-  await expect(page.getByTestId("edit-target").locator("label")).toHaveText(label);
+  await expect(deleteDialog(page)).toContainText(/the \d+ unsaved changes? of your open edit (is|are) discarded/);
 });
 
 /* --------------------------- importing a page file --------------------------- */

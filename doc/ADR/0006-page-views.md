@@ -73,7 +73,7 @@ user view, and the other way round.
   it is a preference.
 - **Save as, Rename, Delete, Share, Import** open a panel above the page
   (for the name or the JSON). Creating, renaming, deleting and importing
-  need `editPages`, like Edit page.
+  need `editPages`, like changing the page.
 - **Writes follow the edit target** the toolbar shows: with the overlay on,
   Save as and Import make a user view; with it off, a prebuilt one.
 - The host's `save` is the one persistence seam.
@@ -84,6 +84,11 @@ With the overlay on, a page-template op edits what the user SEES. A user
 view is edited in place. A prebuilt view is copied first: the copy is named
 "my-own" — or the first free "my-own-2", "my-own-3", … — and selected as the
 view. With the overlay off, ops rewrite the base template.
+
+Those names say that NOBODY gave one (`isUnnamedView`): the screen calls such
+a view "My version", and "Back to the original" (ADR-0026) takes it away with
+the settings the user gave the page's widgets, while a view with a name
+stays. So Save as, Rename and Import refuse them (`reserved-name`).
 
 ### The file
 
@@ -192,9 +197,9 @@ What stays outside a view:
   problem), the file format, the `ViewProblem` and `ViewsLock` codes,
   `usePageViews` (list, selection, the five actions, the panel's state) and
   the routing in `usePageEditing`.
-- `@wirework/antd-builder`: `PageViews` — a Select grouped into _Prebuilt_
-  and _Mine_, the five buttons, and the panel. Problems and locks are codes;
-  their words are `DEFAULT_PAGE_VIEW_TEXTS`.
+- `@wirework/antd-builder`: the list and the actions are a part of
+  `CustomizeBar` (ADR-0026). Problems and locks are codes; their words are
+  `DEFAULT_CUSTOMIZE_TEXTS`.
 - The playground composes them in `use-playground.ts`.
 
 Every control is reachable from a test: the list's options carry the view's
