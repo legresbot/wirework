@@ -95,10 +95,11 @@ describe("the ops, by target", () => {
   it("wrap only on the shared page and only in a container; choose a template only for an overlay", () => {
     expect(wrapCellOp(context({ target: "user" }), "custom-1", "box")).toBeUndefined();
     expect(wrapCellOp(context(), "custom-1", "counter")).toBeUndefined();
+    const around = { default: { content: { cells: [cell()] } } };
     const wrapped = wrapCellOp(context(), "custom-1", "box")?.(treesWithCounter());
-    expect(wrapped?.viewModels.widgets["custom"]).toMatchObject({
-      "custom-2": { default: { content: { cells: [cell()] } } },
-    });
+    expect(wrapped?.viewModels.widgets["custom"]).toMatchObject({ "custom-2": around });
+    const named = wrapCellOp(context(), "custom-1", "box", "custom-7")?.(treesWithCounter());
+    expect(named?.viewModels.widgets["custom"]).toMatchObject({ "custom-7": around });
     expect(setCellViewOp(context(), "custom-1", "loud")).toBeUndefined();
     expect(
       setCellViewOp(context({ target: { role: "ops" } }), "custom-1", "loud")?.(treesWithCounter()).viewModels.roles,

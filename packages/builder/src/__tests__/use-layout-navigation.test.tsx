@@ -37,6 +37,12 @@ describe("useLayoutNavigation", () => {
     expect(order).toEqual(["save", "at:card-1", "edit"]);
   });
 
+  it("opens the container under the id it is saved with, when that is another than the one it had in the edit", () => {
+    const { layout, onAt } = navigation({ at: "tabs-1", savedId: (id) => (id === "card-1" ? "card-2" : id) });
+    layout.editLayout("card-1", "content");
+    expect(onAt).toHaveBeenCalledWith("tabs-1/card-2");
+  });
+
   it("passes on what became of the save it made on the way, for a host that says it", () => {
     const { layout } = navigation({ save: () => "refused" });
     expect(layout.goTo(undefined)).toBe("refused");

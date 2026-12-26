@@ -189,7 +189,10 @@ are kept.
   made it. `hiddenCells` are the cells the page gives this person and their
   layout leaves out, `restoreCell(id)` puts one back where it was
   (`placeCell` of the engine, appended without it), `placeWidget` adds a
-  widget as a change of the session, `chooseEngine` is an empty layout's,
+  widget as a change of the session. An id it gave that somebody else saved
+  a widget under meanwhile stays theirs: the added widget is saved under a
+  free one (`page-ids.ts`; `savedId(cellId)` says which — give it to
+  `useLayoutNavigation`). `chooseEngine` is an empty layout's,
   and `arrived` names the cell a change brought (`PageView`'s prop). `save`
   answers `"committed"`, `"unchanged"` or `"refused"`. An open session stays
   for whom it was begun, whatever `target` and `roles` the input says

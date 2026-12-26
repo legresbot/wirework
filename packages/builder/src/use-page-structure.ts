@@ -21,7 +21,7 @@ export type StructureSession = Pick<
   | "startEditing"
   | "save"
   | "clearCell"
-  | "shownTrees"
+  | "wouldSave"
   | "layoutText"
   | "readLayout"
   | "changeWhole"
@@ -51,7 +51,7 @@ export function usePageStructure({
   startEditing,
   save: saveSession,
   clearCell,
-  shownTrees,
+  wouldSave,
   layoutText,
   readLayout,
   changeWhole,
@@ -154,7 +154,7 @@ export function usePageStructure({
     /** The session's unsaved changes, the text's among them. */
     pendingChanges: pendingChanges + (op === undefined && problem === undefined ? 0 : 1),
     /** The trees with the text's change in them: what a copy of the shown view is made of (usePageViews' `shownTrees`). */
-    shownTrees: useMemo(() => (op === undefined ? shownTrees : op(shownTrees)), [op, shownTrees]),
+    shownTrees: useMemo(() => wouldSave(op), [op, wouldSave]),
     edit,
     show,
     change,

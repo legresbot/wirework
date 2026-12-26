@@ -14,7 +14,7 @@
  *
  *   const [at, setAt] = useState<string | undefined>(undefined);
  *   const editing = usePageEditing({ …, at });
- *   const layout = useLayoutNavigation({ at, onAt: setAt, save: savePage,
+ *   const layout = useLayoutNavigation({ at, onAt: setAt, save: savePage, savedId: editing.savedId,
  *     startEditing: editing.startEditing, target, addsToPage: page === "builder" });
  *   const builder = useBuilder({ …, at: layout.addAt, onAdded: layout.onAdded });
  *   <PageView onEditLayout={layout.editLayout} … />
@@ -39,6 +39,8 @@ export interface LayoutNavigationInput {
    * `goTo` and `editLayout`, for a host that says what became of it.
    */
   save: () => unknown;
+  /** The id a cell of the page shown has once it is saved (`usePageEditing().savedId`); its own when absent. */
+  savedId?: ((cellId: string) => string) | undefined;
   /** Open an edit session on the layout shown (`usePageEditing().startEditing`). */
   startEditing: () => void;
   /** Where edits go: widgets are added inside a container on the shared page (`"base"`) only. */
@@ -70,6 +72,7 @@ export function useLayoutNavigation({
   at,
   onAt,
   save,
+  savedId,
   startEditing,
   target,
   addsToPage,
@@ -77,13 +80,13 @@ export function useLayoutNavigation({
 }: LayoutNavigationInput): LayoutNavigation {
   // A move may wait for a question to be answered (antd-builder's useSaveGuard): what is saved then is the page as it
   // is by then, not as it was when the person was asked.
-  const latest = useRef(save);
+  const latest = useRef({ save, savedId });
   useEffect(() => {
-    latest.current = save;
-  }, [save]);
+    latest.current = { save, savedId };
+  }, [save, savedId]);
   const goTo = useCallback(
     (next: string | undefined) => {
-      const outcome = latest.current();
+      const outcome = latest.current.save();
       onAt(next);
       return outcome;
     },
@@ -96,7 +99,8 @@ export function useLayoutNavigation({
   );
   const editLayout = useCallback(
     (cellId: string, layoutPath: string) => {
-      const outcome = goTo(layoutIn(cellId, layoutPath));
+      const saved = latest.current.savedId?.(cellId) ?? cellId;
+      const outcome = goTo(layoutIn(saved, layoutPath));
       startEditing();
       return outcome;
     },

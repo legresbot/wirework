@@ -200,6 +200,94 @@ describe("“Save as a new view” from an open edit keeps everything the edit h
   });
 });
 
+describe("an added widget keeps its own place when somebody else's is saved under its id meanwhile", () => {
+  /** What another administrator saved on the shared page while the edit was open: a widget of theirs, under the first free id. */
+  const saveTheirs = (result: Customizing) =>
+    act(() =>
+      result.current.setTrees((now) => {
+        const { pages, widgets } = now.viewModels;
+        const cells = [placed("a"), placed("b"), placed("card", "box"), theirCell];
+        const custom = { "custom-1": { default: { label: "Theirs", ...wired("demo.custom-1.value") } } };
+        return {
+          ...now,
+          viewModels: {
+            ...now.viewModels,
+            pages: { ...pages, demo: { default: list(...cells) } },
+            widgets: { ...widgets, custom },
+          },
+        };
+      }),
+    );
+  const theirCell = cell({ id: "custom-1", widget: "counter", model: "widgets.custom.custom-1" });
+
+  it.each<[string, Props]>([
+    ["a role", { target: admin, roles: ["admin"] }],
+    ["everyone, inside a card", { target: "base", at: "card" }],
+  ])(
+    "regression: for %s both widgets are there, each with what it says — before Save and after it",
+    (_whose, props) => {
+      const { result, rerender } = customizing(treesOf(), props);
+      act(() => result.current.editing.startEditing());
+      act(() => void result.current.editing.placeWidget("counter", wired("demo.custom-1.value"), { label: "Mine" }));
+      saveWidget(result, "custom-1", wired("demo.custom-1.value"), { label: "Mine, changed" });
+      saveTheirs(result);
+      // The edit goes on: the widget is called by the id it was added under, whatever else has it by now.
+      expect(says(result, "custom-1")).toBe("Mine, changed");
+      saveWidget(result, "custom-1", wired("demo.custom-1.value"), { label: "Mine, changed again" });
+      act(() => void result.current.editing.placeWidget("counter", wired("demo.more"), { label: "One more" }));
+      act(() => void result.current.structure.save());
+
+      const { viewModels } = result.current.trees;
+      expect(viewModels.pages["demo"]?.["default"]).toEqual(
+        list(placed("a"), placed("b"), placed("card", "box"), theirCell),
+      );
+      expect(viewModels.widgets["custom"]).toMatchObject({
+        "custom-1": { default: { label: "Theirs", ...wired("demo.custom-1.value") } },
+      });
+      const labels = () => result.current.editing.cells.map((shown) => says(result, shown.key));
+      const mine = ["Mine, changed again", "One more"];
+      expect(labels().slice(-2)).toEqual(mine);
+      // Whose data it reads is its own, too: the place made of its id goes with the id.
+      const added = result.current.editing.cells.find((shown) => says(result, shown.key) === mine[0]);
+      expect(getPath(added?.viewModel, "inputs.value")).toBe(`demo.${added?.key}.value`);
+      expect(added?.key).not.toBe("custom-1");
+      rerender({ target: "base" });
+      expect(labels()).toEqual(["A", "B", undefined, "Theirs"]);
+    },
+  );
+
+  it("regression: a card put around a widget is the one that is changed next, not theirs", () => {
+    const { result } = customizing(treesOf(), { target: "base" });
+    act(() => result.current.editing.startEditing());
+    act(() => result.current.editing.wrapCell("a", "box"));
+    saveWidget(result, "custom-1", { inputs: {}, on: {} }, { title: "Mine" });
+    saveTheirs(result);
+    // "Edit content" saves on its way, and must lead into the card it was pressed on.
+    const saved = result.current.editing.savedId("custom-1");
+    act(() => void result.current.structure.save());
+    expect(result.current.trees.viewModels.widgets["custom"]).toMatchObject({
+      "custom-1": { default: { label: "Theirs" } },
+      [saved]: { default: { title: "Mine", content: list(placed("a")) } },
+    });
+  });
+
+  it("copies the page under a new name with both", () => {
+    const { result } = customizing(treesOf(), { target: admin, roles: ["admin"] });
+    act(() => result.current.editing.startEditing());
+    act(() => void result.current.editing.placeWidget("counter", wired("demo.new"), { label: "Mine" }));
+    saveTheirs(result);
+    saveAs(result, "other");
+    expect(result.current.editing.cells.map((shown) => says(result, shown.key))).toEqual([
+      "A",
+      "B",
+      undefined,
+      "Theirs",
+      "Mine",
+    ]);
+    expect(says(result, "custom-1")).toBe("Theirs");
+  });
+});
+
 describe("an edit stays for whom it was begun", () => {
   it.each<[string, Props, Props, string]>([
     ["a role's", { target: admin, roles: ["admin"] }, { target: "user", roles: ["qa"] }, "viewModels"],

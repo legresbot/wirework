@@ -82,6 +82,7 @@ import {
 } from "@wirework/engine";
 import { freeTemplateName } from "./page-views";
 import { modelNamespaceOf, withEmptyLayouts, type BuilderNaming } from "./naming";
+import { placedIds } from "./page-ids";
 import type { EditableTrees, TreesChange } from "./use-commit";
 import type { EditableCell } from "./use-widget-editor";
 import { templateOf, type WidgetSettings } from "./form-drafts";
@@ -428,20 +429,21 @@ export function resetLayoutOp(ctx: EditContext, cellId: string, widget: string):
  * inside, the cell gone from the layout it was in. The container's
  * template is builder-owned, named as a placed widget's. Nothing for an
  * overlay's view (it cannot hold a template) or a widget that is no container.
+ * `named` is the new cell's id, a free one: what is changed in it next goes
+ * by it, however often the changes are replayed. Without it each replay
+ * takes the first that is free.
  */
-export function wrapCellOp(ctx: EditContext, cellId: string, widget: string): Op | undefined {
+export function wrapCellOp(ctx: EditContext, cellId: string, widget: string, named?: string): Op | undefined {
   const inside = ctx.registry.get(widget)?.contains?.[0];
   if (inside === undefined || overlayTargetOf(ctx.target) !== undefined) return undefined;
   const { naming } = ctx;
-  const namespace = modelNamespaceOf(naming);
   return (source) => {
     const located = locateShown(ctx, source);
     const wrapped = located?.cells.find((cell) => cell.id === cellId);
     if (!located || !wrapped) return source;
     const { path, engine, template } = located;
-    const group = widgetTemplates(source.viewModels, namespace) ?? {};
-    const containerId = naming.cellId([...Object.keys(group), ...located.cells.map((cell) => cell.id)]);
-    const model = `${namespace}.${containerId}`;
+    const containerId = named ?? naming.cellId([...placedIds(naming, source), ...located.cells.map((cell) => cell.id)]);
+    const model = `${modelNamespaceOf(naming)}.${containerId}`;
     const container = { id: containerId, widget, model, template: naming.widgetTemplate };
     const outer = engine.appendCell(engine.removeCell(template, cellId), container, "tall");
     // The cell's four facts, never its placement: the new layout decides that.

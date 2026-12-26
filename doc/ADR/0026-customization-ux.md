@@ -387,7 +387,10 @@ the strip shows the form, the added widget is a change like any other
 (`placeWidget` of `usePageEditing`) — counted, taken back by Undo, dropped by
 Discard, nobody's before Save —, and the page leads to it and frames it. On a
 page that is a builder and has no edit open, as the playground's `/builder`,
-Add places the widget at once, as it did.
+Add places the widget at once, as it did. The added widget has its id from
+the moment it is added; when somebody else has saved a widget under that id
+by the time the edit is saved, theirs keeps it and the added one is saved
+under a free one, so both are there.
 
 Adding a widget is part of the same work, and the review found the same
 faults there: an "Add widget" button beside the search before anything was

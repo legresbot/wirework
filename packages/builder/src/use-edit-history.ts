@@ -15,6 +15,8 @@ import type { Op } from "./page-edits";
 export interface ChangeNote {
   /** The widget template whose wiring it writes: the model's path and the template's name. */
   wires?: { model: string; template: string };
+  /** The id of the widget it added: chosen then, and perhaps somebody else's by the time it is saved (page-ids.ts). */
+  added?: string;
 }
 
 /** One change: what it does, and the press it came from. */

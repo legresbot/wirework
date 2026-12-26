@@ -364,6 +364,7 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     at,
     onAt: setAt,
     save: savePage,
+    savedId: editing.savedId,
     startEditing,
     target,
     // The builder's page takes widgets — and so does any page while it is edited FOR A ROLE: the widget's cell goes

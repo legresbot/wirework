@@ -56,9 +56,9 @@ import {
   type EditTarget,
   type Op,
 } from "./page-edits";
-import { hiddenCells, newWidget, placeOf, placeWidgetOp, restoreCellOp } from "./page-cells";
+import { hiddenCells, layoutIn, newWidget, placeOf, placeWidgetOp, restoreCellOp } from "./page-cells";
+import { exchanged, exchangedId, placedIds, takenMeanwhile } from "./page-ids";
 import { readStructure, structureText, type StructureReading } from "./page-structure";
-import { modelNamespaceOf } from "./naming";
 import { sameContent } from "./same-content";
 import type { BuilderNaming, PlacedWidget } from "./use-builder";
 import type { Commit, EditableTrees } from "./use-commit";
@@ -174,13 +174,29 @@ export function usePageEditing({
   /** The cell the editor is open on, with where it was opened: another location closes it. */
   const [selected, setSelected] = useState<{ cellId: string; at: string | undefined } | null>(null);
 
-  /** The store's current trees with the session's ops replayed — live rebase. */
-  const states = useMemo(() => statesOf(trees, steps ?? []), [steps, trees]);
-  const shown = states.at(-1) ?? trees;
   const where = useMemo<EditLocation>(
     () => ({ layoutEngines, page, at, target, roles }),
     [layoutEngines, page, at, target, roles],
   );
+  /**
+   * The store's current trees with the session's ops replayed — live rebase. An id the session gave a widget it added
+   * may be somebody else's in the store by now: theirs goes by a free one here, and has its own in what is saved.
+   */
+  const renamed = useMemo(() => {
+    const added = (steps ?? []).flatMap((step) => step.added ?? []);
+    if (added.length === 0) return [];
+    const onPage = layoutIn(where, trees)?.cells.map((cell) => cell.id) ?? [];
+    return takenMeanwhile(naming, added, [...placedIds(naming, trees), ...onPage]);
+  }, [steps, naming, trees, where]);
+  const base = useMemo(() => exchanged(trees, renamed), [trees, renamed]);
+  const states = useMemo(() => statesOf(base, steps ?? []), [steps, base]);
+  const shown = states.at(-1) ?? base;
+  /** The trees as Save would write them now — with one edit more, when there is one that is not the session's yet. */
+  const wouldSave = useCallback(
+    (last?: Op) => exchanged(last === undefined ? shown : last(shown), renamed),
+    [shown, renamed],
+  );
+  const savedId = useCallback((cellId: string) => exchangedId(cellId, renamed), [renamed]);
   const planned = useMemo(() => plannedInput(where, shown), [where, shown]);
   const plan = usePagePlan({ ...planned, registry, layoutEngines, actions, predicates, appearances, migrations });
   const activeView = plan.problem === undefined ? plan.view : undefined;
@@ -224,17 +240,17 @@ export function usePageEditing({
    * widget the editor is open on, and whether the session has changed it for any — what Save then reaches.
    */
   const wiringIsEveryones =
-    rewires && editingCell?.template !== undefined && isEveryones(ctx, trees, editingCell.model, editingCell.template);
+    rewires && editingCell?.template !== undefined && isEveryones(ctx, base, editingCell.model, editingCell.template);
   const reachesEveryone = useMemo(
     () =>
       (steps ?? []).some(({ wires }) => {
-        if (wires === undefined || !isEveryones(ctx, trees, wires.model, wires.template)) return false;
-        const [before, now] = [trees, shown].map(
+        if (wires === undefined || !isEveryones(ctx, base, wires.model, wires.template)) return false;
+        const [before, now] = [base, shown].map(
           (source) => widgetTemplates(source.viewModels, wires.model)?.[wires.template],
         );
         return !sameContent(before, now);
       }),
-    [steps, ctx, trees, shown],
+    [steps, ctx, base, shown],
   );
 
   /* ---- session ---- */
@@ -255,7 +271,7 @@ export function usePageEditing({
       // persist (`steps` is `[]`, not null, while a session is open; and its
       // changes may come to nothing: a widget moved there and back).
       // "Saved" is said of what was written, and of nothing else.
-      const next = writtenBy(target, last === undefined ? shown : last(shown));
+      const next = writtenBy(target, wouldSave(last));
       let outcome: SaveOutcome;
       if (steps === null || (steps.length === 0 && last === undefined)) outcome = "unchanged";
       else if (!canEdit) outcome = "refused";
@@ -265,7 +281,7 @@ export function usePageEditing({
       setSelected(null);
       return outcome;
     },
-    [steps, canEdit, shown, trees, target, commit, end],
+    [steps, canEdit, wouldSave, trees, target, commit, end],
   );
   // Takes nothing: a host may give it to a button as it is, and a press is no edit.
   const save = useCallback(() => finish(undefined), [finish]);
@@ -372,6 +388,8 @@ export function usePageEditing({
     [hidden, mayEdit, ctx, where, states, push],
   );
 
+  /** The ids a widget that is added cannot have. */
+  const taken = useMemo(() => [...placedIds(naming, shown), ...cells.map((cell) => cell.key)], [naming, shown, cells]);
   /**
    * A NEW widget as a change of the session, like any other: nobody has it before Save, and Undo and Discard drop it.
    * Its template is everyone's, so a user's own view takes none. Undefined when nothing was placed.
@@ -380,13 +398,12 @@ export function usePageEditing({
     (widget: string, bindings: WidgetBindings, settings: WidgetSettings): PlacedWidget | undefined => {
       const plugin = engine === undefined ? undefined : layoutEngines.get(engine);
       if (!mayEdit || plugin === undefined || target === "user") return undefined;
-      const taken = Object.keys(widgetTemplates(shown.viewModels, modelNamespaceOf(naming)) ?? {});
-      const placed = newWidget(ctx, plugin, [...taken, ...cells.map((cell) => cell.key)], widget, bindings, settings);
+      const placed = newWidget(ctx, plugin, taken, widget, bindings, settings);
       setSelected(null);
-      push(placeWidgetOp(ctx, placed), { brings: placed.cell.id });
+      push(placeWidgetOp(ctx, placed), { brings: placed.cell.id, added: placed.cell.id });
       return { id: placed.cell.id, widget, layouts: placed.layouts };
     },
-    [mayEdit, engine, layoutEngines, target, shown, naming, cells, ctx, push],
+    [mayEdit, engine, layoutEngines, target, taken, ctx, push],
   );
 
   /** The engine of a layout that is still EMPTY, chosen in the session: a change like any other, saved with them. */
@@ -403,12 +420,13 @@ export function usePageEditing({
   const wrapCell = useCallback(
     (cellId: string, widget: string) => {
       if (!mayEdit) return;
-      const op = wrapCellOp(ctx, cellId, widget);
+      const id = naming.cellId(taken);
+      const op = wrapCellOp(ctx, cellId, widget, id);
       if (op === undefined) return;
       setSelected(null);
-      push(op);
+      push(op, { added: id });
     },
-    [mayEdit, ctx, push],
+    [mayEdit, ctx, naming, taken, push],
   );
 
   /** "Reset to original": the target's own layouts inside a container cell go; it shows the layers' below again. */
@@ -473,8 +491,11 @@ export function usePageEditing({
     layoutPage: chained(page, at),
     shownViewModels: shown.viewModels,
     shownUserViewModels: target === "user" ? shown.userViewModels : undefined,
-    /** Both trees with the session's ops replayed — what a copy of the shown view is made of (usePageViews' `shownTrees`). */
-    shownTrees: shown,
+    /** Both trees as Save would write them — what a copy of the shown view is made of (usePageViews' `shownTrees`); and the same with one edit more. */
+    shownTrees: useMemo(() => wouldSave(), [wouldSave]),
+    wouldSave,
+    /** The id a cell of the shown page has once it is saved: its own, but for a widget whose id somebody else took meanwhile. */
+    savedId,
     activeView,
     pageView,
     engine,
