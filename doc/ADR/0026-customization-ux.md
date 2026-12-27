@@ -25,6 +25,10 @@ page as a file is that menu's **Admin** submenu. What succeeded is confirmed
 in a toast; nothing is thrown away without asking; an action that cannot be
 used says why under its name. The words are plain: the page is the
 **Original page** or **My version**, and widgets go by the words they show.
+What a person chooses, saves, renames, imports, copies or deletes above a page
+is a VERSION of it in every word on the screen, and never a "view", which stays
+the name in the code, the stored data and the files (the owner's decision,
+27 December 2026).
 The antd package has one component for it, `CustomizeBar`; the logic is the
 headless hooks'.
 
@@ -154,8 +158,8 @@ Its rules:
 - **Back to the original** (`page-original`), while the person sees anything
   of their own — or what they stored cannot be used, on whichever page.
 - **⋯** (`view-actions` — three dots and no word; "More actions" to a screen
-  reader): Save as a new view…, Rename…, Share as a file…, Import a view…,
-  Delete view…; under a line the submenu **See the page as**
+  reader): Save as a new version…, Rename…, Share as a file…, Import a
+  version…, Delete version…; under a line the submenu **See the page as**
   (`page-see-as`): Only me, Everyone and every role — the page only LOOKED at
   as they have it, which is then also whom the button beside it changes it
   for. LOOKING WRITES NOTHING: another view chosen in the list there is what
@@ -395,7 +399,7 @@ the entry. While it is on the way, a dialog asked for takes the place of the one
 before it. When it does not arrive, the bar says so, with **Load again** and
 **Close** (`dialogs-dismiss`); the next dialog asks for it again.
 
-- **Save as a new view** — the name offered is what the shown view is called
+- **Save as a new version** — the name offered is what the shown view is called
   with "copy" ("Original page copy"), focused; under it "Saved for: Only me"
   (`view-audience`): where the copy goes is no longer a guess. What follows is
   said there too, and again in the toast (`view-follows`): one for a role is
@@ -408,17 +412,17 @@ before it. When it does not arrive, the bar says so, with **Load again** and
   edit that set something in a widget changes the page everybody has as well:
   then, and only then, the dialog and the toast say so (`view-also`,
   `copyReachesPage`).
-- **Rename the view** — the name, focused. Locked while an edit of the view
+- **Rename the version** — the name, focused. Locked while an edit of the view
   holds changes ("Save or discard your changes first"): they are changes of
   the view by its name.
 - **Share “default”** — what the file is for, the file's text, **Copy**
   (`view-copy`, a toast "Copied to the clipboard") and **Download**
   (`view-download`, `<page>.<view>.view.json`).
-- **Import a view** — a drop zone (`view-drop`) or the text pasted
+- **Import a version** — a drop zone (`view-drop`) or the text pasted
   (`view-json`), an optional name; for whom, and what follows, as Save as
   says it.
-- **Delete the view “x”?** — "The page goes back to its default view. This
-  cannot be undone." **Keep it** / **Delete view** (danger).
+- **Delete the version “x”?** — "The page goes back to its default version.
+  This cannot be undone." **Keep it** / **Delete version** (danger).
 - **Export the page** — the file, **Copy**, **Download <page>.page.json**.
 - **Import a page file** — a drop zone (`page-import-choose`) or the text;
   what the file holds BEFORE anything changes (`page-import-summary`); the
@@ -458,10 +462,10 @@ see the page as everyone or a role has it (⋯ → See the page as).
 
 ### Nothing lost without asking
 
-An action that ends an edit — Discard, Import a view, Import a page file —
+An action that ends an edit — Discard, Import a version, Import a page file —
 asks first when changes are unsaved: "Discard 3 unsaved changes?" ("Discard
 unsaved changes?" over the text) — **Keep editing** / **Discard changes**
-(danger). Delete view says in its own question that the open edit's changes go
+(danger). Delete version says in its own question that the open edit's changes go
 with it. With no changes nothing is asked. A step that SAVES on its way — into
 the layout inside a widget and back up (ADR-0009) — asks too, "Save what you
 changed before you go on?", because the strip says that nothing is kept until

@@ -198,7 +198,7 @@ export function PageView({
 
   const overlayNote = plan.overlayProblem ? (
     <div className="ww-page-note" data-testid="overlay-ignored">
-      <span role="status">Your personal view could not be used, so the shared page is shown.</span>
+      <span role="status">Your own version could not be used, so the shared page is shown.</span>
       {/* A path in what is stored: a developer's to read, one press away from the sentence that is everybody's. */}
       <details>
         <summary>Details</summary>

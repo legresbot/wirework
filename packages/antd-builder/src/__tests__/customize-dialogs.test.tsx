@@ -15,7 +15,7 @@ vi.mock("../customize-dialogs", async (original) => {
 it("regression: a dialog whose code did not arrive says so and is there after “Load again”", async () => {
   render(<Customized />);
   fireEvent.click(screen.getByRole("button", { name: "More actions" }));
-  fireEvent.click(await screen.findByText("Save as a new view…"));
+  fireEvent.click(await screen.findByText("Save as a new version…"));
   await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("could not be loaded"));
   expect(screen.queryByRole("dialog")).toBeNull();
 

@@ -153,10 +153,10 @@ When("I rename the view to {string}", async ({ page }, name: string) => {
 /** Delete asks first, naming the view; the step confirms, and a toast says it is gone. */
 When("I delete the view", async ({ page }) => {
   await viewAction(page, "view-delete");
-  const dialog = page.getByRole("dialog").filter({ hasText: "Delete the view" });
+  const dialog = page.getByRole("dialog").filter({ hasText: "Delete the version" });
   await expect(dialog).toContainText("cannot be undone");
-  await dialog.getByRole("button", { name: "Delete view" }).click();
-  await expect(page.locator(".ant-message").getByText(/^Deleted the view/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Delete version" }).click();
+  await expect(page.locator(".ant-message").getByText(/^Deleted the version/)).toBeVisible();
 });
 
 When("I share the view", async ({ page }) => {

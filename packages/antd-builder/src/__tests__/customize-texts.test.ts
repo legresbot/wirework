@@ -14,6 +14,8 @@ import {
   viewProblemText,
   viewTitle,
 } from "../customize-texts";
+import { DEFAULT_STRUCTURE_LABELS } from "../structure-texts";
+import { DEFAULT_ADD_LOCK_TEXTS } from "../widget-words";
 
 describe("counted", () => {
   const { unsaved, unsavedMany, discardTitle, discardTitleMany, deleteTextUnsaved, deleteTextUnsavedMany } =
@@ -34,7 +36,7 @@ describe("counted", () => {
 describe("viewProblemText", () => {
   it("fills a problem's facts into its words", () => {
     expect(viewProblemText({ kind: "name-taken", name: "compact" }, DEFAULT_CUSTOMIZE_TEXTS)).toBe(
-      'There is already a view named "compact"',
+      'There is already a version named "compact"',
     );
     expect(viewProblemText({ kind: "not-a-layout", detail: "card-1: view" }, DEFAULT_CUSTOMIZE_TEXTS)).toBe(
       "This file holds more than a layout, so it is not imported: card-1: view",
@@ -48,7 +50,7 @@ describe("viewProblemText", () => {
   });
 
   it("says a problem without facts as it is", () => {
-    expect(viewProblemText({ kind: "empty-name" }, DEFAULT_CUSTOMIZE_TEXTS)).toBe("Give the view a name");
+    expect(viewProblemText({ kind: "empty-name" }, DEFAULT_CUSTOMIZE_TEXTS)).toBe("Give the version a name");
   });
 });
 
@@ -67,6 +69,17 @@ describe("textsOf", () => {
   it("takes the words the bar said before it said whose page it changes, from a host that still gives them", () => {
     const texts = textsOf({ kinds: { base: "Geteilt" }, labels: { edit: "Anpassen", audience: "Für" } });
     expect(texts.customizeFor).toEqual(DEFAULT_CUSTOMIZE_TEXTS.customizeFor);
+  });
+});
+
+describe("the words on screen", () => {
+  it("say version, never view: what the code calls a view of a page has one name for a person", () => {
+    const wordsOf = (value: unknown): string[] =>
+      typeof value === "string" ? [value] : Object.values(value ?? {}).flatMap(wordsOf);
+    const said = wordsOf([DEFAULT_CUSTOMIZE_TEXTS, DEFAULT_STRUCTURE_LABELS, DEFAULT_ADD_LOCK_TEXTS]);
+    expect(said.length).toBeGreaterThan(100);
+    // `{views}` is a slot a host fills in, not a word.
+    expect(said.filter((text) => /\bviews?\b/i.test(text.replace(/\{\w+\}/g, "")))).toEqual([]);
   });
 });
 

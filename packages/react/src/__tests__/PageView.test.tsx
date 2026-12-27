@@ -90,7 +90,7 @@ describe("PageView", () => {
     const broken = { pages: { demo: { veiw: "compact" } } } as unknown as UserViewModels;
     renderPage({ userViewModels: broken });
     // The sentence is for the person; why, with its path, is for a developer, and closed until it is asked for.
-    const said = screen.getByText("Your personal view could not be used, so the shared page is shown.");
+    const said = screen.getByText("Your own version could not be used, so the shared page is shown.");
     expect(said.getAttribute("role")).toBe("status");
     const why = screen.getByText(/veiw/);
     expect(why.tagName).toBe("DETAILS");

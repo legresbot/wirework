@@ -161,7 +161,7 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
     Given I open the "settings" page
     When I start saving the view as a new one
     And I type the name "by-keyboard" and press Enter
-    Then a toast confirms "Saved the view “by-keyboard”"
+    Then a toast confirms "Saved the version“by-keyboard”"
     And the page uses the "by-keyboard" view, which is "Only yours"
     When I start saving the view as a new one
     And I press Escape in the dialog
@@ -386,12 +386,12 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
   Scenario: Saving, renaming and deleting a view are each confirmed in a toast
     Given I open the "settings" page
     When I save the view as "tight"
-    Then a toast confirms "Saved the view “tight”"
+    Then a toast confirms "Saved the version“tight”"
     And the page uses the "tight" view, which is "Only yours"
     When I rename the view to "snug"
-    Then a toast confirms "Renamed the view to “snug”"
+    Then a toast confirms "Renamed the version to“snug”"
     When I delete the view
-    Then a toast confirms "Deleted the view “snug”"
+    Then a toast confirms "Deleted the version“snug”"
     And the page uses the "default" view, which is "For everyone"
 
   Scenario: Deleting a view asks first, naming it, and "Keep it" keeps it
@@ -417,17 +417,17 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
   Scenario: An action that cannot be used says why, under its name in the menu
     Given I open the "settings" page
     # The shown view is the team's: a person customizing for themselves cannot rename or delete it.
-    Then the view action "Rename" is locked: "Only views made for this audience can be renamed or deleted"
-    And the view action "Delete" is locked: "Only views made for this audience can be renamed or deleted"
+    Then the view action "Rename" is locked: "Only versions made for this audience can be renamed or deleted"
+    And the view action "Delete" is locked: "Only versions made for this audience can be renamed or deleted"
 
   Scenario: A view name refused is said under the field, and the dialog stays for another try
     Given I open the "settings" page
     When I save the view as "compact"
-    Then the view panel says 'There is already a view named "compact"'
+    Then the view panel says 'There is already a version named "compact"'
     And the view name field is marked invalid
     When I save the view as "compact-too"
     Then the view panel is closed
-    And a toast confirms "Saved the view “compact-too”"
+    And a toast confirms "Saved the version“compact-too”"
 
   Scenario: Importing a page file says what it holds before it replaces anything, and says plainly that it replaces the shared page
     Given I open the "settings" page
@@ -438,5 +438,5 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
     Then the import button reads "Replace the shared page"
     And the import button is not offered yet
     When I paste the kept page into the import dialog
-    Then the import panel says the file holds "Views: default, compact"
+    Then the import panel says the file holds "Versions: default, compact"
     And the import button is offered as a destructive action

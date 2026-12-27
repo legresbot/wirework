@@ -118,7 +118,7 @@ Feature: Pages as code — the whole page as a file
     # Another admin's browser: the builder as it starts, with nothing on it.
     Given I open the "builder" page
     When I try to import the kept page
-    Then the import panel says the file holds "Views: default · roles: admin · widget templates: 2"
+    Then the import panel says the file holds "Versions: default · roles: admin · widget templates: 2"
     When I import the page
     Then the page has 1 cell
     And I see a widget "antd-input"

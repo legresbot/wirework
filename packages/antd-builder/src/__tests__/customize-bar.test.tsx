@@ -317,12 +317,12 @@ describe("saving under a name", () => {
     press(/Customize for me/);
     press("Take off visits");
     press("More actions");
-    fireEvent.click(await screen.findByText("Save as a new view…"));
+    fireEvent.click(await screen.findByText("Save as a new version…"));
     const name = await screen.findByTestId<HTMLInputElement>("view-name");
     fireEvent.change(name, { target: { value: "mine" } });
     // What a browser asks: `false` when the page took the key, and nothing else happens with it.
     expect(fireEvent.keyDown(name, { key: "Enter", keyCode: 13 })).toBe(false);
-    await said("Saved the view “mine”");
+    await said("Saved the version “mine”");
     expect(screen.queryByTestId("edit-banner")).toBeNull();
     expect(screen.getByTestId("page-views").dataset["shown"]).toBe("mine");
   });
@@ -335,22 +335,22 @@ describe("saving under a name", () => {
   const texts = (...ids: string[]) => ids.map((id) => screen.queryByTestId(id)?.textContent);
 
   it.each([
-    ["oneself", "user", ["Saved for: Only me", undefined], "Saved the view “other”"],
+    ["oneself", "user", ["Saved for: Only me", undefined], "Saved the version “other”"],
     [
       "everyone",
       "base",
       ["Saved for: Everyone", "It goes into everybody's list, where each person can choose it."],
-      "Saved the view “other”. Everybody finds it in their list.",
+      "Saved the version “other”. Everybody finds it in their list.",
     ],
     [
       "a role",
       { role: "qa" },
       ["Saved for: Role: qa", "Everybody with the qa role gets it at once, unless they use another version."],
-      "Saved the view “other”. This is now the page of the qa role.",
+      "Saved the version “other”. This is now the page of the qa role.",
     ],
   ] as const)("regression: says what follows for %s, before and after", async (_whom, target, before, after) => {
     render(<Customized target={target} />);
-    await openDialog("Save as a new view…");
+    await openDialog("Save as a new version…");
     expect(texts("view-audience", "view-follows")).toEqual(before);
     expect(screen.queryByTestId("view-also")).toBeNull();
     fireEvent.change(screen.getByTestId("view-name"), { target: { value: "other" } });
@@ -364,14 +364,14 @@ describe("saving under a name", () => {
       "base",
       /Customize for everyone/,
       "What you changed in a widget also changes on the page everybody has now.",
-      "Saved the view “other”. Everybody finds it in their list. What you changed in a widget is on everyone's page now.",
+      "Saved the version “other”. Everybody finds it in their list. What you changed in a widget is on everyone's page now.",
     ],
     [
       "for a role, that everyone's widget changes",
       { role: "qa" },
       /Customize for the qa role/,
       "You also changed what a widget reads or does: that changes for everyone.",
-      "Saved the view “other”. This is now the page of the qa role. What a widget reads or does is changed for everyone.",
+      "Saved the version “other”. This is now the page of the qa role. What a widget reads or does is changed for everyone.",
     ],
   ] as const)(
     "regression: says of a copy that takes a changed widget along, %s — before and after",
@@ -379,7 +379,7 @@ describe("saving under a name", () => {
       render(<Customized target={target} rewires />);
       press(customize);
       press("Rewire visits");
-      await openDialog("Save as a new view…");
+      await openDialog("Save as a new version…");
       expect(screen.getByTestId("view-also").textContent).toBe(before);
       fireEvent.change(screen.getByTestId("view-name"), { target: { value: "other" } });
       fireEvent.click(screen.getByTestId("view-apply"));
@@ -389,7 +389,7 @@ describe("saving under a name", () => {
 
   it("regression: no version is given a name the bar says for another — in the words of the host", async () => {
     render(<Customized bar={{ texts: { labels: { originalView: "Ursprüngliche Seite" } } }} />);
-    await openDialog("Save as a new view…");
+    await openDialog("Save as a new version…");
     const name = screen.getByTestId("view-name");
     for (const taken of ["ursprüngliche Seite", "My version 2"]) {
       fireEvent.change(name, { target: { value: taken } });
@@ -400,7 +400,7 @@ describe("saving under a name", () => {
     }
     fireEvent.change(name, { target: { value: "Original page" } });
     fireEvent.click(screen.getByTestId("view-apply"));
-    await said("Saved the view “Original page”");
+    await said("Saved the version “Original page”");
   });
 
   const layout = { engine: "list", cells: [] };
@@ -435,7 +435,7 @@ describe("saving under a name", () => {
     "regression: takes the name it offers itself for a copy of %s",
     async (_view, trees, target, labels, offered) => {
       render(<Customized trees={trees} target={target} bar={{ texts: { labels } }} />);
-      await openDialog("Save as a new view…");
+      await openDialog("Save as a new version…");
       expect(screen.getByTestId<HTMLInputElement>("view-name").value).toBe(offered);
       fireEvent.click(screen.getByTestId("view-apply"));
       expect(screen.queryByTestId("view-problem")).toBeNull();
@@ -445,7 +445,7 @@ describe("saving under a name", () => {
 
   it("regression: an imported view says for whom it is, too, and what follows", async () => {
     render(<Customized target={{ role: "qa" }} />);
-    await openDialog("Import a view…");
+    await openDialog("Import a version…");
     expect(texts("view-audience", "view-follows")).toEqual([
       "Saved for: Role: qa",
       "Everybody with the qa role gets it at once, unless they use another version.",
@@ -514,7 +514,7 @@ describe("what is typed in a form and not in the edit yet", () => {
     expect(screen.queryByText(/^Saved/)).toBeNull();
     needed.blur();
     press("More actions");
-    fireEvent.click(await screen.findByText("Save as a new view…"));
+    fireEvent.click(await screen.findByText("Save as a new version…"));
     await waitFor(() => expect(document.activeElement).toBe(needed));
     expect(screen.queryByTestId("view-name")).toBeNull();
   });
@@ -535,7 +535,7 @@ describe("what is typed in a form and not in the edit yet", () => {
     await answer("Keep editing");
     expect(screen.getByTestId("widget-selected")).toBeTruthy();
     press("More actions");
-    fireEvent.click(await screen.findByText("Save as a new view…"));
+    fireEvent.click(await screen.findByText("Save as a new version…"));
     await answer("Keep editing");
     expect(screen.queryByTestId("view-name")).toBeNull();
     press("Save for the qa role");
@@ -562,21 +562,21 @@ describe("a write that is refused", () => {
     press(/Customize for me/);
     press("Take off visits");
     press("More actions");
-    fireEvent.click(await screen.findByText("Save as a new view…"));
+    fireEvent.click(await screen.findByText("Save as a new version…"));
     fireEvent.click(await screen.findByTestId("view-apply"));
     expect(screen.getByTestId("view-problem").textContent).toBe(REFUSED);
     expect(screen.getByTestId<HTMLInputElement>("view-name").value).toBe("Original page copy");
-    expect(screen.queryByText(/^Saved the view/)).toBeNull();
+    expect(screen.queryByText(/^Saved the version/)).toBeNull();
     expect(screen.getByTestId("pending-changes").textContent).toBe("1 change, not saved yet.");
   });
 
   it("regression: is said of a view deleted, which nothing else would tell", async () => {
     render(<Customized trees={withMine()} refuses />);
     press("More actions");
-    fireEvent.click(await screen.findByText("Delete view…"));
-    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete view" }));
+    fireEvent.click(await screen.findByText("Delete version…"));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete version" }));
     await said(REFUSED);
-    expect(screen.queryByText("Deleted the view “mine”")).toBeNull();
+    expect(screen.queryByText("Deleted the version “mine”")).toBeNull();
   });
 
   it("is said of a view chosen from the list, which stays the one before", async () => {
@@ -773,11 +773,11 @@ describe("a question that stands for a while", () => {
     const own = (view: string) => twoCounters({ pages: { demo: { view, templates } } });
     const { rerender } = render(<Customized trees={own("doomed")} onCommit={onCommit} />);
     press("More actions");
-    fireEvent.click(await screen.findByText("Delete view…"));
+    fireEvent.click(await screen.findByText("Delete version…"));
     const question = await screen.findByRole("dialog");
-    expect(question.textContent).toContain("Delete the view “doomed”?");
+    expect(question.textContent).toContain("Delete the version “doomed”?");
     rerender(<Customized trees={own("dear")} onCommit={onCommit} />);
-    fireEvent.click(within(question).getByRole("button", { name: "Delete view" }));
+    fireEvent.click(within(question).getByRole("button", { name: "Delete version" }));
     expect(ownPages(onCommit.mock.calls[0]?.[0])).toEqual({ demo: { view: "dear", templates: { dear: layout } } });
   });
 
@@ -849,7 +849,7 @@ describe("the keyboard's place", () => {
     render(<Customized />, { wrapper: unmoved });
     press(/Customize for me/);
     press("Take off visits");
-    const entry = await entryOf("Import a view…");
+    const entry = await entryOf("Import a version…");
     // `false` when the page took the key, and nothing else happens with it.
     expect(fireEvent.keyDown(entry, { key: "Enter", keyCode: 13, which: 13 })).toBe(false);
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Keep editing" }));
@@ -883,7 +883,7 @@ describe("the keyboard's place", () => {
     await has("Keep my version");
     first.unmount();
     const second = render(<Customized trees={withMine()} />);
-    await fromMenu("Delete view…");
+    await fromMenu("Delete version…");
     await has("Keep it");
     second.unmount();
 

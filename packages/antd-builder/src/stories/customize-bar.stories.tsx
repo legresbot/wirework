@@ -106,14 +106,14 @@ export const EditingAsksBeforeDiscarding: Story = {
 export const SavingAsANewView: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByTestId("view-actions"));
-    await userEvent.click(await page().findByText("Save as a new view…"));
+    await userEvent.click(await page().findByText("Save as a new version…"));
     const dialog = await page().findByRole("dialog");
     await expect(within(dialog).getByTestId("view-audience")).toHaveTextContent("Saved for: Only me");
     const name = within(dialog).getByTestId("view-name");
     await expect(name).toHaveValue("Original page copy");
     await userEvent.clear(name);
     await userEvent.type(name, "tight{Enter}");
-    const toast = await page().findByText("Saved the view “tight”");
+    const toast = await page().findByText("Saved the version “tight”");
     await waitFor(() => expect(toast).toBeVisible());
     // Two versions now: a list to choose from, and the way back.
     await waitFor(() => expect(canvas.getByTestId("page-view-select")).toHaveTextContent("tight"));

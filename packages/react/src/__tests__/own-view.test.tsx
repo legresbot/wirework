@@ -272,7 +272,7 @@ describe("what is said in the place of a widget", () => {
 
   it("regression: says what to do about it only where it can be done", () => {
     see(models, [], mine(takesOver));
-    expect(said()).toBe('"role" is in your own view only: the page does not have it here for you.');
+    expect(said()).toBe('"role" is in your own version only: the page does not have it here for you.');
     see(models, [], mine(takesOver), { editable: true });
     expect(said()).toMatch(/You can remove it\.$/);
   });

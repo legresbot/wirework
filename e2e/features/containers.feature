@@ -224,7 +224,7 @@ Feature: Containers — a card that holds other widgets
     When I press Escape in the import dialog
     And I enable the user overlay
     And I import the kept view as "from-a-colleague"
-    Then a toast confirms "Imported the view “from-a-colleague”"
+    Then a toast confirms "Imported the version “from-a-colleague”"
     And the page uses the "from-a-colleague" view, which is "Only yours"
     And the cell "label-greeting" has the flex classes "w-full order-first"
     # The card's layout came with the VIEW: the team's own shows the card as it was.

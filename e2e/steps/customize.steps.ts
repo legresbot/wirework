@@ -356,10 +356,10 @@ When("I start deleting the view", async ({ page }) => {
   await viewAction(page, "view-delete");
 });
 
-const deleteDialog = (page: Page) => page.getByRole("dialog").filter({ hasText: "Delete the view" });
+const deleteDialog = (page: Page) => page.getByRole("dialog").filter({ hasText: "Delete the version" });
 
 Then("the delete dialog names {string} and says it cannot be undone", async ({ page }, name: string) => {
-  await expect(deleteDialog(page)).toContainText(`Delete the view “${name}”?`);
+  await expect(deleteDialog(page)).toContainText(`Delete the version “${name}”?`);
   await expect(deleteDialog(page)).toContainText("cannot be undone");
 });
 

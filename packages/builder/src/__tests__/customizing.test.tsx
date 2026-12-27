@@ -139,7 +139,7 @@ const saveAs = (result: Customizing, name: string) => {
   expect(result.current.editing.editing).toBe(false);
 };
 
-describe("“Save as a new view” from an open edit keeps everything the edit holds, and leaves the view it was of", () => {
+describe("“Save as a new version” from an open edit keeps everything the edit holds, and leaves the view it was of", () => {
   const stored = {
     view: "mine",
     templates: { mine: list(placed("a"), placed("b"), placed("card", "box")) },

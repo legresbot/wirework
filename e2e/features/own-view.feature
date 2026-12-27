@@ -40,7 +40,7 @@ Feature: A personal view stays within what the page gives me
     When I open the "flexlayout" page
     And the server has had time to answer
     Then the page uses the "mine" view, which is "Only yours"
-    And the cell "roles" shows the problem "in your own view only"
+    And the cell "roles" shows the problem "in your own version only"
     And the container "card-session" holds the cells "label-session-name, tag-session-title, echo-session-roles"
     When I edit the page
     And I remove the cell "roles"
@@ -82,7 +82,7 @@ Feature: A personal view stays within what the page gives me
       """
     When I open the "flexlayout" page
     And the server has had time to answer
-    Then the cell "echo-session-roles" shows the problem "in your own view only"
+    Then the cell "echo-session-roles" shows the problem "in your own version only"
     And the container "card-session" holds the cells "label-session-name"
 
   Scenario: A view of mine that says what only the page may say is not used, inside a card either
@@ -214,7 +214,7 @@ Feature: A personal view stays within what the page gives me
       }
       """
     When I open the "settings" page
-    Then the cell "echo-demo" shows the problem "in your own view only"
+    Then the cell "echo-demo" shows the problem "in your own version only"
     When I open the page's structure with Customize
     And I make the cell "label-main" a "antd-input" in the structure
     Then the structure's problem says "The page does not have the cell “label-main” here for you"

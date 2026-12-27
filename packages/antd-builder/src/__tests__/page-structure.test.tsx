@@ -304,7 +304,7 @@ describe("what differs, in the text and around it", () => {
     await screen.findByTestId("page-structure-text");
     write(listOf("orders"));
     fireEvent.click(button("More actions"));
-    fireEvent.click(await screen.findByText("Delete view…"));
+    fireEvent.click(await screen.findByText("Delete version…"));
     const deleting = await screen.findByRole("dialog");
     expect(deleting.textContent).toContain("and the unsaved changes of your open edit are discarded");
     fireEvent.click(within(deleting).getByRole("button", { name: "Keep it" }));
@@ -342,7 +342,7 @@ describe("a form that stands open under the text", () => {
   };
   const saveAs = async () => {
     fireEvent.click(button("More actions"));
-    fireEvent.click(await screen.findByText("Save as a new view…"));
+    fireEvent.click(await screen.findByText("Save as a new version…"));
   };
 
   it("regression: is where Save leads, with what the text changed: nothing is saved without it", async () => {

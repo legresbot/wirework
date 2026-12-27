@@ -98,7 +98,7 @@ There is one edit session, `usePageEditing`'s, and the text is a part of it:
 - Save commits it with the others. It goes where the edit target says
   (ADR-0003, ADR-0012): the shared page, the role's own view, or the
   person's own.
-- Save as a new view takes it along, and so does Share: what is copied is
+- Save as a new version takes it along, and so does Share: what is copied is
   the view the session's trees show, with the text's change in them.
 - A text that says the same in other spacing is no change of the page. It is
   marked all the same, and the strip says why there is nothing to save: "The

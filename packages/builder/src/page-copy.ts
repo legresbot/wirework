@@ -1,5 +1,5 @@
 /**
- * "Save as a new view" while an edit is open (doc/ADR/0026-customization-ux.md): the copy keeps EVERYTHING the edit
+ * "Save as a new version" while an edit is open (doc/ADR/0026-customization-ux.md): the copy keeps EVERYTHING the edit
  * holds — its layout and the ones inside its containers, the widgets that were added, what was set in a widget —, and
  * the view the edit was of stays as it is stored. A view alone is its layout (doc/ADR/0006-page-views.md); the rest is
  * the page's, and is written with it.

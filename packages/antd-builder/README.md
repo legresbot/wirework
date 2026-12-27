@@ -35,9 +35,10 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   which is also the way out where what a person stored is refused, on this page
   or another: the question then names the pages that lose it, by what your
   `pageTitle(page)` calls them —;
-  a **⋯** menu (Save as a new view, Rename, Share as a file, Import a view,
-  Delete view, See the page as, the page as a file under "Admin", each locked
-  one saying why under its name); the layout engine while the layout is
+  a **⋯** menu (Save as a new version, Rename, Share as a file, Import a
+  version, Delete version, See the page as, the page as a file under "Admin",
+  each locked one saying why under its name — what the code calls a view is a
+  VERSION in every word on the screen); the layout engine while the layout is
   empty; and **Customize for me**, with everyone and every role behind its
   arrow, each with a line saying what it means, and "Add a role…" at the foot.
   While the page is changed, a strip in its place says for whom, who will see

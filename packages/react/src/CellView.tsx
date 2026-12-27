@@ -137,7 +137,7 @@ function problemMessage(problem: CellProblem, editable: boolean): string {
     case "duplicate-cell-id":
       return `Duplicate cell id "${problem.id}" — ids must be unique on a page`;
     case "foreign-cell": {
-      const fact = `"${problem.id}" is in your own view only: the page does not have it here for you.`;
+      const fact = `"${problem.id}" is in your own version only: the page does not have it here for you.`;
       return editable ? `${fact} You can remove it.` : fact;
     }
     case "awaiting-roles":
