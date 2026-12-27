@@ -3,7 +3,7 @@
  * press and ends when the pointer is let go, and a window made smaller takes the dialog with it.
  */
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useResizable } from "../use-resizable";
 
 function Dialog() {
@@ -21,6 +21,7 @@ const resizeWindow = (width: number, height: number) => {
   fireEvent(window, new Event("resize"));
 };
 
+afterEach(() => void vi.unstubAllGlobals());
 beforeEach(() => {
   resizeWindow(1500, 1000);
   // jsdom has neither a layout nor a pointer to hold on to.
@@ -51,5 +52,27 @@ describe("a dialog pulled by its corner", () => {
     expect(box()).toEqual({ left: 100, top: 80, width: 932, height: 700 });
     resizeWindow(700, 500);
     expect(box()).toEqual({ left: 8, top: 8, width: 684, height: 484 });
+  });
+
+  it("regression: is never wider than what a phone shows of a page that is wider than the phone", () => {
+    vi.stubGlobal("innerWidth", 541);
+    const seen = { offsetLeft: 13, offsetTop: 305, width: 390, height: 844 };
+    vi.stubGlobal("visualViewport", seen);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(84, 72, 374, 716));
+    render(<Dialog />);
+    // Another part of it, since: no window has changed its size for that.
+    Object.assign(seen, { offsetLeft: 76, offsetTop: 0 });
+    fireEvent.keyDown(screen.getByTestId("corner"), { key: "ArrowRight" });
+    expect(box()).toEqual({ left: 84, top: 72, width: 374, height: 716 });
+  });
+
+  it("regression: is again as somebody pulled it once the window has the room again", () => {
+    render(<Dialog />);
+    fireEvent.keyDown(screen.getByTestId("corner"), { key: "ArrowRight" });
+    resizeWindow(700, 500);
+    resizeWindow(960, 1000);
+    expect(box()).toEqual({ left: 20, top: 80, width: 932, height: 700 });
+    resizeWindow(1500, 1000);
+    expect(box()).toEqual({ left: 100, top: 80, width: 932, height: 700 });
   });
 });

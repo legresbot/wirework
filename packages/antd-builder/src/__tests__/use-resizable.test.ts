@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { EDGES, pulled, within, type Box } from "../use-resizable";
 
-const room = { width: 1500, height: 1000 };
+const room = { left: 0, top: 0, width: 1500, height: 1000 };
 const box: Box = { left: 100, top: 80, width: 900, height: 700 };
 const right = ({ left, width }: Box) => left + width;
 const bottom = ({ top, height }: Box) => top + height;
@@ -41,7 +41,7 @@ describe("pulled — one edge or corner of a dialog", () => {
   });
 
   it("gets smaller than that only in a window that has not the room", () => {
-    const narrow = { width: 400, height: 300 };
+    const narrow = { ...room, width: 400, height: 300 };
     const next = pulled({ left: 8, top: 8, width: 384, height: 284 }, "se", { x: -200, y: -200 }, narrow);
     expect(next).toEqual({ left: 8, top: 8, width: 384, height: 284 });
   });
@@ -49,8 +49,17 @@ describe("pulled — one edge or corner of a dialog", () => {
 
 describe("within — the window has become smaller", () => {
   it("moves the dialog before it makes it smaller", () => {
-    expect(within(box, { width: 950, height: 1000 })).toEqual({ ...box, left: 42 });
-    expect(within(box, { width: 700, height: 500 })).toEqual({ left: 8, top: 8, width: 684, height: 484 });
+    expect(within(box, { ...room, width: 950 })).toEqual({ ...box, left: 42 });
+    expect(within(box, { ...room, width: 700, height: 500 })).toEqual({ left: 8, top: 8, width: 684, height: 484 });
+  });
+
+  it("keeps it in the part of the window that is seen", () => {
+    expect(within(box, { left: 76, top: 20, width: 390, height: 844 })).toEqual({
+      left: 84,
+      top: 80,
+      width: 374,
+      height: 700,
+    });
   });
 
   it("leaves a dialog alone that has the room", () => {

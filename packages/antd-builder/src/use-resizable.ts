@@ -5,7 +5,7 @@
  *
  * What a pointer does a keyboard does too: the corner is a button, and the arrow keys pull it.
  */
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 /** The edges, by where they are on a map; a corner is two of them. */
 export const EDGES = ["n", "e", "s", "w", "ne", "nw", "se", "sw"] as const;
@@ -17,16 +17,19 @@ export interface Box {
   width: number;
   height: number;
 }
-export type Room = Pick<Box, "width" | "height">;
 
 /** The smallest the dialog gets — less only in a window that has not the room. */
-const LEAST: Room = { width: 480, height: 320 };
+const LEAST: Pick<Box, "width" | "height"> = { width: 480, height: 320 };
 /** What stays free between the dialog and the window's edge. */
 const MARGIN = 8;
 /** How far one press of an arrow key pulls. */
 const STEP = 32;
 
 const between = (low: number, value: number, high: number): number => Math.max(low, Math.min(value, high));
+
+/** One direction of the room: from where to where a dialog can be. */
+const across = ({ left, width }: Box) => [left + MARGIN, left + width - MARGIN] as const;
+const down = ({ top, height }: Box) => [top + MARGIN, top + height - MARGIN] as const;
 
 /** One direction of it: where the dialog begins and how long it is, its low or its high end pulled by `by`. */
 function pulledEnd(
@@ -35,39 +38,43 @@ function pulledEnd(
   size: number,
   by: number,
   least: number,
-  room: number,
+  [from, to]: readonly [number, number],
 ) {
-  const smallest = Math.min(least, room - 2 * MARGIN);
+  const smallest = Math.min(least, to - from);
   if (end === "low") {
-    const next = between(MARGIN, start + by, start + size - smallest);
+    const next = between(from, start + by, start + size - smallest);
     return [next, start + size - next] as const;
   }
-  return [start, end === "high" ? between(smallest, size + by, room - MARGIN - start) : size] as const;
+  return [start, end === "high" ? between(smallest, size + by, to - start) : size] as const;
 }
 
 /** The dialog with one edge or corner pulled by so much, in a window of that size. */
-export function pulled({ left, top, width, height }: Box, edge: Edge, by: { x: number; y: number }, room: Room): Box {
-  const across = edge.includes("w") ? "low" : edge.includes("e") ? "high" : undefined;
-  const down = edge.includes("n") ? "low" : edge.includes("s") ? "high" : undefined;
-  const [nextLeft, nextWidth] = pulledEnd(across, left, width, by.x, LEAST.width, room.width);
-  const [nextTop, nextHeight] = pulledEnd(down, top, height, by.y, LEAST.height, room.height);
+export function pulled({ left, top, width, height }: Box, edge: Edge, by: { x: number; y: number }, room: Box): Box {
+  const side = edge.includes("w") ? "low" : edge.includes("e") ? "high" : undefined;
+  const end = edge.includes("n") ? "low" : edge.includes("s") ? "high" : undefined;
+  const [nextLeft, nextWidth] = pulledEnd(side, left, width, by.x, LEAST.width, across(room));
+  const [nextTop, nextHeight] = pulledEnd(end, top, height, by.y, LEAST.height, down(room));
   return { left: nextLeft, top: nextTop, width: nextWidth, height: nextHeight };
 }
 
 /** The dialog inside a window that has become smaller: moved first, and shorter only when that is not enough. */
-export function within({ left, top, width, height }: Box, room: Room): Box {
-  const fitting = {
-    width: Math.min(width, room.width - 2 * MARGIN),
-    height: Math.min(height, room.height - 2 * MARGIN),
-  };
+export function within({ left, top, width, height }: Box, room: Box): Box {
+  const [[west, east], [north, south]] = [across(room), down(room)];
+  const fitting = { width: Math.min(width, east - west), height: Math.min(height, south - north) };
   return {
-    left: between(MARGIN, left, room.width - MARGIN - fitting.width),
-    top: between(MARGIN, top, room.height - MARGIN - fitting.height),
+    left: between(west, left, east - fitting.width),
+    top: between(north, top, south - fitting.height),
     ...fitting,
   };
 }
 
-const windowRoom = (): Room => ({ width: window.innerWidth, height: window.innerHeight });
+/** What is seen of the window: a phone shows a part of a page that is wider than it. */
+function windowRoom(): Box {
+  const seen = window.visualViewport;
+  return seen
+    ? { left: seen.offsetLeft, top: seen.offsetTop, width: seen.width, height: seen.height }
+    : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+}
 
 const PULLS: Readonly<Record<string, { x: number; y: number }>> = {
   ArrowLeft: { x: -STEP, y: 0 },
@@ -83,19 +90,25 @@ function boxAround(grip: HTMLElement): Box | undefined {
 }
 
 export function useResizable() {
-  /** Where the dialog is and how large, since somebody pulled it. */
-  const [box, setBox] = useState<Box | undefined>(undefined);
+  /** Where somebody pulled the dialog to, and how large. */
+  const [wanted, setWanted] = useState<Box | undefined>(undefined);
+  /** The window it has to be in: a smaller one takes it along, and once there is room again it is as it was pulled. */
+  const [room, setRoom] = useState(windowRoom);
+  const box = useMemo(() => (wanted === undefined ? undefined : within(wanted, room)), [wanted, room]);
   /** The pull that is going on: from where, and what the dialog was then. */
   const pull = useRef<{ edge: Edge; x: number; y: number; from: Box } | undefined>(undefined);
 
-  const moved = box !== undefined;
   useEffect(() => {
-    if (!moved) return undefined;
-    const fit = () => setBox((current) => (current === undefined ? undefined : within(current, windowRoom())));
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
-  }, [moved]);
+    const measured = () => setRoom(windowRoom());
+    window.addEventListener("resize", measured);
+    return () => window.removeEventListener("resize", measured);
+  }, []);
 
+  const pullBy = useCallback((from: Box, edge: Edge, by: { x: number; y: number }) => {
+    const seen = windowRoom();
+    setRoom(seen);
+    setWanted(pulled(from, edge, by, seen));
+  }, []);
   const grip = useCallback(
     (edge: Edge) => ({
       onPointerDown: (event: PointerEvent<HTMLElement>) => {
@@ -110,7 +123,7 @@ export function useResizable() {
         const current = pull.current;
         if (current === undefined) return;
         const by = { x: clientX - current.x, y: clientY - current.y };
-        setBox(pulled(current.from, current.edge, by, windowRoom()));
+        pullBy(current.from, current.edge, by);
       },
       onLostPointerCapture: () => {
         pull.current = undefined;
@@ -120,10 +133,10 @@ export function useResizable() {
         const from = boxAround(event.currentTarget);
         if (by === undefined || from === undefined) return;
         event.preventDefault();
-        setBox(pulled(from, edge, by, windowRoom()));
+        pullBy(from, edge, by);
       },
     }),
-    [],
+    [pullBy],
   );
 
   /**

@@ -176,7 +176,8 @@ while somebody types, and it is seen that there is such a thing.
   narrow — there is ONE text, as in the editor: what is saved stands above what
   it became. The lines that nothing happened to are put away but for eight
   around each change ("51 unchanged lines", which a press opens, or Enter), and above
-  the text stands what its signs mean.
+  the text stands what its signs mean. When one form becomes the other, the
+  caret and the keyboard's focus stay where they were in the text.
 - There is ONE text, the editor's. The right side repeats what is done there,
   and what is typed or undone in the dialog is done there at once, so Undo is
   one too: it takes back in either what was changed in the other. Closing the
@@ -188,7 +189,8 @@ while somebody types, and it is seen that there is such a thing.
   corner can be pulled; the opposite one stays. It never leaves the window, and
   is no smaller than 480 by 320 pixels unless the window is. The lower right
   corner is also a button that the arrow keys pull. The size is kept until the
-  text is closed. A phone that shows a part of a wider page is moved to it when
+  text is closed; a window made smaller takes the dialog along, and once it is
+  larger again the dialog is as somebody pulled it. A phone that shows a part of a wider page is moved to it when
   it opens.
 - Escape and the close button close it. The keyboard's focus goes back to
   Compare side by side, or into the text when nothing differs any more. The
