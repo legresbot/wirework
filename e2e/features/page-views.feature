@@ -74,7 +74,7 @@ Feature: Page views
   Scenario: A name a view already has is refused, with the reason
     Given I open the "settings" page
     When I save the view as "compact"
-    Then the view panel says 'There is already a version named"compact"'
+    Then the view panel says 'There is already a version named "compact"'
     When I save the view as "v1.0"
     Then the view panel says "cannot contain a dot"
     # What an edit nobody named is kept under: "Back to the original" takes it away, so nobody's own name may be it.
@@ -151,7 +151,7 @@ Feature: Page views
       """
       { "kind": "wirework-page-view", "version": 1, "page": "settings", "name": "x", "template": { "engine": "react-grid-layout", "cells": [] } }
       """
-    Then the view panel says 'There is already a version named"default"'
+    Then the view panel says 'There is already a version named "default"'
 
   Scenario: With the overlay off a saved view is prebuilt — how an administrator ships one
     Given I open the "builder" page

@@ -161,7 +161,7 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
     Given I open the "settings" page
     When I start saving the view as a new one
     And I type the name "by-keyboard" and press Enter
-    Then a toast confirms "Saved the version“by-keyboard”"
+    Then a toast confirms "Saved the version “by-keyboard”"
     And the page uses the "by-keyboard" view, which is "Only yours"
     When I start saving the view as a new one
     And I press Escape in the dialog
@@ -386,12 +386,12 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
   Scenario: Saving, renaming and deleting a view are each confirmed in a toast
     Given I open the "settings" page
     When I save the view as "tight"
-    Then a toast confirms "Saved the version“tight”"
+    Then a toast confirms "Saved the version “tight”"
     And the page uses the "tight" view, which is "Only yours"
     When I rename the view to "snug"
-    Then a toast confirms "Renamed the version to“snug”"
+    Then a toast confirms "Renamed the version to “snug”"
     When I delete the view
-    Then a toast confirms "Deleted the version“snug”"
+    Then a toast confirms "Deleted the version “snug”"
     And the page uses the "default" view, which is "For everyone"
 
   Scenario: Deleting a view asks first, naming it, and "Keep it" keeps it
@@ -427,7 +427,7 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
     And the view name field is marked invalid
     When I save the view as "compact-too"
     Then the view panel is closed
-    And a toast confirms "Saved the version“compact-too”"
+    And a toast confirms "Saved the version “compact-too”"
 
   Scenario: Importing a page file says what it holds before it replaces anything, and says plainly that it replaces the shared page
     Given I open the "settings" page
