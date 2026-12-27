@@ -1,0 +1,43 @@
+{
+  "templates": {
+    "default": {
+      "engine": "flex-rows",
+      "rows": [
+        {
+          "cells": [
+            {
+              "id": "breadcrumbs",
+              "widget": "antd-breadcrumbs",
+              "model": "widgets.applications.breadcrumbs",
+              "template": "default",
+              "classes": "w-full"
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "id": "label-shown",
+              "widget": "antd-label",
+              "model": "widgets.applications.shown",
+              "template": "default",
+              "classes": "w-full"
+            }
+          ]
+        },
+        {
+          "cells": [
+            {
+              "id": "table-runs",
+              "widget": "antd-table",
+              "model": "widgets.applications.runs",
+              "template": "default",
+              "classes": "w-full"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "on": { "load": [{ "call": "applications/load" }] }
+}

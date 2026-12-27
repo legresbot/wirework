@@ -51,6 +51,7 @@ export const DEMO_PAGES = [
   "editor",
   "selection",
   "ai",
+  "applications",
 ] as const;
 export type DemoPage = (typeof DEMO_PAGES)[number];
 
@@ -294,6 +295,8 @@ export const demoPageData: Record<DemoPage, Record<string, unknown>> = {
   selection: { selection: { rows: sampleInvoices(), selected: [], last: "Nothing yet" } },
   // The instructions for an AI agent: nothing until the page's `load` has asked the application for them.
   ai: { ai: { instructions: "" } },
+  // The applications and their runs: what the address asks for, put there by the page's `load`.
+  applications: {},
 };
 
 /**

@@ -1,0 +1,53 @@
+{
+  "widgets.applications.breadcrumbs": {
+    "default": {
+      "inputs": {
+        "values": "route.params",
+        "options": "applications.options"
+      },
+      "on": { "selected": [{ "call": "nav/follow" }] },
+      "label": "Where you are",
+      "items": [
+        { "key": "applications", "label": "Applications", "href": "/demo/applications" },
+        {
+          "key": "application",
+          "label": "Application",
+          "choice": true,
+          "to": "/demo/applications/{application}/runs"
+        },
+        { "key": "runs", "label": "Runs", "href": "/demo/applications/{application}/runs" },
+        { "key": "run", "label": "Run {run}" }
+      ]
+    }
+  },
+  "widgets.applications.runs": {
+    "default": {
+      "inputs": { "rows": "applications.rows" },
+      "title": "Runs",
+      "columns": [
+        {
+          "title": "#",
+          "property": "id",
+          "width": 110,
+          "cell": { "kind": "link", "to": "/demo/applications/{application}/runs/{id}" }
+        },
+        { "title": "Name", "property": "name" },
+        {
+          "title": "Status",
+          "property": "status",
+          "cell": { "kind": "tag", "tones": { "Success": "success", "Failed": "danger", "Running": "info" } }
+        },
+        { "title": "Started", "property": "started" }
+      ],
+      "on": { "link-clicked": [{ "call": "nav/follow" }] },
+      "when": [{ "path": "applications.rows", "is": "empty", "not": true }]
+    }
+  },
+  "widgets.applications.shown": {
+    "default": {
+      "inputs": { "text": "applications.shown" },
+      "text": "",
+      "tone": "accent"
+    }
+  }
+}

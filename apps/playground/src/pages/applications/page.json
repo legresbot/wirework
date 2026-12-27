@@ -1,0 +1,10 @@
+{
+  "kind": "wirework-page",
+  "version": 1,
+  "page": "applications",
+  "route": {
+    "path": "/demo/applications/:application?/:section?/:run?",
+    "title": "Applications",
+    "menu": false
+  }
+}
