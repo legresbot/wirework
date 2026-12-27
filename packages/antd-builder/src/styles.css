@@ -486,7 +486,7 @@
 /*
  * ---- the page's structure as text (doc/ADR/0033-page-structure-as-text.md) ----
  *
- * The editor (@wirework/text-editor, whose styles a host imports too) in the page's place: as high as leaves the banner's
+ * The editor (@wirework/text-editor, whose styles come with these) in the page's place: as high as leaves the banner's
  * buttons in sight.
  */
 .ww-structure {
