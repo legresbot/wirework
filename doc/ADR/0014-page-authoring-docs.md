@@ -1,6 +1,6 @@
 # ADR-0014: Documentation for page authors — people and, above all, AI agents
 
-- **Status:** Proposed — not built
+- **Status:** Proposed — partly built, by ADR-0030 and ADR-0032
 - **Deciders:** the product owner
 
 ## 1. Decision
@@ -9,8 +9,8 @@ Proposed: somebody who writes a page, a person or above all an AI agent,
 gets five things. One file to start from, a short guide, a list of what
 the application offers, the demo's pages as examples, and a command that
 checks a page. One rule: what an author must get exactly right is made
-from the code or proven by a test. This record is not built as it
-stands. ADR-0030 and ADR-0032 have built parts of it in another form.
+from the code or proven by a test. ADR-0030 and ADR-0032 have built
+parts of it in another form. The rest is not built.
 
 ## 2. Problem
 

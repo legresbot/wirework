@@ -27,7 +27,7 @@ gets a new record that says which it supersedes.
 | [0011](0011-pages-as-code.md)                  | Pages as code                        | Accepted — partly built (the file, Export and Import page, folders) |
 | [0012](0012-roles.md)                          | Roles                                | Accepted — built                                                    |
 | [0013](0013-css-grid.md)                       | CSS grid                             | Accepted — built                                                    |
-| [0014](0014-page-authoring-docs.md)            | Documentation for page authors       | Proposed — not built                                                |
+| [0014](0014-page-authoring-docs.md)            | Documentation for page authors       | Proposed — partly built, by ADR-0030 and ADR-0032                   |
 | [0015](0015-more-widgets.md)                   | More widgets on Ant Design           | Accepted — built (the repeater still to be designed)                |
 | [0016](0016-table-filters-and-cards.md)        | In-table filters and rows as cards   | Accepted — partly built (the filter row; the cards not)             |
 | [0017](0017-versioning-and-upgrades.md)        | Versions and upgrades                | Accepted — the data format built; the release tooling not           |
