@@ -3,7 +3,7 @@
  * one again — a widget dragged there and back, hidden and shown again, each change undone in its text — is no change
  * (doc/ADR/0033-page-structure-as-text.md). Nothing of it is counted, asked about or saved then, and nobody gets a view
  * of their own that is the one it was made from. What was changed BESIDE the layout stays: a widget's settings, the
- * view a role sees, a layout elsewhere on the page.
+ * view a role sees, a layout elsewhere on the page, and whatever else the text of the whole page changed.
  *
  * The session keeps every step all the same (use-edit-history.ts): Undo takes back what was done last, also where it
  * comes to nothing.
@@ -36,7 +36,7 @@ export interface SessionChanges {
  * comes back (doc/ADR/0026-customization-ux.md "Hidden, not gone").
  */
 export const settingsLast = (steps: readonly Step[], saved: SavedLayout | undefined, cell: string): boolean =>
-  saved?.cells.has(cell) !== false || steps.every((step) => step.added !== cell);
+  saved?.cells.has(cell) !== false || steps.every((step) => step.added?.includes(cell) !== true);
 
 const lastIndex = <T>(items: readonly T[], fits: (item: T) => boolean): number =>
   items.reduce((found, item, index) => (fits(item) ? index : found), -1);
@@ -55,10 +55,13 @@ export function sessionChanges(
   /** The step as it is without the layout's changes: undefined for one that is nothing else. */
   const apart = (step: Step, index: number): Step | undefined => {
     if (elsewhere(step, index)) return step;
+    if (step.beside !== undefined) return { ...step, op: step.beside };
     return step.cell === undefined ? undefined : { ...step, op: step.own };
   };
   const stays = (step: Step, index: number) =>
-    elsewhere(step, index) || (step.cell !== undefined && settingsLast(steps, saved, step.cell));
+    elsewhere(step, index) ||
+    step.beside !== undefined ||
+    (step.cell !== undefined && settingsLast(steps, saved, step.cell));
   // What was done to the layout before it was the saved one again is undone; what came after it is not.
   const since = saved === undefined ? 0 : lastIndex(texts, (text) => text === saved.text);
   return {

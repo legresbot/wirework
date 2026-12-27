@@ -8,7 +8,7 @@
  */
 import { getPath, isPlainObject, type CellBase, type PageUserViewModel, type UserViewModels } from "@wirework/schema";
 import { MAX_LAYOUT_DEPTH, innerCellKey, layoutsOf, layoutsUnder, resolveTemplate } from "@wirework/engine";
-import type { EditContext } from "./page-edits";
+import { isEveryones, roleOf, type EditContext } from "./page-edits";
 import { sameContent } from "./same-content";
 import type { EditableTrees } from "./use-commit";
 
@@ -102,38 +102,46 @@ export const othersAlone = (shown: Shown, path: string, role?: string): string[]
 
 /** Whom an edit reaches beside those it is made for. */
 export interface Reach {
+  /** Made for a role, it changed what a widget is that others have too. */
+  everyone: boolean;
   /** Roles whose own part of the page is another one afterwards, or that alone see a widget which is. */
   roles: readonly string[];
   /** Other pages that show a widget whose details are others afterwards — as far as they are loaded. */
   pages: readonly string[];
 }
 
-const NOBODY: Reach = { roles: [], pages: [] };
+export const NOBODY_ELSE: Reach = { everyone: false, roles: [], pages: [] };
 
 /** What is different on the page between two states of the trees, and who sees it. */
-export function reachOf(where: Where, before: EditableTrees, after: EditableTrees, role?: string): Reach {
-  if (before.viewModels === after.viewModels) return NOBODY;
-  const { page } = where;
-  const [was, is] = [shownTo(where, before), shownTo(where, after)];
-  const differs = (path: string) => !sameContent(getPath(before.viewModels, path), getPath(after.viewModels, path));
+export function reachOf(ctx: EditContext, before: EditableTrees, after: EditableTrees): Reach {
+  if (ctx.target === "user" || sameContent(before.viewModels, after.viewModels)) return NOBODY_ELSE;
+  const { page } = ctx;
+  const role = roleOf(ctx.target);
+  const [was, is] = [shownTo(ctx, before), shownTo(ctx, after)];
   const all = [was, is].flatMap(({ everyone, roles }) => [
     ...everyone,
     ...[...roles.values()].flatMap((set) => [...set]),
   ]);
-  const changed = [...new Set(all)].filter(differs);
+  const changed = [...new Set(all)].filter(
+    (path) => !sameContent(getPath(before.viewModels, path), getPath(after.viewModels, path)),
+  );
   const parts = (source: EditableTrees, name: string) => source.viewModels.roles?.[name]?.pages?.[page];
-  const names = Object.keys({ ...before.viewModels.roles, ...after.viewModels.roles });
   const seesAlone = (name: string) =>
-    changed.some((path) => othersAlone(was, path, role).includes(name) || othersAlone(is, path, role).includes(name));
-  const others = Object.keys(after.viewModels.pages ?? {}).filter((name) => name !== page);
+    changed.some((path) => [was, is].some((shown) => othersAlone(shown, path, role).includes(name)));
   const seenOn = (name: string) => {
-    const there = shownTo({ ...where, page: name }, before);
+    const there = shownTo({ ...ctx, page: name }, before);
     return changed.some((path) => there.everyone.has(path) || [...there.roles.values()].some((set) => set.has(path)));
   };
+  const everybodys = (path: string) => {
+    const last = path.lastIndexOf(".");
+    return isEveryones(ctx, before, path.slice(0, last), path.slice(last + 1));
+  };
   return {
-    roles: names.filter(
+    everyone: changed.some(everybodys),
+    roles: Object.keys({ ...before.viewModels.roles, ...after.viewModels.roles }).filter(
       (name) => name !== role && (!sameContent(parts(before, name), parts(after, name)) || seesAlone(name)),
     ),
-    pages: changed.length === 0 ? [] : others.filter(seenOn),
+    pages:
+      changed.length === 0 ? [] : Object.keys(after.viewModels.pages).filter((name) => name !== page && seenOn(name)),
   };
 }

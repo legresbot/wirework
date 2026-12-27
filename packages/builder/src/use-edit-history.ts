@@ -22,8 +22,10 @@ export interface ChangeNote {
   chose?: true;
   /** The widget template whose wiring it writes: the model's path and the template's name. */
   wires?: { model: string; template: string };
-  /** The id of the widget it added: chosen then, and perhaps somebody else's by the time it is saved (page-ids.ts). */
-  added?: string;
+  /** The ids of the widgets it added: chosen then, and perhaps somebody else's by the time it is saved (page-ids.ts). */
+  added?: readonly string[];
+  /** What it does beside the shown layout, when that is not all it does: the page changed as text (page-text.ts). */
+  beside?: Op | undefined;
   /**
    * The opening of a widget's form it was typed in (use-open-editor.ts): what is typed there becomes a change when
    * another one follows. So it was made before the press that records it, and what the layout reports is no answer to it.
@@ -61,12 +63,15 @@ function usePresses() {
   const presses = useRef(0);
   const saved = useRef<string | undefined>(undefined);
   const savedThen = useRef<string | undefined>(undefined);
+  /** Where on the page the pointer was put down last. */
+  const pressedOn = useRef<EventTarget | null>(null);
   useEffect(() => {
     const seen = () => {
       savedThen.current = saved.current;
     };
-    const next = () => {
+    const next = (event: Event) => {
       presses.current += 1;
+      if (event.type === "pointerdown") pressedOn.current = event.target;
       seen();
     };
     const listened = [
@@ -84,13 +89,23 @@ function usePresses() {
   const savedAs = useCallback((text: string | undefined) => {
     saved.current = text;
   }, []);
-  return { presses, savedThen, savedAs };
+  /** The cells the pointer was put down in, the innermost first: a page's cell says its id (`data-cell`, @wirework/react). */
+  const pressedCells = useCallback((): string[] => {
+    const ids: string[] = [];
+    let cell = pressedOn.current instanceof Element ? pressedOn.current.closest("[data-cell]") : null;
+    while (cell !== null) {
+      ids.push(cell.getAttribute("data-cell") ?? "");
+      cell = cell.parentElement?.closest("[data-cell]") ?? null;
+    }
+    return ids;
+  }, []);
+  return { presses, savedThen, savedAs, pressedCells };
 }
 
 export function useEditHistory() {
   /** null = no open session. */
   const [history, setHistory] = useState<History | null>(null);
-  const { presses, savedThen, savedAs } = usePresses();
+  const { presses, savedThen, savedAs, pressedCells } = usePresses();
   /** The press that was an Undo or a Redo. */
   const steppedAt = useRef<number | undefined>(undefined);
 
@@ -181,6 +196,7 @@ export function useEditHistory() {
     push,
     /** To be told what the shown layout is saved as, for `report` to know whether that is what the person had before them. */
     savedAs,
+    pressedCells,
     report,
     undo,
     redo,

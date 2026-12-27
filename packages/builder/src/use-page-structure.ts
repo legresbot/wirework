@@ -10,10 +10,17 @@
  * then nothing is saved, and it is dropped only by who was asked — or by who pressed Undo, and Redo brings it back.
  *
  * A widget's form that stands open on the page stays open under the text, unseen, with what is typed in it.
+ *
+ * The text is the shown LAYOUT or, where the session offers it (`wholePage`), the WHOLE PAGE with every widget's details
+ * (page-text.ts). They are two texts of one edit: what is typed in either is a change of the session as soon as the
+ * other is shown, so nothing is lost on the way and both add up. The rules are the same for both.
  */
-import { useCallback, useId, useMemo, useState } from "react";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { cellBaseSchema } from "@wirework/schema";
+import type { FilePath } from "@wirework/engine";
 import type { StructureChange, StructureReading } from "./page-structure";
-import type { SaveOutcome, usePageEditing } from "./use-page-editing";
+import type { PageTextReading } from "./page-text";
+import type { SaveOutcome, usePageEditing, WidgetInHand } from "./use-page-editing";
 
 /** The edit session the text is of: what `usePageEditing` returns. */
 export type StructureSession = Pick<
@@ -41,16 +48,44 @@ export type StructureSession = Pick<
   | "revision"
   | "forgetUndone"
   | "takeTyped"
+  | "wholePage"
+  | "wholePageLock"
+  | "changesUnfinished"
+  | "isStored"
+  | "reaches"
+  | "widgetInHand"
+  | "takeInHand"
 >;
 
 /** What Save did: the session's outcome — `invalid` also where the text has a problem. */
 export type StructureSaveOutcome = SaveOutcome;
 
-/** A text somebody changed: in which session, and what the page's own text was when they began. */
+/** What the text is of: the shown layout, or the page with every widget's details. */
+export type StructureView = "layout" | "page";
+
+/** A text somebody changed: in which session, which text, and what the page's own was when they began. */
 interface Draft {
   session: number;
+  view: StructureView;
   text: string;
   from: string | undefined;
+}
+
+/** The widget at a place of a text: the innermost cell the place is in. */
+function widgetAt(text: string, path: FilePath): WidgetInHand | undefined {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  let found: WidgetInHand | undefined;
+  for (const step of [undefined, ...path]) {
+    if (step !== undefined) value = (value as Record<string | number, unknown> | null | undefined)?.[step];
+    const cell = cellBaseSchema.safeParse(value);
+    if (cell.success) found = { id: cell.data.id, model: cell.data.model };
+  }
+  return found;
 }
 
 export function usePageStructure({
@@ -77,9 +112,23 @@ export function usePageStructure({
   revision,
   forgetUndone,
   takeTyped,
+  wholePage,
+  wholePageLock,
+  changesUnfinished,
+  isStored,
+  reaches,
+  widgetInHand,
+  takeInHand,
 }: StructureSession) {
   /** Whether the open session shows the text; the page itself otherwise. */
   const [wanted, setWanted] = useState(false);
+  /** Which of the two texts it is; the whole page's only where the session offers it. */
+  const [wantedView, setView] = useState<StructureView>("layout");
+  const view: StructureView = wholePage === undefined ? "layout" : wantedView;
+  /** The widget that the whole page's text opens at: the one somebody had in hand when they asked for it. */
+  const [opening, setOpening] = useState<WidgetInHand | undefined>(undefined);
+  /** Where the caret was put in the text that is shown. */
+  const caret = useRef<FilePath | undefined>(undefined);
   /** The text as changed; undefined while it is the page's own. */
   const [changed, setDraft] = useState<Draft | undefined>(undefined);
   /** The text Undo took back, and how far the session was then: Redo brings it while nothing else was done. */
@@ -87,34 +136,42 @@ export function usePageStructure({
   /** Whether the text is shown side by side with the saved one, over itself. */
   const [compared, setCompared] = useState(false);
   // The session ended — saved, discarded, or because another view was chosen: the text went with it.
-  if (!editing && (wanted || changed !== undefined || undone !== undefined)) {
+  if (!editing && (wanted || wantedView !== "layout" || changed !== undefined || undone !== undefined)) {
     setWanted(false);
+    setView("layout");
     setDraft(undefined);
     setUndone(undefined);
   }
   // … and another that followed at once has a text of its own.
-  const draft = changed?.session === session ? changed : undefined;
+  const draft = changed?.session === session && changed.view === view ? changed : undefined;
+  /** The page's own text, and the same as it is saved. */
+  const [pageText, savedPageText] =
+    view === "page" ? [wholePage?.text, wholePage?.savedText] : [layoutText, savedLayoutText];
 
   const problemId = useId();
   const open = editing && wanted && layoutText !== undefined;
   // Without the text there is nothing to compare — and when it is back, nobody has asked for it again.
   if (!open && compared) setCompared(false);
-  const meaning = useMemo(() => (draft === undefined ? undefined : readMeaning(draft.text)), [draft, readMeaning]);
+  const meaning = useMemo(
+    () => (draft === undefined || draft.view === "page" ? undefined : readMeaning(draft.text)),
+    [draft, readMeaning],
+  );
   // The saved layout again, in whatever spacing — every change undone: whatever this edit did to the layout, nothing is left of it.
   const restored = meaning !== undefined && meaning.text === savedLayoutText;
-  const reading = useMemo<StructureReading | undefined>(() => {
+  const reading = useMemo<StructureReading | PageTextReading | undefined>(() => {
     if (!open || draft === undefined || restored) return undefined;
     // The whole layout is replaced: over a page that is not the one the text was begun on, it would undo what came since.
-    return draft.from === layoutText ? readLayout(draft.text) : { problem: { kind: "page-changed" } };
-  }, [open, draft, restored, layoutText, readLayout]);
+    if (draft.from !== pageText) return { problem: { kind: "page-changed" } };
+    return draft.view === "page" ? wholePage?.read(draft.text) : readLayout(draft.text);
+  }, [open, draft, restored, pageText, readLayout, wholePage]);
   const problem = reading?.problem;
   /** What the text changes about the page; undefined while it says what the page is — or cannot be taken. */
   const last = useMemo<StructureChange | undefined>(() => {
     const parted = meaning?.parted ?? [];
     if (restored) return layoutText === savedLayoutText ? undefined : { op: undefined, parted };
-    return reading === undefined || reading.problem !== undefined || reading.same
-      ? undefined
-      : { op: reading.op, parted };
+    if (reading === undefined || reading.problem !== undefined) return undefined;
+    if ("op" in reading) return reading.same ? undefined : { op: reading.op, parted };
+    return changeOf(reading);
   }, [meaning, restored, layoutText, savedLayoutText, reading]);
   /** Whether a text takes away the widget whose form stands open and is not finished: what is typed there goes with it. */
   const losesForm = useCallback(
@@ -123,9 +180,20 @@ export function usePageStructure({
   );
   const formLost = losesForm(last?.parted ?? []);
 
-  /** "Customize": the session opens on the text. */
+  /** The caret's widget is the one in hand from here on: the text it is in goes. */
+  const leaveCaret = useCallback(() => {
+    const at = caret.current === undefined ? undefined : widgetAt(draft?.text ?? pageText ?? "", caret.current);
+    if (at !== undefined) takeInHand(at);
+    caret.current = undefined;
+  }, [draft, pageText, takeInHand]);
+  const caretAt = useCallback((path: FilePath) => {
+    caret.current = path;
+  }, []);
+
+  /** "Customize": the session opens on the text of the layout. */
   const edit = useCallback(() => {
     startEditing();
+    setView("layout");
     setWanted(true);
   }, [startEditing]);
   /**
@@ -134,24 +202,44 @@ export function usePageStructure({
    */
   const show = useCallback(() => {
     takeTyped();
+    setOpening(widgetInHand());
     setWanted(true);
-  }, [takeTyped]);
+  }, [takeTyped, widgetInHand]);
   const change = useCallback(
-    (text: string) => {
-      const from = draft === undefined ? layoutText : draft.from;
+    (typed: string) => {
+      const from = draft === undefined ? pageText : draft.from;
       // Typing is the newest change: what was taken back before it is let go, as any new change lets it go — and a form
       // that a host shows beside the text was filled in before it.
       setUndone(undefined);
       takeTyped();
       forgetUndone();
-      // The saved layout to the letter, whatever this edit did to the page: the page is that one at once, for whatever
+      const text = view === "page" ? (wholePage?.settle(typed, draft?.text ?? pageText ?? "") ?? typed) : typed;
+      // The saved text to the letter, whatever this edit did to the page: the page is that one at once, for whatever
       // stands beside the text. Only what would be lost with it waits to be asked about.
-      const parted = text === savedLayoutText && text !== layoutText ? (readMeaning(text)?.parted ?? []) : undefined;
-      const back = parted !== undefined && !losesForm(parted);
-      if (back) changeWhole({ op: undefined, parted });
-      setDraft(back || text === from || text === layoutText ? undefined : { session, text, from });
+      const backTo = (): StructureChange | undefined => {
+        if (text !== savedPageText || text === pageText) return undefined;
+        if (view === "layout") return { op: undefined, parted: readMeaning(text)?.parted ?? [] };
+        const again = wholePage?.read(text);
+        return again === undefined || again.problem !== undefined ? undefined : changeOf(again);
+      };
+      const back = backTo();
+      const atOnce = back !== undefined && !losesForm(back.parted);
+      if (atOnce) changeWhole(back);
+      setDraft(atOnce || text === from || text === pageText ? undefined : { session, view, text, from });
     },
-    [draft, session, layoutText, savedLayoutText, readMeaning, losesForm, changeWhole, takeTyped, forgetUndone],
+    [
+      draft,
+      session,
+      view,
+      wholePage,
+      pageText,
+      savedPageText,
+      readMeaning,
+      losesForm,
+      changeWhole,
+      takeTyped,
+      forgetUndone,
+    ],
   );
   /**
    * To the page itself: what the text changed is a change of the session. A text with a problem is dropped, and so is
@@ -159,9 +247,24 @@ export function usePageStructure({
    */
   const goBack = useCallback(() => {
     if (last !== undefined) changeWhole(last);
+    leaveCaret();
     setDraft(undefined);
     setWanted(false);
-  }, [last, changeWhole]);
+  }, [last, changeWhole, leaveCaret]);
+  /** To the other text of the same edit. What is typed in this one goes the same way as to the page: ask first where `goBack` does. */
+  const showView = useCallback(
+    (next: StructureView) => {
+      takeTyped();
+      if (last !== undefined) changeWhole(last);
+      leaveCaret();
+      setOpening(widgetInHand());
+      setDraft(undefined);
+      setCompared(false);
+      setView(next);
+      setWanted(true);
+    },
+    [takeTyped, last, changeWhole, leaveCaret, widgetInHand],
+  );
   const compare = useCallback(() => setCompared(true), []);
   const stopComparing = useCallback(() => setCompared(false), []);
   const save = useCallback((): StructureSaveOutcome => {
@@ -181,8 +284,9 @@ export function usePageStructure({
     setUndone({ draft, revision });
     setDraft(undefined);
   }, [draft, revision, undoChange]);
+  const textOf = (one: StructureView) => (one === "page" ? wholePage?.text : layoutText);
   const textUndone =
-    undone?.draft.session === session && undone.revision === revision && undone.draft.from === layoutText
+    undone?.draft.session === session && undone.revision === revision && undone.draft.from === textOf(undone.draft.view)
       ? undone.draft
       : undefined;
   const redo = useCallback(() => {
@@ -190,15 +294,33 @@ export function usePageStructure({
     if (canRedo) return redoChange();
     if (textUndone === undefined) return;
     setDraft(textUndone);
+    setView(textUndone.view);
     setUndone(undefined);
     show();
   }, [draft, canRedo, redoChange, textUndone, show]);
 
-  const text = draft?.text ?? layoutText ?? "";
-  const savedText = savedLayoutText ?? "";
+  const text = draft?.text ?? pageText ?? "";
+  const savedText = savedPageText ?? "";
+  /** The trees with the text's change in them. */
+  const shownTrees = useMemo(() => wouldSave(last), [last, wouldSave]);
+  const waiting = pendingChanges + (last === undefined && problem === undefined ? 0 : 1);
+  const undoneByHand = view === "page" && last !== undefined && isStored(shownTrees);
   return {
     /** The text is what the open session shows, in the page's place. */
     open,
+    /** Which of the two texts it is, and the way to the other: `showView`. */
+    view,
+    showView,
+    /** Whether the whole page is offered — `undefined`: to nobody here —, or why it is not in this edit. */
+    wholePage: wholePageLock ?? (wholePage === undefined ? undefined : "offered"),
+    /** In the whole page's text: where the version stands that is changed, and the widget to open it at. */
+    version: view === "page" ? wholePage?.version : undefined,
+    opensAt: useMemo(
+      () => (view === "page" && opening !== undefined ? wholePage?.placeOf(opening) : undefined),
+      [view, opening, wholePage],
+    ),
+    /** To be told where the caret is put in the text. */
+    caretAt,
     text,
     /** The layout as it is saved, without anything this edit changed — in the text or on the page: what `text` is compared with. */
     savedText,
@@ -216,11 +338,13 @@ export function usePageStructure({
     /** The id of the element that says it: the bar's words, the editor's description. */
     problemId,
     /** The session's unsaved changes, the text's among them: none of the layout's once the text is the saved one again. */
-    pendingChanges: restored ? changesBeside : pendingChanges + (last === undefined && problem === undefined ? 0 : 1),
+    pendingChanges: restored ? changesBeside : undoneByHand ? changesUnfinished : waiting,
     /** What is unsaved beside the text are the settings of widgets, and nothing else. */
     settingsBeside,
     /** The trees with the text's change in them: what a copy of the shown view is made of (usePageViews' `shownTrees`). */
-    shownTrees: useMemo(() => wouldSave(last), [last, wouldSave]),
+    shownTrees,
+    /** Whom Save would reach beside those the edit is for (page-reach.ts). */
+    reach: useMemo(() => reaches(shownTrees), [reaches, shownTrees]),
     edit,
     show,
     change,
@@ -231,6 +355,13 @@ export function usePageStructure({
     canUndo: draft !== undefined || canUndo,
     canRedo: draft === undefined && (canRedo || textUndone !== undefined),
   };
+}
+
+/** What a text of the whole page changes, as the session takes it. */
+function changeOf({ change }: Extract<PageTextReading, { problem?: undefined }>): StructureChange | undefined {
+  if (change === undefined) return undefined;
+  const { op, parted, ...whole } = change;
+  return { op, parted, whole };
 }
 
 export type PageStructureState = ReturnType<typeof usePageStructure>;

@@ -22,6 +22,7 @@ import type { StructureProblem } from "./locks";
 import { givenHere, plannedInput, replaceLayoutOp, type EditContext, type EditLocation, type Op } from "./page-edits";
 import type { SavedLayout } from "./session-changes";
 import type { EditableTrees } from "./use-commit";
+import type { ChangeNote } from "./use-edit-history";
 
 /** A layout as the text a person reads and edits. */
 export const structureText = (template: PageViewModel): string => JSON.stringify(template, null, 2);
@@ -148,6 +149,8 @@ export function structureMeaning(
 export interface StructureChange {
   op: Op | undefined;
   parted: readonly string[];
+  /** The text is the WHOLE PAGE's (page-text.ts), and this is what its change says of itself. */
+  whole?: Pick<ChangeNote, "beside" | "added" | "chose">;
 }
 
 /**

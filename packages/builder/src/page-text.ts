@@ -232,6 +232,8 @@ export interface PageTextChange {
   beside?: Op | undefined;
   /** The ids of the builder's widgets it adds. */
   added: readonly string[];
+  /** It chooses the version that the role sees which the edit is for. */
+  chose?: true;
   /** The cells of the shown layout it takes away, or makes another widget or other details of. */
   parted: readonly string[];
 }
@@ -495,6 +497,9 @@ export function pageTextReader(input: PageTextInput): PageTextReader {
         op,
         beside: sameContent(beside(shown).viewModels, shown.viewModels) ? undefined : beside,
         added: [...new Set(added)],
+        ...(changes.some(({ path: [part, , , , key] }) => role !== undefined && part === "roles" && key === "view")
+          ? { chose: true as const }
+          : {}),
         parted: partedCells(ctx, shown, next),
       },
     };
@@ -534,4 +539,59 @@ export function inOwnForm(text: string, { ctx, shown, first, checks }: PageTextI
   } catch {
     return undefined;
   }
+}
+
+/* ---- for the session ---- */
+
+/** The page of an open edit as text, as it is shown and as it is saved: each worked out when it is first asked for. */
+export interface PageAsText {
+  readonly text: string;
+  readonly savedText: string;
+  /** Where the version stands that the edit began with: the first one in both texts. */
+  readonly version: FilePath;
+  read: PageTextReader;
+  /** What a text is that took the place of `before`: a pasted file in this text's own form (`inOwnForm`), else what it is. */
+  settle: (text: string, before: string) => string;
+  /** Where a widget stands that is known by its cell: with its details, or else where it is named. */
+  placeOf: (cell: Pick<CellBase, "id" | "model">) => FilePath | undefined;
+}
+
+/** What was put into a text at once: what stands between its common beginning and end with the one before. */
+function putIn(before: string, text: string): string {
+  let start = 0;
+  while (start < before.length && before[start] === text[start]) start += 1;
+  let end = 0;
+  const most = Math.min(before.length, text.length) - start;
+  while (end < most && before[before.length - 1 - end] === text[text.length - 1 - end]) end += 1;
+  return text.slice(start, text.length - end);
+}
+
+export function pageAsText(input: PageTextInput): PageAsText {
+  const { ctx, shown, saved, first } = input;
+  const once = <T>(make: () => T): (() => T) => {
+    let made: { value: T } | undefined;
+    return () => (made ??= { value: make() }).value;
+  };
+  const text = once(() => wholePageText(ctx, shown, first) ?? "");
+  const savedText = once(() => (shown === saved ? text() : (wholePageText(ctx, saved, first) ?? "")));
+  const reader = once(() => pageTextReader(input));
+  const places = once(() => placesIn(JSON.parse(text()) as Record<string, unknown>));
+  const version = versionPlace(first);
+  return {
+    get text() {
+      return text();
+    },
+    get savedText() {
+      return savedText();
+    },
+    version,
+    read: (typed) => reader()(typed),
+    // Only what is pasted is written anew, never what somebody types letter by letter.
+    settle: (typed, before) =>
+      (putIn(before, typed).includes('"widgets"') ? inOwnForm(typed, input) : undefined) ?? typed,
+    placeOf: ({ id, model }) => {
+      const same = places().cells.filter(({ cell }) => cell.id === id && cell.model === model);
+      return (same.find(({ at }) => startsWith(at, version)) ?? same[0])?.at;
+    },
+  };
 }

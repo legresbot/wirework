@@ -633,33 +633,34 @@ describe("somebody who tries to get around it: an edit for a role", () => {
 });
 
 describe("whom an edit reaches", () => {
-  const where = contextOf("base", "default");
-  const reached = (session: Session, edit: (file: Loose) => void, role?: string) =>
-    reachOf(where, session.saved ?? trees(), edited(session, edit).next, role);
+  const reached = (session: Session, edit: (file: Loose) => void) =>
+    reachOf(opened(session).input.ctx, session.saved ?? trees(), edited(session, edit).next);
+  const nobody = { everyone: false, roles: [], pages: [] };
+  const labelled = (cell: Loose) => (cell.templates.default.label = "x");
+  const deep = (file: Loose) => inText(inText(file.templates.default, "card").templates.default.content, "inner");
 
   it("names the roles whose part changed and those that alone see a changed widget, and the other pages that show one", () => {
-    const deep = (file: Loose) => inText(inText(file.templates.default, "card").templates.default.content, "inner");
-    expect(reached(EVERYONE, (file) => file.templates.default.cells.reverse())).toEqual({ roles: [], pages: [] });
-    expect(reached(EVERYONE, (file) => (file.roles.admin.view = "compact"))).toEqual({ roles: ["admin"], pages: [] });
-    expect(
-      reached(
-        EVERYONE,
-        (file) => (inText(deep(file).templates.manager.content, "approve").templates.default.label = "x"),
-      ),
-    ).toEqual({ roles: ["manager"], pages: [] });
-    expect(
-      reached(EVERYONE, (file) => (inText(file.roles.admin.templates.admin, "audit").templates.default.label = "x")),
-    ).toEqual({ roles: ["admin"], pages: [] });
-    expect(
-      reached(EVERYONE, (file) => (inText(file.templates.default, "title").templates.default.label = "x")),
-    ).toEqual({ roles: [], pages: ["other"] });
+    expect(reached(EVERYONE, (file) => file.templates.default.cells.reverse())).toEqual(nobody);
+    expect(reached(EVERYONE, (file) => (file.roles.admin.view = "compact"))).toEqual({ ...nobody, roles: ["admin"] });
+    const approve = (file: Loose) => labelled(inText(deep(file).templates.manager.content, "approve"));
+    expect(reached(EVERYONE, approve)).toEqual({ ...nobody, roles: ["manager"] });
+    const audit = (file: Loose) => labelled(inText(file.roles.admin.templates.admin, "audit"));
+    expect(reached(EVERYONE, audit)).toEqual({ ...nobody, roles: ["admin"] });
+    const title = (file: Loose) => labelled(inText(file.templates.default, "title"));
+    expect(reached(EVERYONE, title)).toEqual({ ...nobody, pages: ["other"] });
   });
 
-  it("not the role it is made for", () => {
-    expect(reached(ADMIN, (file) => file.roles.admin.templates.admin.cells.reverse(), "admin")).toEqual({
-      roles: [],
-      pages: [],
-    });
+  it("made for a role: not that role, but everybody who has a widget that it set up otherwise", () => {
+    expect(reached(ADMIN, (file) => file.roles.admin.templates.admin.cells.reverse())).toEqual(nobody);
+    const count = (file: Loose) => labelled(inText(deep(file).templates.default.content, "count"));
+    expect(reached(ADMIN, count)).toEqual({ ...nobody, everyone: true });
+    // A widget the builder made for the role alone is the role's.
+    const placed = (file: Loose) =>
+      file.roles.admin.templates.admin.cells.push({
+        ...cellOf("custom-9", "counter", "widgets.custom.custom-9"),
+        templates: { default: counting("New") },
+      });
+    expect(reached(ADMIN, placed)).toEqual(nobody);
   });
 });
 
