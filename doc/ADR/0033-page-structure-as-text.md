@@ -149,8 +149,11 @@ engine keeps it out of the layout (ADR-0003, FlexLayout).
 
 `@codemirror/merge` draws this, but with a comparison of our own
 (`compare-texts.ts`): by lines first, and by characters inside those that
-differ. Its own goes by characters alone; with every cell of a large layout
-moved it marks the whole text, or, without its limit, takes minutes.
+differ. Its own goes by characters alone. With every cell of a large layout
+changed it marks the whole text, or, without its limit, takes long, and the text
+is compared at every key: for 500 cells 15 ms when each is one row lower, half a
+second when they stand in another order, three seconds when they are other
+cells. Ours takes less than 20 ms for each of these.
 
 ### Side by side
 
