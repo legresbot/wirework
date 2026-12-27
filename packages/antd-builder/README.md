@@ -126,8 +126,9 @@ through: `layout-toolbar` (with `data-mode`), `layout-crumbs`,
 `layout-crumb`, `engine-select` (while the layout is empty), `page-edit`,
 `edit-lock-reason` (its reason when locked, the button's
 `aria-describedby`), `edit-banner` (with `data-audience`: `me`, `everyone`
-or `role`), `edit-banner-note`, `page-save`, `save-lock-reason` (why Save is
-locked while changes wait), `page-cancel`, `pending-changes`, `page-undo`,
+or `role`), `edit-banner-note`, `page-save`, `save-others` (the arrow beside
+it, where the bar is given `views`) with `save-as-new` behind it,
+`save-lock-reason` (why both are locked while changes wait), `page-cancel`, `pending-changes`, `page-undo`,
 `page-redo`, `page-hidden`, `hidden-widget` (with `data-cell`),
 `page-add-widget`, `page-structure`, `page-structure-text` (the editor's text
 field), `page-structure-copy`, `page-structure-compare`,
