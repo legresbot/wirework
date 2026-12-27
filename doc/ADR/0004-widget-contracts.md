@@ -8,9 +8,9 @@
 A widget is described apart from the code that draws it. The description
 is its contract: the data it reads, the events it emits, its settings.
 It is written once. A design system adds a name and a component, and is
-refused when the two do not match. A page names the implementation, for
-example `antd-button`. All is built for the standard widgets; a page
-that names only the kind, "a button", is not.
+refused when its ports or events differ from the contract. A page names
+the implementation, for example `antd-button`. All is built for the
+standard widgets; a page that names only the kind, "a button", is not.
 
 ## 2. Problem
 
@@ -114,8 +114,9 @@ Rules they share:
 - `result` shows an outcome and `refresher` counts time. Neither knows
   about requests. The refresher skips its turn while the page is hidden
   or a load is running.
-- A pagination emits `page` and `pageSize`. Only the page is written
-  back by default; the page writes the size itself.
+- A pagination emits `page` and `pageSize`. Only the page number is
+  written back by default. The size needs a reaction in the
+  configuration.
 
 Rules for the tables:
 
@@ -129,7 +130,8 @@ Rules for the tables:
 - A cell never touches the store. It may use the browser, such as the
   clipboard.
 - A click is decided in one place. A click on a link is `link-clicked`,
-  never `row-selected`. A button or a field in a cell keeps its click.
+  never `row-selected`. A button or a field in a cell keeps its click
+  and never selects the row.
 
 The names of the ready rules for a text field belong to the contract,
 because every builder must offer the same. What a rule does is code of
