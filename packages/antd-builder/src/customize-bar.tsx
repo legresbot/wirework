@@ -58,7 +58,8 @@ import {
   type CustomizeTexts,
   type CustomizeTextsInput,
 } from "./customize-texts";
-import { useCustomizeUi, useDialogsAsked, type CustomizeUi } from "./use-customize-ui";
+import { useCustomizeUi, type CustomizeUi } from "./use-customize-ui";
+import { useLazyDialogs } from "./use-lazy-dialogs";
 import { ActionLabel, ViewSwitcher } from "./view-switcher";
 
 /** In place of the dialogs until their code is there — and, when it does not arrive, a problem with "Load again". */
@@ -294,7 +295,11 @@ export function CustomizeBar({
   const words = useMemo(() => textsOf(texts), [texts]);
   const { labels } = words;
   const ui = useCustomizeUi(toolbar, views, words, structure);
-  const dialogs = useDialogsAsked([views, exporting, importing, instructing]);
+  const dialogs = useLazyDialogs(
+    CustomizeDialogs,
+    [views, exporting, importing, instructing],
+    toolbar.editing ? ui.bannerId : ui.editId,
+  );
   const engineId = useId();
   const lockId = useId();
   const { crumbs, engineChoice, engine, hasPage, editing, editLock } = toolbar;
@@ -437,7 +442,7 @@ export function CustomizeBar({
         )}
       </Flex>
       {editing ? <EditBanner toolbar={toolbar} views={views} structure={structure} texts={words} ui={ui} /> : null}
-      {dialogs ? (
+      {dialogs.shown ? (
         <CustomizeDialogs
           views={views}
           exporting={exporting}
@@ -447,6 +452,11 @@ export function CustomizeBar({
           texts={words}
           ui={ui}
         />
+      ) : null}
+      {dialogs.failed ? (
+        <Button size="small" className="ww-customize-dismiss" data-testid="dialogs-dismiss" onClick={dialogs.dismiss}>
+          {labels.close}
+        </Button>
       ) : null}
     </section>
   );

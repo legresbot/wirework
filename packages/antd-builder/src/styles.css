@@ -155,6 +155,11 @@
   row-gap: 0.5rem;
 }
 
+/* Under what is said of dialogs whose code did not arrive. */
+.ww-customize-dismiss {
+  justify-self: start;
+}
+
 .ww-customize-spacer {
   flex: 1 1 0;
 }
