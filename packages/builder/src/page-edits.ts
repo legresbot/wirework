@@ -387,8 +387,8 @@ export const pageOp =
 
 /**
  * Every widget template a cell of the page references — in any view of the layers, all of them unless told, down into
- * its containers, and in what a layer puts inside those. The user's document counts as it is stored, refused or not: it is read here to KEEP a template, never
- * to show anything.
+ * its containers, and in what a layer puts inside those. The user's document counts as it is stored, refused or not: it
+ * is read here to KEEP a template, never to show anything.
  */
 export const referencedModels = (
   { registry, layoutEngines, page }: Pick<EditContext, "registry" | "layoutEngines" | "page">,

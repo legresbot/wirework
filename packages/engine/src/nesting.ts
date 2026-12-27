@@ -249,15 +249,21 @@ export function cellsWithin(
   });
 }
 
+/** The objects among what an object holds: none of what is no object itself. */
+const objectsIn = (held: unknown): Record<string, unknown>[] =>
+  Object.values(isPlainObject(held) ? held : {}).filter(isPlainObject);
+
 /**
  * The layouts that a layer puts INSIDE the containers of a page, for every
  * view of it and for one: settings of the container like any other. What
  * else is set there comes along, and is no layout to an engine (`cellsOf`).
+ * A person's document is read here as it is stored, also one the page
+ * refuses, so what has another shape than a layer's holds no layout.
  */
 export const layoutsSetInside = (entry: PageUserViewModel | undefined): unknown[] =>
-  [entry?.cells, ...Object.values(entry?.viewCells ?? {})]
-    .flatMap((cells) => Object.values(cells ?? {}))
-    .flatMap(({ settings }) => Object.values(settings ?? {}))
+  [entry?.cells, ...objectsIn(entry?.viewCells)]
+    .flatMap(objectsIn)
+    .flatMap(({ settings }) => objectsIn(settings))
     .flatMap((held) => Object.keys(held).flatMap((setting) => layoutsUnder(setting, held)))
     .map(({ template }) => template);
 
