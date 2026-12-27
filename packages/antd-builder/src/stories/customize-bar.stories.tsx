@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
 import { Customized, twoCounters } from "../__tests__/customized";
 
 /** The page "demo" with a version of my own under a name beside the team's: only "Visits" is on it. */
@@ -144,7 +144,8 @@ export const KeepingTheOldVersionToo: Story = {
     const entry = await page().findByRole("menuitem", { name: /Save as a new version…/ });
     await expect(entry).toHaveTextContent("“mine” keeps its layout.");
     await waitFor(() => expect(entry).toHaveFocus());
-    await userEvent.keyboard("{Enter}");
+    // antd reads the key's code, which a typed "{Enter}" does not carry.
+    await fireEvent.keyDown(entry, { key: "Enter", keyCode: 13 });
     const dialog = await page().findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(arrow).toHaveFocus());
