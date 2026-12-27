@@ -15,6 +15,7 @@ export function GridstackView({
   onChange,
   renderCell,
   renderChrome,
+  titleOf,
 }: LayoutRendererProps<GridstackPage, GridPlacements>) {
   const { containerRef, slots } = useGridstack(template, editable, onChange);
 
@@ -24,6 +25,7 @@ export function GridstackView({
       {template.cells.map((gridCell) => {
         const slot = slots.get(gridCell.id);
         const cell = cellById(gridCell.id);
+        const name = titleOf?.(gridCell.id) ?? gridCell.id;
         if (!slot) return null;
         return createPortal(
           <div
@@ -37,7 +39,9 @@ export function GridstackView({
           >
             {editable ? (
               <div className="ww-grid-handle" data-testid="grid-handle">
-                <span className="ww-grid-handle-label">{gridCell.id}</span>
+                <span className="ww-grid-handle-label" data-testid="grid-handle-label" title={name}>
+                  {name}
+                </span>
                 {cell ? renderChrome?.(cell) : null}
               </div>
             ) : null}

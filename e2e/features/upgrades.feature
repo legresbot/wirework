@@ -11,7 +11,7 @@ Feature: What I saved under an older version still opens, and what a newer versi
     Given my saved views are from data format 1
     When I open the address "/demo/runs/123456"
     And the server has had time to answer
-    Then the page uses the "badge-first" view, which is "Personal"
+    Then the page uses the "badge-first" view, which is "Only yours"
     And the page has 2 cells
     And the status badge reads "Status: Failed"
     And no widget has crashed
@@ -24,19 +24,21 @@ Feature: What I saved under an older version still opens, and what a newer versi
     # The document of format 1 chose a view of the "overview" page, which is gone since: the choice is nobody's.
     Given my saved views are from data format 1
     When I open the "settings" page
-    Then the page uses the "default" view, which is "Shared"
+    Then the page uses the "default" view, which is "For everyone"
     And no widget has crashed
 
   Scenario: Views saved by a newer version are kept, not applied and not overwritten
     Given my saved views were saved by a newer version of the application
     When I open the "settings" page
-    Then the page uses the "default" view, which is "Shared"
+    Then the page uses the "default" view, which is "For everyone"
     And the page says my own views were not applied: "saved by a newer version of the application"
     And the page cannot be edited because "Saved by a newer version of the application"
-    # Choosing a view would write my views: it is refused, and what is stored stays as it was.
-    When I try to choose the view "compact"
-    Then the page uses the "default" view, which is "Shared"
+    # Choosing a view would write my views, and going back would take from them: neither is offered.
+    And the bar only says which view it is: "default"
+    And the way back to the original is not offered
     And the state JSON contains '"view": "from-the-future"'
     # The shared page is another document: without my overlay it is edited as ever.
     When I disable the user overlay
     Then the page can be edited
+    # My own version is not, from here either: behind the arrow it says why.
+    And customizing for "Only me" is explained as "Saved by a newer version of the application"

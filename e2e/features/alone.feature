@@ -7,10 +7,10 @@ Feature: One widget alone
     Given I open the "settings" page
     Then the page has 12 cells
     And the cell "card-preferences" hides its button that shows it alone
-    And the button that shows the cell "card-preferences" alone is named "Show “card-preferences” alone"
+    And the button that shows the cell "card-preferences" alone is named "Show “Preferences” alone"
     When I show the cell "card-preferences" alone
     Then only the cell "card-preferences" is shown
-    And the bar over the widget says "Showing card-preferences alone — the other widgets are hidden."
+    And the bar over the widget says "Showing Preferences alone — the other widgets are hidden."
     # A container shown alone keeps the layout it holds.
     And the container "card-preferences" holds the cells "input-name, select-page-size, checkbox-auto-refresh, number-refresh-seconds, date-report-day"
     And the bar's "Show all widgets" holds the keyboard's focus

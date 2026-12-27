@@ -55,17 +55,20 @@ import {
   cellsWithin,
   checkOverlay,
   foldViewCells,
+  givenAt,
   holdsUserCellSettings,
   layoutPathAt,
   locateLayoutAt,
   overlayLayers,
   overlaysNamed,
+  ownPlace,
   pageTemplates,
   putUserViewCells,
-  removeUserCell,
+  removeUserPageTemplate,
   resetUserCellSettings,
   resolveTemplate,
   selectUserCellView,
+  selectUserPageView,
   shownLayers,
   shownView,
   stampProblem,
@@ -75,6 +78,7 @@ import {
   updateUserPageTemplate,
   updateWidgetTemplate,
   widgetTemplates,
+  type Given,
   type LayoutEngineRegistry,
   type Migrations,
   type Overlays,
@@ -84,7 +88,8 @@ import {
 import type { EditLock } from "./locks";
 import { freeTemplateName } from "./page-views";
 import { modelNamespaceOf, withEmptyLayouts, type BuilderNaming } from "./naming";
-import type { EditableTrees } from "./use-commit";
+import { placedIds } from "./page-ids";
+import type { EditableTrees, TreesChange } from "./use-commit";
 import type { EditableCell } from "./use-widget-editor";
 import { templateOf, type WidgetSettings } from "./form-drafts";
 
@@ -94,12 +99,26 @@ export type EditTarget = "user" | "base" | { role: string };
 /** Name of the user's own copy of a prebuilt page template (the sketch's "my own" pill); numbered when taken. */
 export const USER_PAGE_TEMPLATE = "my-own";
 
+/**
+ * Whether a view of the user's own carries a name an edit gave it — "my-own", "my-own-2" — and not one they chose.
+ * Nobody can choose such a name (`use-page-views` refuses it), so this tells the two apart.
+ */
+export const isUnnamedView = (name: string): boolean => new RegExp(`^${USER_PAGE_TEMPLATE}(-\\d+)?$`).test(name);
+
+/**
+ * A page as it was before this user changed it: the views their edits made and what they set in its widgets are
+ * gone, and no view is chosen. The views they saved under a name stay, with the layouts inside their containers.
+ */
+export function originalUserPage(entry: UserViewModels, page: string): UserViewModels {
+  const unnamed = Object.keys(entry.pages?.[page]?.templates ?? {}).filter(isUnnamedView);
+  const without = unnamed.reduce((left, name) => removeUserPageTemplate(left, page, name), entry);
+  const { cells: _settings, view: _chosen, ...kept } = without.pages?.[page] ?? {};
+  return { ...without, pages: { ...without.pages, [page]: kept } };
+}
+
 /** The role a target edits for, if it is one. */
 export const roleOf = (target: EditTarget): string | undefined =>
   typeof target === "object" ? target.role : undefined;
-/** Whether two targets are the same place. */
-export const sameTarget = (a: EditTarget, b: EditTarget): boolean =>
-  a === b || (roleOf(a) !== undefined && roleOf(a) === roleOf(b));
 
 /**
  * The OVERLAY a user or role target writes: how to read its entry out of
@@ -140,6 +159,15 @@ export const overlayTargetOf = (target: EditTarget, migrations?: Migrations): Ov
 };
 
 /**
+ * What an edit hands to `commit`: the ONE tree its target writes. For oneself that is one's own — whatever the changes
+ * did, the shared pages stay as they are, and "Nobody else will see it" is true (doc/ADR/0026-customization-ux.md) —,
+ * for everyone and for a role the shared one, also for somebody whose own views the page does not read: those are not
+ * touched, so they refuse nothing.
+ */
+export const writtenBy = (target: EditTarget, { viewModels, userViewModels }: EditableTrees): TreesChange =>
+  target === "user" ? { userViewModels } : { viewModels };
+
+/**
  * Why nothing can be saved to the user's own document: it was saved by a
  * version this one cannot read, or the page refuses it for what is in it.
  * For a host's `editLock` while the user overlay is on.
@@ -149,6 +177,32 @@ export function personalDocumentLock(userViewModels: UserViewModels, migrations?
   // The boundary: a refused document may be anything, `null` too.
   const stored = userViewModels as { versions?: unknown } | null;
   return stampProblem(stored?.versions, migrations) === undefined ? "refused-data" : "newer-data";
+}
+
+/**
+ * The way OUT of a document the page refuses for what is in it: the document without what is stored for the pages whose
+ * part is refused, and which pages those are — also one the application no longer has. Their part is taken out unread —
+ * nobody can say what in it is good —, and every other page's stays as it is stored. Undefined where it is no way out:
+ * the document is refused for something that is no page's, and would be afterwards.
+ */
+export function withoutRefusedPages(
+  userViewModels: UserViewModels,
+  migrations?: Migrations,
+): { document: UserViewModels; pages: readonly string[] } | undefined {
+  if (personalDocumentLock(userViewModels, migrations) !== "refused-data") return undefined;
+  // The boundary: refused, it may be anything.
+  const stored: unknown = userViewModels;
+  if (!isPlainObject(stored) || !isPlainObject(stored["pages"])) return undefined;
+  /** The document with some of its pages alone — as it is stored, so of the schema's shape by name only. */
+  const holding = (kept: [string, unknown][]) => ({ ...stored, pages: Object.fromEntries(kept) }) as UserViewModels;
+  const isRead = (kept: [string, unknown][]) => checkOverlay(holding(kept), migrations).problem === undefined;
+  const good: [string, unknown][] = [];
+  const pages: string[] = [];
+  for (const entry of Object.entries(stored["pages"])) {
+    if (isRead([entry])) good.push(entry);
+    else pages.push(entry[0]);
+  }
+  return isRead(good) ? { document: holding(good), pages } : undefined;
 }
 
 /** One pure edit, replayed onto the store's current trees on every render and on Save. */
@@ -226,6 +280,22 @@ export function plannedInput(
     overlays: overlaysNamed(located?.overlays ?? [], page, layoutPage),
     overlayProblem: checkOverlay(userViewModels, migrations).problem,
   };
+}
+
+/**
+ * What the page GIVES the person where the shown layout stands (the engine's given.ts, doc/ADR/0019-security.md): what
+ * a view of their own may hold, whichever way it comes there — as text, or a hidden widget shown again. Undefined where
+ * nobody is held to it: page authors write a role's view and the shared page.
+ */
+export function givenHere(
+  where: EditLocation & Pick<EditContext, "registry">,
+  shown: EditableTrees,
+): Given | undefined {
+  const { registry, layoutEngines, page } = where;
+  const place = ownPlace(plannedInput(where, shown).overlays ?? layersOf(where, shown));
+  return place === undefined
+    ? undefined
+    : givenAt({ viewModels: shown.viewModels, layoutEngines, registry, page }, place);
 }
 
 /**
@@ -315,17 +385,31 @@ export const pageOp =
   };
 
 /**
- * Every widget template a cell of the page references — in any view of any layer, down into its containers. The
- * user's document counts as it is stored, refused or not: it is read here to KEEP a template, never to show anything.
+ * Every widget template a cell of the page references — in any view of the layers, all of them unless told, down into
+ * its containers. The user's document counts as it is stored, refused or not: it is read here to KEEP a template, never
+ * to show anything.
  */
-const referencedModels = ({ registry, layoutEngines, page }: EditContext, source: EditableTrees): Set<string> => {
-  const everyLayer = [...Object.values(source.viewModels.roles ?? {}), source.userViewModels];
-  return new Set(
-    Object.values(pageTemplates(source.viewModels, everyLayer, page) ?? {}).flatMap((raw) =>
+export const referencedModels = (
+  { registry, layoutEngines, page }: Pick<EditContext, "registry" | "layoutEngines" | "page">,
+  source: EditableTrees,
+  layers: Overlays = [...Object.values(source.viewModels.roles ?? {}), source.userViewModels],
+): Set<string> =>
+  new Set(
+    Object.values(pageTemplates(source.viewModels, layers, page) ?? {}).flatMap((raw) =>
       cellsWithin(registry, layoutEngines, source.viewModels, raw).map((cell) => cell.model),
     ),
   );
-};
+
+/**
+ * Whether a widget template, as it is stored, is anybody's but the ROLE's that is edited for: the wiring in it is then
+ * everyone's who has the widget. One a builder made for the role alone is the role's; one not stored yet is nobody's.
+ */
+export function isEveryones(ctx: EditContext, source: EditableTrees, model: string, template: string): boolean {
+  const role = roleOf(ctx.target);
+  if (role === undefined || widgetTemplates(source.viewModels, model)?.[template] === undefined) return false;
+  const others = Object.entries(source.viewModels.roles ?? {}).flatMap(([name, entry]) => (name === role ? [] : entry));
+  return !model.startsWith(`${modelNamespaceOf(ctx.naming)}.`) || referencedModels(ctx, source, others).has(model);
+}
 
 /** Builder-owned template maps an op stopped referencing — a removed cell's, a removed tab's — go with it. */
 const withoutOrphans = (ctx: EditContext, before: EditableTrees, after: EditableTrees): EditableTrees => {
@@ -348,67 +432,65 @@ const withoutFormKeys = (template: unknown, settingNames: string[]): Record<stri
 export const changeLayoutOp = (ctx: EditContext, checked: unknown): Op =>
   pageOp(ctx, (engine, template) => engine.applyChange(template, checked));
 
-/** A cell gone from the shown layout — and in an overlay's view its entry, on the shared page the templates nobody uses any more. */
-export const removeCellOp = (ctx: EditContext, cellId: string): Op => {
-  const overlay = overlayTargetOf(ctx.target, ctx.migrations);
-  const remove = pageOp(ctx, (plugin, template) => plugin.removeCell(template, cellId));
-  const key = chained(ctx.at, cellId);
+/**
+ * The view a ROLE sees, chosen for everybody who has it: a change of the edit like any other, seen by nobody before
+ * Save. (For oneself it is a preference, and `usePageViews` keeps it at once.)
+ */
+export const chooseViewOp = (
+  { target, page, migrations }: Pick<EditContext, "target" | "page" | "migrations">,
+  name: string,
+): Op => {
+  const overlay = overlayTargetOf(target, migrations);
   return (source) =>
-    overlay === undefined
-      ? withoutOrphans(ctx, source, remove(source))
-      : overlay.write(remove(source), (entry) => removeUserCell(entry, ctx.page, key));
+    overlay === undefined ? source : overlay.write(source, (entry) => selectUserPageView(entry, page, name));
 };
 
 /**
- * What went with a cell that was taken out, brought back with the cell: on the shared page its template and those of
- * the cells inside it, in an overlay its entry — as they are `saved`, and only where nothing stands in their place.
+ * A layout op that may take cells out: on the shared page the templates nobody uses any more go with them. In an
+ * overlay's view a cell is hidden, not gone (doc/ADR/0026-customization-ux.md): what the overlay holds for it stays —
+ * the overlay's other views show the cell with it, and so does this one when the cell comes back.
  */
-function broughtBack(ctx: EditContext, template: PageViewModel, saved: EditableTrees, source: EditableTrees) {
-  const { registry, layoutEngines, page, at, target, migrations } = ctx;
-  const overlay = overlayTargetOf(target, migrations);
-  if (overlay === undefined) {
-    return cellsWithin(registry, layoutEngines, saved.viewModels, template).reduce((next, { model }) => {
-      const was = getPath(saved.viewModels, model);
-      return was === undefined || getPath(next.viewModels, model) !== undefined
-        ? next
-        : { ...next, viewModels: setPath(next.viewModels, model, was) };
-    }, source);
-  }
-  const shown = new Set(resolveTemplate(layoutEngines, template).cells?.map(({ id }) => chained(at, id)));
-  const entries = Object.entries(overlay.read(saved).pages?.[page]?.cells ?? {}).filter(([key]) => shown.has(key));
-  if (entries.length === 0) return source;
-  return overlay.write(source, ({ pages, ...entry }) => {
-    const cells = { ...Object.fromEntries(entries), ...pages?.[page]?.cells };
-    return { ...entry, pages: { ...pages, [page]: { ...pages?.[page], cells } } };
-  });
-}
+const takingOut = (ctx: EditContext, edit: Op): Op =>
+  ctx.target === "base" ? (source) => withoutOrphans(ctx, source, edit(source)) : edit;
+
+/** A cell gone from the shown layout. */
+export const removeCellOp = (ctx: EditContext, cellId: string): Op =>
+  takingOut(
+    ctx,
+    pageOp(ctx, (plugin, template) => plugin.removeCell(template, cellId)),
+  );
+
+/**
+ * What went with a cell taken off the shared page, brought back with the cell: its template and those of the cells
+ * inside it, as they are `saved`, and only where nothing stands in their place.
+ */
+const broughtBack = (
+  { registry, layoutEngines }: EditContext,
+  template: PageViewModel,
+  saved: EditableTrees,
+  source: EditableTrees,
+): EditableTrees =>
+  cellsWithin(registry, layoutEngines, saved.viewModels, template).reduce((next, { model }) => {
+    const was = getPath(saved.viewModels, model);
+    return was === undefined || getPath(next.viewModels, model) !== undefined
+      ? next
+      : { ...next, viewModels: setPath(next.viewModels, model, was) };
+  }, source);
 
 /**
  * The shown layout REPLACED whole by one its engine has validated — the page's structure edited as text
- * (doc/ADR/0033-page-structure-as-text.md). A cell that is `gone` from it goes as a removed one does: in an
- * overlay's view with its entry, on the shared page with the templates nobody uses any more. One that the edit had
- * taken out before, and the text puts back, is as it was `saved`.
+ * (doc/ADR/0033-page-structure-as-text.md). A cell that is not in it goes as a removed one does. One that the edit had
+ * taken out before, and the text puts back, is on the shared page as it was `saved`; in an overlay it never lost anything.
  */
-export const replaceLayoutOp = (
-  ctx: EditContext,
-  template: PageViewModel,
-  gone: readonly string[],
-  saved: EditableTrees,
-): Op => {
-  const overlay = overlayTargetOf(ctx.target, ctx.migrations);
-  const replace = pageOp(ctx, () => template);
-  return (source) =>
-    broughtBack(
-      ctx,
-      template,
-      saved,
-      overlay === undefined
-        ? withoutOrphans(ctx, source, replace(source))
-        : overlay.write(replace(source), (entry) =>
-            gone.reduce((kept, cellId) => removeUserCell(kept, ctx.page, chained(ctx.at, cellId)), entry),
-          ),
-    );
-};
+export function replaceLayoutOp(ctx: EditContext, template: PageViewModel, saved?: EditableTrees): Op {
+  const replace = takingOut(
+    ctx,
+    pageOp(ctx, () => template),
+  );
+  return saved === undefined || ctx.target !== "base"
+    ? replace
+    : (source) => broughtBack(ctx, template, saved, replace(source));
+}
 
 /** The PAGE's view an edit at a location belongs to — the plan's on the page, the page's own from inside a container. */
 const pageViewOf = (ctx: EditContext, source: EditableTrees): string | undefined =>
@@ -451,20 +533,21 @@ export function resetLayoutOp(ctx: EditContext, cellId: string, widget: string):
  * inside, the cell gone from the layout it was in. The container's
  * template is builder-owned, named as a placed widget's. Nothing for an
  * overlay's view (it cannot hold a template) or a widget that is no container.
+ * `named` is the new cell's id, a free one: what is changed in it next goes
+ * by it, however often the changes are replayed. Without it each replay
+ * takes the first that is free.
  */
-export function wrapCellOp(ctx: EditContext, cellId: string, widget: string): Op | undefined {
+export function wrapCellOp(ctx: EditContext, cellId: string, widget: string, named?: string): Op | undefined {
   const inside = ctx.registry.get(widget)?.contains?.[0];
   if (inside === undefined || overlayTargetOf(ctx.target, ctx.migrations) !== undefined) return undefined;
   const { naming } = ctx;
-  const namespace = modelNamespaceOf(naming);
   return (source) => {
     const located = locateShown(ctx, source);
     const wrapped = located?.cells.find((cell) => cell.id === cellId);
     if (!located || !wrapped) return source;
     const { path, engine, template } = located;
-    const group = widgetTemplates(source.viewModels, namespace) ?? {};
-    const containerId = naming.cellId([...Object.keys(group), ...located.cells.map((cell) => cell.id)]);
-    const model = `${namespace}.${containerId}`;
+    const containerId = named ?? naming.cellId([...placedIds(naming, source), ...located.cells.map((cell) => cell.id)]);
+    const model = `${modelNamespaceOf(naming)}.${containerId}`;
     const container = { id: containerId, widget, model, template: naming.widgetTemplate };
     const outer = engine.appendCell(engine.removeCell(template, cellId), container, "tall");
     // The cell's four facts, never its placement: the new layout decides that.
@@ -492,11 +575,13 @@ export function wrapCellOp(ctx: EditContext, cellId: string, widget: string): Op
  * starts empty, on the engine of the layout the cell is in) or REMOVED one
  * (the templates of the cells inside it go, as with a removed cell).
  *
- * `rewires` — an ADMINISTRATOR's edit from an overlay's session
+ * `rewires` — an ADMINISTRATOR's edit from a ROLE's session
  * (doc/ADR/0012-roles.md, "Amended (17 November 2026)"): the overlay still
  * gets the settings and nothing else, and the form's WIRING — the ports,
  * the reactions, the condition, the appearance — is written into the
- * SHARED template, for everyone who uses it. Wiring is never an overlay's.
+ * SHARED template, for everyone who uses it. Wiring is never an overlay's,
+ * and an edit for ONESELF never writes it, whoever makes it
+ * (doc/ADR/0026-customization-ux.md): "Nobody else will see it" holds.
  */
 export function saveWidgetOp(
   ctx: EditContext,
@@ -516,7 +601,7 @@ export function saveWidgetOp(
       const written = overlay.write(source, (entry) =>
         updateUserCellSettings(entry, ctx.page, overlayKey, template, { ...layouts, ...settings }),
       );
-      if (!rewires) return written;
+      if (!rewires || ctx.target === "user") return written;
       return {
         ...written,
         viewModels: updateWidgetTemplate(written.viewModels, model, template, (current) => ({

@@ -1,0 +1,78 @@
+/**
+ * "Save as a new version" while an edit is open (doc/ADR/0026-customization-ux.md): the copy keeps EVERYTHING the edit
+ * holds — its layout and the ones inside its containers, the widgets that were added, what was set in a widget —, and
+ * the view the edit was of stays as it is stored. A view alone is its layout (doc/ADR/0006-page-views.md); the rest is
+ * the page's, and is written with it.
+ */
+import { deletePath, getPath, setPath, type PageViewModel, type WidgetUserViewModel } from "@wirework/schema";
+import { putPageTemplate, putUserPageTemplate, putUserViewCells } from "@wirework/engine";
+import { layoutIn } from "./page-cells";
+import { overlayTargetOf, referencedModels, type EditContext } from "./page-edits";
+import { sameContent } from "./same-content";
+import type { EditableTrees } from "./use-commit";
+
+/** Where a copy is made: a page and whose it is. */
+type CopyContext = Pick<EditContext, "registry" | "layoutEngines" | "page" | "target" | "roles" | "migrations">;
+
+/** The new view: its name, its layout, and what it holds for itself alone (the layouts inside its containers). */
+export interface ViewCopy {
+  name: string;
+  template: PageViewModel;
+  cells?: Record<string, WidgetUserViewModel> | undefined;
+}
+
+/** Whether the view shown has the cell a setting is kept for: a cell of the page, or — `card-1/button` — of a container on it. */
+function shows(where: CopyContext, source: EditableTrees, key: string): boolean {
+  const last = key.lastIndexOf("/");
+  const has = (at: string | undefined, id: string | undefined) =>
+    layoutIn({ ...where, at }, source)?.cells.some((cell) => cell.id === id) === true;
+  return last === -1
+    ? has(undefined, key)
+    : has(undefined, key.split("/")[0]) && has(key.slice(0, last), key.slice(last + 1));
+}
+
+/**
+ * Whether a copy of the SHARED page made from an edit changes the page everybody has, too: a widget's words and data are
+ * every view's (doc/ADR/0006-page-views.md), so what was set in one of the page's widgets goes to all of them.
+ */
+export const reachesPage = (where: CopyContext, stored: EditableTrees, edited: EditableTrees): boolean =>
+  [...referencedModels(where, stored)].some((model) => {
+    const now = getPath(edited.viewModels, model);
+    return now !== undefined && !sameContent(getPath(stored.viewModels, model), now);
+  });
+
+/** The trees with the view added, made of what an edit shows: `stored` without the edit, `edited` with it. */
+export function withCopy(
+  where: CopyContext,
+  stored: EditableTrees,
+  edited: EditableTrees,
+  copy: ViewCopy,
+): EditableTrees {
+  const { page } = where;
+  const { name, template } = copy;
+  const overlay = overlayTargetOf(where.target, where.migrations);
+  if (overlay === undefined) {
+    // The shared page: the edit's widgets, and the ones it dropped that a view which stays still shows.
+    const added = putPageTemplate({ ...edited.viewModels, pages: stored.viewModels.pages }, page, name, template);
+    const dropped = [...referencedModels(where, stored)].filter(
+      (model) => getPath(edited.viewModels, model) === undefined && getPath(stored.viewModels, model) !== undefined,
+    );
+    const whole = dropped.reduce((next, model) => setPath(next, model, getPath(stored.viewModels, model)), added);
+    const used = referencedModels(where, { ...stored, viewModels: whole });
+    return {
+      ...stored,
+      viewModels: dropped.filter((model) => !used.has(model)).reduce((next, model) => deletePath(next, model), whole),
+    };
+  }
+  const { cells: before = {}, ...held } = overlay.read(stored).pages?.[page] ?? {};
+  // What is set in a widget is every version's. A widget the edit took out of ITS view keeps it for the others.
+  const taken = Object.entries(before).filter(([key]) => !shows(where, edited, key));
+  const cells = { ...Object.fromEntries(taken), ...overlay.read(edited).pages?.[page]?.cells };
+  return overlay.write(edited, (entry) => {
+    const asStored = {
+      ...entry,
+      pages: { ...entry.pages, [page]: { ...held, ...(Object.keys(cells).length === 0 ? {} : { cells }) } },
+    };
+    return putUserViewCells(putUserPageTemplate(asStored, page, name, template), page, name, copy.cells);
+  });
+}

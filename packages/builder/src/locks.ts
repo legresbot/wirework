@@ -28,9 +28,12 @@ export type OverlayLock = "no-widgets";
 
 /**
  * Why a page view cannot be chosen: the choice lives in the user overlay,
- * which is off (the page shows its default), or the page has no templates.
+ * which is off (the page shows its default), the page has no templates — or
+ * the page is only looked at: a ROLE's, whose view is chosen in an edit for
+ * the role, by who may edit, and waits for Save; or one's own while what is
+ * stored of it is not read (`personalDocumentLock`), and so not written.
  */
-export type ViewsLock = "overlay-off" | "no-page";
+export type ViewsLock = "overlay-off" | "no-page" | "look-only";
 
 /**
  * Why a page view could not be made, renamed or imported — a code the UI
@@ -41,6 +44,8 @@ export type ViewProblem =
   | { kind: "dotted-name" }
   /** A view of either kind already has the name: a user view would shadow a prebuilt one, or the other way round. */
   | { kind: "name-taken"; name: string }
+  /** What a view nobody named is called: by an edit ("my-own": "Back to the original" would take it away), or by the UI. */
+  | { kind: "reserved-name"; name: string }
   /** The text is not a Wirework page-view file: unparsable, another kind or version, a field missing. */
   | { kind: "not-a-view"; detail: string }
   | { kind: "other-page"; page: string }
@@ -53,6 +58,10 @@ export type ViewProblem =
   /** The file holds layouts inside these containers, and a view of the SHARED page holds none of its own: they would be lost. */
   | { kind: "inner-layouts"; containers: string[] }
   | { kind: "permission" }
+  /** The shown view is being changed: under another name what waits for Save would find nothing to change. */
+  | { kind: "unsaved-changes" }
+  /** Nothing was written: the write path refused it (`Commit` answered `false`). */
+  | { kind: "refused" }
   /** Nothing is shown to copy or share (the page did not resolve). */
   | { kind: "no-view" };
 

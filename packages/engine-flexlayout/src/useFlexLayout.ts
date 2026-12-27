@@ -44,7 +44,7 @@ function shown(document: string, editable: boolean) {
   return { document, model, drawn: writtenBy(model) };
 }
 
-export function useFlexLayout({ template, cellById, editable, onChange, renderCell, renderChrome }: Props) {
+export function useFlexLayout({ template, cellById, editable, onChange, renderCell, renderChrome, titleOf }: Props) {
   const document = JSON.stringify(template.model);
   // `editable` is read once, when the model is made; the effect below keeps it current on the same model.
   const [current, setCurrent] = useState(() => shown(document, editable));
@@ -66,13 +66,15 @@ export function useFlexLayout({ template, cellById, editable, onChange, renderCe
   const onRenderTab = useCallback(
     (node: TabNode, values: ITabRenderValues): void => {
       const cell = cellById(node.getId());
+      // A tab is named by its cell's id when it is made; a name the page's author gave it stays.
+      if (node.getName() === node.getId()) values.content = titleOf?.(node.getId()) ?? node.getName();
       if (cell && renderChrome) {
         values.buttons.push(
           createElement("span", { key: "ww-chrome", className: "ww-flexlayout-chrome" }, renderChrome(cell)),
         );
       }
     },
-    [cellById, renderChrome],
+    [cellById, renderChrome, titleOf],
   );
 
   const onModelChange = useCallback(

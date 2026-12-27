@@ -37,7 +37,8 @@ export type SaveError = (error: unknown, trees: EditableTrees) => void;
 /** At least one tree: a commit that writes nothing is a mistake, not a no-op the host should be asked to persist. */
 export type TreesChange = EditableTrees | Pick<EditableTrees, "viewModels"> | Pick<EditableTrees, "userViewModels">;
 
-export type Commit = (next: TreesChange) => void;
+/** Writes the trees. It answers `false` when nothing was written — what is stored is a newer version's —, so that nobody says "Saved". */
+export type Commit = (next: TreesChange) => unknown;
 
 const NO_VIEW_MODELS: ViewModels = { pages: {}, widgets: {} };
 
@@ -50,7 +51,8 @@ const queues = new WeakMap<Store, Promise<void>>();
 /**
  * The write itself, as a plain function: write what changed, then hand the
  * host what the store holds — read BACK, never the argument, so a dedup or
- * a concurrent write can never leave the host with a stale tree.
+ * a concurrent write can never leave the host with a stale tree. Answers
+ * whether it wrote.
  */
 export function commitTrees(
   store: Store,
@@ -58,7 +60,7 @@ export function commitTrees(
   next: TreesChange,
   onError: SaveError = reportToConsole,
   migrations?: Migrations,
-): void {
+): boolean {
   // A tree this version cannot read — saved by a newer one — is never written over
   // (doc/ADR/0017-versioning-and-upgrades.md): the commit is refused whole, and the host is told.
   const unread = (["viewModels", "userViewModels"] as const)
@@ -71,7 +73,7 @@ export function commitTrees(
       userViewModels: store.get<UserViewModels>("userViewModels") ?? {},
     };
     onError(new Error(`Nothing was changed: what is stored was ${unread}`), held);
-    return;
+    return false;
   }
   // What is written says which data format it is in. The store dedups unchanged trees, so writing both is always safe.
   if ("viewModels" in next) store.setConfig("viewModels", stamped(next.viewModels, migrations));
@@ -85,6 +87,7 @@ export function commitTrees(
   const previous = queues.get(store) ?? Promise.resolve();
   const current = previous.then(() => save(saved)).catch((error: unknown) => onError(error, saved));
   queues.set(store, current);
+  return true;
 }
 
 export interface CommitInput {

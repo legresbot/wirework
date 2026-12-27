@@ -116,6 +116,9 @@
 
 .ww-page[data-layout-mode="edit"] .ww-flex-rows .ww-flex-item {
   position: relative;
+  /* A cell as wide as its content (`flex-none`) is wider here, by its handle: never wider than its row, whose edge
+     would cut the handle's buttons off. */
+  max-width: 100%;
   outline: 1px dashed var(--ww-color-edit, var(--ant-color-primary, #2563eb));
   border-radius: 0.25rem;
 }
@@ -127,6 +130,12 @@
   touch-action: none;
   /* A drag that starts here must never select text across the page. */
   user-select: none;
+}
+
+/* A browser gives a finger to the nearest element that answers a press: with this rule the name does, too, and what
+   touches it is not taken for the field or the button beside it. */
+.ww-flex-rows .ww-flex-handle-label:active {
+  cursor: grabbing;
 }
 
 .ww-flex-rows[data-dragging="true"] {

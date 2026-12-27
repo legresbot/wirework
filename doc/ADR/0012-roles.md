@@ -243,9 +243,11 @@ sees, every time.
   after the role.
 - **The page shown** is the page as that role sees it: resolved with the
   known roles up to the role and no user overlay.
-- **Views.** The list labels a role's templates `role: <name>`; choosing
-  one sets the role's view; Save as, Rename and Delete work on the role's
-  own.
+- **Views.** The list labels a role's templates `role: <name>`. Seeing the
+  page as the role does not change it: a view chosen there is a change of an
+  edit for the role, which waits for Save (`chooseView` of `usePageEditing`,
+  `chooseForRole` of `usePageViews`). Save as, Rename and Delete work on the
+  role's own.
 - **Templates.** The widget editor offers the cell's templates
   (`cell-template`, the hook's `templateChoice`) as the role's `view` for
   the cell — how an admin's table gets its admin wiring.
@@ -261,8 +263,8 @@ sees, every time.
   locked. `naming.ts` holds the builder's names, so the hook uses the ops
   without a module cycle.
 - **Adding a role.** The builder page starts with `app-user` and `admin`
-  in `app.lists.roles` (`BUILDER_ROLES`). The toolbar's "add a role"
-  field (`onAddRole` on `usePageToolbar`; `roleNameProblem`: kebab-case,
+  in `app.lists.roles` (`BUILDER_ROLES`). The bar's "Add a role…", behind
+  the arrow (`onAddRole` on `usePageToolbar`; `roleNameProblem`: kebab-case,
   not already there) lets the host put a name into the list. In a real
   host the list comes from the server; until the server knows the role,
   validation keeps saying "is held by nobody".
@@ -275,36 +277,52 @@ role check in the browser they are presentation — what a session may
 save is for the host's server.
 
 - **Widgets are added in edit mode only, and by admins only** (the
-  owner's rule). The palette shows while a layout that takes widgets is
-  in an edit session of somebody whose session holds `admin`. Such a
-  layout is a page edited for a role, or the layout inside a container of
-  the shared page (`addsToPage` of `useLayoutNavigation`). In view mode,
-  and for anybody else, there is no palette.
-- **Add keeps the admin in edit mode.** A placed widget is a commit of
-  its own: Add saves what the session has pending, places the widget and
-  opens the session again. Cancel afterwards drops only what changed
-  since. Choosing the engine of an empty layout does the same.
+  owner's rule). **Add a widget** is in the strip while a layout that takes
+  widgets is in an edit session of somebody whose session holds `admin`,
+  and shows the palette. Such a layout is a page edited for a role, or the
+  layout inside a container of the shared page (`addsToPage` of
+  `useLayoutNavigation`). In view mode, and for anybody else, there is no
+  button and no palette.
+- **An added widget is a change of the edit.** Add places it in the session
+  (`placeWidget` of `usePageEditing`): it is counted with the others, Undo
+  takes it back, Discard drops it, and nobody has it before Save — the
+  strip says so. Choosing the engine of an empty layout in an edit waits
+  for Save the same way. A container added so is on the page like any other
+  widget; "Edit content" is the way into it, which saves first and asks
+  (ADR-0009).
 - **Edited for everyone, a page's own layout has no palette**: it is the
   application's configuration.
 - **The BUILDER page** has no session, so nobody there holds a role: its
-  palette is always there, and Add waits for an open page edit to end.
+  palette is always there, Add places at once, and it waits for an open page
+  edit to end.
 - **An admin's edits are their ROLE's from the start.** When the session
   says who is signed in, the host starts an admin with the overlay OFF
   and their most specific role as the edit target (`admin`, or
-  `wirework-admin`). Edit page then writes the role's view, not a
-  `my-own` copy. Everybody else starts with their own view. The toolbar
-  still switches: the overlay on gives an admin their own views,
-  "everyone" the shared page.
-- **An admin rewires a widget from any session.** For others the editor
-  locks ports, reactions and the condition whenever the target is an
-  overlay (`bindingsLocked` is `target !== "base"`). For an admin they
-  are open, and the overlay still carries no wiring: `saveWidgetOp` with
-  `rewires` writes the form's SETTINGS to the target and its WIRING into
-  the shared template, for everyone who uses it
-  (`usePageEditing({ rewires })`).
+  `wirework-admin`). The button then says "Customize for the admin role" and
+  writes the role's view, not a `my-own` copy. Everybody else starts with
+  their own view. The button's arrow has the others: "Only me" gives an
+  admin their own views, "Everyone" the shared page.
+- **An admin rewires a widget for everyone or for a role, never for
+  themselves** (the owner's decision, 26 December 2026). An overlay carries
+  no wiring, so what a widget reads or does is everyone's wherever it is
+  changed:
+  - _for oneself_ ports, reactions and the condition are shown and locked,
+    for an admin as for anybody, and the lock's words say where they are
+    changed: in an edit for everyone. The lock is in the ops too — an edit
+    for oneself hands over the person's own tree and nothing else
+    (`writtenBy`) —, so "Nobody else will see it" has no exception. The cell
+    opened in the editor says so (`editingCell.wiring`): no host has to;
+  - _for a role_ they are open to an admin (`usePageEditing({ rewires })`):
+    `saveWidgetOp` writes the form's SETTINGS to the role and its WIRING
+    into the shared template. The editor says so, by the same word of the
+    cell, and once such a change waits the strip, Save and the toast say "and
+    everyone" (`reachesEveryone`). A template only that role's layouts use —
+    a widget added for it — reaches nobody else, and nothing is said.
 - **"Sign in as"** (`sign-in-as`, the demo's three people) sends the
   session request again and then opens the page at its address: a fresh
-  visit, its data started over, loaded by the new roles.
+  visit, its data started over, loaded by the new roles. Each of the three
+  has views of their own (since 26 December 2026), as a server would keep
+  them: before, what Alex kept "for me" was Sam's too.
 
 ### The page file
 

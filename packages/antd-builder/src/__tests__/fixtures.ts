@@ -15,7 +15,7 @@ import {
   createRegistry,
   type ResolvedCellOk,
 } from "@wirework/engine";
-import type { EditableCell, EditableTrees } from "@wirework/builder";
+import type { EditableCell } from "@wirework/builder";
 
 const counterIo = { inputs: { value: { description: "a number", value: z.number(), default: 0 } } } satisfies WidgetIO;
 const counterEvents = {
@@ -110,20 +110,6 @@ export const layoutEngines = () => {
   registry.register(listEngine);
   return registry;
 };
-
-/** The page "demo": a prebuilt "default" and "compact", and the user's own "mine", which is shown. */
-export const treesWithViews = (): EditableTrees => ({
-  viewModels: {
-    pages: {
-      demo: {
-        default: { engine: "list", cells: [{ id: "c1", widget: "counter", model: "widgets.c1", template: "default" }] },
-        compact: { engine: "list", cells: [] },
-      },
-    },
-    widgets: { c1: { default: { inputs: { value: "demo.count" }, on: { changed: [{ set: "demo.count" }] } } } },
-  },
-  userViewModels: { pages: { demo: { view: "mine", templates: { mine: { engine: "list", cells: [] } } } } },
-});
 
 /** The counter as a placed, resolved cell wired to `demo.count`. */
 export const placedCounter = (): EditableCell => {

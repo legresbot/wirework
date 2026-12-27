@@ -68,7 +68,7 @@ import { createEventBus } from "@wirework/events";
 import type { EventBus, Store, UserViewModels } from "@wirework/schema";
 import { layerStores } from "@wirework/store";
 import { createTableViewActions } from "@wirework/table-view";
-import type { DemoPage, DemoRole } from "@wirework/view-data-models-examples";
+import { samplePeople, type DemoPage, type DemoRole } from "@wirework/view-data-models-examples";
 import { standardContracts } from "@wirework/widget-contracts";
 import { applicationFiles } from "../ai/application";
 import { createViewTransport } from "../api/view-transport";
@@ -139,6 +139,8 @@ interface AppSession {
   start(): void;
   /** A page opens: the store's view models become that page's — remembered from an earlier visit, or its folder's. */
   enter(page: DemoPage): void;
+  /** A session answered: the own views in the store become those of who is signed in now — as they left them, or none yet. */
+  signedIn(): void;
 }
 
 export type Playground = ReturnType<typeof boot>;
@@ -246,6 +248,9 @@ export function boot({ navigator }: { navigator: Navigator }) {
     // stand-in for the server a host would ask. The page shown is the only one in the store.
     const remembered = new Map<DemoPage, unknown>();
     let current: DemoPage | undefined;
+    // Each person's own views, as a server keeps them apart. A session starts as the QA (session-api.ts), with theirs.
+    const ownViews = new Map<string, unknown>();
+    let person: string = samplePeople.qa.id;
     return {
       shared,
       start: () => {
@@ -261,6 +266,13 @@ export function boot({ navigator }: { navigator: Navigator }) {
         told(`the page "${page}"`, opened);
         shared.setConfig("viewModels", remembered.get(page) ?? opened.viewModels);
         current = page;
+      },
+      signedIn: () => {
+        const next = shared.get<string>("app.user.id");
+        if (next === undefined || next === person) return;
+        ownViews.set(person, shared.get("userViewModels"));
+        shared.setConfig("userViewModels", ownViews.get(next) ?? {});
+        person = next;
       },
     };
   };
@@ -305,13 +317,15 @@ export function boot({ navigator }: { navigator: Navigator }) {
   /**
    * "Sign in as" another person (doc/ADR/0012-roles.md): the session request
    * goes out again and rewrites the application's global state — the user
-   * with their roles, the permissions, the lists — and once it has answered
-   * the page at `path` is opened AGAIN, a fresh visit: its data starts over
-   * and it loads by the new roles, as any page does on opening.
+   * with their roles and their own views, the permissions, the lists — and
+   * once it has answered the page at `path` is opened AGAIN, a fresh visit:
+   * its data starts over and it loads by the new roles, as any page does on
+   * opening.
    */
   const signIn = async (person: DemoRole, path: string): Promise<void> => {
     if (demoSession === undefined) return;
     await loadSession(demoSession.shared, person);
+    demoSession.signedIn();
     navigator.go(path);
   };
 

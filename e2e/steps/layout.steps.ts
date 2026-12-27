@@ -323,8 +323,9 @@ Then("there are no drag handles", async ({ page }) => {
 });
 
 /**
- * "Edit layout", and on to the page itself: the banner under the bar says what is edited, and Save and Discard are in
- * it. The edit opens on the page's structure as text (structure.steps.ts); "Visual editor" shows the page.
+ * "Customize for …", and on to the page itself: the banner in the bar's place says whose page is changed, and Save and
+ * Discard are in it. The edit opens on the page's structure as text (structure.steps.ts); "Visual editor" shows
+ * the page.
  */
 When("I edit the page", async ({ page }) => {
   await page.getByTestId("page-edit").click();

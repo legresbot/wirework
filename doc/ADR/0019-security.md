@@ -95,7 +95,7 @@ the page's word.
   its id: under another id the same button would come without them.
 - **Any other cell is a problem in its place** (`CellProblem` kind
   `foreign-cell`). The widget is not rendered, nothing is bound, no
-  reaction runs; the rest of the view works, and Edit layout takes the cell
+  reaction runs; the rest of the view works, and an edit takes the cell
   out. That it can be removed is said while the layout is edited, not to
   somebody who cannot. When a page author removes, renames or moves a cell,
   the personal views that still hold it as it was show this note.
@@ -122,8 +122,9 @@ the page's word.
 - **Role layers and the shared page are exempt**: page authors write them,
   and a role's view adds widgets on purpose (ADR-0012).
 - **It is decided in resolution.** The page, the layouts inside its
-  containers, the builder — Import and the layout edited as text (ADR-0033)
-  with it — and boot validation ask one function (engine `given.ts`). The
+  containers, the builder — with it Import, the layout edited as text
+  (ADR-0033) and a hidden widget shown again (ADR-0026) — and boot validation
+  ask one function (engine `given.ts`). The
   personal layer carries where it is being read — on which page, in which
   container, with which roles (`Layer.own`, put on by `overlayLayers` and
   narrowed by `innerOverlays`) —, also while a layout inside a container is
@@ -141,10 +142,20 @@ the page's word.
   with it (`ResolvedPage.overlays`), and the layouts inside its containers
   are read through the same.
 - **Such a document is kept and not written over.** The page shows without
-  it and says why, inside a container too; "Edit layout" and the views are
-  locked for "Only me" (`EditLock` `"refused-data"`, `"newer-data"` for a
+  it and says why, inside a container too; "Customize for me" and the list of
+  views are locked (`EditLock` `"refused-data"`, `"newer-data"` for a
   format from later), because an edit would be saved and never shown. The
-  way back to the page, and editing for a role or for everyone, stay open.
+  way from a container back to the page, and editing for a role or for
+  everyone, stay open.
+- **The person may give it up, and nobody else.** Otherwise they would be
+  locked out of their own pages for good. The way out (ADR-0026) is on every
+  page and asks first, naming the pages it is about: everything stored for the
+  person there is deleted. It takes the parts of ALL the pages that are refused
+  out UNREAD, also of one the application no longer has, and leaves everything
+  else as it is stored (`withoutRefusedPages`). It is offered only where it is
+  a way out: the document is read afterwards. So these stay locked: a document
+  of a later format, which nobody here can read and the write path keeps
+  (ADR-0017), and one with a fault outside its pages.
 - **A view file is refused at Import** when it holds such a cell, one in such
   a template, or a layout for a template its container is not shown in, naming
   the first: a file is taken whole or not at all. It is held to what the people

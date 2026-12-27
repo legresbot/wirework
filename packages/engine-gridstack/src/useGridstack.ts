@@ -90,6 +90,8 @@ export function useGridstack(
         staticGrid: !latest.current.editable,
         draggable: { handle: GRIDSTACK_HANDLE_SELECTOR, cancel: GRIDSTACK_CANCEL_SELECTOR },
         resizable: { handles: "se" },
+        // Not only under the pointer: nobody looks for a corner that does not show.
+        alwaysShowResizeHandle: true,
       },
       element,
     );
