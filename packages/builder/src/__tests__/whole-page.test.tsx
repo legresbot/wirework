@@ -12,6 +12,7 @@ import type { Commit, EditableTrees } from "../use-commit";
 import type { EditTarget } from "../page-edits";
 import { usePageEditing } from "../use-page-editing";
 import { usePageStructure } from "../use-page-structure";
+import { usePageViews } from "../use-page-views";
 import { actions, box, cell, counter, dial, enginesWith, gridEngine, listEngine, registryWith } from "./fixtures";
 
 /** What a text or a tree says, of whatever shape. */
@@ -83,7 +84,21 @@ function setup(overrides: Partial<Props> = {}) {
         naming: DEFAULT_BUILDER_NAMING,
         ...given,
       });
-      return { editing, structure: usePageStructure(editing) };
+      const structure = usePageStructure(editing);
+      const views = usePageViews({
+        commit,
+        editLock: undefined,
+        registry,
+        layoutEngines,
+        page: "demo",
+        trees: given.trees,
+        shownTrees: structure.shownTrees,
+        target: given.target,
+        roles: given.roles,
+        shown: editing.pageView,
+        cancelEditing: editing.cancel,
+      });
+      return { editing, structure, views };
     },
     { initialProps: props },
   );
@@ -92,6 +107,12 @@ function setup(overrides: Partial<Props> = {}) {
   return {
     ...hook,
     commit,
+    /** "Save as a new version", with a name. */
+    saveAs: (name: string) => {
+      act(() => hook.result.current.views.openSaveAs());
+      act(() => hook.result.current.views.setName(name));
+      act(() => hook.result.current.views.submit());
+    },
     props,
     registry,
     layoutEngines,
@@ -436,5 +457,59 @@ describe("whom Save reaches", () => {
     type((said) => (labelOf(said).label = "x"));
     act(() => void structure().save());
     expect(Object.keys(commit.mock.calls[0]?.[0] ?? {})).toEqual(["viewModels"]);
+  });
+});
+
+describe("saved as a new version", () => {
+  it("keeps what the text changed in other versions and roles; the version it was of stays as it was", () => {
+    const stored = trees();
+    const [one] = (stored.viewModels as Loose).pages.demo.default.cells;
+    (stored.viewModels as Loose).pages.demo.compact = { engine: "list", cells: [one] };
+    (stored.viewModels as Loose).pages.demo.old = { engine: "list", cells: [] };
+    const { begin, type, structure, saveAs, committed, editing } = setup({ trees: stored });
+    begin();
+    type((said) => {
+      said.templates.default.cells.reverse();
+      said.templates.compact.cells = [];
+      delete said.templates.old;
+      said.roles.admin.view = "compact";
+    });
+    expect(structure().problem).toBeUndefined();
+    saveAs("mine");
+    const { pages, roles, widgets } = committed();
+    const { default: original } = (stored.viewModels as Loose).pages.demo;
+    expect(pages.demo).toEqual({
+      default: original,
+      compact: { engine: "list", cells: [] },
+      mine: { ...original, cells: [...original.cells].reverse() },
+    });
+    expect(roles.admin.pages.demo.view).toBe("compact");
+    expect(widgets).toEqual(stored.viewModels.widgets);
+    // The edit is over, and the page is shown.
+    expect([editing().editing, structure().open]).toEqual([false, false]);
+  });
+
+  it("… for a role: its other versions, and none of the one the edit made on the way", () => {
+    const stored = trees();
+    const page = (stored.viewModels as Loose).roles.admin.pages.demo;
+    page.templates.spare = page.templates.admin;
+    const { begin, type, saveAs, committed } = setup({ ...ADMIN, trees: stored });
+    begin();
+    type((said) => {
+      said.roles.admin.templates.admin.cells = [cell({ id: "card", widget: "box", model: "widgets.demo.card" })];
+      said.roles.admin.templates.spare = { engine: "list", cells: [] };
+    });
+    saveAs("mine");
+    const { templates, view } = committed().roles.admin.pages.demo;
+    expect(templates.admin).toEqual(page.templates.admin);
+    expect(templates.spare.cells).toEqual([]);
+    expect(templates.mine.cells).toHaveLength(1);
+    expect(view).toBe("mine");
+
+    const guest = setup({ target: { role: "guest" }, roles: ["guest"] });
+    guest.begin("layout");
+    guest.type((said) => said.cells.reverse());
+    guest.saveAs("mine");
+    expect(Object.keys(guest.committed().roles.guest.pages.demo.templates)).toEqual(["mine"]);
   });
 });
