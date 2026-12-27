@@ -93,6 +93,18 @@ Feature: The page's structure as text — what Edit layout opens on
     And I open the page's structure with Edit layout
     Then the structure marks no change
 
+  Scenario: What I write after going to a difference stands there, not where I wrote before
+    Given I open the "settings" page
+    When I open the page's structure with Edit layout
+    And I make the cell "counter-main" 12 columns wide in the structure
+    And I go to the next difference in the structure
+    And I go on to the text with the Tab key and write "first"
+    And I press on the line '"id": "counter-main",' of the structure
+    And I go to the next difference in the structure
+    And I go on to the text with the Tab key and write "then "
+    Then the structure marks 'then first      "w": 12,' as changed
+    And the structure marks 1 difference from the saved layout
+
   Scenario: What I dragged on the page is marked in the text, against the layout as it was saved
     Given I open the "settings" page
     When I open the page's structure with Edit layout

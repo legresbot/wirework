@@ -44,6 +44,37 @@ const inputOf = (inputType: string) => new InputEvent("beforeinput", { inputType
 const said = () => screen.getByTestId("structure-differences").textContent;
 
 describe("the editor", () => {
+  /** The line the BROWSER's caret is in, which is where a key writes. */
+  const browsersLine = () => {
+    const node = getSelection()?.focusNode;
+    return (node instanceof Element ? node : node?.parentElement)?.closest(".cm-line")?.textContent ?? "";
+  };
+  /** The person wrote in the first line, and went on to the difference with the button: the keyboard is there. */
+  const atTheButton = async () => {
+    drawn({ value: SAVED.replace("3", "30") });
+    const next = await screen.findByRole("button", { name: "Next difference" });
+    const view = viewIn(EDITOR);
+    view.focus();
+    view.dispatch({ selection: { anchor: 0 } });
+    expect(browsersLine()).toBe(view.state.doc.line(1).text);
+    next.focus();
+    fireEvent.click(next);
+    return view;
+  };
+
+  it("regression: the text takes the keyboard's focus at the difference that was gone to, not where one wrote before", async () => {
+    const view = await atTheButton();
+    view.contentDOM.focus();
+    expect(browsersLine()).toContain("30");
+  });
+
+  it("leaves the caret to a press, which puts it where it is pressed", async () => {
+    const view = await atTheButton();
+    fireEvent.pointerDown(view.contentDOM);
+    view.contentDOM.focus();
+    expect(browsersLine()).not.toContain("30");
+  });
+
   it("says a host's own words, and its own where the host has none", async () => {
     drawn({ name: "Der Text", labels: { nextDifference: "Weiter" } });
     expect(await screen.findByRole("textbox", { name: "Der Text" })).toBeDefined();

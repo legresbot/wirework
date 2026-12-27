@@ -130,9 +130,10 @@ engine keeps it out of the layout (ADR-0003, FlexLayout).
 - Above the text stand **Previous difference**, **Next difference** and **Bring
   back**, and which difference it is: "Difference 2 of 3", or how many there are
   while the caret is in none. The one it is at has a second bar. The keyboard's
-  focus stays on the button, to press it again. Bring back is the way back after
-  an undo arrow, for who has no Ctrl or Cmd+Z. A button with nothing to do is
-  off, and stays where it is.
+  focus stays on the button, to press it again; Tab leads from there into the
+  text, at that difference. Bring back is the way back after an undo arrow,
+  for who has no Ctrl or Cmd+Z. A button with nothing to do is off, and stays
+  where it is.
 - The text opens at its first difference. Without one it opens at its start.
 - Long lines are wrapped: scrolled sideways, a line's sign and its undo would be
   the first to go out of sight.

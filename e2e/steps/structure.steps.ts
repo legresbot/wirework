@@ -121,6 +121,18 @@ When("I go to the next difference in the structure", async ({ page }) => {
   await page.getByTestId("structure-next").click();
 });
 
+When("I press on the line {string} of the structure", async ({ page }, line: string) => {
+  await editor(page).getByText(line).first().click();
+});
+
+/** The way of a person with a keyboard: from the button they pressed on to the text, with Tab. */
+When("I go on to the text with the Tab key and write {string}", async ({ page }, words: string) => {
+  const inTheText = () => editor(page).evaluate((text) => text === document.activeElement);
+  for (let pressed = 0; pressed < 3 && !(await inTheText()); pressed++) await page.keyboard.press("Tab");
+  expect(await inTheText()).toBe(true);
+  await page.keyboard.type(words);
+});
+
 /** A line in sight, by the kind of change it is marked as. */
 Then("the structure marks {string} as {word}", async ({ page }, line: string, kind: string) => {
   await expect(editor(page).locator(`[data-change="${kind}"]`, { hasText: line }).first()).toBeVisible();

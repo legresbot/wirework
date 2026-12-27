@@ -34,7 +34,7 @@ import {
   type StateEffect,
   type Text,
 } from "@codemirror/state";
-import { EditorView, highlightActiveLine, keymap, lineNumbers } from "@codemirror/view";
+import { EditorView, highlightActiveLine, keymap, lineNumbers, ViewPlugin } from "@codemirror/view";
 import { changeMarks, differencesIn, groupToShow, inTheMiddle, type Differences, type Labels } from "./structure-marks";
 import { useDifferences, type DifferencesState } from "./use-differences";
 
@@ -95,8 +95,36 @@ export function savedAnew(state: EditorState, saved: string): StateEffect<unknow
   return changes.length === 0 ? [] : [originalDocChangeEffect(state, ChangeSet.of(changes, original.length))];
 }
 
+/**
+ * The caret was moved while the keyboard was elsewhere — on Next difference, on Bring back. The browser has a caret of
+ * its own for the text and brings that one back with the focus: what is typed would stand where the person was before.
+ * So the text's own is put there at once. A press puts it where it is pressed.
+ */
+const oneCaret: Extension = ViewPlugin.fromClass(
+  class {
+    pressed = false;
+  },
+  {
+    eventHandlers: {
+      pointerdown() {
+        this.pressed = true;
+      },
+      pointercancel() {
+        this.pressed = false;
+      },
+      blur() {
+        this.pressed = false;
+      },
+      focus(_, view) {
+        if (!this.pressed) view.focus();
+      },
+    },
+  },
+);
+
 /** A JSON text as every view here shows it. */
 export const jsonText: Extension = [
+  oneCaret,
   // Never scrolled sideways: a line's sign and its undo stand before it, and would be the first to go out of sight.
   EditorView.lineWrapping,
   lineNumbers(),
