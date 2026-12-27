@@ -1,6 +1,7 @@
 # ADR-0021: Table height — a cap, a fixed height, or the room down to the bottom of the screen
 
-- **Status:** Accepted — phases 1 and 2 built
+- **Status:** Accepted — built for the infinite table (the plain table
+  not)
 - **Deciders:** the product owner
 
 ## 1. Decision
