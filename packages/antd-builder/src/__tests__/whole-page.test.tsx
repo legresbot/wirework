@@ -110,6 +110,14 @@ describe("the switch", () => {
     expect(pending()).toBe("No changes yet.");
   });
 
+  it("says in the strip what can be done in the text that is shown", async () => {
+    await open();
+    expect(strip()).toContain("To move, resize or set up its widgets, choose “Visual editor”.");
+    show("Whole page");
+    expect(strip()).toContain("Below is the whole page, with what its widgets are set to.");
+    expect(strip()).not.toContain("set up its widgets");
+  });
+
   it("has a name for a screen reader", async () => {
     await open();
     expect(screen.getByRole("radiogroup", { name: "What the text shows" })).toBeDefined();

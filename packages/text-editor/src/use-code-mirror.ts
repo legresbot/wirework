@@ -307,7 +307,8 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
         foldGutter(),
         past.of(history()),
         highlightActiveLine(),
-        highlightSelectionMatches(),
+        // Where a whole word is marked, the same word elsewhere is, too: marked spaces are no word.
+        highlightSelectionMatches({ wholeWords: true }),
         undoKeys(undo, redo),
         find({ labels: () => latest.current.labels, places: () => latest.current.places, parts: testIds.parts }),
         keymap.of([...defaultKeymap, ...historyKeymap, ...foldKeymap]),

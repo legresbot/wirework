@@ -163,6 +163,8 @@ export interface CustomizeTexts {
     unsavedBeside: string;
     /** What can be done here — in the text, on the page —; that Save is what keeps it; and which widgets taken out cannot be shown again then. */
     textHint: string;
+    /** … while the text is the whole page, in which the widgets can be set up too. */
+    wholePageHint: string;
     dragHint: string;
     saveHint: string;
     goneHint: string;
@@ -454,6 +456,8 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     samePage: "The text differs, the page does not.",
     unsavedBeside: "Settings of a widget, not saved yet.",
     textHint: "Below is what the page is made of. To move, resize or set up its widgets, choose “Visual editor”.",
+    wholePageHint:
+      "Below is the whole page, with what its widgets are set to. To change it by sight, choose “Visual editor”.",
     dragHint: "Drag a widget by its name to move it, by the mark in its corner to resize it.",
     saveHint: "Nothing is kept until you save.",
     goneHint: "After that, this cannot be shown again: {names}.",
