@@ -173,8 +173,9 @@ hold (`sliceRequest` in `row-window.ts`). It emits `window` with
 
 Its rules:
 
-- It asks once for a place, and not while rows are loading. A slice that
-  failed is not asked for again until the view moves.
+- It asks once for a place, never while rows are loading or before the
+  page has bound its reactions, and never for the slice it holds. A
+  slice that failed is not asked for again until the view moves.
 - Nothing is asked ahead for rows the list only passes on its way to a
   position it was told.
 - A list that holds fewer rows than six windows (`AHEAD_WINDOWS`) does
@@ -268,7 +269,9 @@ says that the list goes on after them.
   treated the same.
 
 When an answer has no count, the loader learns the end as it goes. If an
-earlier answer under the same filters had one, that count stands.
+earlier answer under the same filters had one, that count stands. An
+answer with a count turns `hasMore` off, and only where the store has
+one.
 
 - `<into>.total` is the number of the farthest row seen. It does not
   shrink when a windowed list drops batches.
@@ -359,8 +362,9 @@ There is no setting.
 - With `columnMenu: false` no header can be dragged: nobody could reset
   the order. The same holds when two shown columns have one property,
   because the order is kept by property.
-- A press on a control in the header, such as a filter's icon, drags
-  nothing. A drag does not sort.
+- A press on a control in the header, such as a filter's icon, never
+  drags the header. Nor does text dragged in its filter's box. A drag
+  does not sort.
 - What it costs: a column's title can no longer be selected as text with
   the mouse. And it needs a pointer, as the menu's drag does ("Not
   built").
