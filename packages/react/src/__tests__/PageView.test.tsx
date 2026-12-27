@@ -89,7 +89,12 @@ describe("PageView", () => {
   it("says when the user's overlay is ignored, and still shows the shared page", () => {
     const broken = { pages: { demo: { veiw: "compact" } } } as unknown as UserViewModels;
     renderPage({ userViewModels: broken });
-    expect(screen.getByTestId("overlay-ignored").textContent).toContain("shared page is shown");
+    // The sentence is for the person; why, with its path, is for a developer, and closed until it is asked for.
+    const said = screen.getByText("Your personal view could not be used, so the shared page is shown.");
+    expect(said.getAttribute("role")).toBe("status");
+    const why = screen.getByText(/veiw/);
+    expect(why.tagName).toBe("DETAILS");
+    expect(why.hasAttribute("open")).toBe(false);
     expect(screen.getByTestId("echo").textContent).toBe("hello");
   });
 
