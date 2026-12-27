@@ -313,9 +313,10 @@ its cap.
   the design its length is capped too. A tool's own description is fixed
   text, never made from an application's data.
 - **The source server has no network and no secret.** It opens no port.
-  It runs no component and no action of a page: they are registered,
-  never rendered or called. It does load the application's modules, as
-  the start in a browser does.
+  It renders no component and calls no action: they are registered, no
+  more. It loads the application's modules with the rights of the
+  developer who started it, and a changed one again. So the top level of
+  every `page.ts` and `pieces.ts` runs.
 - **The remote server** for a stored application, which is not built,
   acts as the person who is signed in, never as an account of its own.
   The application's server is the judge (ADR-0028). The `cause` of a
@@ -327,9 +328,13 @@ its cap.
 ### The rest of the design: more tools
 
 `wirework mcp` would be a part of `@wirework/cli`, and a client starts
-it in the repository. It reads the application as the check does: from
-registries built like the host's, and from the pages' folders. These
-eight tools would come beside the four that look up and check:
+it in the repository: its `.mcp.json` names the command
+`pnpm exec wirework mcp`. `AGENTS.md` (ADR-0014) says both ways once:
+with the server, ask it; without, the same answers are
+`wirework … --json` and `doc/authoring/`. It reads the application as
+the check does: from registries built like the host's, and from the
+pages' folders. These eight tools would come beside the four that look
+up and check:
 
 | Tool             | Takes                                          | Answers                                                                                         |
 | ---------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -348,12 +353,12 @@ browser.
 
 The tools that exist would also do more. `catalog_find` takes a `page`
 and answers what that page may use. `catalog_get` also says which
-services an action `uses`, and what the component of an extension point
-is given and may do. `page_get` also gives the page's list of pieces and
-the path of its scenario. `page_check` takes a draft of any of the four
-files and answers every problem as
-`{ code, severity, at, sentence, fix }`: `at` is a file and a JSON
-pointer, `fix` is one sentence. For example: "WW-V031 at
+services an action `uses`, and, for an extension point, what its
+component is given and may do and which widgets accept it. `page_get`
+also gives the page's list of pieces and the path of its scenario.
+`page_check` takes a draft of any of the four files and answers every
+problem as `{ code, severity, at, sentence, fix }`: `at` is a file and a
+JSON pointer, `fix` is one sentence. For example: "WW-V031 at
 `widgets.json#/widgets.invoices.table/default/filtersMenu/0`: the filter
 `invoices-overdu` is not registered; the page may use
 `invoices-overdue`".
@@ -379,8 +384,9 @@ The rules of the server:
    there is more, and the fields are named. An answer is data, not
    prose.
 3. **The codes are the command's** (`WW-P012`), and stable in both.
-4. **A tool that only reads says so.** It writes no file, uses no
-   network and runs no component and no action of a page.
+4. **A tool that only reads says so**, and is one: it writes no file,
+   uses no network and runs no code of a page. The last is not yet true
+   of what is built ("Security").
 5. **The three that write** write what the skeleton command writes. The
    path is made from a name that passed the grammar, and lies inside the
    application's `src/`. They name every file they touched.
@@ -483,6 +489,9 @@ parity test and the measurement. Not in this record:
    repository.
 6. **A stored application.** Proposals only (proposed), or no server
    there at all.
+7. **What the server runs.** It stays as it is and loads the
+   application's modules, or it becomes stricter and answers without
+   running any code of a page.
 
 ## 4. Options weighed
 
