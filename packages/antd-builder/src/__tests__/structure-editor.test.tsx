@@ -4,7 +4,7 @@
  * a text —, what the dialog does with Undo and Redo, and that nothing of it is left behind. How it looks, and what a
  * person does with it, is in the stories.
  */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { EditorView } from "@codemirror/view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { groupsIn } from "../structure-marks";
@@ -164,28 +164,6 @@ describe.each([
     }
   });
 
-  it.runIf(width > 1000)(
-    "regression: takes back from the side that is only read, and from a button between the two",
-    async () => {
-      drawn({ value, comparing: true });
-      await waitFor(() => expect(textIn(NOW)).toBe(value));
-      const now = viewIn(NOW);
-      const undoKey = { key: "z", ctrlKey: true };
-      for (const place of [
-        () => viewIn(LEFT).contentDOM,
-        () => screen.getAllByTestId("structure-undo").find((button) => button.closest(".cm-merge-revert") !== null),
-      ]) {
-        now.dispatch({ ...now.state.replaceSelection(" "), userEvent: "input.type" });
-        expect(textIn(EDITOR)).not.toBe(value);
-        const pressed = place();
-        if (pressed === undefined) throw new Error("there is nothing to press on");
-        fireEvent.keyDown(pressed, undoKey);
-        expect(textIn(EDITOR)).toBe(value);
-        expect(textIn(NOW)).toBe(value);
-      }
-    },
-  );
-
   it("compares with what somebody else has saved meanwhile", async () => {
     const { again } = drawn({ value, comparing: true });
     await waitFor(() => expect(textIn(NOW)).toBe(value));
@@ -205,5 +183,78 @@ describe.each([
     again({ value });
     await waitFor(() => expect(screen.queryByTestId(NOW)).toBeNull());
     expect(destroy.mock.contexts).toEqual(expect.arrayContaining(views));
+  });
+});
+
+describe("the comparison, where the room is another", () => {
+  let width = 1200;
+  /** Whoever measures a room, to be told that it has changed: jsdom lays nothing out. */
+  let observers: (() => void)[] = [];
+  const roomFor = (next: number) => {
+    width = next;
+    act(() => observers.forEach((tell) => tell()));
+  };
+  const { ResizeObserver: idle } = window;
+  beforeEach(() => {
+    observers = [];
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => width);
+    window.ResizeObserver = class extends idle {
+      constructor(tell: ResizeObserverCallback) {
+        super(tell);
+        observers.push(() => tell([], this));
+      }
+    };
+  });
+  afterEach(() => {
+    window.ResizeObserver = idle;
+    vi.restoreAllMocks();
+  });
+
+  const value = SAVED.replace("1", "10").replace("3", "30");
+  const open = async (at: number) => {
+    width = at;
+    drawn({ value, comparing: true });
+    await waitFor(() => expect(textIn(NOW)).toBe(value));
+  };
+
+  it.each([
+    [1200, 300],
+    [300, 1200],
+  ])("regression: keeps the keyboard and its place in the text (%i to %i pixels)", async (from, to) => {
+    await open(from);
+    const [was, caret] = [viewIn(NOW), value.indexOf('"b"') + 1];
+    was.focus();
+    was.dispatch({ selection: { anchor: caret } });
+    roomFor(to);
+    await waitFor(() => expect(viewIn(NOW)).not.toBe(was));
+    expect(viewIn(NOW).hasFocus).toBe(true);
+    expect(viewIn(NOW).state.selection.main.head).toBe(caret);
+  });
+
+  it("leaves the keyboard where it is when it is not in the text", async () => {
+    await open(1200);
+    const [was, next] = [viewIn(NOW), screen.getAllByRole("button", { name: "Next difference" }).at(-1)];
+    next?.focus();
+    roomFor(300);
+    await waitFor(() => expect(viewIn(NOW)).not.toBe(was));
+    expect(document.activeElement).toBe(next);
+  });
+
+  it("regression: takes back from the side that is only read, and from a button between the two", async () => {
+    await open(1200);
+    const now = viewIn(NOW);
+    const undoKey = { key: "z", ctrlKey: true };
+    for (const place of [
+      () => viewIn(LEFT).contentDOM,
+      () => screen.getAllByTestId("structure-undo").find((button) => button.closest(".cm-merge-revert") !== null),
+    ]) {
+      now.dispatch({ ...now.state.replaceSelection(" "), userEvent: "input.type" });
+      expect(textIn(EDITOR)).not.toBe(value);
+      const pressed = place();
+      if (pressed === undefined) throw new Error("there is nothing to press on");
+      fireEvent.keyDown(pressed, undoKey);
+      expect(textIn(EDITOR)).toBe(value);
+      expect(textIn(NOW)).toBe(value);
+    }
   });
 });

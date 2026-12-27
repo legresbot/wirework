@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { defaultKeymap, redo, undo } from "@codemirror/commands";
 import { getOriginalDoc, MergeView } from "@codemirror/merge";
-import { Compartment, EditorState, Prec, RangeSet, type Extension } from "@codemirror/state";
+import { Compartment, EditorSelection, EditorState, Prec, RangeSet, type Extension } from "@codemirror/state";
 import { BlockType, EditorView, keymap } from "@codemirror/view";
 import {
   changeMarks,
@@ -243,6 +243,8 @@ export function useSideBySide({ editor, saved, labels, invalid, describedBy }: S
   const drawn = useRef<(Drawn & { said: Compartment }) | undefined>(undefined);
   /** Room for one text only; undefined until it is measured. */
   const [narrow, setNarrow] = useState<boolean | undefined>(undefined);
+  /** The form there was before this one, with more room or less: whether the keyboard was in it. */
+  const before = useRef<{ focused: boolean } | undefined>(undefined);
   const now = useCallback(() => drawn.current?.now, []);
   const { actions, bringBackButton, focusBringBack } = useDifferences(now, editor.view);
   // Read when a side is made or a button named: other words are no new comparison.
@@ -263,23 +265,25 @@ export function useSideBySide({ editor, saved, labels, invalid, describedBy }: S
 
   useEffect(() => {
     const main = editor.view();
-    if (parent.current === null || main === undefined || narrow === undefined) return undefined;
+    const sides = parent.current;
+    if (sides === null || main === undefined || narrow === undefined) return undefined;
     const said = new Compartment();
     const comparison = (narrow ? aboveEachOther : besideEachOther)({
-      parent: parent.current,
+      parent: sides,
       main,
       said: said.of(nowAttributes(latest.current)),
       labels: () => latest.current.labels,
       onPutBack: focusBringBack,
     });
     const stop = editor.follow(comparison.now);
-    // It opens on the difference the editor is at, and otherwise on the first; so does a phone turned round.
-    const group = groupToShow(main.state);
-    if (group !== undefined) {
-      comparison.now.dispatch({ selection: { anchor: group.fromB }, effects: inTheMiddle(group.fromB) });
-    }
+    // It opens on the difference the editor is at, and otherwise on the first. In its other form it is where it was.
+    const group = before.current === undefined ? groupToShow(main.state) : undefined;
+    const selection = group === undefined ? main.state.selection : EditorSelection.single(group.fromB);
+    comparison.now.dispatch({ selection, effects: inTheMiddle(selection.main.head) });
+    if (before.current?.focused === true) comparison.now.focus();
     drawn.current = { ...comparison, said };
     return () => {
+      before.current = { focused: sides.contains(document.activeElement) };
       stop();
       drawn.current = undefined;
       comparison.destroy();
