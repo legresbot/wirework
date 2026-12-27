@@ -119,7 +119,8 @@ the actions in its menu `view-save-as`, `view-rename`, `view-share`,
 `view-import`, `view-delete` (a locked one's reason `<id>-reason`), its
 submenu `page-see-as` with `see-as-<audience>`, and its
 "Admin" submenu `view-admin`, `page-view-panel` (with
-`data-panel`), `view-name`, `view-audience`, `view-json`, `view-drop`,
+`data-panel`), `view-name`, `view-audience`, `view-follows`, `view-also`,
+`view-json`, `view-drop`,
 `view-copy`, `view-download`, `view-problem`, `view-apply`, `view-cancel`,
 the page's file in the "Admin" submenu `page-export-open`,
 `page-import-open` (each with `<id>-reason`; the submenu is there only when

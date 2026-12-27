@@ -287,6 +287,75 @@ describe("saving under a name", () => {
     expect(screen.queryByTestId("edit-banner")).toBeNull();
     expect(screen.getByTestId("page-views").dataset["shown"]).toBe("mine");
   });
+
+  const openDialog = async (action: string) => {
+    press("More actions");
+    fireEvent.click(await screen.findByText(action));
+    await screen.findByTestId("view-audience");
+  };
+  const texts = (...ids: string[]) => ids.map((id) => screen.queryByTestId(id)?.textContent);
+
+  it.each([
+    ["oneself", "user", ["Saved for: Only me", undefined], "Saved the view “other”"],
+    [
+      "everyone",
+      "base",
+      ["Saved for: Everyone", "It goes into everybody's list, where each person can choose it."],
+      "Saved the view “other”. Everybody finds it in their list.",
+    ],
+    [
+      "a role",
+      { role: "qa" },
+      ["Saved for: Role: qa", "Everybody with the qa role gets it at once, unless they use another version."],
+      "Saved the view “other”. This is now the page of the qa role.",
+    ],
+  ] as const)("regression: says what follows for %s, before and after", async (_whom, target, before, after) => {
+    render(<Customized target={target} />);
+    await openDialog("Save as a new view…");
+    expect(texts("view-audience", "view-follows")).toEqual(before);
+    expect(screen.queryByTestId("view-also")).toBeNull();
+    fireEvent.change(screen.getByTestId("view-name"), { target: { value: "other" } });
+    fireEvent.click(screen.getByTestId("view-apply"));
+    await said(after);
+  });
+
+  it.each([
+    [
+      "for everyone, that the page they have changes",
+      "base",
+      /Customize for everyone/,
+      "What you changed in a widget also changes on the page everybody has now.",
+      "Saved the view “other”. Everybody finds it in their list. What you changed in a widget is on everyone's page now.",
+    ],
+    [
+      "for a role, that everyone's widget changes",
+      { role: "qa" },
+      /Customize for the qa role/,
+      "You also changed what a widget reads or does: that changes for everyone.",
+      "Saved the view “other”. This is now the page of the qa role. What a widget reads or does is changed for everyone.",
+    ],
+  ] as const)(
+    "regression: says of a copy that takes a changed widget along, %s — before and after",
+    async (_what, target, customize, before, after) => {
+      render(<Customized target={target} rewires />);
+      press(customize);
+      press("Rewire visits");
+      await openDialog("Save as a new view…");
+      expect(screen.getByTestId("view-also").textContent).toBe(before);
+      fireEvent.change(screen.getByTestId("view-name"), { target: { value: "other" } });
+      fireEvent.click(screen.getByTestId("view-apply"));
+      await said(after);
+    },
+  );
+
+  it("regression: an imported view says for whom it is, too, and what follows", async () => {
+    render(<Customized target={{ role: "qa" }} />);
+    await openDialog("Import a view…");
+    expect(texts("view-audience", "view-follows")).toEqual([
+      "Saved for: Role: qa",
+      "Everybody with the qa role gets it at once, unless they use another version.",
+    ]);
+  });
 });
 
 describe("a write that is refused", () => {

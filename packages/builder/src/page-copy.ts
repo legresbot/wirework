@@ -8,6 +8,7 @@ import { deletePath, getPath, setPath, type PageViewModel, type WidgetUserViewMo
 import { putPageTemplate, putUserPageTemplate, putUserViewCells } from "@wirework/engine";
 import { layoutIn } from "./page-cells";
 import { overlayTargetOf, referencedModels, type EditContext } from "./page-edits";
+import { sameContent } from "./same-content";
 import type { EditableTrees } from "./use-commit";
 
 /** Where a copy is made: a page and whose it is. */
@@ -29,6 +30,16 @@ function shows(where: CopyContext, source: EditableTrees, key: string): boolean 
     ? has(undefined, key)
     : has(undefined, key.split("/")[0]) && has(key.slice(0, last), key.slice(last + 1));
 }
+
+/**
+ * Whether a copy of the SHARED page made from an edit changes the page everybody has, too: a widget's words and data are
+ * every view's (doc/ADR/0006-page-views.md), so what was set in one of the page's widgets goes to all of them.
+ */
+export const reachesPage = (where: CopyContext, stored: EditableTrees, edited: EditableTrees): boolean =>
+  [...referencedModels(where, stored)].some((model) => {
+    const now = getPath(edited.viewModels, model);
+    return now !== undefined && !sameContent(getPath(stored.viewModels, model), now);
+  });
 
 /** The trees with the view added, made of what an edit shows: `stored` without the edit, `edited` with it. */
 export function withCopy(

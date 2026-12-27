@@ -315,11 +315,17 @@ another try.
 
 - **Save as a new view** — the name offered is what the shown view is called
   with "copy" ("Original page copy"), focused; under it "Saved for: Only me"
-  (`view-audience`): where the copy goes is no longer a guess. Everything an
-  open edit holds goes with it, and the edit ends: the layout, the layouts
-  inside cards and tabs, the widgets that were added, the words set in a
-  widget (`withCopy`, `page-copy.ts`). The view the edit was of keeps its
-  layout; what is set in a widget is every version's (ADR-0006).
+  (`view-audience`): where the copy goes is no longer a guess. What follows is
+  said there too, and again in the toast (`view-follows`): one for a role is
+  the role's page at once; one for everyone goes into everybody's list and is
+  nobody's page until they choose it. Everything an open edit holds goes with
+  it, and the edit ends: the layout, the layouts inside cards and tabs, the
+  widgets that were added, the words set in a widget (`withCopy`,
+  `page-copy.ts`). The view the edit was of keeps its layout; what is set in a
+  widget is every version's (ADR-0006). So a copy made FOR EVERYONE from an
+  edit that set something in a widget changes the page everybody has as well:
+  then, and only then, the dialog and the toast say so (`view-also`,
+  `copyReachesPage`).
 - **Rename the view** — the name, focused. Locked while an edit of the view
   holds changes ("Save or discard your changes first"): they are changes of
   the view by its name.
@@ -327,7 +333,8 @@ another try.
   (`view-copy`, a toast "Copied to the clipboard") and **Download**
   (`view-download`, `<page>.<view>.view.json`).
 - **Import a view** — a drop zone (`view-drop`) or the text pasted
-  (`view-json`), an optional name.
+  (`view-json`), an optional name; for whom, and what follows, as Save as
+  says it.
 - **Delete the view “x”?** — "The page goes back to its default view. This
   cannot be undone." **Keep it** / **Delete view** (danger).
 - **Export the page** — the file, **Copy**, **Download <page>.page.json**.

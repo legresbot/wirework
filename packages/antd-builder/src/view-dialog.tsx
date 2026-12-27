@@ -114,10 +114,17 @@ export function ViewDialog({ views, audience, texts, ui }: ViewDialogProps) {
             />
           </label>
         )}
-        {kind === "save-as" ? (
-          <span className="ww-customize-quiet" data-testid="view-audience">
-            {filled(labels.savedFor, { audience })}
-          </span>
+        {/* A new view: for whom, and what follows for them — before it is made. */}
+        {kind === "save-as" || kind === "import" ? (
+          <div>
+            <span className="ww-customize-quiet" data-testid="view-audience">
+              {filled(labels.savedFor, { audience })}
+            </span>
+            {ui.newView.follows === "" ? null : <div data-testid="view-follows">{ui.newView.follows}</div>}
+          </div>
+        ) : null}
+        {kind === "save-as" && ui.newView.also !== undefined ? (
+          <Alert type="warning" showIcon data-testid="view-also" title={ui.newView.also} />
         ) : null}
         {kind === "import" || kind === "share" ? (
           <label className="ww-customize-field">

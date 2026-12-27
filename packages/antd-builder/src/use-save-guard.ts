@@ -8,7 +8,7 @@
 import { createElement, Fragment, useCallback, type ReactNode } from "react";
 import { message, Modal, type ModalFuncProps } from "antd";
 import type { MessageInstance } from "antd/es/message/interface";
-import type { AudienceOption, PageToolbarState } from "@wirework/builder";
+import type { AudienceOption, PageToolbarState, PageViewsState } from "@wirework/builder";
 import { counted, filled, forAudience, type CustomizeTexts } from "./customize-texts";
 import { TOAST } from "./widget-words";
 
@@ -37,6 +37,33 @@ export function saveWords(toolbar: Saving, texts: CustomizeTexts): { save: strin
   return audience.kind === "role" && toolbar.reachesEveryone === true
     ? { save: filled(saveFor, { role: audience.role ?? "" }), saved: filled(saved, { role: audience.role ?? "" }) }
     : { save: forAudience(texts.saveFor, audience), saved: forAudience(texts.saved, audience) };
+}
+
+/** What is said of a new view: what follows from it, what else it changes — if it does —, and both once it is there. */
+export interface NewViewWords {
+  follows: string;
+  also: string | undefined;
+  done: string;
+}
+
+/** The words for a copy of what is on screen, or a file, made a view for whom the page is seen as. */
+export function newViewWords(
+  toolbar: Saving,
+  views: Pick<PageViewsState, "copyReachesPage"> | undefined,
+  texts: CustomizeTexts,
+): NewViewWords {
+  const audience = audienceShown(toolbar);
+  const also =
+    audience.kind === "role" && toolbar.reachesEveryone === true
+      ? texts.alsoEveryone
+      : views?.copyReachesPage === true
+        ? texts.alsoPage
+        : undefined;
+  return {
+    follows: forAudience(texts.newView, audience),
+    also: also?.whoSees,
+    done: [forAudience(texts.newViewDone, audience), also?.savedAs ?? ""].filter((words) => words !== "").join(" "),
+  };
 }
 
 /**

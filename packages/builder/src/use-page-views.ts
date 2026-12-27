@@ -50,7 +50,7 @@ import {
   type ViewFileDoor,
 } from "./page-views";
 import type { Commit, EditableTrees } from "./use-commit";
-import { withCopy } from "./page-copy";
+import { reachesPage, withCopy } from "./page-copy";
 import { isUnnamedView, originalUserPage, overlayTargetOf, roleOf, writtenBy, type EditTarget } from "./page-edits";
 import type { SaveOutcome } from "./use-page-editing";
 
@@ -282,6 +282,17 @@ export function usePageViews({
     setPanel((current) => (current ? { kind: current.kind, name: current.name, text } : current));
   }, []);
 
+  const where = useMemo(
+    () => ({ registry, layoutEngines, page, target, roles }),
+    [registry, layoutEngines, page, target, roles],
+  );
+  const copying = panel?.kind === "save-as";
+  /** The copy about to be saved for everyone changes the page they have now, too: a widget's words are every view's. */
+  const copyReachesPage = useMemo(
+    () => copying && target === "base" && shownTrees !== undefined && reachesPage(where, trees, shownTrees),
+    [copying, target, shownTrees, where, trees],
+  );
+
   /** What is wrong with a name: of the user's own views also one an edit gives, which says "nobody named this". */
   const nameProblem = useCallback(
     (name: string): ViewProblem | undefined =>
@@ -315,7 +326,6 @@ export function usePageViews({
       if (problem) return refuse(problem);
       // The edit ends with it, so everything the edit holds goes along — not the layout alone.
       const copy = { name, template: shownTemplate, cells: shownCells };
-      const where = { registry, layoutEngines, page, target, roles };
       return settle("save-as", name, ending(write(withCopy(where, trees, shownTrees ?? trees, copy))));
     }
     const parsed = parsePageViewFile(panel.text, layoutEngines, door);
@@ -363,6 +373,7 @@ export function usePageViews({
     ending,
     page,
     put,
+    where,
     registry,
     layoutEngines,
     trees,
@@ -433,6 +444,8 @@ export function usePageViews({
     setName,
     setText,
     submit,
+    /** While a name for a copy is asked for: saved for everyone, it changes the page they have now, too. */
+    copyReachesPage,
     remove,
     close,
     /** The last action that succeeded, to confirm it to the user. */

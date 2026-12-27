@@ -20,7 +20,14 @@ import {
   viewTitle,
   type CustomizeTexts,
 } from "./customize-texts";
-import { discardQuestion, saveWords, sayOutcome, useSaveGuard } from "./use-save-guard";
+import {
+  discardQuestion,
+  newViewWords,
+  saveWords,
+  sayOutcome,
+  useSaveGuard,
+  type NewViewWords,
+} from "./use-save-guard";
 import { TOAST } from "./widget-words";
 
 /** The text onto the clipboard; false where the browser refuses (a page not served over https, a denied permission). */
@@ -112,6 +119,8 @@ export interface CustomizeUi {
   leaveStructure: (then?: () => void) => void;
   /** Ask for the name of a copy of the shown view, offering one made from what the view is called on screen. */
   saveAs: () => void;
+  /** What a new view, saved or imported, will mean for whom it is made. */
+  newView: NewViewWords;
   /** Take what a step that writes at once answered — a view chosen, the page replaced —, and say it when it was refused. */
   settled: (outcome: unknown) => void;
   /** Delete the shown view, once the person has confirmed it — told, too, of the unsaved changes it ends. */
@@ -186,6 +195,13 @@ export function useCustomizeUi(
   const { target } = toolbar;
   const done = views?.done;
   const said = useRef(done?.seq ?? 0);
+  const newView = newViewWords(toolbar, views, texts);
+  // What else a new view changes is known while its dialog asks, and no more once the edit is over.
+  const follows = useRef("");
+  const making = views?.panel?.kind === "save-as" || views?.panel?.kind === "import";
+  useEffect(() => {
+    if (making) follows.current = newView.done;
+  }, [making, newView.done]);
   useEffect(() => {
     if (done === undefined || done.seq === said.current) return;
     said.current = done.seq;
@@ -195,7 +211,9 @@ export function useCustomizeUi(
       role === undefined
         ? { kind: target === "user" ? "user" : "base", name: done.name }
         : { kind: "role", role, name: done.name };
-    void toast.success({ content: filled(texts.done[done.kind], { name: viewTitle(view, texts) }), className: TOAST });
+    const words = filled(texts.done[done.kind], { name: viewTitle(view, texts) });
+    const made = (done.kind === "save-as" || done.kind === "import") && follows.current !== "";
+    void toast.success({ content: made ? `${words}. ${follows.current}` : words, className: TOAST });
   }, [done, target, toast, texts]);
 
   // The keyboard's place: Customize goes away when pressed and comes back when the edit ends — the focus goes to the
@@ -380,6 +398,7 @@ export function useCustomizeUi(
     save,
     leaveStructure,
     saveAs,
+    newView,
     settled,
     confirmDelete,
     confirmOriginal,

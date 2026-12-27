@@ -214,6 +214,41 @@ describe("“Save as a new view” from an open edit keeps everything the edit h
       list(placed("a"), placed("b"), placed("card", "box")),
     );
   });
+
+  it.each<[string, Props, (result: Customizing) => void, boolean]>([
+    [
+      "words set in one of its widgets",
+      { target: "base" },
+      (result) => saveWidget(result, "a", wired("demo.a"), { label: "New words" }),
+      true,
+    ],
+    [
+      "a widget taken off, and one added",
+      { target: "base" },
+      (result) => {
+        act(() => result.current.editing.removeCellById("b"));
+        act(() => void result.current.editing.placeWidget("counter", wired("demo.new"), { label: "New" }));
+      },
+      false,
+    ],
+    [
+      "words set for a role",
+      { target: admin, roles: ["admin"] },
+      (result) => saveWidget(result, "a", wired("demo.a"), { label: "New words" }),
+      false,
+    ],
+  ])("regression: knows whether it changes the page everybody has, too: %s", (_what, props, change, reaches) => {
+    const { result } = customizing(treesOf(), props);
+    const label = () => getPath(result.current.trees.viewModels, "widgets.app.a.default.label");
+    act(() => result.current.editing.startEditing());
+    act(() => result.current.views.openSaveAs());
+    expect(result.current.views.copyReachesPage).toBe(false);
+    change(result);
+    expect(result.current.views.copyReachesPage).toBe(reaches);
+    act(() => result.current.views.submit());
+    expect(result.current.views.done?.kind).toBe("save-as");
+    expect(label()).toBe(reaches ? "New words" : "A");
+  });
 });
 
 describe("an added widget keeps its own place when somebody else's is saved under its id meanwhile", () => {

@@ -241,12 +241,7 @@ export function CustomizeBar({
           exporting={exporting}
           importing={importing}
           instructing={instructing}
-          audience={
-            // A copy keeps what the edit changed: of a role's, also what is everyone's.
-            audience.kind === "role" && toolbar.reachesEveryone
-              ? `${forAudience(words.audiences, audience)}. ${words.alsoEveryone.whoSees}`
-              : forAudience(words.audiences, audience)
-          }
+          audience={forAudience(words.audiences, audience)}
           texts={words}
           ui={ui}
         />

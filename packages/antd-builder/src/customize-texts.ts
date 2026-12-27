@@ -31,8 +31,16 @@ export interface CustomizeTexts {
   /** Save, which says once more for whom — and what is said when it is done. */
   saveFor: ByAudience;
   saved: ByAudience;
-  /** The same for a ROLE's edit that also changed what a widget reads or does, which is everyone's: in the strip, on Save, after it. */
-  alsoEveryone: { whoSees: string; saveFor: string; saved: string };
+  /**
+   * The same for a ROLE's edit that also changed what a widget reads or does, which is everyone's: in the strip, on
+   * Save, after it — and after it is saved as a new view.
+   */
+  alsoEveryone: { whoSees: string; saveFor: string; saved: string; savedAs: string };
+  /** What follows from a new view, a copy or an imported one: said in its dialog, and once it is there. Empty: nothing to say. */
+  newView: ByAudience;
+  newViewDone: ByAudience;
+  /** A copy for EVERYONE that takes along what was set in a widget, which the page they have now shows, too: before and after it. */
+  alsoPage: { whoSees: string; savedAs: string };
   /** Before the name of the view the page is shown in: "Showing", "The admin role sees". */
   showing: ByAudience;
   /** The caption of each group of the view list. */
@@ -228,6 +236,21 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     whoSees: "You also changed what a widget reads or does: that changes for everyone.",
     saveFor: "Save for the {role} role and everyone",
     saved: "Saved for the {role} role. What a widget reads or does is changed for everyone.",
+    savedAs: "What a widget reads or does is changed for everyone.",
+  },
+  newView: {
+    me: "",
+    everyone: "It goes into everybody's list, where each person can choose it.",
+    role: "Everybody with the {role} role gets it at once, unless they use another version.",
+  },
+  newViewDone: {
+    me: "",
+    everyone: "Everybody finds it in their list.",
+    role: "This is now the page of the {role} role.",
+  },
+  alsoPage: {
+    whoSees: "What you changed in a widget also changes on the page everybody has now.",
+    savedAs: "What you changed in a widget is on everyone's page now.",
   },
   showing: { me: "Showing", everyone: "Showing everyone's page", role: "The {role} role sees" },
   groups: { base: "For everyone", role: "For a role", user: "Only yours" },
@@ -283,7 +306,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
   notes: {
     share:
       "Anyone who opens this page can import this file under ⋯ → Import a view… It holds the layout — the page's and the ones inside its cards and tabs — and none of your other settings.",
-    importView: "Drop a view file shared from this page, or paste its text. It becomes a new view for this audience.",
+    importView: "Drop a view file shared from this page, or paste its text.",
     exportPage:
       "The whole shared page as one file — its views, what every role sees and the widgets inside its cards. Hand it to a developer to put in the application's source. Personal views are not in it.",
     importPage:
