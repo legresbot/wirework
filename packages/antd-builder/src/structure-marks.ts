@@ -19,9 +19,10 @@ import {
 } from "@codemirror/state";
 import { Decoration, EditorView, gutter, GutterMarker, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { compareTexts } from "./compare-texts";
-import { filled, type CustomizeTexts } from "./customize-texts";
+import { filled } from "./customize-texts";
+import type { StructureLabels as Labels } from "./structure-texts";
 
-export type Labels = CustomizeTexts["labels"];
+export type { StructureLabels as Labels } from "./structure-texts";
 export type ChangeKind = "changed" | "added" | "removed";
 
 /** What the comparison is made with, in the editor and side by side. */

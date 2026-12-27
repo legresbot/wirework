@@ -43,7 +43,9 @@ export interface CodeMirrorInput {
   /** The text as it is saved: what `value` is compared with. */
   saved: string;
   onChange: (text: string) => void;
-  /** The words: the field's name, and what is said of the changes. */
+  /** The field's name, for a screen reader. */
+  name: string;
+  /** What is said of the changes. */
   labels: Labels;
   /** The text cannot be taken as it is; `describedBy` is where it says why. */
   invalid: boolean;
@@ -154,6 +156,7 @@ export function useCodeMirror({
   value,
   saved,
   onChange,
+  name,
   labels,
   invalid,
   describedBy,
@@ -165,15 +168,14 @@ export function useCodeMirror({
   const view = useCallback(() => drawn.current?.view, []);
   const { actions, bringBackButton, focusBringBack } = useDifferences(view, view);
   // What the editor starts with and whom it tells, read when they are needed: a new function is no new editor.
-  const latest = useRef({ value, saved, onChange, labels, invalid, describedBy });
+  const latest = useRef({ value, saved, onChange, name, labels, invalid, describedBy });
   useEffect(() => {
-    latest.current = { value, saved, onChange, labels, invalid, describedBy };
+    latest.current = { value, saved, onChange, name, labels, invalid, describedBy };
   });
 
   useEffect(() => {
     if (parent.current === null) return undefined;
     const said = new Compartment();
-    const { labels: words, ...rest } = latest.current;
     const state = EditorState.create({
       doc: latest.current.value,
       extensions: [
@@ -184,7 +186,7 @@ export function useCodeMirror({
         highlightSelectionMatches(),
         keymap.of([...searchKeymap, ...defaultKeymap, ...historyKeymap, ...foldKeymap]),
         changeMarks({ saved: latest.current.saved, labels: () => latest.current.labels, onPutBack: focusBringBack }),
-        said.of(attributes({ name: words.structure, testId: TEST_ID, ...rest })),
+        said.of(attributes({ testId: TEST_ID, ...latest.current })),
         tells(() => follower.current),
         EditorView.updateListener.of((update) => {
           setDifferences(news(differencesIn(update.state)));
@@ -211,9 +213,9 @@ export function useCodeMirror({
   // Also what a new editor is first told, so the count is right before anything is typed.
   useEffect(() => {
     const current = drawn.current;
-    const now = attributes({ name: labels.structure, testId: TEST_ID, invalid, describedBy });
+    const now = attributes({ name, testId: TEST_ID, invalid, describedBy });
     current?.view.dispatch({ effects: current.said.reconfigure(now) });
-  }, [labels, invalid, describedBy]);
+  }, [name, invalid, describedBy]);
 
   const editor = useMemo<TextEditor>(
     () => ({

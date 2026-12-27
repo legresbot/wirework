@@ -7,7 +7,7 @@ import { Chunk, getOriginalDoc } from "@codemirror/merge";
 import { EditorState, Text } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
 import { compareTexts } from "../compare-texts";
-import { DEFAULT_CUSTOMIZE_TEXTS } from "../customize-texts";
+import { DEFAULT_STRUCTURE_LABELS } from "../structure-texts";
 import { changeMarks, COMPARISON, groupsIn, kindOf, putBack } from "../structure-marks";
 
 interface Cell {
@@ -160,7 +160,7 @@ describe("putBack", () => {
       const saved = layout(cells(60 + next(60)));
       let state = EditorState.create({
         doc: saved,
-        extensions: changeMarks({ saved, labels: () => DEFAULT_CUSTOMIZE_TEXTS.labels, onPutBack: () => undefined }),
+        extensions: changeMarks({ saved, labels: () => DEFAULT_STRUCTURE_LABELS, onPutBack: () => undefined }),
       });
       expect(groupsIn(state)).toEqual([]);
       // Typed here and there: characters put in, stretches taken out, a cell pasted.

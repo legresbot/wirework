@@ -7,7 +7,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { EditorView } from "@codemirror/view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_CUSTOMIZE_TEXTS } from "../customize-texts";
 import { groupsIn } from "../structure-marks";
 import StructureEditor, { type StructureEditorProps } from "../structure-editor";
 
@@ -18,7 +17,7 @@ function drawn(props: Partial<StructureEditorProps> = {}) {
     value: SAVED,
     saved: SAVED,
     onChange: vi.fn(),
-    labels: DEFAULT_CUSTOMIZE_TEXTS.labels,
+    name: "The text",
     problem: undefined,
     describedBy: "why",
     comparing: false,
@@ -45,6 +44,13 @@ const inputOf = (inputType: string) => new InputEvent("beforeinput", { inputType
 const said = () => screen.getByTestId("structure-differences").textContent;
 
 describe("the editor", () => {
+  it("says a host's own words, and its own where the host has none", async () => {
+    drawn({ name: "Der Text", labels: { nextDifference: "Weiter" } });
+    expect(await screen.findByRole("textbox", { name: "Der Text" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Weiter" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Previous difference" })).toBeDefined();
+  });
+
   it("marks what differs from the layout somebody else has saved meanwhile", async () => {
     const value = SAVED.replace("1", "10");
     const { again } = drawn({ value });

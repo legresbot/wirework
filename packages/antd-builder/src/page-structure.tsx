@@ -39,7 +39,8 @@ export function PageStructure({ structure, texts, children }: PageStructureProps
             value={text}
             saved={savedText}
             onChange={change}
-            labels={labels}
+            name={labels.structure}
+            labels={texts?.labels}
             problem={problem === undefined ? undefined : structureProblemText(problem, words)}
             describedBy={problemId}
             comparing={comparing}

@@ -8,7 +8,7 @@ import { getOriginalDoc } from "@codemirror/merge";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_CUSTOMIZE_TEXTS } from "../customize-texts";
+import { DEFAULT_STRUCTURE_LABELS } from "../structure-texts";
 import { changeMarks, differencesIn, groupsIn, putBackIn, showGroup } from "../structure-marks";
 
 const SAVED = ["{", '  "a": 1,', '  "b": 2,', '  "c": 3,', '  "d": 4,', '  "e": 5', "}"].join("\n");
@@ -20,7 +20,7 @@ afterEach(() => views.splice(0).forEach((view) => view.destroy()));
 
 function editor(doc = NOW) {
   const onPutBack = vi.fn();
-  const marks = changeMarks({ saved: SAVED, labels: () => DEFAULT_CUSTOMIZE_TEXTS.labels, onPutBack });
+  const marks = changeMarks({ saved: SAVED, labels: () => DEFAULT_STRUCTURE_LABELS, onPutBack });
   const view = new EditorView({
     parent: document.body,
     state: EditorState.create({ doc, extensions: [history(), marks] }),

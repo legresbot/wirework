@@ -297,7 +297,9 @@ What is the screen's — toasts, the questions, the clipboard, reading a
 dropped file, the keyboard's place — is `useCustomizeUi` in the antd
 package; its `useDiscardGuard` is exported. Every word is in
 `customize-texts.ts` (`DEFAULT_CUSTOMIZE_TEXTS`), which a host overrides
-through `texts` — the `labels` one by one.
+through `texts` — the `labels` one by one. The words of the text editor alone
+are in `structure-texts.ts`, loaded with it, and given through the same
+`labels`.
 
 ### How it is proven
 

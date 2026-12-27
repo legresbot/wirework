@@ -1,7 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
-import { DEFAULT_CUSTOMIZE_TEXTS } from "../customize-texts";
 import StructureEditor from "../structure-editor";
 
 interface Args {
@@ -19,7 +18,7 @@ function Compared({ saved, now }: Args) {
         value={value}
         saved={saved}
         onChange={setValue}
-        labels={DEFAULT_CUSTOMIZE_TEXTS.labels}
+        name="The text"
         problem={undefined}
         describedBy="none"
         comparing={comparing}

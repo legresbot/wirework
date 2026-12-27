@@ -9,14 +9,13 @@ import { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it } from "vitest";
 import { groupsIn, changeMarks, putBack } from "../structure-marks";
 import { jsonText, tells } from "../use-code-mirror";
-import { DEFAULT_CUSTOMIZE_TEXTS } from "../customize-texts";
+import { DEFAULT_STRUCTURE_LABELS as labels } from "../structure-texts";
 
 const views: EditorView[] = [];
 afterEach(() => views.splice(0).forEach((view) => view.destroy()));
 
 /** The editor, with a history and the marks, and the dialog's side, which has neither: each told of the other. */
 function twoViews(doc: string, saved = doc) {
-  const { labels } = DEFAULT_CUSTOMIZE_TEXTS;
   const main: EditorView = new EditorView({
     state: EditorState.create({
       doc,
