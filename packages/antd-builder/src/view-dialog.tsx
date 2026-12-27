@@ -73,6 +73,7 @@ export function ViewDialog({ views, audience, texts, ui }: ViewDialogProps) {
       open={panel !== undefined}
       title={title}
       onCancel={views.close}
+      afterClose={ui.dialogClosed}
       footer={footer}
       destroyOnHidden
       width={kind === "share" || kind === "import" ? 640 : 440}

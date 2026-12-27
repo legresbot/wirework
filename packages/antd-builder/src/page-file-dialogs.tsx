@@ -24,6 +24,7 @@ export function ExportDialog({ state, texts, ui }: DialogProps<PageExportState>)
       open={panel !== undefined}
       title={labels.exportTitle}
       onCancel={state.close}
+      afterClose={ui.dialogClosed}
       destroyOnHidden
       width={640}
       footer={
@@ -72,6 +73,7 @@ export function InstructionsDialog({ state, texts, ui }: DialogProps<PageInstruc
       open={panel !== undefined}
       title={labels.instructionsTitle}
       onCancel={state.close}
+      afterClose={ui.dialogClosed}
       destroyOnHidden
       width={720}
       footer={
@@ -120,6 +122,7 @@ export function ImportDialog({ state, texts, ui }: DialogProps<PageImportState>)
       open={panel !== undefined}
       title={labels.importTitle}
       onCancel={state.close}
+      afterClose={ui.dialogClosed}
       destroyOnHidden
       width={640}
       footer={

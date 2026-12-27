@@ -206,7 +206,9 @@ with `data-audience`, stands in the line's place:
 - **Whose page, and who will see it**, as sentences: "You are changing this
   page for everyone. They see it once you save. Other versions, such as
   people's own, keep their layout, but get new words and settings of
-  widgets." — what is set in a widget is every version's (ADR-0006). An edit
+  widgets they have not set up themselves." — what is set in a widget is
+  every version's (ADR-0006), and a form saves every setting of its widget:
+  whoever set one up keeps all of theirs. An edit
   for everyone then names the roles that have another page than the shared one
   ("Roles with a version of their own: admin, wirework-admin.", `rolesApart`):
   whoever holds one of them, the administrator who makes the change included,
@@ -389,6 +391,11 @@ another try.
   or Discard — never to the top of the page. "Back to the original" and "Show
   my page" go with what they did, and hand the focus to Customize too — to the
   three dots where it is locked.
+- What opened something gets the focus back when it is closed: a widget's
+  button after its form, the three dots after a dialog or a question that came
+  from their menu — the entry itself is gone by then. "Edit content" goes with
+  its page, so the focus moves to the strip of the edit it opened. A place the
+  person went to in the meantime keeps it.
 - A widget hidden takes its button, and the focus, with it: the focus goes on
   to the next widget's. Undo and Redo hand it to each other when there is no
   more of the one pressed.
@@ -432,6 +439,9 @@ taken along: then nothing closes it, and the line that says what it still needs
 gets the focus. Only its own Cancel, Undo and Discard let the words go. A widget
 set up in the form for new ones and not added yet counts too, and Save asks
 "Leave the new widget out?" first (`unplaced`).
+
+A question before something is thrown away has the keyboard on the button that
+keeps it, and the Enter that chose it in the menu does not go on to answer it.
 
 A question may stand for a while, and the page may change under it. The answer
 acts on the page as it is by then, and Delete on the view the question named.

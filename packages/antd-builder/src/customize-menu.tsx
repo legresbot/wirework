@@ -144,8 +144,11 @@ export function CustomizeMenu({ toolbar, views, texts, ui, admin }: CustomizeMen
     .filter((group) => group.length > 0)
     .flatMap((group, index): Items => (index === 0 ? group : [{ type: "divider" }, ...group]));
   if (items.length === 0) return null;
+  // The Enter that chooses an entry is that press alone: left alone it goes on to the button that the question it opens
+  // puts the keyboard on — and answers it unread.
+  const onClick: MenuProps["onClick"] = ({ domEvent }) => domEvent.preventDefault();
   return (
-    <Dropdown menu={{ items }} trigger={["click"]} placement="bottomRight" autoFocus>
+    <Dropdown menu={{ items, onClick }} trigger={["click"]} placement="bottomRight" autoFocus>
       {/* Three dots and no word: its name is for a screen reader. */}
       <Button
         id={ui.menuId}

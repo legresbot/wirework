@@ -146,7 +146,7 @@ export function CustomizeBar({
       ? []
       : [
           {
-            key: "export",
+            key: "page-export",
             icon: <ExportOutlined />,
             disabled: !exporting.canExport,
             label: (
@@ -159,7 +159,8 @@ export function CustomizeBar({
       ? []
       : [
           {
-            key: "import",
+            // Not "import": that is the view's, in the same menu.
+            key: "page-import",
             icon: <ImportOutlined />,
             disabled: !importing.canImport,
             label: (
@@ -172,7 +173,7 @@ export function CustomizeBar({
       ? []
       : [
           {
-            key: "instructions",
+            key: "page-instructions",
             icon: <RobotOutlined />,
             disabled: !instructing.canExport,
             label: (

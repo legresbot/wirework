@@ -9,7 +9,7 @@
  * router leaving the page — asks the same question with it.
  */
 import { createElement, Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { message, Modal } from "antd";
+import { message, Modal, type ModalFuncProps } from "antd";
 import { freeTemplateName, roleOf } from "@wirework/builder";
 import type { PageStructureState, PageToolbarState, PageViewChoice, PageViewsState } from "@wirework/builder";
 import {
@@ -23,6 +23,7 @@ import {
 import type { CustomizeSession } from "./edit-strip";
 import {
   discardQuestion,
+  KEEPS,
   newViewWords,
   saveWords,
   sayOutcome,
@@ -50,13 +51,28 @@ export interface DiscardGuard {
   ask: (discard: () => void, keep?: () => void) => void;
 }
 
+/** A question answered with "keep": `keep` at once, and `gone` when it has left the screen. The other answer goes on to something else. */
+function whenKept(gone?: () => void, keep?: () => void): Pick<ModalFuncProps, "onCancel" | "afterClose"> {
+  let kept = false;
+  return {
+    onCancel: () => {
+      kept = true;
+      keep?.();
+    },
+    afterClose: () => {
+      if (kept) gone?.();
+    },
+  };
+}
+
 /**
  * The question asked before unsaved changes are lost — and, while there are any, the browser's own question before
- * the page is left or reloaded.
+ * the page is left or reloaded. `onKept` is called once the question is gone and everything stayed as it was.
  */
 export function useDiscardGuard(
   toolbar: Pick<PageToolbarState, "editing" | "pendingChanges">,
   texts: CustomizeTexts,
+  onKept?: () => void,
 ): DiscardGuard {
   const [modal, holder] = Modal.useModal();
   const { editing, pendingChanges } = toolbar;
@@ -78,10 +94,10 @@ export function useDiscardGuard(
       void modal.confirm({
         ...discardQuestion(unsaved, texts),
         onOk: discard,
-        ...(keep === undefined ? {} : { onCancel: keep }),
+        ...whenKept(onKept, keep),
       });
     },
-    [unsaved, modal, texts],
+    [unsaved, modal, texts, onKept],
   );
   const guarded = useCallback((action: () => void) => ask(action), [ask]);
   return { holder, guarded, ask };
@@ -128,6 +144,8 @@ export interface CustomizeUi {
   confirmDelete: () => void;
   /** Give the page back as it was before the person changed it — asking first when anything of theirs goes with it. */
   confirmOriginal: () => void;
+  /** A dialog is gone from the screen: the keyboard goes back to the three dots it was opened from, unless it has a place. */
+  dialogClosed: () => void;
   copy: (text: string) => void;
   /** A dropped or chosen file's text, handed to `take`; false keeps antd's upload from sending it anywhere. */
   readFile: (file: File, take: (text: string) => void) => false;
@@ -167,6 +185,20 @@ function useStepping(history: EditHistory | undefined) {
   return { undo, redo, undoId, redoId };
 }
 
+/** Whether the focus went with its button — or is still in a dialog that was just answered, or on the entry of the menu it came from. */
+function focusLost(): boolean {
+  const focused = document.activeElement;
+  return focused === null || focused === document.body || focused.closest("[role=dialog], [role=menuitem]") !== null;
+}
+
+/** The focus to the first of these buttons that takes it: one that is there and not locked. */
+function focusFirst(...ids: string[]): void {
+  ids
+    .map((id) => document.getElementById(id))
+    .find((button) => button instanceof HTMLButtonElement && !button.disabled)
+    ?.focus();
+}
+
 /**
  * Whether one of the bar's dialogs was opened yet: from then on they are all rendered, so that a dialog closes the
  * way it opened — and until then their code is not asked for (doc/ADR/0018-lazy-widgets.md).
@@ -188,7 +220,13 @@ export function useCustomizeUi(
 ): CustomizeUi {
   const [toast, toastHolder] = message.useMessage();
   const [modal, modalHolder] = Modal.useModal();
-  const guard = useDiscardGuard(toolbar, texts);
+  const editId = useId();
+  const menuId = useId();
+  // What was opened from the three dots cannot give the focus back to its entry, which is gone by then.
+  const dialogClosed = useCallback(() => {
+    if (focusLost()) focusFirst(menuId, editId);
+  }, [menuId, editId]);
+  const guard = useDiscardGuard(toolbar, texts, dialogClosed);
   const saveGuard = useSaveGuard(toolbar, texts);
   const stepping = useStepping(history);
   const { labels } = texts;
@@ -220,33 +258,27 @@ export function useCustomizeUi(
 
   // The keyboard's place: Customize goes away when pressed and comes back when the edit ends — the focus goes to the
   // strip that replaced it, and back to Customize after Save or Discard, never to the page's top. Within an edit, "Text
-  // editor" and "Visual editor" take each other's place: the focus stays with their banner.
+  // editor" and "Visual editor" take each other's place: the focus stays with their banner. So it does when "Edit
+  // content" went with the page it was on — the layout inside the widget is changed now, in an edit of its own.
   const bannerId = useId();
-  const editId = useId();
   const { editing } = toolbar;
   const mode = editing ? (structure?.open === true ? "structure" : "page") : "view";
-  const wasMode = useRef(mode);
+  const at = toolbar.crumbs.at(-1)?.at;
+  const was = useRef({ mode, at });
   useEffect(() => {
-    if (mode === wasMode.current) return;
-    wasMode.current = mode;
+    const { mode: wasMode, at: wasAt } = was.current;
+    was.current = { mode, at };
+    if (mode === wasMode && (at === wasAt || !focusLost())) return;
     document.getElementById(mode === "view" ? editId : bannerId)?.focus();
-  }, [mode, bannerId, editId]);
+  }, [mode, at, bannerId, editId]);
 
   const { cancel } = toolbar;
   const { guarded } = guard;
 
   // "Back to the original" and "Show my page" go with what they did, and the focus with them: it goes on to Customize —
   // or, where that is locked, to the three dots.
-  const menuId = useId();
   const keepPlace = useCallback(() => {
-    // Gone with its button — or still on the button of a question that has just been answered.
-    const focused = document.activeElement;
-    const lost = focused === null || focused === document.body || focused.closest("[role=dialog]") !== null;
-    if (!lost) return;
-    [editId, menuId]
-      .map((id) => document.getElementById(id))
-      .find((button) => button instanceof HTMLButtonElement && !button.disabled)
-      ?.focus();
+    if (focusLost()) focusFirst(editId, menuId);
   }, [editId, menuId]);
   const leaves = useRef(false);
   const leaving = useCallback(
@@ -279,14 +311,16 @@ export function useCustomizeUi(
     (action: () => void) => {
       if (!unplaced) return action();
       void modal.confirm({
+        ...KEEPS,
         title: labels.unplacedTitle,
         content: labels.unplacedText,
         okText: labels.unplacedOk,
         cancelText: labels.keepEditing,
         onOk: action,
+        ...whenKept(dialogClosed),
       });
     },
-    [unplaced, modal, labels],
+    [unplaced, modal, labels, dialogClosed],
   );
   const leaveCell = session?.leaveCell;
   const keepingEdit = useCallback(
@@ -313,6 +347,7 @@ export function useCustomizeUi(
       };
       if (problem === undefined) return leave();
       void modal.confirm({
+        ...KEEPS,
         title: labels.dropTextTitle,
         content: structureProblemText(problem, texts),
         okText: labels.dropTextOk,
@@ -370,6 +405,7 @@ export function useCustomizeUi(
   const confirmDelete = useCallback(() => {
     if (asked === undefined || name === undefined) return;
     void modal.confirm({
+      ...KEEPS,
       title: filled(labels.deleteTitle, { name }),
       content:
         unsaved === 0 ? labels.deleteText : counted(unsaved, labels.deleteTextUnsaved, labels.deleteTextUnsavedMany),
@@ -387,6 +423,7 @@ export function useCustomizeUi(
     // Only versions with a name, and they stay: another view is chosen, nothing is lost.
     if (!customized.settings && customized.unnamed.length === 0) return leaving(backToOriginal);
     void modal.confirm({
+      ...KEEPS,
       title: labels.originalTitle,
       content: originalTexts(customized, texts).map((sentence) => createElement("p", { key: sentence }, sentence)),
       okText: labels.backToOriginal,
@@ -432,6 +469,7 @@ export function useCustomizeUi(
     settled,
     confirmDelete,
     confirmOriginal,
+    dialogClosed,
     copy,
     readFile,
     bannerId,

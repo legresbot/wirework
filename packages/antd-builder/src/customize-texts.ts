@@ -232,10 +232,11 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
   whoSees: {
     me: "Nobody else will see it.",
     // Who does not: whoever has a version of their own, or of a role above, or chose another view. Their LAYOUT stays —
-    // what was set in a widget is every version's (doc/ADR/0006-page-views.md) and reaches them too.
+    // what was set in a widget is every version's (doc/ADR/0006-page-views.md) and reaches them too, but for a widget
+    // they set up themselves: their form saved every setting of it, not only the one they changed.
     everyone:
-      "They see it once you save. Other versions, such as people's own, keep their layout, but get new words and settings of widgets.",
-    role: "They see it once you save. Other versions, such as people's own, keep their layout, but get new words and settings of widgets.",
+      "They see it once you save. Other versions, such as people's own, keep their layout, but get new words and settings of widgets they have not set up themselves.",
+    role: "They see it once you save. Other versions, such as people's own, keep their layout, but get new words and settings of widgets they have not set up themselves.",
   },
   saveFor: { me: "Save for me", everyone: "Save for everyone", role: "Save for the {role} role" },
   saved: {

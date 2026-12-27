@@ -72,13 +72,13 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
   Scenario: A change for somebody else begins at once, in another colour, and says who will see it
     Given I open the "settings" page
     When I customize for "Role: admin"
-    Then the edit banner says "You are changing this page for everybody with the admin role. They see it once you save. Other versions, such as people's own, keep their layout, but get new words and settings of widgets."
+    Then the edit banner says "You are changing this page for everybody with the admin role. They see it once you save. Other versions, such as people's own, keep their layout, but get new words and settings of widgets they have not set up themselves."
     And the edit banner is yellow
     When I cancel the page edit
     Then the edit target is "Role: admin"
     And the bar says "The admin role sees"
     When I customize for "Everyone"
-    Then the edit banner says "You are changing this page for everyone. They see it once you save. Other versions, such as people's own, keep their layout, but get new words and settings of widgets. Roles with a version of their own: admin, wirework-admin."
+    Then the edit banner says "You are changing this page for everyone. They see it once you save. Other versions, such as people's own, keep their layout, but get new words and settings of widgets they have not set up themselves. Roles with a version of their own: admin, wirework-admin."
     And the edit banner is yellow
     When I cancel the page edit
     Then the bar says "Showing everyone's page"

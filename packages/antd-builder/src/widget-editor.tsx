@@ -13,7 +13,7 @@ import { Button, Card, Flex, Form, Select, Typography } from "antd";
 import type { Store, WidgetBindings } from "@wirework/schema";
 import type { ActionRegistry, AppearanceRegistry, PredicateRegistry } from "@wirework/engine";
 import { useWidgetEditor, type EditableCell, type TemplateChoice, type WidgetSettings } from "@wirework/builder";
-import { useAskedFocus } from "./use-pick-focus";
+import { useAskedFocus, useFocusBack } from "./use-pick-focus";
 import { WidgetForm } from "./widget-form";
 import { stillNeeded, widgetTitle } from "./widget-words";
 
@@ -54,9 +54,11 @@ export function WidgetEditor({
   const needed = stillNeeded(form.missing);
   // Something was pressed that takes along what is typed here, and it is not finished: the line that says why comes into sight.
   const neededRef = useAskedFocus<HTMLSpanElement>(cell.asked);
+  const formRef = useFocusBack();
 
   return (
     <Card
+      ref={formRef}
       size="small"
       className="ww-builder"
       data-testid="widget-editor"

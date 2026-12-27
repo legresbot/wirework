@@ -9,7 +9,7 @@ import { ConfigProvider } from "antd";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { getPath } from "@wirework/schema";
 import { usePageToolbar, type EditTarget, type PageImportState } from "@wirework/builder";
-import { CustomizeBar } from "../customize-bar";
+import { CustomizeBar, type CustomizeBarProps } from "../customize-bar";
 import { DEFAULT_CUSTOMIZE_TEXTS } from "../customize-texts";
 import { useSaveGuard } from "../use-save-guard";
 import { reactionFieldId, settingFieldId } from "../widget-form";
@@ -71,7 +71,7 @@ describe("the page at rest", () => {
       const strip = screen.getByTestId("edit-banner");
       // Their own, a role's above, another one they chose: its LAYOUT stays — what is set in a widget reaches them too.
       expect(strip.textContent).toContain(
-        "They see it once you save. Other versions, such as people's own, keep their layout, but get new words and settings of widgets.",
+        "They see it once you save. Other versions, such as people's own, keep their layout, but get new words and settings of widgets they have not set up themselves.",
       );
       expect(strip.textContent).not.toContain("Roles with a version of their own");
     },
@@ -658,18 +658,133 @@ describe("a question that stands for a while", () => {
   });
 });
 
+describe("the keyboard's place", () => {
+  /** An entry of the menu, once the menu has taken the keyboard as it does a moment after it opens. */
+  const entryOf = async (action: string) => {
+    press("More actions");
+    const entry = (await screen.findByText(action)).closest<HTMLElement>("[role=menuitem]");
+    if (entry === null) throw new Error(`the menu has no entry "${action}"`);
+    await waitFor(() => expect(document.activeElement?.getAttribute("role")).toBe("menuitem"));
+    return entry;
+  };
+  const fromMenu = async (action: string) => fireEvent.click(await entryOf(action));
+  const has = (name: string | RegExp) => waitFor(() => expect(document.activeElement).toBe(button(name)));
+
+  it("regression: is the three dots again after a dialog that was opened from them, whatever was answered", async () => {
+    render(<Customized trees={withMine()} />, { wrapper: unmoved });
+    for (const answer of ["view-cancel", "view-apply"]) {
+      await fromMenu("Rename…");
+      const name = await screen.findByTestId("view-name");
+      name.focus();
+      fireEvent.change(name, { target: { value: "other" } });
+      fireEvent.click(screen.getByTestId(answer));
+      await has("More actions");
+    }
+    expect(screen.getByTestId("page-views").dataset["shown"]).toBe("other");
+  });
+
+  it("regression: is the three dots again after a question they led to, and the Enter that chose the entry does not answer it", async () => {
+    render(<Customized />, { wrapper: unmoved });
+    press(/Customize for me/);
+    press("Take off visits");
+    const entry = await entryOf("Import a view…");
+    // `false` when the page took the key, and nothing else happens with it.
+    expect(fireEvent.keyDown(entry, { key: "Enter", keyCode: 13, which: 13 })).toBe(false);
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Keep editing" }));
+    await has("More actions");
+    expect(screen.getByTestId("pending-changes").textContent).toBe("1 change, not saved yet.");
+  });
+
+  it("regression: is the widget's own button again once its form is closed — unless the person went on elsewhere", () => {
+    render(<Customized forms />);
+    press(/Customize for me/);
+    for (const close of ["Cancel", "Save widget"]) {
+      button("Edit visits").focus();
+      press("Edit visits");
+      fireEvent.change(screen.getByTestId(settingFieldId("label")), { target: { value: `${close}ed` } });
+      button(close).focus();
+      press(close);
+      expect(screen.queryByTestId("widget-editor"), close).toBeNull();
+      expect(document.activeElement, close).toBe(button("Edit visits"));
+    }
+    button("Edit visits").focus();
+    press("Edit visits");
+    button(/Undo/).focus();
+    press("Cancel");
+    expect(document.activeElement).toBe(button(/Undo/));
+  });
+
+  it("regression: is on the button that keeps everything while a question asks whether to throw something away", async () => {
+    const own = { view: "my-own", templates: { "my-own": { engine: "list", cells: [] } } };
+    const first = render(<Customized trees={twoCounters({ pages: { demo: own } })} />);
+    press(/Back to the original/);
+    await has("Keep my version");
+    first.unmount();
+    const second = render(<Customized trees={withMine()} />);
+    await fromMenu("Delete view…");
+    await has("Keep it");
+    second.unmount();
+
+    render(<Customized forms target={{ role: "qa" }} />, { wrapper: unmoved });
+    press(/Customize for the qa role/);
+    press("Take off visits");
+    button("Discard").focus();
+    press("Discard");
+    await has("Keep editing");
+    press("Keep editing");
+    await has("Discard");
+    press("Show widgets");
+    fireEvent.click(screen.getByTestId("widget-card"));
+    press("Save for the qa role");
+    await has("Keep editing");
+  });
+});
+
+describe("leaving the page with unsaved changes", () => {
+  it("has the browser ask first — and only while there are some", () => {
+    const asks = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    render(<Customized />);
+    press(/Customize for me/);
+    expect(asks()).toBe(false);
+    press("Take off visits");
+    expect(asks()).toBe(true);
+    press(/Undo/);
+    expect(asks()).toBe(false);
+    press(/Redo/);
+    press("Save for me");
+    expect(asks()).toBe(false);
+  });
+});
+
+describe("the menu of an administrator", () => {
+  it("regression: has each entry once, though a view and the page's file are both imported", async () => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const file = { canImport: true, canExport: true, editLock: undefined, panel: undefined, open: vi.fn() };
+    // Boundary cast: the menu reads no more of them.
+    const bar = { importing: file, exporting: file } as unknown as Partial<CustomizeBarProps>;
+    render(<Customized bar={bar} />);
+    press("More actions");
+    fireEvent.mouseEnter(await screen.findByTestId("view-admin"));
+    fireEvent.click(screen.getByTestId("view-admin"));
+    expect(await screen.findByTestId("page-import-open")).toBeTruthy();
+    expect(said.mock.calls.flat().filter((words) => String(words).includes("Duplicated key"))).toEqual([]);
+    said.mockRestore();
+  });
+});
+
 describe("a step that saves on its way", () => {
   interface InsideProps {
     changes: number;
     goTo: (at: string | undefined) => unknown;
+    at?: string | undefined;
     lock?: "permission";
     unplaced?: boolean;
     onCancel?: () => void;
   }
-  function Inside({ changes, goTo, lock, unplaced, onCancel = () => undefined }: InsideProps) {
+  function Inside({ changes, goTo, at, lock, unplaced, onCancel = () => undefined }: InsideProps) {
     const toolbar = usePageToolbar({
       page: "demo",
-      at: "card-1",
+      at: at ?? "card-1",
       onGoTo: goTo,
       engines: ["list"],
       engine: "list",
@@ -689,6 +804,17 @@ describe("a step that saves on its way", () => {
     });
     return <CustomizeBar toolbar={toolbar} />;
   }
+
+  it("regression: the strip has the keyboard once another layout is there, whose button to it went with the page", () => {
+    const goTo = vi.fn();
+    const { rerender } = render(<Inside changes={0} goTo={goTo} />);
+    button("Done").focus();
+    rerender(<Inside changes={0} goTo={goTo} at="card-1/card-2" />);
+    expect(document.activeElement).toBe(button("Done"));
+    button("Done").blur();
+    rerender(<Inside changes={0} goTo={goTo} at="card-1" />);
+    expect(document.activeElement).toBe(screen.getByTestId("edit-banner"));
+  });
 
   it("goes up a breadcrumb at once with nothing changed", () => {
     const goTo = vi.fn();

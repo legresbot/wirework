@@ -21,8 +21,12 @@ export function audienceShown({ audience }: Pick<PageToolbarState, "audience">):
 /** What the toolbar says of an edit that Save's words depend on. A host's own toolbar may leave the last one out. */
 type Saving = Pick<PageToolbarState, "audience"> & Partial<Pick<PageToolbarState, "reachesEveryone">>;
 
+/** A question before something is thrown away has the keyboard on the button that keeps it: one Enter too many loses nothing. */
+export const KEEPS = { focusable: { autoFocusButton: "cancel" } } satisfies ModalFuncProps;
+
 /** The question before unsaved changes are thrown away, whoever asks it. */
 export const discardQuestion = (unsaved: number, { labels }: CustomizeTexts): ModalFuncProps => ({
+  ...KEEPS,
   title: counted(unsaved, labels.discardTitle, labels.discardTitleMany),
   content: labels.discardText,
   okText: labels.discardOk,
