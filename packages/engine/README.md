@@ -78,7 +78,8 @@ or a `foreign-cell` problem; `awaiting-roles` while the roles are
 shows THAT cell in: one that a layout of the page names for it, or that a
 role held picks for it; any other name falls back to the page's own, with a
 `fallback` note. So to let people choose a template for a cell, name it in
-one of the page's views. `overlayLayers` marks that layer
+one of the page's views; for a cell inside a container, let a role pick it.
+`overlayLayers` marks that layer
 (`Layer.own`), so build the list with it: a layer you put together yourself
 and do not mark is read as a page author's, unchecked. A container's layout
 is found in its template or in its schema's default, by `contains`; one that

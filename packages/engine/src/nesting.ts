@@ -87,8 +87,11 @@ export interface LocatedLayout {
  * below are read from the widget templates, each under the overlays'
  * settings for its container — the roles' then the user's (layers.ts),
  * none for the shared page as it is. A person's own layer leads into no
- * container the page does not give them there, and into one it gives by the
- * template the page shows it in, as on the page (given.ts).
+ * container the page does not give them there (given.ts). A container is
+ * read in the template that the first layout with it NAMES, or in the page's
+ * own for it where the page does not show the person that one. A template
+ * that a role or the person PICKS for the container is not followed: the
+ * page may show it in another one than the one read here.
  */
 export function locateLayoutAt(
   layoutEngines: LayoutEngineRegistry,

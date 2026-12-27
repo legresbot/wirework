@@ -70,9 +70,9 @@ the findings are measured against.
 | **A server's answer** (rows, columns)              | be shown as text                                                           | choose a link's target, a cell's kind, markup                                   |
 | **Another tab, an older build**                    | read                                                                       | overwrite what it did not load                                                  |
 
-Finding 12 breaks the USER's row (finding 1 did); 2, 3, 4, 7, 9 and 10 the
-PAGE AUTHOR's; 5, 11 and 13 the FILE's; 6 the SERVER ANSWER's; 8 the last
-one.
+On the USER's row: finding 12 (finding 1 is fixed). On the PAGE AUTHOR's: 2,
+3, 4, 7, 9 and 10. On the FILE's: 5, 11 and 13. On the SERVER ANSWER's: 6. On
+the last one: 8.
 
 ### A personal view arranges what the page gives
 

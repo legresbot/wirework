@@ -177,6 +177,23 @@ describe("the layouts inside a container, for a person with a document of their 
     expect([problems(), echoes()]).toEqual([[], ["guest", "guest"]]);
   });
 
+  it("show a widget in the template a role of theirs picks for it there", () => {
+    const picked = {
+      ...models,
+      widgets: {
+        ...models.widgets,
+        role: { default: { inputs: { value: "session.role" } }, name: { inputs: { value: "session.name" } } },
+      },
+      roles: { lead: { pages: { demo: { cells: { "box-1/again": { view: "name" } } } } } },
+    };
+    for (const document of [undefined, {}]) {
+      see(picked, ["lead"], document);
+      expect([problems(), echoes()]).toEqual([[], ["guest", "Sam"]]);
+    }
+    see(picked, [], {});
+    expect([problems(), echoes()]).toEqual([[], ["guest", "guest"]]);
+  });
+
   it("are held to what that template has, once a layout of theirs is in it", () => {
     const inLead = (...cells: unknown[]): UserViewModels => ({
       pages: { demo: { cells: { "box-1": { settings: { lead: { content: layout(...cells) } } } } } },
