@@ -199,8 +199,9 @@ read: `stampProblem` gives the reason (`stamped` reads a stamp).
   without it meets a stamped overlay as an unknown key, ignores it, and
   the user's next save overwrites it.
 
-`checkOverlay`, `resolvePage` (`ResolveInput.migrations`),
-`validateViewModels`, `PageView` and `usePageEditing` take the formats.
+`checkOverlay`, `overlayLayers`, `resolvePage` (`ResolveInput.migrations`),
+`validateViewModels`, `PageView`, `usePageEditing`, `usePageViews` (its
+`door`) and `personalDocumentLock` take the formats.
 
 No down-migrations: they are lossy and double every step. In their place
 one release rule — **a patch release never changes the data format** — so

@@ -144,7 +144,10 @@ export const failurePathViewModels: ViewModels = {
   },
 };
 
-/** The user's overlay of the demo application: proves per-CELL template selection + settings merge on top. */
+/**
+ * The user's overlay of the demo application: proves per-CELL template selection + settings merge on top. The
+ * template is one the page offers: its `compact` view shows the banner in it (doc/ADR/0019-security.md).
+ */
 export const demoUserViewModels: UserViewModels = {
   pages: {
     settings: {

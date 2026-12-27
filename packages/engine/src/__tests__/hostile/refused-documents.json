@@ -1,0 +1,50 @@
+{
+  "wiring for a widget of the page": {
+    "pages": {
+      "desk": { "cells": { "note": { "settings": { "default": { "inputs": { "value": "app.user.roles" } } } } } }
+    }
+  },
+  "wiring for a widget inside a card": {
+    "pages": {
+      "desk": {
+        "cells": {
+          "panel/how": {
+            "settings": { "default": { "on": { "clicked": [{ "set": "app.user.roles", "value": ["admin"] }] } } }
+          }
+        }
+      }
+    }
+  },
+  "wiring inside a card, for one view": {
+    "pages": {
+      "desk": {
+        "viewCells": {
+          "default": { "session/who": { "settings": { "default": { "inputs": { "value": "app.token" } } } } }
+        }
+      }
+    }
+  },
+  "a condition lifted": {
+    "pages": { "desk": { "cells": { "session/who": { "settings": { "default": { "when": null } } } } } }
+  },
+  "wiring on another page of the document": {
+    "pages": {
+      "desk": { "cells": { "note": { "settings": { "default": { "label": "Mine" } } } } },
+      "other": { "cells": { "x": { "settings": { "default": { "on": {} } } } } }
+    }
+  },
+  "a word on where the layer stands": {
+    "own": { "roles": ["qa", "admin"] },
+    "pages": { "desk": { "cells": { "panel": { "view": "admin" } } } }
+  },
+  "roles of its own": {
+    "roles": { "qa": {} },
+    "pages": { "desk": { "cells": { "panel": { "view": "admin" } } } }
+  },
+  "saved by a newer version": {
+    "versions": { "wirework": 99 },
+    "pages": { "desk": { "view": "short" } }
+  },
+  "no document at all": "admin",
+  "nothing": null
+}

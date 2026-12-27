@@ -155,10 +155,6 @@ export function PageView({
   const { cells, cellById, renderCell, renderChrome, scope } = usePageRenderers({
     plan,
     viewModels,
-    // An overlay the plan ignored (invalid, or of a format this version does not read) is not what the layouts
-    // inside the page's containers are read through either.
-    userViewModels: plan.overlayProblem === undefined ? userViewModels : undefined,
-    roles,
     registry,
     layoutEngines,
     actions,

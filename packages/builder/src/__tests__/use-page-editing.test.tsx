@@ -414,6 +414,174 @@ describe("usePageEditing — the ops", () => {
   });
 });
 
+describe("usePageEditing — a personal view that holds what the page does not give (doc/ADR/0019-security.md)", () => {
+  const stray = cell({ id: "stray", widget: "box" });
+  const boxed = cell({ id: "custom-2", widget: "box", model: "widgets.custom.custom-2" });
+  const problems = (result: { current: ReturnType<typeof usePageEditing> }) =>
+    result.current.cells.map(({ key, problem }) => [key, problem?.kind]);
+
+  it("regression: shows the cell as a problem, and the person takes it out", () => {
+    const trees = treesWithBoxedCounter();
+    trees.userViewModels = {
+      pages: { demo: { view: "mine", templates: { mine: { engine: "list", cells: [boxed, stray] } } } },
+    };
+    const { result } = setup({ target: "user", trees });
+    expect(problems(result)).toEqual([
+      ["custom-2", undefined],
+      ["stray", "foreign-cell"],
+    ]);
+    act(() => result.current.startEditing());
+    act(() => result.current.removeCellById("stray"));
+    expect(problems(result)).toEqual([["custom-2", undefined]]);
+    expect(result.current.shownUserViewModels?.pages?.["demo"]?.templates).toEqual({
+      mine: { engine: "list", cells: [boxed] },
+    });
+  });
+
+  it("regression: does the same with the layout inside a container opened for editing", () => {
+    const trees = treesWithBoxedCounter();
+    const content = { engine: "list", cells: [cell(), stray] };
+    trees.userViewModels = {
+      pages: { demo: { cells: { "custom-2": { settings: { default: { content } } } } } },
+    };
+    const { result } = setup({ target: "user", trees, at: "custom-2" });
+    expect(problems(result)).toEqual([
+      ["custom-1", undefined],
+      ["stray", "foreign-cell"],
+    ]);
+    act(() => result.current.startEditing());
+    act(() => result.current.removeCellById("stray"));
+    expect(problems(result)).toEqual([["custom-1", undefined]]);
+  });
+
+  it("regression: opens no container the page does not give: another role's stays closed", () => {
+    const trees = treesWithBoxedCounter();
+    trees.viewModels.roles = {
+      admin: { pages: { demo: { templates: { admin: { engine: "list", cells: [{ ...boxed, id: "danger" }] } } } } },
+    };
+    trees.userViewModels = {
+      pages: { demo: { view: "mine", templates: { mine: { engine: "list", cells: [{ ...boxed, id: "danger" }] } } } },
+    };
+    const reached = setup({ target: "user", roles: ["qa"], trees, at: "danger" });
+    expect(reached.result.current.cells).toEqual([]);
+    const theirs = setup({ target: "user", roles: ["qa", "admin"], trees, at: "danger" });
+    expect(problems(theirs.result)).toEqual([["custom-1", undefined]]);
+  });
+});
+
+describe("usePageEditing — a personal document the page refuses (doc/ADR/0019-security.md)", () => {
+  /** The boxed counter with wiring of the person's own: what a document of theirs cannot say. */
+  const treesWithWiring = () => {
+    const trees = treesWithBoxedCounter();
+    const wiring = {
+      inputs: { value: "app.token" },
+      on: { changed: [{ set: "app.user.roles", value: ["admin"] }] },
+    };
+    trees.userViewModels = {
+      pages: {
+        demo: {
+          view: "mine",
+          templates: { mine: { engine: "list", cells: [] } },
+          cells: { "custom-2/custom-1": { settings: { default: { ...wiring, label: "Mine" } } } },
+        },
+      },
+    };
+    return trees;
+  };
+  const counterInside = (result: { current: ReturnType<typeof usePageEditing> }) =>
+    result.current.cells.find((found) => found.key === "custom-1")?.viewModel;
+
+  it("regression: is refused inside a container as on the page, and the layout inside says why", () => {
+    const shared = setup({ target: "base", trees: treesWithBoxedCounter(), at: "custom-2" });
+    const { result, rerender, initialProps } = setup({ target: "user", trees: treesWithWiring(), at: "custom-2" });
+    expect(counterInside(result)).toMatchObject({ label: "Count" });
+    expect(counterInside(result)).toEqual(counterInside(shared.result));
+    expect(result.current.plan.overlayProblem).toMatch(/user settings may not contain inputs, on/);
+    expect(result.current.plan.overlays).toEqual([]);
+    // Back on the page: its own view, for the same reason.
+    rerender({ ...initialProps, at: undefined });
+    expect(result.current.cells.map(({ key }) => key)).toEqual(["custom-2"]);
+    expect(result.current.plan.overlayProblem).toMatch(/user settings may not contain inputs, on/);
+  });
+
+  it("regression: takes no edit, which would be saved and never shown — and stays as it is", () => {
+    const trees = treesWithWiring();
+    for (const at of [undefined, "custom-2"]) {
+      const { result, commit } = setup({ target: "user", trees, at });
+      act(() => result.current.startEditing());
+      expect(result.current.editing).toBe(false);
+      act(() => void result.current.save());
+      expect(commit).not.toHaveBeenCalled();
+      expect(result.current.shownTrees.userViewModels).toBe(trees.userViewModels);
+    }
+  });
+
+  it("does not keep the person from the shared page or a role's view", () => {
+    const { result, commit } = setup({ target: "base", trees: treesWithWiring() });
+    act(() => result.current.startEditing());
+    act(() => result.current.changeLayout(emptyList));
+    act(() => void result.current.save());
+    expect(commit).toHaveBeenCalledTimes(1);
+    const role = setup({ target: { role: "qa" }, roles: ["qa"], trees: treesWithWiring() });
+    act(() => role.result.current.startEditing());
+    expect(role.result.current.editing).toBe(true);
+  });
+});
+
+describe("usePageEditing — another role's template of a cell (doc/ADR/0019-security.md)", () => {
+  /** The box of the page, and the same box under another id inside another one; the lead's page shows the first in a template of theirs. */
+  const treesWithTwoBoxes = () => {
+    const trees = treesWithBoxedCounter();
+    const boxed = cell({ id: "custom-2", widget: "box", model: "widgets.custom.custom-2" });
+    const theirs = { title: "The lead's", content: { engine: "list", cells: [cell({ id: "approve" })] } };
+    const custom = trees.viewModels.widgets["custom"] as Record<string, Record<string, unknown>>;
+    trees.viewModels = {
+      pages: {
+        demo: { default: { engine: "list", cells: [boxed, { ...boxed, id: "outer", model: "widgets.custom.outer" }] } },
+      },
+      widgets: {
+        custom: {
+          ...custom,
+          "custom-2": { ...custom["custom-2"], lead: theirs },
+          outer: { default: { content: { engine: "list", cells: [{ ...boxed, id: "inner" }] } } },
+        },
+      },
+      roles: { lead: { pages: { demo: { cells: { "custom-2": { view: "lead" } } } } } },
+    };
+    return trees;
+  };
+  const boxInside = (
+    own: EditableTrees["userViewModels"],
+    roles: string[],
+    change = (trees: EditableTrees) => trees,
+  ) => {
+    const trees = change({ ...treesWithTwoBoxes(), userViewModels: own });
+    const { result } = setup({ target: "user", trees, at: "outer", roles });
+    return result.current.cells.find(({ key }) => key === "inner");
+  };
+  const picked = { pages: { demo: { cells: { "outer/inner": { view: "lead" } } } } };
+
+  it("regression: is not shown inside a container that is opened, whatever the person's own document chooses", () => {
+    expect(boxInside(picked, ["qa"])).toMatchObject({
+      template: "default",
+      viewModel: { title: "Boxed" },
+      fallback: { requested: "lead", used: "default" },
+    });
+    // The lead's page shows it so for the box on the page, not for this one.
+    expect(boxInside(picked, ["qa", "lead"])).toMatchObject({ template: "default" });
+  });
+
+  it("stays when the container is opened, where everybody is shown the cell in it", () => {
+    const everyones = (trees: EditableTrees): EditableTrees => {
+      const boxed = cell({ id: "inner", widget: "box", model: "widgets.custom.custom-2", template: "lead" });
+      const custom = trees.viewModels.widgets["custom"] as Record<string, unknown>;
+      const outer = { default: { content: { engine: "list", cells: [boxed] } } };
+      return { ...trees, viewModels: { ...trees.viewModels, widgets: { custom: { ...custom, outer } } } };
+    };
+    expect(boxInside({}, ["qa"], everyones)).toMatchObject({ template: "lead", viewModel: { title: "The lead's" } });
+  });
+});
+
 describe("usePageEditing — layouts inside containers (doc/ADR/0009-containers.md)", () => {
   it("shows the layout at a chain as the page, under its nested name, and edits it in place", () => {
     const { result, commit } = setup({ trees: treesWithBoxedCounter(), at: "custom-2" });

@@ -12,7 +12,8 @@
  *
  * Fallback chain: user-selected template ->
  * cell/default template -> boot-validation error. A user override referencing
- * a missing template falls back and is reported, never silently dropped.
+ * a template that is missing, or that the page does not show them that cell in
+ * (doc/ADR/0019-security.md), falls back and is reported, never silently dropped.
  */
 import { z } from "zod";
 import { RESERVED_VIEW_MODEL_KEYS } from "../contracts/settings";

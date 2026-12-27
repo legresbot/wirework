@@ -36,6 +36,7 @@ import {
   changeLayoutOp,
   holdsOwnLayout,
   layersOf,
+  personalDocumentLock,
   plannedInput,
   removeCellOp,
   resetLayoutOp,
@@ -138,7 +139,7 @@ export interface PageEditingInput {
 
 export function usePageEditing({
   commit,
-  canEdit,
+  canEdit: permitted,
   registry,
   layoutEngines,
   actions,
@@ -153,6 +154,9 @@ export function usePageEditing({
   naming,
   rewires = false,
 }: PageEditingInput) {
+  /** The user's own document takes no edit while the page refuses it: it would be saved and never shown. */
+  const canEdit =
+    permitted && (target !== "user" || personalDocumentLock(trees.userViewModels, migrations) === undefined);
   /** null = view mode; [] = an open session with nothing changed yet. */
   const [ops, setOps] = useState<Step[] | null>(null);
   /** Which session is open, counted: one that follows another at once — an engine chosen, a widget added — is a new one. */
@@ -163,8 +167,8 @@ export function usePageEditing({
   /** The store's current trees with the session's ops replayed — live rebase. */
   const shown = useMemo(() => replayed(trees, ops ?? []), [ops, trees]);
   const where = useMemo<EditLocation>(
-    () => ({ layoutEngines, page, at, target, roles }),
-    [layoutEngines, page, at, target, roles],
+    () => ({ layoutEngines, page, at, target, roles, migrations }),
+    [layoutEngines, page, at, target, roles, migrations],
   );
   const planned = useMemo(() => plannedInput(where, shown), [where, shown]);
   const plan = usePagePlan({ ...planned, registry, layoutEngines, actions, predicates, appearances, migrations });
