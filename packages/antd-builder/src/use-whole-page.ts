@@ -3,10 +3,13 @@
  * editor is told of the text's places (doc/ADR/0033-page-structure-as-text.md) — the names people know, what is put
  * away, where it opens, where Find begins and where a problem is.
  */
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import type { Catalog } from "@wirework/engine";
 import type { PageStructureState } from "@wirework/builder";
-import type { TextPlaces } from "@wirework/text-editor/components";
+import type { ReadableStore } from "@wirework/schema";
+import type { TextPath, TextPlaces } from "@wirework/text-editor/components";
 import type { CustomizeTexts } from "./customize-texts";
+import { NOTHING_KNOWN, placeWords, storedWords } from "./page-words";
 import { namesIn, putAwayFirst, putAwayWords, readPage, type NamingWords, type ReadPage } from "./read-page";
 import type { StructureLabels } from "./structure-texts";
 import type { CellTitle } from "./widget-words";
@@ -16,6 +19,10 @@ export interface WholePageInput {
   texts: CustomizeTexts;
   labels: StructureLabels;
   cellTitle: CellTitle;
+  /** What the application has, for the words about the caret's place; without it the text alone says what it can. */
+  catalog?: (() => Catalog) | undefined;
+  /** Where the page's data is: what stands at a store path now is said with the path. */
+  store?: ReadableStore | undefined;
   /** The caret is in another place of the text. */
   onCaret: NonNullable<TextPlaces["onCaret"]>;
 }
@@ -28,7 +35,17 @@ function placeOfProblem(problem: PageStructureState["problem"]): TextPlaces["pro
   return problem?.kind === "not-json" ? "syntax-error" : undefined;
 }
 
-export function useWholePage({ structure, texts, labels, cellTitle, onCaret }: WholePageInput) {
+/** What stands at a store path, and each time it changes; undefined at none. */
+function useStored(store: ReadableStore | undefined, path: string | undefined): unknown {
+  const listen = useCallback(
+    (changed: () => void) =>
+      store === undefined || path === undefined ? () => undefined : store.subscribe(path, changed),
+    [store, path],
+  );
+  return useSyncExternalStore(listen, () => (path === undefined ? undefined : store?.get(path)));
+}
+
+export function useWholePage({ structure, texts, labels, cellTitle, catalog, store, onCaret }: WholePageInput) {
   const { text, version, opensAt, problem } = structure;
   // While somebody types, a text is no page now and then: until it is one again the names stay as they were.
   const [read, setRead] = useState(() => ({ text, page: readPage(text) ?? NO_PAGE }));
@@ -36,6 +53,17 @@ export function useWholePage({ structure, texts, labels, cellTitle, onCaret }: W
   const { page } = read;
   const words = useMemo<NamingWords>(() => ({ texts, labels, cellTitle }), [texts, labels, cellTitle]);
   const names = useMemo(() => namesIn(page, words), [page, words]);
+  const known = useMemo(() => catalog?.() ?? NOTHING_KNOWN, [catalog]);
+  const [caret, setCaret] = useState<TextPath>([]);
+  const caretAt = useCallback<typeof onCaret>(
+    (at, byPerson) => {
+      setCaret(at);
+      onCaret(at, byPerson);
+    },
+    [onCaret],
+  );
+  const said = useMemo(() => placeWords(page, caret, { ...words, known }), [page, caret, words, known]);
+  const stored = useStored(store, said.stored);
   const places: TextPlaces = {
     names,
     foldedAtFirst: version === undefined ? [] : putAwayFirst(page, version),
@@ -43,7 +71,12 @@ export function useWholePage({ structure, texts, labels, cellTitle, onCaret }: W
     opensAt,
     findsFirstIn: version,
     problemAt: placeOfProblem(problem),
-    onCaret,
+    onCaret: caretAt,
   };
-  return { places };
+  return {
+    places,
+    said,
+    /** What stands now at the store path the caret is on. */
+    stored: store === undefined || said.stored === undefined ? undefined : storedWords(said.stored, stored, labels),
+  };
 }

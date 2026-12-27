@@ -18,6 +18,7 @@ import {
   type EditTarget,
   type SaveOutcome,
 } from "@wirework/builder";
+import { createAppearances, createPredicates, describeCatalog } from "@wirework/engine";
 import { createStore } from "@wirework/store";
 import { CustomizeBar, type CustomizeBarProps } from "../customize-bar";
 import { PageStructure } from "../page-structure";
@@ -29,7 +30,17 @@ const registry = registryWith(counter);
 const engines = layoutEngines();
 const noActions = actions();
 const noContracts = contracts();
-const store = createStore({ demo: { count: 1 } });
+/** The page's data, for a test that changes it. */
+export const store = createStore({ demo: { count: 1 } });
+/** What the application has, as a host reads it from its registries. */
+const catalog = () =>
+  describeCatalog({
+    registry,
+    layoutEngines: engines,
+    actions: noActions,
+    predicates: createPredicates(),
+    appearances: createAppearances(),
+  });
 
 const placed = (id: string) => ({ id, widget: "counter", model: `widgets.${id}`, template: "default" });
 const saying = (label: string) => ({
@@ -248,7 +259,7 @@ export function Customized({
         </button>
       )}
       {text ? (
-        <PageStructure structure={structure} session={editing}>
+        <PageStructure structure={structure} session={editing} catalog={catalog} store={store}>
           {page}
         </PageStructure>
       ) : (

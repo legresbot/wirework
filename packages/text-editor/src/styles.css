@@ -638,6 +638,8 @@
   right: 0.75rem;
   min-width: var(--ww-find-height);
   border-color: transparent;
+  font-size: 1.25rem;
+  line-height: 1;
 }
 
 /* Too narrow for one line: each of the two fields has a line of its own, with what it is for under it. */

@@ -27,7 +27,7 @@ import { WholePage } from "./whole-page";
 /** The names a suite drives the editor by: the README's list. */
 const TEST_IDS = { text: "page-structure-text", parts: "structure", compared: "structure-compare-saved" };
 
-export interface StructureEditorProps extends Pick<WholePageInput, "structure" | "cellTitle"> {
+export interface StructureEditorProps extends Pick<WholePageInput, "structure" | "cellTitle" | "catalog" | "store"> {
   /** The bar's words, and a host's own of the text's. */
   texts: CustomizeTexts;
   labels?: Partial<StructureLabels> | undefined;
@@ -80,7 +80,8 @@ function TextSwitch({ structure: { view, wholePage }, labels, onView, onFind }: 
   );
 }
 
-export default function StructureEditor({ structure, texts, labels: own, cellTitle, onView }: StructureEditorProps) {
+export default function StructureEditor(props: StructureEditorProps) {
+  const { structure, texts, labels: own, cellTitle, catalog, store, onView } = props;
   const labels = useMemo(() => ({ ...DEFAULT_TEXT_LABELS, ...DEFAULT_STRUCTURE_LABELS, ...own }), [own]);
   const ofPage = useMemo(() => pageWords(labels), [labels]);
   const controls = useRef<TextEditorControls>(null);
@@ -118,6 +119,8 @@ export default function StructureEditor({ structure, texts, labels: own, cellTit
           texts={texts}
           labels={labels}
           cellTitle={cellTitle}
+          catalog={catalog}
+          store={store}
           onCaret={onCaret}
           editor={editor}
           controls={controls}

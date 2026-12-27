@@ -32,6 +32,7 @@ export function TextEditor(props: TextEditorProps) {
             onCompare={compare}
           />
         ) : null}
+        {props.above}
         <div ref={parent} className="ww-text-code ww-changes" />
       </div>
       {ownProblem === undefined ? null : (

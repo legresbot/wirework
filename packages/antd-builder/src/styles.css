@@ -500,6 +500,53 @@
   }
 }
 
+/* For a finger, as the buttons of the text under it. */
+@media (pointer: coarse) {
+  .ww-structure-switch > .ant-btn {
+    height: 2.75rem;
+  }
+
+  .ww-structure-switch .ant-segmented-item-label {
+    min-height: 2.5rem;
+    line-height: 2.5rem;
+  }
+}
+
+/*
+ * Where the caret is, in words, between the text and what is above it. Two lines, and four where they are short: the
+ * text under it does not move from one place to the next; what is longer is scrolled to.
+ */
+.ww-structure-said {
+  box-sizing: content-box;
+  height: 2lh;
+  padding: 0.375rem 0.75rem;
+  overflow: auto;
+  border-bottom: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.ww-structure-said .ww-customize-quiet {
+  margin-inline-end: 0.375rem;
+}
+
+.ww-structure-said:focus-visible {
+  outline: 2px solid var(--ant-color-primary, #1677ff);
+  outline-offset: -2px;
+}
+
+.ww-structure-said code {
+  padding: 0 0.25rem;
+  border-radius: 0.25rem;
+  background: var(--ant-color-fill-tertiary, rgba(0, 0, 0, 0.04));
+}
+
+@media (max-width: 40rem) {
+  .ww-structure-said {
+    height: 4lh;
+  }
+}
+
 /* The page under the text: unseen and out of the way, yet as wide as it was — a layout that measures itself has nothing to redo. */
 .ww-structure-page {
   height: 0;

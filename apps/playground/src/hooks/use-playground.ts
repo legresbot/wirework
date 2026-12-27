@@ -602,6 +602,8 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     exporting: administers ? exporting : undefined,
     importing: administers ? importing : undefined,
     instructing: administers ? instructing : undefined,
+    /** What the application has, in words: the instructions are made from it, and the whole page's text goes by it. */
+    catalog,
     ...editing,
     /** The edit session itself, for the bar's Undo and its hidden widgets. */
     session: editing,

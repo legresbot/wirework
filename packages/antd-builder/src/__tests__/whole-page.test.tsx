@@ -9,7 +9,7 @@ import { EditorView } from "@codemirror/view";
 import { ConfigProvider } from "antd";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { reactionFieldId } from "../widget-form";
-import { Customized, twoCounters, type CustomizedProps } from "./customized";
+import { Customized, store, twoCounters, type CustomizedProps } from "./customized";
 
 beforeAll(() => Promise.all([import("../structure-editor"), import("../customize-dialogs")]));
 
@@ -262,6 +262,47 @@ describe("the whole page", () => {
     act(() => void fireEvent.keyDown(field, { key: "Enter" }));
     expect(shownText().state.selection.main.from).toBe(text().indexOf('"orders"'));
     expect(text().indexOf('"orders"')).toBeLessThan(text().indexOf('"small"'));
+  });
+});
+
+describe("the place the caret is in", () => {
+  const said = () => screen.getByTestId("structure-said").textContent;
+  const part = () => screen.queryByTestId("structure-said-part")?.textContent;
+  const caretTo = (words: string) =>
+    act(() => shownText().dispatch({ selection: { anchor: text().indexOf(words) + 1 }, userEvent: "select" }));
+
+  it("is said above the text: the widget, and what stands at the caret", async () => {
+    await open();
+    expect(screen.queryByTestId("structure-said")).toBeNull();
+    show("Whole page");
+    expect(said()).toContain("The page Its versions");
+    // A screen reader says it as it changes, and what does not fit is scrolled to with the keys.
+    expect(screen.getByTestId("structure-said").getAttribute("role")).toBe("status");
+    expect(screen.getByTestId("structure-said").tabIndex).toBe(0);
+    caretTo('"id": "orders"');
+    expect(said()).toContain("Orders Counter Reads demo.count. When changed: writes demo.count.");
+    expect(part()).toBe("id What the page, its roles and people's own versions know this widget by.");
+    caretTo('"label": "Orders"');
+    expect(part()).toBe('label Shown above the number. Without it: "Count".');
+  });
+
+  it("says what stands at a store path now, and says it anew when that changes", async () => {
+    store.set("demo.count", 1);
+    await open();
+    show("Whole page");
+    caretTo('"value": "demo.count"');
+    expect(part()).toBe("value A number. At demo.count there is now 1.");
+    act(() => store.set("demo.count", 7));
+    expect(part()).toBe("value A number. At demo.count there is now 7.");
+    caretTo('"label": "Visits"');
+    expect(part()).not.toContain("there is now");
+  });
+
+  it("follows what is typed", async () => {
+    await open();
+    show("Whole page");
+    write('"label": "Visits"', '"label": "Guests"');
+    expect(said()).toContain("Guests Counter");
   });
 });
 

@@ -4,7 +4,7 @@
  * its own —, where a problem is said, what is said while there is no text to compare with, and the text's own line ends
  * (line-ends.ts).
  */
-import { useCallback, useId, useImperativeHandle, useMemo, useState, type Ref } from "react";
+import { useCallback, useId, useImperativeHandle, useMemo, useState, type ReactNode, type Ref } from "react";
 import type { TextLanguage } from "./contracts";
 import { DEFAULT_TEXT_LABELS, type TextLabels } from "./labels";
 import { endedWith, lineEndOf, plainEnds } from "./line-ends";
@@ -48,6 +48,8 @@ export interface TextEditorProps {
   undoneByCaller?: boolean | undefined;
   /** What the caller knows of the places of a text in JSON: their names, what is folded, where the problem is. */
   places?: TextPlaces | undefined;
+  /** What the caller says right above the text, under the line of its differences: about where the caret is, for one. */
+  above?: ReactNode;
   /** For a button of the caller's: what the editor does when it is asked. */
   controls?: Ref<TextEditorControls> | undefined;
   /** Words of the caller's own, over the defaults (English). */

@@ -60,6 +60,7 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
     exporting,
     importing,
     instructing,
+    catalog,
     session,
     structure,
     shownViewModels,
@@ -168,7 +169,7 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
 
         {/* The page and what is done on it — or, while the edit shows it, the page's structure as text in their place
             (doc/ADR/0033-page-structure-as-text.md). They stay mounted under it: a form half filled in is kept. */}
-        <PageStructure structure={structure} session={session} cellTitle={nameOf}>
+        <PageStructure structure={structure} session={session} cellTitle={nameOf} catalog={catalog} store={store}>
           {adding ? (
             <WidgetBuilder
               registry={registry}
