@@ -117,6 +117,9 @@ export interface CustomizeTexts {
     chooseLayout: string;
     pageActions: string;
     saveAs: string;
+    /** The arrow beside Save — its name for a screen reader —, and what "Save as a new version…" behind it says of the version shown. */
+    saveOthers: string;
+    saveAsHint: string;
     rename: string;
     share: string;
     importView: string;
@@ -388,6 +391,8 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     chooseLayout: "Choose a layout…",
     pageActions: "Page actions",
     saveAs: "Save as a new version…",
+    saveOthers: "Other ways to save",
+    saveAsHint: "You give it a name. “{name}” keeps its layout.",
     rename: "Rename…",
     share: "Share as a file…",
     importView: "Import a version…",

@@ -311,6 +311,90 @@ describe("the strip while the page is changed", () => {
   });
 });
 
+describe("the arrow beside Save", () => {
+  const arrow = () => screen.queryByRole<HTMLButtonElement>("button", { name: "Other ways to save" });
+  const saveAsNew = async () => {
+    press("Other ways to save");
+    fireEvent.click(await screen.findByTestId("save-as-new"));
+  };
+
+  it("keeps what was changed as a version of its own, and the one it began with as it was", async () => {
+    const onCommit = vi.fn();
+    render(<Customized trees={withMine()} onCommit={onCommit} />);
+    press(/Customize for me/);
+    press("Take off visits");
+    // Save is the one it was: its word, and what it does. The other way says what becomes of the version changed.
+    expect(screen.getByTestId("page-save").textContent).toBe("Save for me");
+    press("Other ways to save");
+    const other = await screen.findByTestId("save-as-new");
+    expect(other.textContent).toBe("Save as a new version…You give it a name. “mine” keeps its layout.");
+    fireEvent.click(other);
+    const name = await screen.findByTestId("view-name");
+    expect(onCommit).not.toHaveBeenCalled();
+    fireEvent.change(name, { target: { value: "empty" } });
+    fireEvent.click(screen.getByTestId("view-apply"));
+    await said("Saved the version “empty”");
+    expect(screen.queryByTestId("edit-banner")).toBeNull();
+    expect(cells()).toHaveLength(0);
+    const { templates } = getPath(onCommit.mock.calls[0]?.[0], "userViewModels.pages.demo") as {
+      templates: Record<string, { cells: unknown[] }>;
+    };
+    expect([templates["mine"]?.cells.length, templates["empty"]?.cells.length]).toEqual([1, 0]);
+  });
+
+  it.each([
+    ["everyone", "base", /Customize for everyone/, "Saved for: Everyone"],
+    ["a role", { role: "qa" }, /Customize for the qa role/, "Saved for: Role: qa"],
+  ] as const)("makes the new version for %s in an edit for them, and says so", async (_whom, target, begin, whose) => {
+    render(<Customized target={target} />);
+    press(begin);
+    press("Take off visits");
+    await saveAsNew();
+    expect((await screen.findByTestId("view-audience")).textContent).toBe(whose);
+  });
+
+  it("is there from the start and locked with nothing to save, so no button comes with the first change", () => {
+    render(<Customized />);
+    expect(arrow()).toBeNull();
+    press(/Customize for me/);
+    expect(arrow()?.disabled).toBe(true);
+    expect(button("Done").disabled).toBe(false);
+    press("Take off visits");
+    expect(arrow()?.disabled).toBe(false);
+    press(/Undo/);
+    expect(arrow()?.disabled).toBe(true);
+  });
+
+  it("is locked with Save, for the reason in sight, when the permission goes while the page is changed", () => {
+    const { rerender } = render(<Customized />);
+    press(/Customize for me/);
+    press("Take off visits");
+    rerender(<Customized editLock="permission" />);
+    expect(button("Save for me").disabled).toBe(true);
+    expect(arrow()?.disabled).toBe(true);
+    expect(arrow()?.getAttribute("aria-describedby")).toBe(screen.getByTestId("save-lock-reason").id);
+  });
+
+  it("is not there for a host without versions: it has one way to save", () => {
+    render(<Customized bar={{ views: undefined }} />);
+    press(/Customize for me/);
+    press("Take off visits");
+    expect(button("Save for me").disabled).toBe(false);
+    expect(arrow()).toBeNull();
+  });
+
+  it("leads to a form that is not finished first, as Save does", async () => {
+    render(<Customized forms target="base" />);
+    press(/Customize for everyone/);
+    press("Edit visits");
+    fireEvent.change(screen.getByTestId(settingFieldId("label")), { target: { value: "Guests" } });
+    fireEvent.change(screen.getByTestId(reactionFieldId("changed", "set")), { target: { value: "" } });
+    await saveAsNew();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("widget-save-missing")));
+    expect(screen.queryByTestId("view-name")).toBeNull();
+  });
+});
+
 describe("saving under a name", () => {
   it("regression: Enter in the name is that press alone — it does not go on to the button that has the focus next", async () => {
     render(<Customized />);
@@ -855,6 +939,38 @@ describe("the keyboard's place", () => {
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Keep editing" }));
     await has("More actions");
     expect(screen.getByTestId("pending-changes").textContent).toBe("1 change, not saved yet.");
+  });
+
+  it("is the arrow beside Save again after what it led to, and the three dots after what they led to next", async () => {
+    render(<Customized forms target={{ role: "qa" }} />, { wrapper: unmoved });
+    press(/Customize for the qa role/);
+    press("Take off visits");
+    /** "Save as a new version…" of the menu behind a button, chosen with Enter. */
+    const saveAs = async (behind: string, testId: string) => {
+      press(behind);
+      const entry = (await screen.findByTestId(testId)).closest<HTMLElement>("[role=menuitem]");
+      if (entry === null) throw new Error(`${testId} is no entry of a menu`);
+      await waitFor(() => expect(document.activeElement).toBe(entry));
+      // `false` when the page took the key: it goes on to no button that has the focus next.
+      expect(fireEvent.keyDown(entry, { key: "Enter", keyCode: 13, which: 13 })).toBe(false);
+    };
+    for (const [behind, testId] of [
+      ["Other ways to save", "save-as-new"],
+      ["More actions", "view-save-as"],
+    ] as const) {
+      await saveAs(behind, testId);
+      (await screen.findByTestId("view-name")).focus();
+      fireEvent.click(screen.getByTestId("view-cancel"));
+      await has(behind);
+    }
+    expect(screen.getByTestId("pending-changes").textContent).toBe("1 change, not saved yet.");
+
+    // A question it leads to first, answered with "keep", is no other.
+    press("Show widgets");
+    fireEvent.click(screen.getByTestId("widget-card"));
+    await saveAs("Other ways to save", "save-as-new");
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Keep editing" }));
+    await has("Other ways to save");
   });
 
   it("regression: is the widget's own button again once its form is closed — unless the person went on elsewhere", () => {

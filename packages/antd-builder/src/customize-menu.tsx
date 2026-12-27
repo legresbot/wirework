@@ -23,8 +23,8 @@ import type { CustomizeUi } from "./use-customize-ui";
 type Items = NonNullable<MenuProps["items"]>;
 
 /**
- * An action of a menu: its words, and — when it cannot be used — why, in a line under them that keeps its own
- * colour (a disabled item fades everything in it; the reason must stay readable).
+ * An action of a menu: its words, and — when it cannot be used, or does what its words do not say — why, or what, in a
+ * line under them that keeps its own colour (a disabled item fades everything in it; the reason must stay readable).
  */
 export function ActionLabel({ testId, text, reason }: { testId: string; text: string; reason: string | undefined }) {
   return (
@@ -48,6 +48,27 @@ export interface CustomizeMenuProps {
   admin: Items;
 }
 
+/**
+ * "Save as a new version…": in this menu, and behind the arrow beside Save, where a line under it says what becomes of
+ * the version it is made from.
+ */
+export function saveAsItem(
+  { editLock, canManage, canShare }: PageViewsState,
+  texts: CustomizeTexts,
+  ui: CustomizeUi,
+  { testId, hint }: { testId: string; hint?: string },
+): Items[number] {
+  const lock = editLock !== undefined ? texts.editLocks[editLock] : canShare ? undefined : texts.problems["no-view"];
+  return {
+    key: testId,
+    icon: <SaveOutlined />,
+    disabled: !canManage || !canShare,
+    label: <ActionLabel testId={testId} text={texts.labels.saveAs} reason={lock ?? hint} />,
+    // The copy takes along what was changed — and an open edit then ends.
+    onClick: () => ui.keepingEdit(ui.saveAs),
+  };
+}
+
 /** What is done with the shown view. */
 function viewItems(views: PageViewsState, texts: CustomizeTexts, ui: CustomizeUi): Items {
   const { labels } = texts;
@@ -58,14 +79,7 @@ function viewItems(views: PageViewsState, texts: CustomizeTexts, ui: CustomizeUi
   const renameLock = ownLock ?? (canRename ? undefined : texts.problems["unsaved-changes"]);
   const noView = canShare ? undefined : texts.problems["no-view"];
   return [
-    {
-      key: "save-as",
-      icon: <SaveOutlined />,
-      disabled: !canManage || !canShare,
-      label: <ActionLabel testId="view-save-as" text={labels.saveAs} reason={manageLock ?? noView} />,
-      // The copy takes along what was changed — and an open edit then ends.
-      onClick: () => ui.keepingEdit(ui.saveAs),
-    },
+    saveAsItem(views, texts, ui, { testId: "view-save-as" }),
     {
       key: "rename",
       icon: <EditOutlined />,
@@ -144,11 +158,8 @@ export function CustomizeMenu({ toolbar, views, texts, ui, admin }: CustomizeMen
     .filter((group) => group.length > 0)
     .flatMap((group, index): Items => (index === 0 ? group : [{ type: "divider" }, ...group]));
   if (items.length === 0) return null;
-  // The Enter that chooses an entry is that press alone: left alone it goes on to the button that the question it opens
-  // puts the keyboard on — and answers it unread.
-  const onClick: MenuProps["onClick"] = ({ domEvent }) => domEvent.preventDefault();
   return (
-    <Dropdown menu={{ items, onClick }} trigger={["click"]} placement="bottomRight" autoFocus>
+    <Dropdown menu={{ items, onClick: ui.chosenFrom(ui.menuId) }} trigger={["click"]} placement="bottomRight" autoFocus>
       {/* Three dots and no word: its name is for a screen reader. */}
       <Button
         id={ui.menuId}
