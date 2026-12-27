@@ -163,19 +163,32 @@ Feature: Roles — one page, different for an admin and for everybody else
       """
     Then the cell "custom-2" is shown
 
-  Scenario: A personal view saved as QA is still mine as admin; choosing none shows the admin's page
+  Scenario: A personal view is still mine once I am an admin too; choosing none shows the admin's page
     Given I open the "settings" page
     And the server has had time to answer
     When I save the view as "my-settings"
     Then the page uses the "my-settings" view, which is "Only yours"
-    # An admin starts with the overlay off — their edits are their role's — and has their own views with it on.
-    When I sign in as "admin"
-    Then the page uses the "admin" view, which is "For a role"
-    When I enable the user overlay
+    When the store holds at "app.user.roles":
+      """
+      ["qa", "admin"]
+      """
     Then the page uses the "my-settings" view, which is "Only yours"
     And the view list offers "admin" as "For a role"
     When I delete the view
     Then the page uses the "admin" view, which is "For a role"
+
+  Scenario: What one person keeps for themselves is nobody else's, whoever signs in after them
+    Given I open the "settings" page
+    And the server has had time to answer
+    When I save the view as "my-settings"
+    # An admin starts with the overlay off — their edits are their role's — and has their own views with it on.
+    And I sign in as "admin"
+    And I enable the user overlay
+    Then the page uses the "admin" view, which is "For a role"
+    And the way back to the original is not offered
+    When I sign in as "qa"
+    Then the page uses the "my-settings" view, which is "Only yours"
+    And the label reads "WIREWORK PLAYGROUND!!!"
 
   Scenario: The builder grants two roles from the start, and a builder adds the roles the application has
     Given I open the "builder" page

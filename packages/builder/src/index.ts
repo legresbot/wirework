@@ -133,7 +133,7 @@ export { usePalettePress, useWidgetSearch } from "./use-widget-palette";
 export type { PaletteItem, TitleOf, WidgetSearch } from "./use-widget-palette";
 
 export { useWidgetEditor } from "./use-widget-editor";
-export type { EditableCell, WidgetEditorInput } from "./use-widget-editor";
+export type { EditableCell, TypedWidget, WidgetEditorInput } from "./use-widget-editor";
 
 export { usePathCombobox } from "./use-path-combobox";
 export type { PathComboboxInput } from "./use-path-combobox";

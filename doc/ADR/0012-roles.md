@@ -311,7 +311,9 @@ save is for the host's server.
     a widget added for it — reaches nobody else, and nothing is said.
 - **"Sign in as"** (`sign-in-as`, the demo's three people) sends the
   session request again and then opens the page at its address: a fresh
-  visit, its data started over, loaded by the new roles.
+  visit, its data started over, loaded by the new roles. Each of the three
+  has views of their own (since 26 December 2026), as a server would keep
+  them: before, what Alex kept "for me" was Sam's too.
 
 ### The page file
 

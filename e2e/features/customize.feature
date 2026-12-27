@@ -267,6 +267,17 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
     Then the cell "counter-main" is placed at x 0 y 0 w 6 h 2
     And the edit banner counts 3 changes
 
+  # The strip's button is above the form and in sight; the form's own is often under the screen's edge.
+  Scenario: Words typed in a widget's form are a change already, and the strip's button saves them with the page
+    Given I open the "settings" page
+    When I edit the page
+    And I edit the cell "label-main"
+    And I set the setting "text" to "My words"
+    Then the edit banner counts 1 change
+    When I save the page
+    Then a toast says "Saved. Only you see the page like this."
+    And the label reads "My words"
+
   Scenario: Taking widgets off with the keyboard goes on from one to the next, and never loses its place
     Given I open the "settings" page
     When I edit the page
