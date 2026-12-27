@@ -25,8 +25,12 @@ export type { LayoutEngineRegistry, TemplateResolution } from "./layout-engines"
 export { layoutEngineProblems } from "./layout-engine-checks";
 export { resolveCells, resolvePage, shownLayers, shownView, widgetTemplates } from "./resolve";
 export type { CellProblem, ResolvedCell, ResolvedCellOk, ResolvedPage, ResolveInput, ResolveLayers } from "./resolve";
-export { foldViewCells, overlayLayers, viewLayers } from "./layers";
-export type { Overlays } from "./layers";
+export { foldViewCells, overlayLayers, ownPlace, viewLayers } from "./layers";
+export type { Layer, Overlays, OwnPlace } from "./layers";
+export { givenAt } from "./given";
+export type { Given, GivenInput } from "./given";
+export { checkOverlay } from "./overlay";
+export type { CheckedOverlay } from "./overlay";
 export {
   MAX_LAYOUT_DEPTH,
   cellsWithin,
@@ -34,14 +38,14 @@ export {
   innerCellKey,
   innerOverlay,
   innerOverlays,
-  innerOverlaysAt,
   layoutChain,
   layoutPathAt,
   layoutsOf,
   locateLayoutAt,
+  overlaysNamed,
   updateUserLayoutAt,
 } from "./nesting";
-export type { ChainStep, HeldLayout, LocatedLayout } from "./nesting";
+export type { ChainStep, Container, HeldLayout, LocatedLayout } from "./nesting";
 export { describeCatalog } from "./catalog";
 export type {
   Catalog,

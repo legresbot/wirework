@@ -39,6 +39,8 @@ export {
   plannedInput,
   isUnnamedView,
   originalUserPage,
+  personalDocumentLock,
+  withoutRefusedPage,
   removeCellOp,
   replaceLayoutOp,
   roleOf,

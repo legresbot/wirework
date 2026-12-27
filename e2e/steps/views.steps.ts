@@ -34,6 +34,11 @@ Given("my saved views are from data format {int}", async ({ page }, format: numb
   await savedViews(page, JSON.parse(readFileSync(file, "utf8")));
 });
 
+/** Views written by hand, or by anything but this application: a document as the scenario spells it. */
+Given("my saved views are:", async ({ page }, json: string) => {
+  await savedViews(page, JSON.parse(json));
+});
+
 Given("my saved views were saved by a newer version of the application", async ({ page }) => {
   await savedViews(page, { versions: { wirework: 99 }, pages: { settings: { view: "from-the-future" } } });
 });
@@ -50,11 +55,6 @@ Then("the page cannot be edited because {string}", async ({ page }, reason: stri
   await expect(page.getByTestId("edit-lock-reason")).toHaveText(new RegExp(reason));
   const described = await edit.getAttribute("aria-describedby");
   await expect(page.getByTestId("edit-lock-reason")).toHaveAttribute("id", described ?? "(no aria-describedby)");
-});
-
-/** The choice is made in the list; whether the page follows is for the next step to say. */
-When("I try to choose the view {string}", async ({ page }, name: string) => {
-  await chooseOption(page, "page-view-select", viewWords(name));
 });
 
 /* ------------------------------- the list ------------------------------- */

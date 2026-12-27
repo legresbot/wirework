@@ -239,7 +239,12 @@ Every op is routed by an EDIT TARGET.
 - The base view models never change. Turning the overlay off shows the
   original page and ends any session.
 - An overlay that fails its schema is ignored as a whole, and the page says so
-  (`plan.overlayProblem`).
+  (`plan.overlayProblem`) — also while a layout inside a container is edited.
+  It is kept as it is: with it on, editing is locked (`EditLock`
+  `"refused-data"`, ADR-0019), and "Back to the original" is the way out
+  (ADR-0026).
+- A user's own layout holds the page's cells and no others: one it brings is
+  a problem in its place (`foreign-cell`, ADR-0019).
 
 **base** — the overlay is off.
 
@@ -257,7 +262,8 @@ On the builder page:
 - ADDING a widget always changes the shared page, so Add waits while the
   overlay is on — the overlay carries settings, view and layout only;
 - a user's view is a COPY of the layout, so a widget added to the shared page
-  afterwards does not show in it.
+  afterwards does not show in it, and one removed from the shared page leaves
+  a note in its place there.
 
 `pageTemplates(viewModels, userViewModels, page)` layers user templates over
 base ones (same name → user wins). Resolve and boot validation both use it, so

@@ -23,11 +23,12 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { UserViewModels, ViewModels } from "@wirework/schema";
-import { stampProblem, validateViewModels, type ResolvedCell } from "@wirework/engine";
+import { validateViewModels, type ResolvedCell } from "@wirework/engine";
 import { useStorePath } from "@wirework/react";
 import {
   DEFAULT_BUILDER_NAMING,
   builderPage,
+  personalDocumentLock,
   roleOf,
   useBuilder,
   useCommit,
@@ -89,20 +90,14 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
 
   /**
    * The user's views as stored may be of a data format this version cannot
-   * read — saved by a newer one (doc/ADR/0017-versioning-and-upgrades.md).
-   * They stay in the store exactly as they are and are never written over
-   * (`useCommit` refuses); the page shows without them and says so (the plan
-   * checks the overlay it is given), and a layout inside a container, which
-   * is read through the overlay directly, is shown as if there were none.
+   * read (doc/ADR/0017-versioning-and-upgrades.md), or hold what the page
+   * refuses (doc/ADR/0019-security.md). They stay in the store exactly as
+   * they are and are not written over — "Back to the original" gives this
+   * page's part of refused ones back —; the page, and every layout inside
+   * it, shows without them and says so.
    */
-  const unreadViews = useMemo(() => stampProblem(userViewModels.versions, migrations), [userViewModels, migrations]);
-  const trees = useMemo(
-    () => ({
-      viewModels,
-      userViewModels: unreadViews !== undefined && at !== undefined ? NO_USER_VIEW_MODELS : userViewModels,
-    }),
-    [viewModels, userViewModels, unreadViews, at],
-  );
+  const documentLock = useMemo(() => personalDocumentLock(userViewModels, migrations), [userViewModels, migrations]);
+  const trees = useMemo(() => ({ viewModels, userViewModels }), [viewModels, userViewModels]);
 
   /**
    * The user overlay. Every page has one, and a visit starts with it on or
@@ -164,9 +159,8 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
   const editPages = useStorePath<boolean>(store, "app.permissions.editPages");
   const permissionLock: EditLock | undefined =
     page === BUILDER_PAGE || editPages === true ? undefined : editPages === undefined ? "loading" : "permission";
-  // With the overlay on, an edit is the user's own view — and views this version cannot read are not written over.
-  const editLock: EditLock | undefined =
-    permissionLock ?? (withUserOverlay && unreadViews !== undefined ? "newer-data" : undefined);
+  // With the overlay on, an edit is the user's own view — and views the page does not read are not written over.
+  const editLock: EditLock | undefined = permissionLock ?? (withUserOverlay ? documentLock : undefined);
   const canEditPages = editLock === undefined;
 
   /**
@@ -452,7 +446,7 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     unplaced: editing.unplaced,
     editLock,
     // Also while the page is seen as somebody else has it: the way back to one's own version leads to no edit that cannot be saved.
-    ownEditLock: unreadViews === undefined ? undefined : "newer-data",
+    ownEditLock: documentLock,
     onEdit: structure.edit,
     onSave: savePage,
     onCancel: cancelEditing,

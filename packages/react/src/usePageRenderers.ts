@@ -4,17 +4,15 @@
  * renderer, and the cell lookup.
  */
 import { createElement, useCallback, useEffect, useMemo, useRef, type ErrorInfo, type ReactNode } from "react";
-import type { EventBus, Store, UserViewModels, ViewModels } from "@wirework/schema";
-import {
-  overlayLayers,
-  viewLayers,
-  type ActionRegistry,
-  type AppearanceRegistry,
-  type LayoutEngineRegistry,
-  type PredicateRegistry,
-  type ResolvedCell,
-  type ResolvedPage,
-  type WidgetRegistry,
+import type { EventBus, Store, ViewModels } from "@wirework/schema";
+import type {
+  ActionRegistry,
+  AppearanceRegistry,
+  LayoutEngineRegistry,
+  PredicateRegistry,
+  ResolvedCell,
+  ResolvedPage,
+  WidgetRegistry,
 } from "@wirework/engine";
 import { CellChrome, type ResetLayout, type WrapCell } from "./CellChrome";
 import { CellView } from "./CellView";
@@ -28,9 +26,6 @@ export type RemoveLabel = string | ((cellId: string) => string);
 export interface PageRenderersInput {
   plan: ResolvedPage;
   viewModels: ViewModels;
-  userViewModels: UserViewModels | undefined;
-  /** The roles the user holds, in the session's order (doc/ADR/0012-roles.md). */
-  roles: readonly string[] | undefined;
   registry: WidgetRegistry;
   layoutEngines: LayoutEngineRegistry;
   actions: ActionRegistry | undefined;
@@ -56,8 +51,6 @@ export interface PageRenderersInput {
 export function usePageRenderers({
   plan,
   viewModels,
-  userViewModels,
-  roles,
   registry,
   layoutEngines,
   actions,
@@ -97,7 +90,7 @@ export function usePageRenderers({
 
   // Events are stamped with the PLAN's page — the page reactions are bound
   // to — never a separate prop that could name another page.
-  const { page, view } = plan;
+  const { page, overlays } = plan;
   const toggle = focus?.toggle;
   const alone = focus?.focused?.key;
   const renderCell = useCallback(
@@ -135,13 +128,12 @@ export function usePageRenderers({
     [editable, onEditCell, onRemoveCell, onEditLayout, wrapCell, resetLayout, removeLabel, cellTitle],
   );
 
-  /** What the layouts inside this page's containers render with (PageContext): the overlay layers made once here. */
+  /** What the layouts inside this page's containers render with (PageContext): the layers the PLAN was read through, never folded again. */
   const scope = useMemo<PageScope>(
     () => ({
       page,
       viewModels,
-      // As the SHOWN view reads them: a view's own layouts inside its containers are that view's alone.
-      overlays: viewLayers(overlayLayers(viewModels, roles, userViewModels), page, view),
+      overlays,
       registry,
       layoutEngines,
       actions,
@@ -152,20 +144,7 @@ export function usePageRenderers({
       onError: (report: PageError) => reporter.current?.(report),
       depth: 0,
     }),
-    [
-      page,
-      view,
-      viewModels,
-      userViewModels,
-      roles,
-      registry,
-      layoutEngines,
-      actions,
-      predicates,
-      appearances,
-      store,
-      bus,
-    ],
+    [page, overlays, viewModels, registry, layoutEngines, actions, predicates, appearances, store, bus],
   );
 
   return { cells, cellById, titleOf, renderCell, renderChrome, scope };

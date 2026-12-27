@@ -16,7 +16,7 @@ export { CellChrome } from "./CellChrome";
 export type { CellChromeProps, ResetLayout, WrapCell } from "./CellChrome";
 export { NestedLayout } from "./NestedLayout";
 export type { NestedLayoutProps } from "./NestedLayout";
-export { CellKeyContext, PageContext } from "./PageContext";
+export { CellContext, PageContext } from "./PageContext";
 export type { PageScope } from "./PageContext";
 export { PageView } from "./PageView";
 export type { PageError, PageViewProps } from "./PageView";

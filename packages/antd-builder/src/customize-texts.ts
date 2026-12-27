@@ -53,7 +53,7 @@ export interface CustomizeTexts {
   /** Why a control is locked, by reason. */
   editLocks: Record<EditLock, string>;
   overlayLocks: Record<OverlayLock, string>;
-  /** Why a submit was refused; `{name}`, `{page}`, `{detail}` and `{containers}` are filled in. */
+  /** Why a submit was refused; `{name}`, `{page}`, `{detail}`, `{cell}` and `{containers}` are filled in. */
   problems: Record<ViewProblem["kind"], string>;
   /** Why the page cannot take its structure as the text says it; `{detail}`, `{engine}` and `{cell}` are filled in. */
   structureProblems: Record<StructureProblem["kind"], string>;
@@ -77,6 +77,8 @@ export interface CustomizeTexts {
     copyName: string;
     /** Beside a view that is not one's own while its widgets show what one set in them. */
     changedWidgets: string;
+    /** In that place while what is stored of one's own is not read, and can be given back (`CustomizedPage.refused`). */
+    withoutOwn: string;
     /** The way back to the page as it was, and its question: a sentence for each thing that goes, or stays. */
     backToOriginal: string;
     originalTitle: string;
@@ -85,6 +87,7 @@ export interface CustomizeTexts {
     originalSettings: string;
     originalNamed: string;
     originalNamedSettings: string;
+    originalRefused: string;
     originalOthers: string;
     originalKeep: string;
     chooseView: string;
@@ -280,6 +283,8 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     permission: "Your permissions do not include editing pages",
     loading: "Whether you may edit pages is not known yet",
     "newer-data": "Saved by a newer version of the application — it is kept as it is and cannot be changed here",
+    "refused-data":
+      "Your own view could not be applied — it is kept as it is and cannot be changed here. The page shows without it.",
   },
   overlayLocks: { "no-widgets": "Add a widget first — there is nothing to personalize yet" },
   problems: {
@@ -291,6 +296,8 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     "other-page": 'This view is for the page "{page}"',
     "invalid-template": "The layout cannot be used here: {detail}",
     "not-a-layout": "This file holds more than a layout, so it is not imported: {detail}",
+    "foreign-cell":
+      'This page does not have the widget "{cell}" there for you, or not in this form. A view arranges the widgets of the page and brings none of its own, so it is not imported.',
     "inner-layouts":
       "This view has its own layouts inside {containers}, and a view made for everyone cannot keep them. Choose “Only me” or a role under ⋯ → See the page as, then import it.",
     permission: "Your permissions do not include editing pages",
@@ -308,7 +315,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     "other-engine": "The page's layout engine cannot be changed here: keep “engine” as {engine}",
     "broken-cell": "The cell “{cell}” would not work: {detail}",
     "foreign-cell":
-      "The cell “{cell}” is not one of this page's. Your own view can move, resize and leave out what the page has; it cannot add a cell, or change one's id, widget or template.",
+      "The page does not have the cell “{cell}” here for you, or not in this form. Your own view can move, resize and leave out what the page has, and brings nothing of its own.",
   },
   notOwnView: "Only views made for this audience can be renamed or deleted — save a copy to change this one",
   done: {
@@ -338,6 +345,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     roleView: "Page of the {role} role",
     copyName: "{name} copy",
     changedWidgets: "with your changes to its widgets",
+    withoutOwn: "without your own version",
     backToOriginal: "Back to the original",
     originalTitle: "Go back to the original page?",
     originalLayout: "What you moved, resized or hid on this page is taken away.",
@@ -346,6 +354,8 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     originalNamed: "What you saved under a name stays in the list: {names}.",
     originalNamedSettings:
       "What you saved under a name stays in the list and keeps its layout, but loses what you set in its widgets: {names}.",
+    originalRefused:
+      "Everything stored for you on this page is deleted, also what you saved under a name: it could not be applied, and nobody can say what of it is good. What is stored for you on other pages stays as it is.",
     originalOthers: "Nobody else is affected.",
     originalKeep: "Keep my version",
     chooseView: "Choose a view…",
@@ -542,8 +552,9 @@ export function isViewTitle(name: string, { labels }: CustomizeTexts): boolean {
 }
 
 /** What "Back to the original" takes away and what it leaves, a sentence each. */
-export function originalTexts({ settings, unnamed, named }: CustomizedPage, texts: CustomizeTexts): string[] {
+export function originalTexts({ settings, unnamed, named, refused }: CustomizedPage, texts: CustomizeTexts): string[] {
   const { labels } = texts;
+  if (refused) return [labels.originalRefused, labels.originalOthers];
   const names = (views: readonly string[]) => views.map((name) => viewTitle({ name, kind: "user" }, texts)).join(", ");
   return [
     ...(unnamed.length === 0 ? [] : [labels.originalLayout]),

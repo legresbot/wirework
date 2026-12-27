@@ -73,8 +73,8 @@ export interface PageToolbarInput {
   unplaced?: boolean | undefined;
   editLock: EditLock | undefined;
   /**
-   * Why the person's OWN version cannot be changed, whoever the page is seen as now: their saved views are of a newer
-   * version (`"newer-data"`). The page can still be changed for everyone and for a role.
+   * Why the person's OWN version cannot be changed, whoever the page is seen as now: what is stored of it is not read
+   * (`personalDocumentLock`). The page can still be changed for everyone and for a role.
    */
   ownEditLock?: EditLock | undefined;
   onEdit: () => void;

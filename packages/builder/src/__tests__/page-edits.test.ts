@@ -4,18 +4,22 @@
  * The session that replays them is use-page-editing.test.tsx.
  */
 import { describe, expect, it } from "vitest";
+import { createMigrations, defineMigration, renameWidget } from "@wirework/engine";
 import { DEFAULT_BUILDER_NAMING } from "../use-builder";
 import {
   changeLayoutOp,
   isUnnamedView,
   originalUserPage,
+  personalDocumentLock,
   plannedInput,
   removeCellOp,
   saveWidgetOp,
   setCellViewOp,
+  withoutRefusedPage,
   wrapCellOp,
   type EditContext,
 } from "../page-edits";
+import type { EditableTrees } from "../use-commit";
 import {
   box,
   cell,
@@ -39,6 +43,12 @@ const context = (overrides: Partial<EditContext> = {}): EditContext => ({
   ...overrides,
 });
 const emptyList = { engine: "list", cells: [] };
+/** An application whose own data is at format 2. */
+const formats = () => {
+  const migrations = createMigrations();
+  migrations.register(defineMigration({ owner: "app", to: 2, cell: renameWidget("old-counter", "counter") }));
+  return migrations;
+};
 
 describe("isUnnamedView", () => {
   it("knows the names an edit gives from those somebody chose", () => {
@@ -68,7 +78,71 @@ describe("plannedInput", () => {
   });
 });
 
+describe("personalDocumentLock", () => {
+  it("says why the user's own document takes no edit: a newer version saved it, or the page refuses what is in it", () => {
+    expect(personalDocumentLock({})).toBeUndefined();
+    expect(personalDocumentLock({ pages: { demo: { view: "mine" } } })).toBeUndefined();
+    expect(personalDocumentLock({ versions: { wirework: 99 } })).toBe("newer-data");
+    const wiring = { settings: { default: { on: {} } } };
+    expect(personalDocumentLock({ pages: { demo: { cells: { "custom-1": wiring } } } })).toBe("refused-data");
+  });
+});
+
+// doc/ADR/0019-security.md: a refused document is kept as it is — but for the page its owner gives up, which goes unread.
+describe("withoutRefusedPage", () => {
+  const wired = { settings: { default: { on: {}, label: "Mine" } } };
+  const refused = { view: "mine", templates: { mine: emptyList }, cells: { "custom-1": wired } };
+  const read = { view: "mine", templates: { mine: emptyList } };
+  /** As a host may have stored it: anything at all. */
+  const documentOf = (stored: unknown) => stored as EditableTrees["userViewModels"];
+  const without = (stored: unknown, page = "demo") => withoutRefusedPage(documentOf(stored), page);
+
+  it("is the document without that page's part, whole and unread, and everything else as it is stored", () => {
+    const stored = { versions: { wirework: 1 }, pages: { other: read, demo: refused } };
+    expect(without(stored)).toEqual({ versions: { wirework: 1 }, pages: { other: read } });
+    // The same objects, never a copy that was made by reading them — and what is stored stays as it was.
+    expect(without(stored)?.pages?.["other"]).toBe(read);
+    expect(Object.keys(stored.pages)).toEqual(["other", "demo"]);
+    expect(without({ pages: { demo: "no page at all" } })).toEqual({ pages: {} });
+  });
+
+  it("gives one refused page back at a time: the other stays as it is, and is given back from there", () => {
+    const stored = { pages: { other: refused, demo: refused } };
+    const once = without(stored);
+    expect(once).toEqual({ pages: { other: refused } });
+    expect(without(once, "demo")).toBeUndefined();
+    expect(without(once, "other")).toEqual({ pages: {} });
+  });
+
+  it.each<[string, unknown]>([
+    ["nothing is refused", { pages: { demo: read } }],
+    ["nothing is stored for this page", { pages: { other: refused } }],
+    ["this page's part is right, and another's is not", { pages: { demo: read, other: refused } }],
+    ["it is refused for something outside the pages", { surprise: 1, pages: { demo: refused } }],
+    ["it is of a format from later", { versions: { wirework: 99 }, pages: { demo: refused } }],
+    ["it is of a format nobody told of", { versions: { app: 2 }, pages: { demo: refused } }],
+    ["it is no document", null],
+    ["its pages are none", { pages: [refused] }],
+  ])("is no way out when %s", (_when, stored) => {
+    expect(without(stored)).toBeUndefined();
+  });
+
+  it("reads the application's own data format, when it is told of it", () => {
+    const stored = documentOf({ versions: { app: 2 }, pages: { demo: refused } });
+    expect(withoutRefusedPage(stored, "demo", formats())).toEqual({ versions: { app: 2 }, pages: {} });
+  });
+});
+
 describe("the ops, by target", () => {
+  it("regression: leave a document the page refuses as it is, whoever replays them", () => {
+    const trees = treesWithCounter();
+    trees.userViewModels = { pages: { demo: { cells: { "custom-1": { settings: { default: { on: {} } } } } } } };
+    const mine = context({ target: "user" });
+    expect(changeLayoutOp(mine, emptyList)(trees)).toEqual(trees);
+    expect(removeCellOp(mine, "custom-1")(trees)).toEqual(trees);
+    expect(setCellViewOp(mine, "custom-1", "loud")?.(trees)).toEqual(trees);
+  });
+
   it("edit the shared page in place, an overlay as its own copy, and nothing where the view does not resolve", () => {
     const trees = treesWithCounter();
     expect(changeLayoutOp(context(), emptyList)(trees).viewModels.pages["demo"]).toEqual({ default: emptyList });

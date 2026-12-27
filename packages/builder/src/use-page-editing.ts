@@ -42,6 +42,7 @@ import {
   holdsOwnLayout,
   isEveryones,
   layersOf,
+  personalDocumentLock,
   plannedInput,
   removeCellOp,
   replaceLayoutOp,
@@ -157,7 +158,7 @@ export interface PageEditingInput extends Audience {
 
 export function usePageEditing({
   commit,
-  canEdit,
+  canEdit: permitted,
   registry,
   layoutEngines,
   actions,
@@ -188,12 +189,15 @@ export function usePageEditing({
     setBegun({ session, target: asked.target, roles: asked.roles });
   }
   const { target, roles } = steps !== null && begun?.session === session ? begun : asked;
+  /** The user's own document takes no edit while the page refuses it: it would be saved and never shown. */
+  const canEdit =
+    permitted && (target !== "user" || personalDocumentLock(trees.userViewModels, migrations) === undefined);
   /** A widget is set up in the host's form for new ones and not on the page yet: it goes with the session, so it is asked about. */
   const [unplaced, setUnplaced] = useState(false);
 
   const where = useMemo<EditLocation>(
-    () => ({ layoutEngines, page, at, target, roles }),
-    [layoutEngines, page, at, target, roles],
+    () => ({ layoutEngines, page, at, target, roles, migrations }),
+    [layoutEngines, page, at, target, roles, migrations],
   );
   /**
    * The store's current trees with the session's ops replayed — live rebase. An id the session gave a widget it added
@@ -241,9 +245,9 @@ export function usePageEditing({
   const savedLayout = useMemo(() => {
     if (steps === null || steps.length === 0) return undefined;
     const chosen = beganWith !== undefined && steps.some((step) => step.chose === true);
-    const source = chosen ? chooseViewOp({ target, page }, beganWith)(base) : base;
+    const source = chosen ? chooseViewOp(where, beganWith)(base) : base;
     return structureIn(source, where, registry, { actions, predicates, appearances, migrations });
-  }, [steps, beganWith, target, page, base, where, registry, actions, predicates, appearances, migrations]);
+  }, [steps, beganWith, base, where, registry, actions, predicates, appearances, migrations]);
   const savedLayoutText = steps === null || steps.length === 0 ? layoutText : savedLayout?.text;
   useEffect(() => savedAs(savedLayoutText), [savedAs, savedLayoutText]);
   /** What the session's changes come to against it (session-changes.ts). */
@@ -501,13 +505,13 @@ export function usePageEditing({
    */
   const hidden = useMemo(() => {
     if (!inSession) return [];
-    const rules = { registry, layoutEngines, actions, predicates, appearances };
-    return hiddenCells(where, states).map(({ seen, ...cell }) => ({
+    const rules = { registry, layoutEngines, actions, predicates, appearances, migrations };
+    return hiddenCells(ctx, states).map(({ seen, ...cell }) => ({
       ...cell,
       viewModel: resolveCells([cell], { ...plannedInput(where, seen), ...rules })[0]?.viewModel,
     }));
-  }, [inSession, where, states, registry, layoutEngines, actions, predicates, appearances]);
-  const lasting = useMemo(() => lastingCells(where, shown), [where, shown]);
+  }, [inSession, ctx, where, states, registry, layoutEngines, actions, predicates, appearances, migrations]);
+  const lasting = useMemo(() => lastingCells(ctx, shown), [ctx, shown]);
   const goesForGood = useCallback((cellId: string) => !lasting.has(cellId), [lasting]);
   const restoreCell = useCallback(
     (cellId: string) => {

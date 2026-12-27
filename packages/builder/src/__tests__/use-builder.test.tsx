@@ -126,23 +126,36 @@ describe("useBuilder", () => {
   });
 });
 
+/** The editing session's context for a target: the page as those the edits are for see it. */
+const contextFor = (target: EditContext["target"], roles: string[]): EditContext => ({
+  layoutEngines,
+  registry,
+  page: "builder",
+  at: undefined,
+  target,
+  roles,
+  naming: DEFAULT_BUILDER_NAMING,
+  view: "default",
+});
+
+describe("useBuilder — for a user's own view (doc/ADR/0019-security.md)", () => {
+  it("places nothing: not in the view, and no template in the shared tree", () => {
+    const { result, store, saved, onAdded } = setup(emptyPage(), true, undefined, contextFor("user", ["qa"]));
+    act(() => result.current.addWidget("counter", bindings, {}));
+    expect(store.get("viewModels")).toEqual(emptyPage());
+    expect(store.get("userViewModels")).toEqual({});
+    expect(saved).toEqual([]);
+    expect(onAdded).not.toHaveBeenCalled();
+  });
+});
+
 describe("useBuilder — for a role (doc/ADR/0012-roles.md)", () => {
   it("places the widget in the role's own view — a copy of the shared layout with the new cell — and its template for everyone", () => {
     const shared: ViewModels = {
       pages: { builder: { default: { engine: "list", cells: [cell({ id: "custom-1" })] } } },
       widgets: { custom: { "custom-1": { default: { inputs: { value: "demo.n" } } } } },
     };
-    const forAdmin: EditContext = {
-      layoutEngines,
-      registry,
-      page: "builder",
-      at: undefined,
-      target: { role: "admin" },
-      roles: ["admin"],
-      naming: DEFAULT_BUILDER_NAMING,
-      view: "default",
-    };
-    const { result, page, store, onAdded } = setup(shared, true, undefined, forAdmin);
+    const { result, page, store, onAdded } = setup(shared, true, undefined, contextFor({ role: "admin" }, ["admin"]));
     act(() => result.current.addWidget("counter", bindings, { label: "Admins too" }));
     // The shared page is as it was; the admin's view holds both cells; the template is under the builder's group.
     expect(page()).toEqual(shared.pages["builder"]?.["default"]);

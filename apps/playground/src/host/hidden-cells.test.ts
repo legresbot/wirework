@@ -113,7 +113,8 @@ const orders = (count: number, from: readonly string[] = IDS): string[][] =>
 function editOf(engine: AnyLayoutEngine, page: PageViewModel, reported: (layout: PageViewModel) => PageViewModel) {
   const layoutEngines = createLayoutEngines();
   layoutEngines.register(engine);
-  const where = { layoutEngines, page: "demo", at: undefined, target: "user", roles: undefined } as const;
+  const registry = createRegistry();
+  const where = { registry, layoutEngines, page: "demo", at: undefined, target: "user", roles: undefined } as const;
   let shown: EditableTrees = {
     viewModels: {
       pages: { demo: { default: page } },
@@ -125,7 +126,7 @@ function editOf(engine: AnyLayoutEngine, page: PageViewModel, reported: (layout:
   const own = (): PageUserViewModel => shown.userViewModels.pages?.["demo"] ?? {};
   const layout = () => own().templates?.[OWN] as PageViewModel;
   const press = (op: (ctx: EditContext) => Op) => {
-    const ctx = { ...where, registry: createRegistry(), naming: DEFAULT_BUILDER_NAMING, view: own().view ?? "default" };
+    const ctx = { ...where, naming: DEFAULT_BUILDER_NAMING, view: own().view ?? "default" };
     shown = op(ctx)(shown);
     const demo = { ...own(), templates: { [OWN]: reported(layout()) } };
     shown = { ...shown, userViewModels: { pages: { demo } } };

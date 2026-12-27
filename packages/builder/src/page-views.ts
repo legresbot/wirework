@@ -17,6 +17,7 @@ import {
   type WidgetUserViewModel,
 } from "@wirework/schema";
 import {
+  checkOverlay,
   errorText,
   issuesText,
   resolveTemplate,
@@ -45,14 +46,17 @@ export function pageViews(
   { viewModels, userViewModels }: EditableTrees,
   page: string,
   roles: readonly string[] = [],
+  migrations?: Migrations,
 ): PageViewChoice[] {
+  // The user's own as the page reads them: a document it refuses offers no view.
+  const own = checkOverlay(userViewModels, migrations).overlay;
   const layers: { choice: (name: string) => PageViewChoice; names: string[] }[] = [
     { choice: (name) => ({ name, kind: "base" }), names: Object.keys(viewModels.pages?.[page] ?? {}) },
     ...roles.map((role) => ({
       choice: (name: string): PageViewChoice => ({ name, kind: "role", role }),
       names: Object.keys(viewModels.roles?.[role]?.pages?.[page]?.templates ?? {}),
     })),
-    { choice: (name) => ({ name, kind: "user" }), names: Object.keys(userViewModels.pages?.[page]?.templates ?? {}) },
+    { choice: (name) => ({ name, kind: "user" }), names: Object.keys(own?.pages?.[page]?.templates ?? {}) },
   ];
   return layers.flatMap(({ choice, names }, index) =>
     names.filter((name) => !layers.slice(index + 1).some((later) => later.names.includes(name))).map(choice),

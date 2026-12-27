@@ -7,6 +7,8 @@
  */
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import type { CellBase, UserViewModels } from "@wirework/schema";
+import { createMigrations, defineMigration, renameWidget, type Migrations } from "@wirework/engine";
 import { DEFAULT_BUILDER_NAMING } from "../use-builder";
 import type { Commit, EditableTrees } from "../use-commit";
 import type { EditTarget } from "../page-edits";
@@ -44,6 +46,7 @@ interface Props {
   at?: string | undefined;
   roles?: readonly string[] | undefined;
   engine?: typeof listEngine | undefined;
+  migrations?: Migrations | undefined;
 }
 
 function setup(overrides: Partial<Props> = {}) {
@@ -76,6 +79,7 @@ function setup(overrides: Partial<Props> = {}) {
         roles: props.roles,
         shown: editing.pageView,
         cancelEditing: editing.cancel,
+        door: props.migrations === undefined ? undefined : { migrations: props.migrations, registry },
       });
       return { editing, structure, views };
     },
@@ -1043,13 +1047,6 @@ describe("usePageStructure — where the text's change goes", () => {
     });
   });
 
-  // doc/ADR/0019-security.md, finding 1: a template written to SHOW a value must not become one that WRITES it.
-  it("keeps a user's own view to the page's cells: another widget over a template of the page is refused", () => {
-    const own = setup({ target: "user" });
-    editAs(own, listOf(cell({ widget: "dial" })));
-    expect(own.result.current.structure.problem).toEqual({ kind: "foreign-cell", cell: "custom-1" });
-  });
-
   it("lets a user put back a cell of the page that a view of theirs left out", () => {
     const trees = treesWithCounter();
     const without: EditableTrees = {
@@ -1060,17 +1057,6 @@ describe("usePageStructure — where the text's change goes", () => {
     editAs(hook, listOf(cell()));
     expect(hook.result.current.structure.problem).toBeUndefined();
     expect(hook.result.current.structure.pendingChanges).toBe(1);
-  });
-
-  // A role's settings for a cell, and the template it was given, are found by the cell's id: another id would shed them.
-  it.each([
-    ["under another id", cell({ id: "again" })],
-    ["over another template of its model", cell({ template: "other" })],
-    ["over another model", cell({ model: "widgets.custom.custom-2" })],
-  ])("keeps a user's own view to the page's cells as they are: %s", (_what, changed) => {
-    const hook = setup({ target: "user" });
-    editAs(hook, listOf(changed));
-    expect(hook.result.current.structure.problem).toEqual({ kind: "foreign-cell", cell: changed.id });
   });
 
   describe("inside a container, where the user has a layout of their own", () => {
@@ -1108,7 +1094,7 @@ describe("usePageStructure — where the text's change goes", () => {
       expect(hook.result.current.structure.pendingChanges).toBe(1);
     });
 
-    it("lets them keep a widget that is in theirs only: everyone's lost it since", () => {
+    it("lets them keep a widget that is in theirs only: everyone's lost it since, and its place says so", () => {
       const hook = ownOver([other, cell()], boxOf(cell()));
       act(() => hook.result.current.structure.change(JSON.stringify(listOf(cell(), other))));
       expect(hook.result.current.structure.problem).toBeUndefined();
@@ -1126,6 +1112,47 @@ describe("usePageStructure — where the text's change goes", () => {
     const inside = setup({ target: "user", trees, at: "custom-2" });
     editAs(inside, listOf(cell(), boxed));
     expect(inside.result.current.structure.problem).toEqual({ kind: "foreign-cell", cell: "custom-2" });
+  });
+
+  describe("regression: in the application's own data format", () => {
+    const migrations = createMigrations();
+    migrations.register(defineMigration({ owner: "app", to: 2, cell: renameWidget("old-counter", "counter") }));
+    const other = cell({ id: "custom-9" });
+    /** The page with two counters, and the person's own settings for one: both trees as format 2 of the application has them. */
+    const trees = (): EditableTrees => {
+      const { viewModels } = treesWithCounter();
+      const settings = { default: { label: "Mine" } };
+      return {
+        viewModels: { ...viewModels, versions: { app: 2 }, pages: { demo: { default: listOf(cell(), other) } } },
+        userViewModels: { versions: { app: 2 }, pages: { demo: { cells: { "custom-1": { settings } } } } },
+      };
+    };
+
+    it("a cell left out of a user's text is out, and what they had set in it is kept for when it is back", () => {
+      const hook = setup({ target: "user", migrations, trees: trees() });
+      editAs(hook, listOf(other));
+      act(() => void hook.result.current.structure.save());
+      const saved = committed(hook)?.userViewModels;
+      expect(saved?.versions).toEqual({ app: 2 });
+      expect(saved?.pages?.["demo"]).toEqual({
+        view: "my-own",
+        templates: { "my-own": listOf(other) },
+        cells: { "custom-1": { settings: { default: { label: "Mine" } } } },
+      });
+    });
+
+    it("a cell taken out on the page, and put back in a user's text, is back with its settings", () => {
+      const hook = setup({ target: "user", migrations, trees: trees() });
+      act(() => hook.result.current.editing.startEditing());
+      act(() => hook.result.current.editing.removeCellById("custom-1"));
+      act(() => hook.result.current.structure.show());
+      act(() => hook.result.current.structure.change(JSON.stringify(listOf(cell()), null, 2)));
+      act(() => void hook.result.current.structure.save());
+      expect(committed(hook)?.userViewModels.pages?.["demo"]).toMatchObject({
+        templates: { "my-own": listOf(cell()) },
+        cells: { "custom-1": { settings: { default: { label: "Mine" } } } },
+      });
+    });
   });
 
   it("keeps the person's own settings of a cell left out — the page's, and one's inside a container under its chain", () => {
@@ -1161,5 +1188,252 @@ describe("usePageStructure — where the text's change goes", () => {
     const shared = setup();
     editAs(shared, listOf(cell({ id: "one" }), cell({ id: "two" })));
     expect(shared.result.current.structure.problem).toBeUndefined();
+  });
+});
+
+// doc/ADR/0019-security.md, "A personal view arranges what the page gives": the text, a view file and the page itself
+// ask one rule. A template written to SHOW a value must not become one that WRITES it, nor another role's come in.
+describe("usePageStructure — a user's own view holds what the page gives them", () => {
+  const boxed = cell({ id: "custom-2", widget: "box", model: "widgets.custom.custom-2" });
+  const danger = cell({ id: "danger" });
+  /**
+   * The page: a counter, "loud" in the view "compact", and a box with a counter of its own. "qa" is shown both counters
+   * "quiet"; "admin" has a cell more, on the page and in the box. The template "secret" is nobody's.
+   */
+  const demo = (userViewModels: UserViewModels = {}): EditableTrees => {
+    const { viewModels } = treesWithBoxedCounter();
+    const { custom } = viewModels.widgets as { custom: Record<string, Record<string, object>> };
+    const template = custom["custom-1"]?.["default"];
+    const inBox = cell({ id: "inner" });
+    return {
+      viewModels: {
+        ...viewModels,
+        pages: { demo: { default: listOf(cell(), boxed), compact: listOf(cell({ template: "loud" })) } },
+        widgets: {
+          custom: {
+            "custom-1": { default: template, loud: template, quiet: template, secret: template },
+            "custom-2": { default: { content: listOf(inBox) } },
+          },
+        },
+        roles: {
+          qa: { pages: { demo: { cells: { "custom-1": { view: "quiet" }, "custom-2/inner": { view: "quiet" } } } } },
+          admin: {
+            pages: {
+              demo: {
+                templates: { admin: listOf(cell(), danger) },
+                cells: { "custom-2": { settings: { default: { content: listOf(inBox, danger) } } } },
+              },
+            },
+          },
+        },
+      },
+      userViewModels,
+    };
+  };
+  /** The person's own view "mine" with these cells — on the page, or inside the box. */
+  const mine = (at: string | undefined, ...cells: CellBase[]): UserViewModels => ({
+    pages: {
+      demo:
+        at === undefined
+          ? { view: "mine", templates: { mine: listOf(...cells) } }
+          : { cells: { [at]: { settings: { default: { content: listOf(...cells) } } } } },
+    },
+  });
+  interface Where {
+    at?: string;
+    roles?: readonly string[];
+  }
+
+  const inText = (one: CellBase, { at, roles }: Where) => {
+    const hook = setup({ target: "user", trees: demo(), at, roles });
+    editAs(hook, listOf(one));
+    const { problem } = hook.result.current.structure;
+    if (problem !== undefined) expect(problem).toEqual({ kind: "foreign-cell", cell: one.id });
+    return problem === undefined;
+  };
+  const inFile = (one: CellBase, { at, roles }: Where) => {
+    const { result } = setup({ target: "user", trees: demo(), roles });
+    const inside = at === undefined ? {} : { cells: mine(at, one).pages?.["demo"]?.cells };
+    const template = at === undefined ? listOf(one) : listOf(boxed);
+    act(() => result.current.views.openImport());
+    act(() =>
+      result.current.views.setText(
+        JSON.stringify({ kind: "wirework-page-view", version: 1, page: "demo", name: "x", template, ...inside }),
+      ),
+    );
+    act(() => result.current.views.submit());
+    const { panel } = result.current.views;
+    if (panel !== undefined) expect(panel.problem?.kind).toBe("foreign-cell");
+    return panel === undefined;
+  };
+  /** Stored by whatever else writes the document: the page shows it, and in the template it names — or it does not. */
+  const onPage = (one: CellBase, { at, roles }: Where) => {
+    const { result } = setup({ target: "user", trees: demo(mine(at, one)), at, roles });
+    const [shown] = result.current.editing.cells;
+    expect(shown?.key).toBe(one.id);
+    return shown?.problem === undefined && shown?.fallback === undefined;
+  };
+
+  it.each<[string, CellBase, Where, boolean]>([
+    ["a cell of the page", cell(), {}, true],
+    ["in the template another view of the page shows it in", cell({ template: "loud" }), {}, true],
+    ["in the template their role is shown it in", cell({ template: "quiet" }), { roles: ["qa"] }, true],
+    ["in the template another role is shown it in", cell({ template: "quiet" }), { roles: ["admin"] }, false],
+    ["in a template it is shown in to nobody", cell({ template: "secret" }), {}, false],
+    ["in a template there is none of", cell({ template: "nowhere" }), {}, false],
+    ["a cell of their role's", danger, { roles: ["qa", "admin"] }, true],
+    ["a cell of another role's", danger, { roles: ["qa"] }, false],
+    ["a cell of some role's, while theirs are not known", danger, {}, false],
+    ["another widget over what the page shows", cell({ widget: "dial" }), {}, false],
+    ["the same under another id", cell({ id: "again" }), {}, false],
+    ["the same id over another model", cell({ model: "widgets.custom.custom-2" }), {}, false],
+    ["what stands in the box, on the page", cell({ id: "inner" }), {}, false],
+    ["in the box, what it holds", cell({ id: "inner" }), { at: "custom-2" }, true],
+    [
+      "in the box, what it holds, in the template their role is shown it in",
+      cell({ id: "inner", template: "quiet" }),
+      { at: "custom-2", roles: ["qa"] },
+      true,
+    ],
+    [
+      "in the box, what it holds, in the template another role is shown it in",
+      cell({ id: "inner", template: "quiet" }),
+      { at: "custom-2", roles: ["admin"] },
+      false,
+    ],
+    ["in the box, a cell of their role's", danger, { at: "custom-2", roles: ["admin"] }, true],
+    ["in the box, a cell of another role's", danger, { at: "custom-2", roles: ["qa"] }, false],
+    ["in the box, what stands on the page", cell(), { at: "custom-2" }, false],
+  ])("the text, a view file and the page agree: %s", (_what, one, where, given) => {
+    expect({ text: inText(one, where), file: inFile(one, where), page: onPage(one, where) }).toEqual({
+      text: given,
+      file: given,
+      page: given,
+    });
+  });
+
+  it("lets a user put back a cell their role gives them, which their view had left out", () => {
+    const hook = setup({ target: "user", roles: ["admin"], trees: demo(mine(undefined, cell())) });
+    editAs(hook, listOf(danger, cell()));
+    expect(hook.result.current.structure.problem).toBeUndefined();
+    act(() => hook.result.current.structure.goBack());
+    expect(hook.result.current.editing.cells.map(({ key, problem }) => [key, problem])).toEqual([
+      ["danger", undefined],
+      ["custom-1", undefined],
+    ]);
+  });
+
+  describe("and one that holds a cell the page refuses", () => {
+    const stray = cell({ widget: "dial" });
+    const held = (at?: string) => setup({ target: "user", trees: demo(mine(at, stray, boxed)), at });
+
+    it.each([undefined, "custom-2"])("can still be changed around it, and is rid of it (%s)", (at) => {
+      const around = held(at);
+      expect(around.result.current.editing.cells[0]?.problem?.kind).toBe("foreign-cell");
+      editAs(around, listOf(boxed, stray));
+      expect(around.result.current.structure.problem).toBeUndefined();
+      expect(around.result.current.structure.pendingChanges).toBe(1);
+
+      const without = held(at);
+      editAs(without, EMPTY);
+      act(() => without.result.current.structure.goBack());
+      expect(without.result.current.editing.cells).toEqual([]);
+    });
+
+    it("does not get it twice, nor another in its place, nor hands it to another view of theirs", () => {
+      const hook = held();
+      editAs(hook, listOf(stray, stray));
+      expect(hook.result.current.structure.problem).toMatchObject({ kind: "broken-cell", cell: "custom-1" });
+      act(() => hook.result.current.structure.change(JSON.stringify(listOf({ ...stray, template: "loud" }))));
+      expect(hook.result.current.structure.problem).toEqual({ kind: "foreign-cell", cell: "custom-1" });
+
+      const templates = { mine: listOf(stray), tidy: listOf(boxed) };
+      const tidy = setup({ target: "user", trees: demo({ pages: { demo: { view: "tidy", templates } } }) });
+      editAs(tidy, listOf(boxed, stray));
+      expect(tidy.result.current.structure.problem).toEqual({ kind: "foreign-cell", cell: "custom-1" });
+    });
+
+    it("gets it back where the edit had taken it out, though another change stays", () => {
+      const hook = held();
+      act(() => hook.result.current.editing.startEditing());
+      act(() => hook.result.current.editing.removeCellById("custom-1"));
+      act(() => hook.result.current.editing.removeCellById("custom-2"));
+      act(() => hook.result.current.structure.show());
+      act(() => hook.result.current.structure.change(JSON.stringify(listOf(stray))));
+      expect(hook.result.current.structure.problem).toBeUndefined();
+      // Taken for what it was: its place says again that it is not the page's.
+      act(() => hook.result.current.structure.goBack());
+      expect(hook.result.current.editing.cells.map(({ key, problem }) => [key, problem?.kind])).toEqual([
+        ["custom-1", "foreign-cell"],
+      ]);
+    });
+  });
+
+  it("opens no text over a personal document the page refuses, as the views offer no change — for everyone it does", () => {
+    const wiring = { settings: { default: { on: {} } } };
+    const trees = demo({ pages: { demo: { cells: { "custom-1": wiring } } } });
+    for (const at of [undefined, "custom-2"]) {
+      const own = setup({ target: "user", trees, at });
+      expect(own.result.current.views.editLock).toBe("refused-data");
+      act(() => own.result.current.structure.edit());
+      expect(own.result.current.structure.open).toBe(false);
+      expect(own.result.current.editing.editing).toBe(false);
+      const shared = setup({ target: "base", trees, at });
+      act(() => shared.result.current.structure.edit());
+      expect(shared.result.current.structure.open).toBe(true);
+    }
+  });
+
+  it("saves nothing of a text when the document came to be refused while it was open", () => {
+    const hook = setup({ target: "user", trees: demo() });
+    editAs(hook, listOf(cell()));
+    const wiring = { settings: { default: { on: {} } } };
+    const trees = demo({ pages: { demo: { cells: { "custom-1": wiring } } } });
+    hook.rerender({ ...hook.initialProps, trees });
+    let outcome;
+    act(() => {
+      outcome = hook.result.current.structure.save();
+    });
+    expect(outcome).toBe("refused");
+    expect(hook.commit).not.toHaveBeenCalled();
+  });
+
+  it("lends nothing of itself to a view for everyone: that copies the page they have, and a file of it is refused", () => {
+    const trees = demo(mine(undefined, cell(), danger));
+    const roles = ["qa", "admin"];
+    const saveAs = ({ result }: Hook, name: string) => {
+      act(() => result.current.views.openSaveAs());
+      act(() => result.current.views.setName(name));
+      act(() => result.current.views.submit());
+    };
+    // Their own copy has all of it, and goes into their own tree alone.
+    const own = setup({ target: "user", roles, trees });
+    saveAs(own, "second");
+    expect(committed(own)).toEqual({
+      userViewModels: {
+        pages: {
+          demo: { view: "second", templates: { mine: listOf(cell(), danger), second: listOf(cell(), danger) } },
+        },
+      },
+    });
+
+    // For everyone the shared page is on the screen, whoever looks and whatever is their own.
+    const everyones = setup({ target: "base", roles, trees });
+    act(() => everyones.result.current.editing.startEditing());
+    saveAs(everyones, "team");
+    expect(committed(everyones)?.viewModels.pages["demo"]?.["team"]).toEqual(listOf(cell(), boxed));
+    expect(committed(everyones)).not.toHaveProperty("userViewModels");
+
+    // The other way there is a file, and that is held to what everybody has.
+    act(() => own.result.current.views.openShare());
+    const text = own.result.current.views.panel?.text ?? "";
+    expect(text).toContain("danger");
+    const importing = setup({ target: "base", roles, trees });
+    act(() => importing.result.current.views.openImport());
+    act(() => importing.result.current.views.setText(text));
+    act(() => importing.result.current.views.setName("team"));
+    act(() => importing.result.current.views.submit());
+    expect(importing.result.current.views.panel?.problem).toEqual({ kind: "foreign-cell", cell: "danger" });
+    expect(importing.commit).not.toHaveBeenCalled();
   });
 });

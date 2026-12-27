@@ -137,3 +137,22 @@ export const WithoutPermission: Story = {
     );
   },
 };
+
+/** What I had saved is refused by the page (doc/ADR/0019-security.md): it says so, and "Back to the original" is the one way out. */
+export const MyVersionIsRefused: Story = {
+  args: {
+    trees: twoCounters({
+      pages: { demo: { view: "mine", cells: { visits: { settings: { default: { on: {} } } } } } },
+    }),
+  },
+  play: async ({ canvas, userEvent }) => {
+    await expect(canvas.getByTestId("page-views")).toHaveTextContent("Showing Original page without your own version");
+    await expect(canvas.getByTestId("edit-lock-reason")).toHaveTextContent("Your own view could not be applied");
+    await userEvent.click(canvas.getByRole("button", { name: /Back to the original/ }));
+    const question = await page().findByRole("dialog");
+    await expect(question).toHaveTextContent("Everything stored for you on this page is deleted");
+    await userEvent.click(within(question).getByRole("button", { name: "Back to the original" }));
+    await waitFor(() => expect(canvas.getByRole("button", { name: /Customize for me/ })).toBeEnabled());
+    await expect(canvas.queryByTestId("page-original")).toBeNull();
+  },
+};

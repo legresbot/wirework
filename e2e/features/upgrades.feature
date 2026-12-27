@@ -33,9 +33,9 @@ Feature: What I saved under an older version still opens, and what a newer versi
     Then the page uses the "default" view, which is "For everyone"
     And the page says my own views were not applied: "saved by a newer version of the application"
     And the page cannot be edited because "Saved by a newer version of the application"
-    # Choosing a view would write my views: it is refused, and what is stored stays as it was.
-    When I try to choose the view "compact"
-    Then the page uses the "default" view, which is "For everyone"
+    # Choosing a view would write my views, and going back would take from them: neither is offered.
+    And the bar only says which view it is: "default"
+    And the way back to the original is not offered
     And the state JSON contains '"view": "from-the-future"'
     # The shared page is another document: without my overlay it is edited as ever.
     When I disable the user overlay

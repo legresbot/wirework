@@ -5,8 +5,9 @@
  *
  * HIDDEN is what the page has for whom it is edited and the shown layout leaves out. What the page has is read from
  * the layers below the target — the shared page and the roles —, never from the target's own copy: a person's view
- * arranges what the page gives them (doc/ADR/0019-security.md, finding 1), so a widget taken from the page since is
- * not offered, and one brought back is not put there when the page has lost it meanwhile.
+ * arranges what the page gives them (doc/ADR/0019-security.md, finding 1; the engine's given.ts says what that is), so
+ * a widget taken from the page since is not offered, and one brought back is not put there when the page has lost it
+ * meanwhile, or the person the role it was for.
  */
 import type { AnyLayoutEngine, CellBase, PageViewModel, WidgetBindings } from "@wirework/schema";
 import {
@@ -20,7 +21,16 @@ import {
 } from "@wirework/engine";
 import { templateOf, type WidgetSettings } from "./form-drafts";
 import { modelNamespaceOf, withEmptyLayouts } from "./naming";
-import { chooseViewOp, layersOf, pageOp, roleOf, type EditContext, type EditLocation, type Op } from "./page-edits";
+import {
+  chooseViewOp,
+  givenHere,
+  layersOf,
+  pageOp,
+  roleOf,
+  type EditContext,
+  type EditLocation,
+  type Op,
+} from "./page-edits";
 import type { EditableTrees } from "./use-commit";
 
 /* ---- a new widget ---- */
@@ -96,21 +106,19 @@ export const below = (where: EditLocation): EditLocation => ({
 });
 
 const identity = ({ id, widget, model, template }: CellBase): string => JSON.stringify([id, widget, model, template]);
-const sameCell = (a: CellBase, b: CellBase): boolean => identity(a) === identity(b);
 const holds = (layout: Layout | undefined, cell: CellBase): boolean =>
-  layout?.cells.some((other) => sameCell(other, cell)) === true;
+  layout?.cells.some((other) => identity(other) === identity(cell)) === true;
 
-/** Whether the page gives the target this cell at the location, in any view: a person is held to it, whoever edits for others is not. */
-function gives(where: EditLocation, source: EditableTrees, cell: CellBase): boolean {
-  if (where.target !== "user") return true;
-  const page = below(where);
-  const { layoutEngines, at } = page;
-  const layers = layersOf(page, source);
-  const layouts: unknown[] =
-    at === undefined
-      ? Object.values(pageTemplates(source.viewModels, layers, page.page) ?? {})
-      : [locateLayoutAt(layoutEngines, source.viewModels, layers, page.page, at)?.template];
-  return layouts.some((raw) => resolveTemplate(layoutEngines, raw).cells?.some((given) => sameCell(given, cell)));
+/** A location, and the widgets there are: what a container holds by default is in their schemas. */
+type Place = EditLocation & Pick<EditContext, "registry">;
+
+/**
+ * Whether the page gives the target a cell at the location, in the template it names: a person is held to it, whoever
+ * edits for others is not. While nobody knows the person's roles, what one of the roles would give is not lost to them.
+ */
+function givesAt(where: Place, source: EditableTrees): (cell: CellBase) => boolean {
+  const given = givenHere(where, source);
+  return (cell) => given === undefined || given.shows(cell, cell.template) || given.awaits(cell);
 }
 
 /**
@@ -118,16 +126,17 @@ function gives(where: EditLocation, source: EditableTrees, cell: CellBase): bool
  * (`states`: the trees before it and after each change), which another view of the page may have. Nothing on the
  * shared page: there a cell is removed, not hidden.
  */
-export function hiddenCells(where: EditLocation, states: readonly EditableTrees[]): HiddenCell[] {
+export function hiddenCells(where: Place, states: readonly EditableTrees[]): HiddenCell[] {
   const shown = states.at(-1);
   const layout = shown === undefined ? undefined : layoutIn(where, shown);
   if (shown === undefined || layout === undefined || where.target === "base") return [];
+  const gives = givesAt(where, shown);
   const known = new Set(layout.cells.map((cell) => cell.id));
   const past = states.map((state) => ({ state, layout: layoutIn(where, state) }));
   const lastSeen = [...past].reverse();
   return [layoutIn(below(where), shown), ...past.map((step) => step.layout)]
     .flatMap((candidate) => (candidate?.cells ?? []).map((cell, index, all) => ({ cell, ahead: all.slice(0, index) })))
-    .filter(({ cell }) => !known.has(cell.id) && gives(where, shown, cell) && known.add(cell.id))
+    .filter(({ cell }) => !known.has(cell.id) && gives(cell) && known.add(cell.id))
     .map(({ cell, ahead }) => ({
       id: cell.id,
       widget: cell.widget,
@@ -142,17 +151,20 @@ export function hiddenCells(where: EditLocation, states: readonly EditableTrees[
  * The cells that can be hidden and shown again later, by id: those of the page below the target. One that only the
  * target's own layout has — a widget added for a role, a prebuilt view's that the page's first view has not — is
  * nobody's to offer once it is out and saved. One that is out ALREADY is not gone while another version of the page
- * has it: with that one chosen it is there. On the shared page there is nothing below.
+ * has it: with that one chosen it is there. One that waits for the person's roles is not gone either: nobody knows yet.
+ * On the shared page there is nothing below.
  */
-export function lastingCells(where: EditLocation, source: EditableTrees): ReadonlySet<string> {
-  const { target, page } = where;
-  if (target === "base") return new Set();
-  const here = new Set(layoutIn(where, source)?.cells.map((cell) => cell.id));
-  const versions = Object.keys(pageTemplates(source.viewModels, layersOf(where, source), page) ?? {});
+export function lastingCells(where: Place, source: EditableTrees): ReadonlySet<string> {
+  if (where.target === "base") return new Set();
+  const cells = layoutIn(where, source)?.cells ?? [];
+  const given = givenHere(where, source);
+  const waiting = cells.filter((cell) => given?.awaits(cell) === true);
+  const versions = Object.keys(pageTemplates(source.viewModels, layersOf(where, source), where.page) ?? {});
   const elsewhere = versions
-    .flatMap((name) => layoutIn(where, chooseViewOp({ target, page }, name)(source))?.cells ?? [])
-    .filter((cell) => !here.has(cell.id));
-  return new Set([...(layoutIn(below(where), source)?.cells ?? []), ...elsewhere].map((cell) => cell.id));
+    .flatMap((name) => layoutIn(where, chooseViewOp(where, name)(source))?.cells ?? [])
+    .filter((other) => cells.every((cell) => cell.id !== other.id));
+  const lasting = [...(layoutIn(below(where), source)?.cells ?? []), ...waiting, ...elsewhere];
+  return new Set(lasting.map((cell) => cell.id));
 }
 
 /**
@@ -199,5 +211,5 @@ export const restoreCellOp = (ctx: EditContext, hidden: CellBase, like: PageView
     }
     return engine.appendCell(shown, cell, sizeOf(holdsLayout));
   });
-  return (source) => (gives(ctx, source, cell) ? restore(source) : source);
+  return (source) => (givesAt(ctx, source)(cell) ? restore(source) : source);
 };

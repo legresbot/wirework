@@ -18,14 +18,7 @@
  * (`usePageEditing().placeWidget`): there nothing is kept before Save.
  */
 import { useCallback } from "react";
-import {
-  getPath,
-  setPath,
-  type Store,
-  type UserViewModels,
-  type ViewModels,
-  type WidgetBindings,
-} from "@wirework/schema";
+import { getPath, setPath, type Store, type ViewModels, type WidgetBindings } from "@wirework/schema";
 import {
   layoutPathAt,
   resolveTemplate,
@@ -39,7 +32,7 @@ import { useStorePath } from "@wirework/react";
 import type { EngineLock } from "./locks";
 import { modelNamespaceOf, type BuilderNaming } from "./naming";
 import { newWidget, placeWidgetOp, sizeOf } from "./page-cells";
-import { overlayTargetOf, type EditContext } from "./page-edits";
+import type { EditContext } from "./page-edits";
 import type { Commit } from "./use-commit";
 import type { WidgetSettings } from "./form-drafts";
 
@@ -110,8 +103,10 @@ export interface BuilderInput {
    * placed widget's cell lands in the role's own view — a copy of the shown
    * layout when the role has none yet — through the same op every edit for
    * a role uses; its template is everyone's, as every template is. Absent,
-   * or with the shared page as the target, the cell goes to the shared page;
-   * with the user's own view, nothing is placed.
+   * or with the shared page as the target, the cell goes to the shared page.
+   * With the USER's own view as the target nothing is placed: it holds the
+   * page's widgets only (doc/ADR/0019-security.md). A host says so with the
+   * `AddLock` `"user-view"`.
    */
   context?: EditContext | undefined;
 }
@@ -129,7 +124,8 @@ export function useBuilder({
   onAdded,
   context,
 }: BuilderInput) {
-  // What is written here is the shared page, or a template everyone's widgets are made from: in an edit for oneself, nothing.
+  // What is written here is the shared page, or a template everyone's widgets are made from: in an edit for oneself,
+  // nothing. A new widget would be a note in its place there, and its template would stay.
   const mayWrite = canEdit && context?.target !== "user";
   // Rendered facts follow the store.
   const viewModels = useStorePath<ViewModels>(store, "viewModels") ?? NO_VIEW_MODELS;
@@ -187,14 +183,12 @@ export function useBuilder({
         settings,
       );
       const { cell, template, layouts } = placed;
-      const overlay = context === undefined ? undefined : overlayTargetOf(context.target);
       let written: unknown;
-      if (context !== undefined && overlay !== undefined) {
-        // For a role: the cell into the role's own view, the template shared.
+      if (context !== undefined && context.target !== "base") {
+        // For a role: the cell into the role's own view, the template shared — and nothing of anybody's own views.
         const place = placeWidgetOp(context, placed);
-        written = commit(
-          place({ viewModels: prev, userViewModels: store.get<UserViewModels>("userViewModels") ?? {} }),
-        );
+        const { viewModels: next } = place({ viewModels: prev, userViewModels: {} });
+        written = commit({ viewModels: next });
       } else {
         const page = target.engine.appendCell(target.template, cell, sizeOf(layouts.length > 0));
         written = commit({

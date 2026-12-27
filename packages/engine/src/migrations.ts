@@ -200,7 +200,7 @@ export function stamped<T extends { versions?: FormatStamp | undefined }>(docume
 
 /* --------------------------------- the walk --------------------------------- */
 
-const isCell = (value: unknown): value is Json => cellBaseSchema.safeParse(value).success;
+const isCell = (value: Json): boolean => typeof value["widget"] === "string" && cellBaseSchema.safeParse(value).success;
 
 /** Every plain object inside a value, the deepest first, passed to `map` and its result put back. */
 function mapObjects(value: unknown, map: (object: Json) => Json): unknown {
@@ -210,7 +210,7 @@ function mapObjects(value: unknown, map: (object: Json) => Json): unknown {
 }
 
 /** Every cell inside a value, wherever its engine keeps it. */
-function cellsIn(value: unknown): Json[] {
+export function cellsIn(value: unknown): Json[] {
   if (Array.isArray(value)) return value.flatMap(cellsIn);
   if (!isPlainObject(value)) return [];
   return [...(isCell(value) ? [value] : []), ...Object.values(value).flatMap(cellsIn)];

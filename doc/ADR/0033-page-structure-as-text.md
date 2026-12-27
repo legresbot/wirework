@@ -263,30 +263,38 @@ codes, `StructureProblem`, and the bar says them in words):
    conversion between engines.
 5. `unknown-key` — a word the layout has no place for, `class` for
    `classes`: the engine's schema would leave it out without a word.
-6. `foreign-cell` — in a person's OWN view: a cell this layout does not have
-   in any view, by its id, widget, model and template together.
+6. `foreign-cell` — in a person's OWN view: a cell the page does not give them
+   there, by its id, widget and model, or not in the template it names
+   (Security, below). Import refuses the same.
 7. `invalid-layout` again — the engine finds fault with it: a tab without a
    cell, a cell without a place. Import refuses the same. FlexLayout also
    says when its library cannot show the document at all.
 8. `broken-cell` — a cell would show a problem in place of its widget: a
    widget nobody registered, a template that is not there, an id twice.
 
-A fault or a broken cell that was there before may stay.
+A fault, a broken cell or a cell the page does not give may stay where the
+layout had it before, and be put back where this edit took it out: the page
+shows it as it did, with a problem in its place.
 
 While there is a problem, Save is locked and the reason stands under it. Visual
 editor asks before it drops the text.
 
 ### Security
 
-A person's own view may name any widget over any template of the
-application: that is ADR-0019's finding 1, which is open, and Import of a
-view is a way to it. The text must not be a shorter one. So for a person's
-own view it takes the cells of the layout it shows and no others — moved,
-resized, left out, put back. The id belongs to a cell: a role's settings and
-the template a role was given for it are found by it, and another id would
-shed them. This is the rule ADR-0019 proposes for overlays, kept here at the
-text alone; it does not close the finding. A role's view and the
-shared page are not held to it: whoever edits those may place widgets.
+A person's own view arranges what the page gives them, and brings nothing of
+its own (ADR-0019, "A personal view arranges what the page gives"). The text
+has no rule of its own for that. It asks the one the page is shown by and a
+view file is imported by (engine `given.ts`), so it neither refuses a cell the
+page shows nor takes one it does not: a cell is one the page has there for this
+person, in whatever view or for a role they hold, under its own id and in a
+template the page shows them that cell in. It is moved, resized, left out and
+put back. A view that holds another one already can be edited around it, and is
+rid of it by leaving it out. A role's view and the shared page are not held to
+this: whoever edits those may place widgets.
+
+While the page refuses a person's whole document, "Customize for me" is locked,
+and with it the text (`refused-data`, ADR-0019). Customizing for a role or for
+everyone stays open.
 
 ### On the screen
 
@@ -335,13 +343,15 @@ it; `pnpm check:bundle` fails when it gets into the entry.
   `cellTitle` are options: without `session` the text stands alone, without
   the list.
 - `@wirework/engine`: `cellProblemMessage`, the boot report's words for a
-  cell's problem.
+  cell's problem; `givenAt` and `ownPlace`, what the page gives a person where
+  a plan's layout stands.
 
 Tested by `use-page-structure.test.tsx`, `use-page-editing.test.tsx`,
 `page-structure.test.tsx`, `compare-texts.test.ts`, `structure-marks.test.ts`,
 `structure-editor.test.tsx`, `one-text.test.ts`, `use-resizable.test.ts` and
 `use-resizable-pull.test.tsx`, the stories of `page-structure.stories.tsx` and
-`structure-editor.stories.tsx`, and `e2e/features/page-structure.feature`.
+`structure-editor.stories.tsx`, `e2e/features/page-structure.feature` and, for a
+person's own view, `e2e/features/own-view.feature`.
 
 ### For the owner to decide
 
@@ -364,7 +374,7 @@ Tested by `use-page-structure.test.tsx`, `use-page-editing.test.tsx`,
 | When a change reaches the page  | On every key; a button of its own; leaving the text or Save | Leaving the text or Save. A page redrawn at every key shows half-typed layouts and loads their data; a third button is one more to explain. |
 | Discard                         | One for the text and one for the edit; the edit's alone     | The edit's alone. Two buttons of one name side by side, doing different things, lose somebody's work.                                       |
 | Undo                            | One history for the text and the edit; one each             | One each: the key in a text takes back what was typed, as everywhere; the strip's button what was done, also on the page.                   |
-| What an own view may hold       | Whatever the engine takes, as Import does; the page's cells | The page's cells: a text field is a shorter way to ADR-0019's finding 1 than a file.                                                        |
+| What an own view may hold       | A rule of the text's own; the one of the page and of Import | The one rule (ADR-0019): with two, the text would refuse what the page shows, or take what it does not.                                     |
 | The editor                      | A plain text area; CodeMirror; Monaco                       | CodeMirror: folding, search and colours for a layout of hundreds of lines, at a fraction of Monaco's size and without its workers.          |
 | What the text is compared with  | The page's text when it was opened; the saved layout        | The saved layout: it is what Discard brings back and Save replaces, so what was dragged before the text was opened shows as well.           |
 | Where the change is seen        | A list of changes; beside the text; in the text             | In the text, without pressing anything: a person sees it where they made it. Beside it in a dialog, for who asks.                           |

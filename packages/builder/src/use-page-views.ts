@@ -51,7 +51,16 @@ import {
 } from "./page-views";
 import type { Commit, EditableTrees } from "./use-commit";
 import { reachesPage, withCopy } from "./page-copy";
-import { isUnnamedView, originalUserPage, overlayTargetOf, roleOf, writtenBy, type EditTarget } from "./page-edits";
+import {
+  isUnnamedView,
+  originalUserPage,
+  overlayTargetOf,
+  personalDocumentLock,
+  roleOf,
+  withoutRefusedPage,
+  writtenBy,
+  type EditTarget,
+} from "./page-edits";
 import type { SaveOutcome } from "./use-page-editing";
 
 /** What the panel under the list is for. */
@@ -85,6 +94,8 @@ export interface CustomizedPage {
   unnamed: readonly string[];
   /** Their versions saved under a name, which stay — with their layout. */
   named: readonly string[];
+  /** The page refuses what is stored (doc/ADR/0019-security.md), so nobody can say what it is: all that is stored for this page goes. */
+  refused?: true;
 }
 
 /** Whether a view is the TARGET's own: the user's with the user target, the role's with that role's. None is the shared page's. */
@@ -137,7 +148,7 @@ export interface PageViewsInput {
 
 export function usePageViews({
   commit,
-  editLock,
+  editLock: hostLock,
   registry,
   layoutEngines,
   page,
@@ -152,16 +163,18 @@ export function usePageViews({
   door,
 }: PageViewsInput) {
   const role = roleOf(target);
+  const migrations = door?.migrations;
   /** The overlay the target writes (use-page-editing's): none for the shared page. */
-  const overlay = useMemo(() => overlayTargetOf(target), [target]);
-  const views = useMemo(() => pageViews(trees, page, roles), [trees, page, roles]);
+  const overlay = useMemo(() => overlayTargetOf(target, migrations), [target, migrations]);
+  const views = useMemo(() => pageViews(trees, page, roles, migrations), [trees, page, roles, migrations]);
   /** The view on screen, as the list has it — in an edit that makes a version not kept yet, the one it began with. */
   const shownView = useMemo(() => {
     if (shown === undefined) return undefined;
-    const overlays = overlayLayers(trees.viewModels, roles, target === "user" ? trees.userViewModels : undefined);
+    const own = target === "user" ? trees.userViewModels : undefined;
+    const overlays = overlayLayers(trees.viewModels, roles, own, migrations);
     const listed = (name: string | undefined) => views.find((view) => view.name === name);
     return listed(shown) ?? listed(beganWith) ?? listed(viewShownBy(trees.viewModels, overlays, page));
-  }, [views, shown, beganWith, trees, roles, target, page]);
+  }, [views, shown, beganWith, trees, roles, target, page, migrations]);
   /** The roles that see another view than the shared page's: a change for everyone leaves their layout as it is. */
   const rolesApart = useMemo(() => {
     const { viewModels } = trees;
@@ -184,7 +197,8 @@ export function usePageViews({
   const { shownTemplate, shownCells, sharedCells } = useMemo(() => {
     if (shown === undefined) return { shownTemplate: undefined, shownCells: undefined, sharedCells: undefined };
     const source = shownTrees ?? trees;
-    const overlays = overlayLayers(source.viewModels, roles, target === "user" ? source.userViewModels : undefined);
+    const own = target === "user" ? source.userViewModels : undefined;
+    const overlays = overlayLayers(source.viewModels, roles, own, migrations);
     // An edit of a prebuilt view is a view of the target's own in the session's trees: what is on screen is THAT one,
     // also while the host still names the view the session began on (a layout changed as text, ADR-0033).
     const name = (shownTrees === undefined ? undefined : viewShownBy(source.viewModels, overlays, page)) ?? shown;
@@ -200,10 +214,16 @@ export function usePageViews({
           : viewLayoutCells({ registry, layoutEngines, viewModels: source.viewModels, overlays, page }, template, cells)
               .cells,
     };
-  }, [registry, layoutEngines, trees, shownTrees, page, roles, target, shown]);
+  }, [registry, layoutEngines, trees, shownTrees, page, roles, target, shown, migrations]);
 
+  // The user's own document takes no view and no choice while the page refuses it: it would be saved and never shown.
+  const documentLock = useMemo(
+    () => (target === "user" ? personalDocumentLock(trees.userViewModels, migrations) : undefined),
+    [target, trees, migrations],
+  );
+  const editLock = hostLock ?? documentLock;
   const canManage = editLock === undefined;
-  const mayChoose = target === "user" || (canManage && chooseForRole !== undefined);
+  const mayChoose = target === "user" ? documentLock === undefined : canManage && chooseForRole !== undefined;
   const viewsLock: ViewsLock | undefined =
     views.length === 0 ? "no-page" : target === "base" ? "overlay-off" : mayChoose ? undefined : "look-only";
   const canRemove = canManage && shownView !== undefined && isOwn(shownView, target);
@@ -295,8 +315,8 @@ export function usePageViews({
   }, []);
 
   const where = useMemo(
-    () => ({ registry, layoutEngines, page, target, roles }),
-    [registry, layoutEngines, page, target, roles],
+    () => ({ registry, layoutEngines, page, target, roles, migrations }),
+    [registry, layoutEngines, page, target, roles, migrations],
   );
   const copying = panel?.kind === "save-as";
   /** The copy about to be saved for everyone changes the page they have now, too: a widget's words are every view's. */
@@ -346,10 +366,13 @@ export function usePageViews({
       if ("problem" in parsed) return refuse(parsed.problem);
       if (parsed.file.page !== page) return refuse({ kind: "other-page", page: parsed.file.page });
       // The file is somebody else's: of its cells only the layouts inside this view's containers are taken — anything
-      // beside them, or a layout its engine refuses, refuses the file (doc/ADR/0019-security.md).
-      const overlays = overlayLayers(trees.viewModels, roles, target === "user" ? trees.userViewModels : undefined);
+      // beside them, a layout its engine refuses, or a cell the page does not have refuses the file
+      // (doc/ADR/0019-security.md) — the page as those the view is for have it: for everyone no role counts, whoever imports.
+      const own = target === "user" ? trees.userViewModels : undefined;
+      const theirRoles = target === "base" ? [] : roles;
+      const overlays = overlayLayers(trees.viewModels, theirRoles, own, migrations);
       const inside = viewLayoutCells(
-        { registry, layoutEngines, viewModels: trees.viewModels, overlays, page },
+        { registry, layoutEngines, viewModels: trees.viewModels, overlays, page, roles: theirRoles },
         parsed.file.template,
         parsed.file.cells,
       );
@@ -357,6 +380,8 @@ export function usePageViews({
       if (beside !== undefined) return refuse({ kind: "not-a-layout", detail: beside });
       const [refused] = inside.problems;
       if (refused !== undefined) return refuse({ kind: "invalid-template", detail: refused });
+      const [foreign] = inside.foreign;
+      if (foreign !== undefined) return refuse({ kind: "foreign-cell", cell: foreign });
       // A view of the shared page has no layouts of its own inside containers: said, never dropped in silence.
       if (overlay === undefined && inside.cells !== undefined) {
         return refuse({ kind: "inner-layouts", containers: Object.keys(inside.cells) });
@@ -395,6 +420,7 @@ export function usePageViews({
       target,
       overlay,
       door,
+      migrations,
     ],
   );
   const submit = useCallback(() => submitUnless(() => false), [submitUnless]);
@@ -415,8 +441,14 @@ export function usePageViews({
     [canManage, views, target, shown, ending, writeOverlay, page, succeeded],
   );
 
+  /** The user's document without this page, where that is the way out of one the page refuses (page-edits.ts). */
+  const wayOut = useMemo(
+    () => (documentLock === undefined ? undefined : withoutRefusedPage(trees.userViewModels, page, migrations)),
+    [documentLock, trees, page, migrations],
+  );
   /** What the user changed on this page for themselves — for nobody else there is a page of one's own to give back. */
   const customized = useMemo((): CustomizedPage | undefined => {
+    if (wayOut !== undefined) return { settings: false, unnamed: [], named: [], refused: true };
     const own = target === "user" ? overlay?.read(trees).pages?.[page] : undefined;
     const settings = Object.keys(own?.cells ?? {}).length > 0;
     if (own === undefined || (shownView?.kind !== "user" && !settings)) return undefined;
@@ -426,21 +458,32 @@ export function usePageViews({
       unnamed: names.filter(isUnnamedView),
       named: names.filter((name) => !isUnnamedView(name)),
     };
-  }, [target, overlay, trees, page, shownView]);
+  }, [target, overlay, trees, page, shownView, wayOut]);
 
-  /** "Back to the original": the page as everybody — or everybody with the user's roles — has it. Answers as `remove` does. */
+  /**
+   * "Back to the original": the page as everybody — or everybody with the user's roles — has it. Answers as `remove`
+   * does. It is the one change a document takes that the page refuses: what is stored for this page goes, unread, and
+   * nothing else is touched (doc/ADR/0026-customization-ux.md). Whoever may not edit has no way out of it either.
+   */
+  const canGoBack = canManage || (wayOut !== undefined && editLock === documentLock);
   const backToOriginal = useCallback((): SaveOutcome => {
     if (customized === undefined) return "unchanged";
-    if (!canManage) return "refused";
-    const outcome = ending(writeOverlay((entry) => originalUserPage(entry, page)));
+    if (!canGoBack) return "refused";
+    const outcome = ending(
+      wayOut === undefined
+        ? writeOverlay((entry) => originalUserPage(entry, page))
+        : write({ ...trees, userViewModels: wayOut }),
+    );
     if (outcome === "committed") succeeded("original", page);
     return outcome;
-  }, [canManage, customized, ending, writeOverlay, page, succeeded]);
+  }, [canGoBack, customized, wayOut, ending, writeOverlay, write, trees, page, succeeded]);
 
   return {
     views,
     /** What is the user's own on this page, while they see any of it; undefined on the original page. */
     customized,
+    /** The way back is open: whoever may edit has it, also out of what the page refuses. */
+    canGoBack,
     backToOriginal,
     shown: shownView,
     /** `shown` was chosen for the role in the open edit, and is what the role will see: nobody does before Save. */

@@ -12,7 +12,7 @@ import { sameContent } from "./same-content";
 import type { EditableTrees } from "./use-commit";
 
 /** Where a copy is made: a page and whose it is. */
-type CopyContext = Pick<EditContext, "registry" | "layoutEngines" | "page" | "target" | "roles">;
+type CopyContext = Pick<EditContext, "registry" | "layoutEngines" | "page" | "target" | "roles" | "migrations">;
 
 /** The new view: its name, its layout, and what it holds for itself alone (the layouts inside its containers). */
 export interface ViewCopy {
@@ -50,7 +50,7 @@ export function withCopy(
 ): EditableTrees {
   const { page } = where;
   const { name, template } = copy;
-  const overlay = overlayTargetOf(where.target);
+  const overlay = overlayTargetOf(where.target, where.migrations);
   if (overlay === undefined) {
     // The shared page: the edit's widgets, and the ones it dropped that a view which stays still shows.
     const added = putPageTemplate({ ...edited.viewModels, pages: stored.viewModels.pages }, page, name, template);

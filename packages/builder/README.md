@@ -55,17 +55,19 @@ engine's lock (`EngineLock`: `"widgets-placed"`, `"no-template"`,
 `"configured"`), the host tells `useWidgetBuilder` why Add is locked
 (`AddLock`: `"permission"`, `"editing"`, `"user-view"`) and `usePageToolbar`
 why the page cannot be edited (`EditLock`: `"permission"`, `"loading"`,
-`"newer-data"`) or the overlay cannot be turned on (`OverlayLock`:
-`"no-widgets"`), and `usePageViews` why no view can be chosen (`ViewsLock`:
-`"overlay-off"`, `"no-page"`, `"look-only"` — a role's page that is only
-looked at). `usePageViews` also says why a view could not be made, renamed or
+`"newer-data"`, `"refused-data"`) or the overlay cannot be turned on
+(`OverlayLock`: `"no-widgets"`), and `usePageViews` why no view can be chosen
+(`ViewsLock`: `"overlay-off"`, `"no-page"`, `"look-only"` — a role's page that
+is only looked at, or a person's own while what they saved is not read).
+`usePageViews` also says why a view could not be made, renamed or
 imported, by the `kind` of a `ViewProblem`:
 
 - the name is empty (`"empty-name"`), has a dot (`"dotted-name"`), is taken
   (`"name-taken"`) or is one the page uses itself (`"reserved-name"`);
 - the file is no view (`"not-a-view"`), another page's (`"other-page"`), one
   the engine refuses (`"invalid-template"`), holds more than layouts
-  (`"not-a-layout"`), or layouts inside containers that a view made for
+  (`"not-a-layout"`), a cell the page does not give those it is for
+  (`"foreign-cell"`), or layouts inside containers that a view made for
   everyone cannot keep (`"inner-layouts"`);
 - the person may not (`"permission"`), the shown view is changed and not
   saved, so it keeps its name (`"unsaved-changes"`), the write path refused
@@ -80,8 +82,8 @@ words; `@wirework/antd-builder` ships English defaults a host can replace.
 A page's VIEWS (doc/ADR/0006-page-views.md) are its templates as the user sees
 them: the prebuilt ones under `viewModels.pages.<page>` and the user's own
 under `userViewModels.pages.<page>.templates`; the kind is where a view
-lives, nothing is stored. `pageViews(trees, page)` lists them; `usePageViews`
-chooses one (a preference — no permission), and makes, renames, deletes,
+lives, nothing is stored. `pageViews(trees, page, roles, migrations)` lists
+them; `usePageViews` chooses one (a preference — no permission), and makes, renames, deletes,
 shares and imports them (gated by the edit lock). Save as and Import write
 where the edit target says: the user's own with the overlay on, a prebuilt
 view with it off. A view travels as a JSON file — `pageViewFile`,
@@ -92,7 +94,10 @@ the container's key) — so users share layouts and your application decides
 where the files go. A file is somebody else's: on Import its `cells` are
 narrowed by the engine's `viewLayoutCells` to the layouts inside the view's
 containers, and a file that holds anything beside them — a widget template
-chosen, another setting, a layout its engine refuses — is refused. A view
+chosen, another setting, a layout its engine refuses — is refused, and so is
+one with a cell the page does not have there or not in that template, or with
+a layout for a template its container is not shown in, for the people it is
+imported for (`foreign-cell`, naming the cell; doc/ADR/0019-security.md). A view
 made for everyone (the shared page) keeps no layouts of its own inside
 containers, so such a file is imported for a user or a role only.
 
@@ -119,6 +124,28 @@ session's `chooseView` as `chooseForRole` and its `beganWith`; without
 (`AddLock` `"role-view"`): a role's layout places the widgets the shared
 page has. The editing hook's `templateChoice` offers the editing cell's
 widget templates as the role's choice (`TemplateChoice`).
+
+A user's document the page refuses (the engine's `checkOverlay`) offers no
+view and takes no edit: with the target `"user"` `usePageEditing` and
+`usePageViews` lock themselves, and nothing is written over it.
+`personalDocumentLock(userViewModels, migrations)` gives the reason for your
+toolbar's `editLock` while the overlay is on, and for its `ownEditLock`
+whoever the page is seen as. The one way out is the person's own act:
+`usePageViews`' `backToOriginal` drops what is stored for THIS page, unread, and
+leaves the rest as it is (`withoutRefusedPage`). `customized.refused` says so
+beforehand — ask, since named views go too — and `canGoBack` whether it is
+open. It is not offered where it would not help: a document of a newer format,
+a fault outside the pages, another page's part.
+
+Breaking since 26 December 2026: `setCellView` with the target `"user"` stores
+the choice as before, and the page follows it only to a template it shows
+that person the cell in — when the page's authors replace a cell's template,
+a user's copy of the view shows the new one, without the settings they made
+for the old, and a view file from before is refused; `EditLock` has the code
+`"refused-data"` — a UI with words of its own needs one for it; `usePageViews`
+reads the user's document in the formats of its `door`, so give it one when
+your application has `migrations`; `useBuilder` places no new widget with the
+target `"user"` — a personal view holds the page's widgets only.
 
 Breaking since 6 November 2026: `PageViewsInput.withUserOverlay` and
 `PageEditingInput.withUserOverlay` are gone (the target says it);
@@ -256,7 +283,10 @@ are kept.
   `stopComparing` open and close the two side by side (`comparing`). A text
   the page cannot take has a `problem` (a `StructureProblem` code) and
   `save` answers `"invalid"` — as it does where a widget's open form is not
-  finished; the page is shown then, with the form. `formLost` is the cell
+  finished; the page is shown then, with the form. With the target `"user"` a
+  problem is also a cell the page does not give the person there, or not in
+  that template (`foreign-cell`): the rule a view file is imported by, and the
+  one `hiddenCells` and `restoreCell` go by. `formLost` is the cell
   whose unfinished form `goBack` and `save` would close, since the text leaves
   it out or makes another of it: ask before. `undo` takes the typed text back
   first, `redo` gives it back. Use its `save`, `pendingChanges`, `shownTrees`,
@@ -283,13 +313,14 @@ are kept.
   from the page down to the layout shown (`crumbs`, `goTo`), the engine
   choice, Edit / Save / Cancel with the pending count, the overlay switch and
   where edits go, each lock as a reason. `ownEditLock` is why the person's own
-  version cannot be changed while the page still can for others (their saved
-  views are of a newer version).
+  version cannot be changed while the page still can for others (the page does
+  not read what they saved: `personalDocumentLock`).
 - `usePageViews` — the page's views: the list with each one's kind, the
   shown one, choosing another, Save as / Rename / Delete / Share / Import and
   the panel they open; `customized` — what is the person's own on this page:
-  views nobody named, named ones, settings — and `backToOriginal`, which
-  drops all but the named ones. A name an edit gives (`my-own`) is refused
+  views nobody named, named ones, settings, or `refused` — and
+  `backToOriginal` (`canGoBack`), which drops all but the named ones, and of a
+  refused document everything it has for this page. A name an edit gives (`my-own`) is refused
   where a person types one (`reserved-name`); a file that carries one is
   imported under a free one. A UI with words of its own for such views submits
   with `submitUnless(isTitle)`: those are refused too. `chosen` says that

@@ -6,6 +6,7 @@
 import { useMemo, useState } from "react";
 import {
   DEFAULT_BUILDER_NAMING,
+  personalDocumentLock,
   roleOf,
   usePageEditing,
   usePageStructure,
@@ -75,7 +76,7 @@ export function Customized({
   trees: given,
   theirs,
   target: first = "user",
-  editLock,
+  editLock: ownersLock,
   ownEditLock,
   knownRoles,
   onAddRole,
@@ -99,6 +100,8 @@ export function Customized({
     if (first !== started.first) setTarget(first);
     if (given !== undefined && given !== started.given) setTrees(given);
   }
+  // As a host composes them: a person's own page is locked, too, while the page does not read what they saved.
+  const editLock = ownersLock ?? (wanted === "user" ? personalDocumentLock(trees.userViewModels) : undefined);
   const role = roleOf(wanted);
   const wantedRoles = useMemo(() => (role === undefined ? undefined : [role]), [role]);
   const commit: Commit = (change) => {

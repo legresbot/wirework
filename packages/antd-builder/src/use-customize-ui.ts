@@ -450,9 +450,14 @@ export function useCustomizeUi(
 
   const confirmOriginal = useCallback(() => {
     if (customized === undefined) return;
-    const backToOriginal = () => settled(latest.current?.backToOriginal());
+    const { settings, unnamed, refused: unread } = customized;
+    // What is stored came to be refused — or is not any more — while the question stood: more would go than it said.
+    const backToOriginal = () => {
+      const now = latest.current;
+      settled(now?.customized?.refused === unread ? now?.backToOriginal() : "refused");
+    };
     // Only versions with a name, and they stay: another view is chosen, nothing is lost.
-    if (!customized.settings && customized.unnamed.length === 0) return leaving(backToOriginal);
+    if (unread !== true && !settings && unnamed.length === 0) return leaving(backToOriginal);
     void modal.confirm({
       ...KEEPS,
       title: labels.originalTitle,

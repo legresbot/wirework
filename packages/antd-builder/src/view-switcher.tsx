@@ -75,14 +75,16 @@ export function ViewSwitcher({ toolbar, audience, views, texts, ui }: Props) {
           <strong data-testid="page-view-only">{viewTitle(shown, texts)}</strong>
         </>
       )}{" "}
-      {customized !== undefined && shown?.kind !== "user" ? <span>{labels.changedWidgets}</span> : null}
+      {customized !== undefined && shown?.kind !== "user" ? (
+        <span>{customized.refused ? labels.withoutOwn : labels.changedWidgets}</span>
+      ) : null}
       {customized === undefined ? null : (
         <Button
           type="link"
           className="ww-customize-link"
           icon={<UndoOutlined />}
           data-testid="page-original"
-          disabled={views?.canManage !== true}
+          disabled={views?.canGoBack !== true}
           onClick={ui.confirmOriginal}
         >
           {labels.backToOriginal}

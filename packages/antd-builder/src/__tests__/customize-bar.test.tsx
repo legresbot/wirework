@@ -600,6 +600,66 @@ describe("a write that is refused", () => {
   });
 });
 
+describe("a personal document the page refuses (doc/ADR/0019-security.md)", () => {
+  const wired = { visits: { settings: { default: { on: {} } } } };
+  const other = { view: "compact" };
+  const mine = { engine: "list", cells: [] };
+  /** Only a version with a name, which would stay: of a document that is read, nothing would be asked. */
+  const refused = { view: "mine", templates: { mine }, cells: wired };
+  const EVERYTHING =
+    "Everything stored for you on this page is deleted, also what you saved under a name: it could not be applied, and nobody can say what of it is good. What is stored for you on other pages stays as it is.";
+
+  it("regression: leaves one way open, which asks and says that all of it goes; then the page is the person's again", async () => {
+    const onCommit = vi.fn();
+    render(<Customized trees={twoCounters({ pages: { demo: refused, other } })} onCommit={onCommit} />, {
+      wrapper: unmoved,
+    });
+    expect(screen.getByTestId("page-views").textContent).toContain("Showing Original page without your own version");
+    expect(screen.queryByTestId("page-view-select")).toBeNull();
+    expect(screen.getByTestId("edit-lock-reason").textContent).toContain("Your own view could not be applied");
+    expect(button(/Customize for me/).disabled).toBe(true);
+
+    press(/Back to the original/);
+    const question = await screen.findByRole("dialog");
+    expect(within(question).getByText(EVERYTHING)).toBeTruthy();
+    expect(within(question).getByText("Nobody else is affected.")).toBeTruthy();
+    fireEvent.click(within(question).getByRole("button", { name: "Keep my version" }));
+    expect(onCommit).not.toHaveBeenCalled();
+
+    button(/Back to the original/).focus();
+    press(/Back to the original/);
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Back to the original" }));
+    expect(onCommit.mock.calls).toEqual([[{ userViewModels: { pages: { other } } }]]);
+    await waitFor(() => expect(document.activeElement).toBe(button(/Customize for me/)));
+    expect(button(/Customize for me/).disabled).toBe(false);
+    expect(screen.queryByTestId("page-original")).toBeNull();
+    expect(screen.queryByTestId("edit-lock-reason")).toBeNull();
+  });
+
+  it("does not offer it for what a newer version saved, and greys it for who may not edit", () => {
+    const newer = { versions: { wirework: 99 }, pages: { demo: refused } };
+    const { unmount } = render(<Customized trees={twoCounters(newer)} />);
+    expect(screen.getByTestId("edit-lock-reason").textContent).toContain("Saved by a newer version");
+    expect(screen.queryByTestId("page-original")).toBeNull();
+    unmount();
+    render(<Customized trees={twoCounters({ pages: { demo: refused } })} editLock="permission" />);
+    expect(button(/Back to the original/).disabled).toBe(true);
+  });
+
+  it("regression: takes no more than its question said, when the document came to be refused while it stood", async () => {
+    const onCommit = vi.fn();
+    const own = { view: "my-own", templates: { "my-own": mine, dear: mine } };
+    const { rerender } = render(<Customized trees={twoCounters({ pages: { demo: own } })} onCommit={onCommit} />);
+    press(/Back to the original/);
+    const question = await screen.findByRole("dialog");
+    expect(question.textContent).toContain("What you saved under a name stays in the list: dear.");
+    rerender(<Customized trees={twoCounters({ pages: { demo: { ...own, cells: wired } } })} onCommit={onCommit} />);
+    fireEvent.click(within(question).getByRole("button", { name: "Back to the original" }));
+    await said("Nothing was changed: this page cannot be changed now");
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+});
+
 describe("a question that stands for a while", () => {
   /** What was saved on another page while the question stood. */
   const meanwhile = { view: "compact" };

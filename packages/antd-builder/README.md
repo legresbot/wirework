@@ -31,7 +31,8 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   `CustomizeTextsInput`: a word the bar gained since is then said in English;
   `CustomizeTexts` asks for every word there is). One line
   above the page: what it is shown as — "Showing **Original page**" or **My
-  version**, a list where there are several, with **Back to the original** —;
+  version**, a list where there are several, with **Back to the original**,
+  which is also the way out of a version of one's own the page refuses —;
   a **⋯** menu (Save as a new view, Rename, Share as a file, Import a view,
   Delete view, See the page as, the page as a file under "Admin", each locked
   one saying why under its name); the layout engine while the layout is

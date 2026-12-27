@@ -57,14 +57,56 @@ The base is read through LAYERS (doc/ADR/0012-roles.md): the entries of
 `viewModels.roles.<role>` for the roles the user holds (`ResolveInput.roles`,
 in the session's order from the broadest to the most specific), then the
 user's overlay — the last layer that sets a thing wins, per page view, cell
-template and setting. `overlayLayers(viewModels, roles, userViewModels)`
-builds the list (`Overlays`) and `pageTemplates(viewModels, overlays, page)`
+template and setting. `overlayLayers(viewModels, roles, userViewModels, migrations)`
+builds the list (`Overlays`) — without the user's document when it is refused:
+`checkOverlay(userViewModels, migrations)` says why — and `pageTemplates(viewModels, overlays, page)`
 layers the templates. The input says the layers ONE of two ways
 (`ResolveLayers`): `roles` and `userViewModels` for a page, or `overlays`
-ready-made for a layout inside a container (`innerOverlays`,
-`innerOverlaysAt`). `updateRole` writes a role's entry with the same
+ready-made for a layout inside a container (`innerOverlays`, or the
+`overlays` of what `locateLayoutAt` found), with the `overlayProblem` its
+plan should say. A plan carries the layers it was read through
+(`ResolvedPage.overlays`). `updateRole` writes a role's entry with the same
 functions that write the user's overlay; `selectUserCellView` chooses a
 cell's template in an overlay.
+
+The user's own layer ARRANGES what the page gives them
+(doc/ADR/0019-security.md, "A personal view arranges what the page gives"). A
+cell in a layout read through it is the page's — the same id, widget and
+model at that place, in the shared page or in the views of the roles held —
+or a `foreign-cell` problem; `awaiting-roles` while the roles are
+`undefined` and some role would give it. It is shown in a template the page
+shows THAT cell in: one that a layout of the page names for it, or that a
+role held picks for it; any other name falls back to the page's own, with a
+`fallback` note. So to let people choose a template for a cell, name it in
+one of the page's views; for a cell inside a container, let a role pick it.
+`overlayLayers` marks that layer
+(`Layer.own`), so build the list with it: a layer you put together yourself
+and do not mark is read as a page author's, unchecked. A container's layout
+is found in its template or in its schema's default, by `contains`; one that
+the widget makes in its code is given to `innerOverlays` as its last
+argument, and counts while the person has no setting of that widget.
+`givenAt(input, place)` answers for one cell — `holds`, and `shows` in a
+template — where a person's layer stands: `ownPlace(plan.overlays)`, nothing on
+a page read without one.
+`viewLayoutCells` reports a view file's such cells, the ones in another
+template, and a container with a layout for a template it is not shown in, as
+`foreign`; give it the `roles` of who it is for.
+
+Breaking since 26 December 2026: `innerOverlaysAt` is gone — `locateLayoutAt`
+returns the `overlays` its layout is read through, and the `container` with
+its widget and model; `innerOverlays` takes the
+container cell (`{ key, widget, model, template }`) instead of its key;
+`CellProblem` has the kinds `foreign-cell` and `awaiting-roles`; a user's
+choice of a template the page does not show them that cell in falls back —
+also one that the page's authors have replaced and kept: the user's settings
+for it stay stored and are not shown, and a view file that names it is
+refused; `viewLayoutCells` returns `foreign`; `ResolvedPage` has `overlays`, also on
+a page that cannot render; `overlayLayers` leaves out a user's document that
+is refused, and one stamped with a format above 1 unless you give it your
+`migrations`. `validateViewModels` reports a widget that a user's own view
+holds and the page no longer has as an ERROR, so `ok` is false: an
+application that does not start then should look at the `location` first
+(`user pages.…`).
 
 Breaking since 6 November 2026: `pageTemplates` and `locateLayoutAt` take a
 list of overlays instead of one; `innerOverlayAt` became `innerOverlaysAt`
@@ -79,9 +121,11 @@ user's overlay) at the layer's location (`roles.admin pages.runs.default`,
 `user pages.runs.templates.mine`), so a problem a layer causes names the
 layer and what the shared page reported is not repeated — and into every
 layout a container holds (`… (#card-1) content cell[0] (#inner)`), refusing
-one nested deeper than `MAX_LAYOUT_DEPTH`. It warns about a layer's view
-nobody has and a role outside `knownRoles` (the application's roles, when
-the host gives them).
+one nested deeper than `MAX_LAYOUT_DEPTH`. The
+user's overlay is read as if they held every role: a template that no role is
+shown the cell in is a warning, one that only some role is shown is not
+reported. It warns about a layer's view nobody has and a role outside
+`knownRoles` (the application's roles, when the host gives them).
 `problemText`, `errorText` and `issuesText` turn thrown values and
 validator issues into sentences.
 

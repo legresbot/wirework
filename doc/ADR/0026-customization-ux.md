@@ -184,7 +184,7 @@ Its rules:
   line saying what it means ("The shared page everybody starts from";
   "Everybody who has the role admin") and each beginning at once. "Only me"
   is greyed with the reason while there is nothing to personalise, and while
-  the person's saved views are of a newer version (`ownEditLock`). **Add a
+  the page does not read what the person has saved (`ownEditLock`). **Add a
   role…** (`add-role-open`) asks for the name in a dialog. Everybody who may
   edit has the arrow, as everybody had the list before it: who may change a
   role's page is the server's to say, and limiting it here is a change of
@@ -289,7 +289,11 @@ the shared page, where the widget goes for everybody, **Remove**. What is
 hidden is what the page gives the person and their layout leaves out — read
 from the shared page and the roles below them, NEVER from their own copy: a
 widget taken from the page since, or never theirs, is not offered and does
-not come back (ADR-0019, finding 1). So a widget that only the layout being
+not come back, nor does one whose template the page no longer shows it in. It
+is the one rule a person's own view is held to everywhere (ADR-0019; the
+engine's `given.ts`), asked again when the edit is saved. While the person's
+roles are not known, what a role would give them counts as still theirs. So a
+widget that only the layout being
 edited has — one added for a role, one of the role's own view — cannot be
 shown again once it is out and saved: its button says **Remove** as well
 (`goesForGood`), the list beside the text says why, and once it is out the
@@ -344,6 +348,16 @@ the named ones lose them too, and THE QUESTION SAYS SO: "What you saved under
 a name stays in the list and keeps its layout, but loses what you set in its
 widgets: mine." With only named views and no settings nothing is lost, and
 nothing is asked: the original page is chosen.
+
+It is also the way out of a personal document the page refuses (ADR-0019), which
+otherwise locks a person out of their own page for good. Then the page stands
+there "without your own version", and the question says that EVERYTHING stored
+for them on this page is deleted, also what they saved under a name: nobody can
+say what of it is good. That part is taken out unread, and nothing else is
+touched. Where it would be no way out the button is not there: when the
+document is of a later format, when the fault is outside its pages, or when it
+is another page's part that is refused — there the button is on that page. Who
+may not edit sees it greyed, as always.
 
 What an edit names itself — `my-own`, `my-own-2` — is how it is known that
 nobody did. So those names are refused where a person types one
