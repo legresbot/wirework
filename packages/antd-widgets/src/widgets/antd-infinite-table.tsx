@@ -160,6 +160,7 @@ export function createAntdInfiniteTable({
                 onChange={view.change}
                 sticky={view.sticky}
                 scroll={view.scroll}
+                {...view.box}
                 // One line a cell: the columns keep their widths whatever the text (styles.css).
                 tableLayout={viewModel.wrapCells ? "auto" : "fixed"}
                 // A header cut to one line shows its title whole: antd's own "Click to sort" tip would lie over it.
