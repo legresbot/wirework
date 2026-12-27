@@ -209,12 +209,13 @@ are kept.
   routing by target and location is tested without a hook. With `rewires`
   (optional, for a host's administrators) a widget edit made for a ROLE
   writes the form's wiring into the SHARED template and its settings to the
-  role; without it a role's session saves settings only.
-  `wiringIsEveryones` says that of the widget being edited, and
-  `reachesEveryone` that a change waiting for Save does it — give it to
-  `usePageToolbar`, whose UI says whom Save is for. A session for the USER
-  writes the user's own tree and never the shared one, whatever is asked of
-  it. With `at`
+  role; without it a role's session saves settings only. A session for the
+  USER writes the user's own tree and never the shared one, whatever is asked
+  of it. The `editingCell` says which it is, and an editor goes by it: its
+  `wiring` is `"locked"` where none is written, `"everyones"` where a role's
+  edit changes it for everyone. `reachesEveryone` says that such a change
+  waits for Save — give it to `usePageToolbar`, whose UI says whom Save is
+  for. With `at`
   (doc/ADR/0009-containers.md — a chain of containers, `card-1`,
   `tabs-1/tabs.0.content`) the session edits the layout INSIDE a container's
   template, shown as the page under its nested name (`layoutPage`); every

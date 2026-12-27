@@ -109,6 +109,22 @@ describe("an edit for oneself never changes what everybody's widgets are made fr
     expect(result.current.trees.viewModels).toBe(viewModels);
     expect(committed.mock.calls.map(([change]) => Object.keys(change))).toEqual([["userViewModels"]]);
   });
+
+  it("regression: the widget opened in the editor says itself that its wiring is locked — no host has to", () => {
+    const { result, rerender } = customizing(treesOf(), { target: "user", roles: ["admin"] });
+    const opened = () => {
+      act(() => result.current.editing.startEditing());
+      act(() => result.current.editing.selectCell("a"));
+      const { editingCell } = result.current.editing;
+      act(() => result.current.editing.cancel());
+      return editingCell;
+    };
+    expect(opened()?.wiring).toBe("locked");
+    // On the shared page it is changed with the rest.
+    rerender({ target: "base" });
+    expect(opened()?.key).toBe("a");
+    expect(opened()?.wiring).toBeUndefined();
+  });
 });
 
 /** What a widget of the shown page says, by its cell; undefined where the page does not show it, or shows a problem. */
@@ -451,7 +467,7 @@ describe("an administrator's edit for a role: what a widget reads or does is eve
     const { result } = customizing(treesOf(), forAdmin);
     act(() => result.current.editing.startEditing());
     act(() => result.current.editing.selectCell("a"));
-    expect(result.current.editing.wiringIsEveryones).toBe(true);
+    expect(result.current.editing.editingCell?.wiring).toBe("everyones");
     saveWidget(result, "a", wired("demo.a"), { label: "Admin's" });
     expect(result.current.editing.reachesEveryone).toBe(false);
     saveWidget(result, "b", wired("demo.elsewhere"), {});
@@ -489,7 +505,8 @@ describe("an administrator's edit for a role: what a widget reads or does is eve
     // The same once it is kept: its template stands among everyone's, and only the role's page has it.
     act(() => result.current.editing.startEditing());
     act(() => result.current.editing.selectCell("custom-1"));
-    expect(result.current.editing.wiringIsEveryones).toBe(false);
+    expect(result.current.editing.editingCell).toBeDefined();
+    expect(result.current.editing.editingCell?.wiring).toBeUndefined();
     saveWidget(result, "custom-1", wired("demo.newest"), {});
     expect(result.current.editing.reachesEveryone).toBe(false);
   });
@@ -502,7 +519,7 @@ describe("an administrator's edit for a role: what a widget reads or does is eve
     rerender(forAdmin);
     act(() => result.current.editing.startEditing());
     act(() => result.current.editing.selectCell("custom-1"));
-    expect(result.current.editing.wiringIsEveryones).toBe(true);
+    expect(result.current.editing.editingCell?.wiring).toBe("everyones");
     saveWidget(result, "custom-1", wired("demo.newer"), {});
     expect(result.current.editing.reachesEveryone).toBe(true);
   });

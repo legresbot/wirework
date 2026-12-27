@@ -17,6 +17,10 @@ import { WidgetForm } from "./widget-form";
 import { stillNeeded, widgetTitle } from "./widget-words";
 
 export interface WidgetEditorProps {
+  /**
+   * The cell `usePageEditing` opened (`editingCell`). It says itself what the edit does with inputs, reactions and
+   * conditions (`wiring`): the form shows them locked, or says that they change for everyone.
+   */
   cell: EditableCell;
   store: Store;
   actions: ActionRegistry;
@@ -24,10 +28,8 @@ export interface WidgetEditorProps {
   predicates?: PredicateRegistry | undefined;
   /** The animations a conditional widget may pick; the standard ones alone when absent. */
   appearances?: AppearanceRegistry | undefined;
-  /** Editing a user's own view: settings only, inputs, reactions and conditions read-only. */
-  bindingsLocked: boolean;
-  /** Editing for a role: inputs, reactions and conditions change for everyone (`usePageEditing().wiringIsEveryones`), and the form says so. */
-  wiringIsEveryones?: boolean | undefined;
+  /** Settings only, inputs, reactions and conditions read-only — also where the cell does not say so. */
+  bindingsLocked?: boolean | undefined;
   /** The cell's templates to pick from, when the editing hook offers them (a role's `view` for the cell). */
   templates?: TemplateChoice | undefined;
   /** `rewired`: whether inputs, reactions or conditions were changed at all. */
@@ -41,8 +43,7 @@ export function WidgetEditor({
   actions,
   predicates,
   appearances,
-  bindingsLocked,
-  wiringIsEveryones = false,
+  bindingsLocked = false,
   templates,
   onSave,
   onCancel,
@@ -79,7 +80,11 @@ export function WidgetEditor({
               />
             </Form.Item>
           ) : null}
-          <WidgetForm form={form} bindingsLocked={bindingsLocked} wiringIsEveryones={wiringIsEveryones} />
+          <WidgetForm
+            form={form}
+            bindingsLocked={bindingsLocked || cell.wiring === "locked"}
+            wiringIsEveryones={cell.wiring === "everyones"}
+          />
           {/* What is still needed — always there, so a change of it is announced, and Save's description. */}
           <Flex gap="small" justify="end" align="center" wrap className="ww-add-footer">
             <span id={neededId} className="ww-add-quiet" data-testid="widget-save-missing" aria-live="polite">

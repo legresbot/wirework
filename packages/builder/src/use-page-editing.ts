@@ -132,8 +132,8 @@ export interface PageEditingInput extends Audience {
    * Whether the widget editor may save WIRING from a ROLE's session — an
    * administrator's: the ports, reactions and condition go into the shared
    * template, for everyone; the settings stay the role's. Absent, and
-   * always in an edit for oneself: settings only (the host locks the wiring
-   * fields: `bindingsLocked`).
+   * always in an edit for oneself: settings only, and the editor locks the
+   * wiring (`editingCell.wiring`).
    */
   rewires?: boolean | undefined;
 }
@@ -213,11 +213,17 @@ export function usePageEditing({
     [where, registry, naming, activeView],
   );
 
+  /** An overlay takes settings alone: wiring is written on the shared page — and by a ROLE's edit that `rewires`, for everyone. */
+  const writesWiring = target === "base" || (rewires && target !== "user");
   const editingCell = useMemo<EditableCell | undefined>(() => {
     if (!selected || selected.at !== at) return undefined;
     const cell = cells.find((candidate) => candidate.key === selected.cellId);
-    return cell?.definition ? { ...cell, definition: cell.definition } : undefined;
-  }, [cells, selected, at]);
+    if (!cell?.definition) return undefined;
+    const editable = { ...cell, definition: cell.definition };
+    if (!writesWiring) return { ...editable, wiring: "locked" };
+    const everyones = cell.template !== undefined && isEveryones(ctx, base, cell.model, cell.template);
+    return everyones ? { ...editable, wiring: "everyones" } : editable;
+  }, [cells, selected, at, writesWiring, ctx, base]);
 
   /**
    * Every edit is gated the same way, whatever control triggered it: there
@@ -235,12 +241,7 @@ export function usePageEditing({
     [record],
   );
 
-  /**
-   * What a widget reads or does is everyone's, also where the edit is a role's (`rewires`): whether that is so of the
-   * widget the editor is open on, and whether the session has changed it for any — what Save then reaches.
-   */
-  const wiringIsEveryones =
-    rewires && editingCell?.template !== undefined && isEveryones(ctx, base, editingCell.model, editingCell.template);
+  /** Whether a role's session changed what a widget reads or does where that is everyone's (`rewires`): Save then reaches them. */
   const reachesEveryone = useMemo(
     () =>
       (steps ?? []).some(({ wires }) => {
@@ -508,7 +509,6 @@ export function usePageEditing({
     /** Changes made in the open session, as a person counts them: one press is one (0 when nothing changed yet). */
     pendingChanges: steps?.length ?? 0,
     reachesEveryone,
-    wiringIsEveryones,
     startEditing,
     save,
     saveWith,

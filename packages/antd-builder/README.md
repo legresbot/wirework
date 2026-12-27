@@ -81,13 +81,13 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   names a widget in plain words ("Infinite table") — exported with
   `gapText` and `stillNeeded` for a host's own UI. `WidgetEditor` says what
   Save still needs the same way (`widget-save-missing`).
-- `WidgetEditor` takes the cell, the store, the actions, the predicates,
-  `bindingsLocked` (what the widget reads and does is shown, locked, with
-  where it can be changed), optionally `wiringIsEveryones` (it is open, in
-  an edit for a role, and changes for everyone: `wiring-for-everyone` says
-  so), `templates` (the builder's `TemplateChoice`: the cell's widget
-  templates to pick from when editing for a role, shown as
-  `cell-template`) and `onSave` / `onCancel`.
+- `WidgetEditor` takes the cell (`usePageEditing`'s `editingCell`), the
+  store, the actions, the predicates, `templates` (the builder's
+  `TemplateChoice`: the cell's widget templates to pick from when editing for
+  a role, shown as `cell-template`) and `onSave` / `onCancel`. By the cell's
+  `wiring` it shows what the widget reads and does locked, with where it can
+  be changed (`bindings-locked`), or says that it changes for everyone
+  (`wiring-for-everyone`); `bindingsLocked` locks it whatever the cell says.
   It is a panel the host places above the page, never a drawer over it.
 
 The edit session and where pages are saved are the host's — see

@@ -241,7 +241,7 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     trees,
     naming: DEFAULT_BUILDER_NAMING,
     // An admin's edit for a ROLE may change what a widget reads or does — for everyone, and every place that says who
-    // will see the change says so (doc/ADR/0026-customization-ux.md). In an edit for oneself nobody's does.
+    // will see the change says so (doc/ADR/0026-customization-ux.md). In an edit for oneself nobody's does: the editor locks it.
     rewires: isAdmin,
   });
   /**
@@ -599,8 +599,6 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     exporting: administers ? exporting : undefined,
     importing: administers ? importing : undefined,
     instructing: administers ? instructing : undefined,
-    /** The editor's wiring fields are locked in an edit for oneself or for a role — except for an admin's for a role, which says whom it reaches. */
-    bindingsLocked: target !== "base" && !(isAdmin && roleOf(target) !== undefined),
     ...editing,
     /** The edit session itself, for the bar's Undo and its hidden widgets. */
     session: editing,

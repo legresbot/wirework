@@ -301,11 +301,12 @@ save is for the host's server.
     for an admin as for anybody, and the lock's words say where they are
     changed: in an edit for everyone. The lock is in the ops too — an edit
     for oneself hands over the person's own tree and nothing else
-    (`writtenBy`) —, so "Nobody else will see it" has no exception;
+    (`writtenBy`) —, so "Nobody else will see it" has no exception. The cell
+    opened in the editor says so (`editingCell.wiring`): no host has to;
   - _for a role_ they are open to an admin (`usePageEditing({ rewires })`):
     `saveWidgetOp` writes the form's SETTINGS to the role and its WIRING
-    into the shared template. The editor says so (`wiringIsEveryones`), and
-    once such a change waits the strip, Save and the toast say "and
+    into the shared template. The editor says so, by the same word of the
+    cell, and once such a change waits the strip, Save and the toast say "and
     everyone" (`reachesEveryone`). A template only that role's layouts use —
     a widget added for it — reaches nobody else, and nothing is said.
 - **"Sign in as"** (`sign-in-as`, the demo's three people) sends the

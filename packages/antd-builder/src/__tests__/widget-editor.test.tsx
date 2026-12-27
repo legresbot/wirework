@@ -67,21 +67,25 @@ describe("WidgetEditor", () => {
     expect(screen.queryByTestId("cell-template")).toBeNull();
   });
 
-  it("says that what a widget reads and does changes for everyone, where the settings are a role's", () => {
-    render(
+  it("regression: goes by what the cell says the edit does with its wiring, though the host locks nothing", () => {
+    const opened = (wiring: "locked" | "everyones") => (
       <WidgetEditor
-        cell={placedCounter()}
+        cell={{ ...placedCounter(), wiring }}
         store={createStore({})}
         actions={actions()}
         bindingsLocked={false}
-        wiringIsEveryones
         onSave={vi.fn()}
         onCancel={vi.fn()}
-      />,
+      />
     );
+    const { rerender } = render(opened("everyones"));
+    const reads = () => screen.getByTestId<HTMLInputElement>(reactionFieldId("changed", "set"));
     expect(screen.getByTestId("wiring-for-everyone").textContent).toContain("change for everyone");
-    expect(screen.getByTestId<HTMLInputElement>(reactionFieldId("changed", "set")).disabled).toBe(false);
+    expect(reads().disabled).toBe(false);
     expect(screen.queryByTestId("bindings-locked")).toBeNull();
+    rerender(opened("locked"));
+    expect(screen.getByTestId("bindings-locked")).toBeTruthy();
+    expect(reads().disabled).toBe(true);
   });
 
   it("offers the cell's templates when the editing hook gives them (a role's view for the cell)", () => {

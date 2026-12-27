@@ -246,7 +246,9 @@ owner decided what an edit for somebody does with that (26 December 2026):
   it can be changed: an edit for everyone. That is so for an administrator
   too, and in the ops as well as in the form: such an edit writes the person's
   own tree and nothing else, whatever way a change took. "Nobody else will see
-  it" has no exception.
+  it" has no exception. The widget opened in the editor carries this itself
+  (`editingCell.wiring`), so no host has to lock anything, and none can say
+  "Saved" of a change that is kept nowhere.
 - **For a role** an administrator may still change it, and is told that it is
   everyone's, four times: in the editor before anything is typed
   (`wiring-for-everyone`), in the strip, on Save ("Save for the admin role and

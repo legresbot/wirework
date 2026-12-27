@@ -10,7 +10,15 @@ import { valuesFromViewModel, type WidgetSettings } from "./form-drafts";
 import { sameContent } from "./same-content";
 import { useWidgetForm } from "./use-widget-form";
 
-export type EditableCell = ResolvedCell & { definition: NonNullable<ResolvedCell["definition"]> };
+export type EditableCell = ResolvedCell & {
+  definition: NonNullable<ResolvedCell["definition"]>;
+  /**
+   * What the edit it is opened in does with what the widget READS and DOES (`usePageEditing().editingCell`): it is
+   * shown only (`"locked"`: the edit writes none), or changed for everyone though the edit is a role's
+   * (`"everyones"`). Absent: it is changed with the rest.
+   */
+  wiring?: "locked" | "everyones";
+};
 
 export interface WidgetEditorInput {
   cell: EditableCell;

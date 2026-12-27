@@ -312,6 +312,8 @@ describe("usePageEditing — the ops", () => {
       act(() => result.current.selectCell("custom-1"));
       const editing = result.current.editingCell;
       if (!editing) throw new Error("no cell selected");
+      // Without `rewires` a role's edit writes no wiring either, and the editor is told.
+      expect(editing.wiring).toBe("locked");
       act(() => result.current.saveWidget(editing, { inputs: { value: "demo.other" }, on: {} }, { label: "Admin" }));
       expect(result.current.shownViewModels.roles).toEqual({
         admin: { pages: { demo: { cells: { "custom-1": { view: "loud", settings: { loud: { label: "Admin" } } } } } } },
