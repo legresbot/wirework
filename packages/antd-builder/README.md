@@ -11,11 +11,12 @@ state comes from `@wirework/builder`'s hooks, which this package is the
 reference implementation of.
 
 Peers: `react`, `antd`, `@ant-design/icons`. Depends on `@wirework/builder`,
-`@wirework/react`, `@wirework/engine`, `@wirework/schema` and CodeMirror
-(`@codemirror/*`).
+`@wirework/react`, `@wirework/engine`, `@wirework/schema` and
+`@wirework/text-editor` (the editor of Edit layout, on CodeMirror).
 
 ```ts
-import "@wirework/antd-builder/styles.css"; // after antd's reset and @wirework/react/styles.css
+import "@wirework/text-editor/styles.css"; // after antd's reset and @wirework/react/styles.css
+import "@wirework/antd-builder/styles.css";
 import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builder";
 ```
 
@@ -41,8 +42,8 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   chunk of its own, asked for when the first of them opens.
 - `PageStructure` (doc/ADR/0033-page-structure-as-text.md) goes AROUND the
   page, and takes what `usePageStructure` returns (`structure`) — which the
-  bar is given too. Edit layout then opens on the page's structure as text, a
-  CodeMirror editor in the page's place, with Copy, Compare side by side and
+  bar is given too. Edit layout then opens on the page's structure as text, the
+  editor of `@wirework/text-editor` in the page's place, with Copy, Compare side by side and
   Visual editor in the banner. Visual editor shows the page itself, to move,
   resize, add and hide widgets, and to change their settings and what they
   read; the page, and whatever else is inside, stays mounted under the text,

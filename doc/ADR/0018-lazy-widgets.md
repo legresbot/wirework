@@ -135,15 +135,13 @@ reload the application on a stale chunk does it there.
 
 ### The demo and how it is tested
 
-- The `code-editor` contract and its lazy implementation
-  `demo-code-editor` on the editor page (`/demo/editor`). The editor is a
-  textarea with line numbers standing in for a heavy library. Its loader
-  goes through the demo's request tracking (`loadedCode`,
-  `api/requests.ts`), so the slow-server steps hold its code back, and
-  `wirework.loaded()` lists the code that arrived. That list is the demo's,
-  not the adapter's.
+- The text editor and the text comparison (ADR-0034) on the editor page
+  (`/demo/editor`), whose heavy library is CodeMirror. Their loaders go
+  through the demo's request tracking (`loadedCode`, `api/requests.ts`), so
+  the slow-server steps hold their code back, and `wirework.loaded()` lists
+  the code that arrived. That list is the demo's, not the adapter's.
 - `pnpm check:bundle` (part of `pnpm check`, `scripts/check-bundle.mjs`)
-  builds the playground and fails when the editor's mark is in the entry
+  builds the playground and fails when a mark of CodeMirror is in the entry
   chunk or the entry is over 2,400 kB. It is the regression test: a split
   can be lost by one import and no scenario would notice.
 - Proven by `lazy.test.tsx` and `lazy-widgets.feature`.
@@ -195,8 +193,8 @@ heavy ones.
 **Measurements.** Before the mechanism the playground was one JavaScript
 file of 2,169 kB (666 kB gzipped; 3,600 modules): antd, the thirty-two
 widgets, five layout engines with gridstack, FlexLayout and
-react-grid-layout, the builder. With phase 1 the entry is 2,175 kB and the
-editor is 1 kB of JavaScript and 1 kB of CSS in chunks of their own.
+react-grid-layout, the builder. With phase 1 the entry was 2,175 kB, and one small
+widget was in a chunk of its own.
 `@wirework/antd-widgets` exports `.` only, so a dynamic import of it is
 one chunk with everything — hence the entries per heavy widget in phase 2.
 

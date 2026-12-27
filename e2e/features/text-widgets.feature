@@ -61,3 +61,12 @@ Feature: The text editor and the text comparison
     Then the comparison in the cell "comparison-main" shows '"retries": 3,' beside '"retries": 1,'
     And the cell "comparison-main" has no button to put something back
     And the cell "editor-main" says "Difference 1 of 4"
+
+  Scenario: A text editor put on a page by its author works on the paths the builder suggests
+    Given I open the "builder" page
+    When I choose the "antd-text-editor" widget
+    And I add the widget
+    And I write "a note" in the text of the cell "custom-1"
+    Then the state JSON contains '"value": "a note"'
+    # The suggested second text is not there: with nothing to compare with, nothing differs.
+    And the cell "custom-1" says "No differences"

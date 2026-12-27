@@ -11,7 +11,8 @@
  * writes these six components itself; this package is then the reference
  * implementation of what they must do.
  *
- * Import `@wirework/antd-builder/styles.css` once, after antd's reset and
+ * Import `@wirework/text-editor/styles.css` (the editor of Edit layout) and
+ * `@wirework/antd-builder/styles.css` once, after antd's reset and
  * @wirework/react's styles.
  *
  * The `data-testid`s these components expose are part of the contract — a
