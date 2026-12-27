@@ -70,8 +70,11 @@ flex-rows (ADR-0010) for rows that wrap and grow.
 {
   "engine": "css-grid",
   "columns": ["1fr", "1fr", "12rem"],
-  "areas": ["title title title", "counter echo echo", "reset . ."],
-  "cells": [{ "id": "title", "widget": "antd-label", "model": "widgets.demo.title" }]
+  "areas": ["title title title", "counter counter ."],
+  "cells": [
+    { "id": "title", "widget": "antd-label", "model": "widgets.demo.title", "template": "default" },
+    { "id": "counter", "widget": "antd-counter", "model": "widgets.demo.counter", "template": "default" }
+  ]
 }
 ```
 
@@ -116,19 +119,21 @@ does not disappear.
 
 ### Drag and drop
 
-The user drags on the page's own grid, at its real sizes. Before the
-mouse is released, the grid shows the result, and only the widgets named
-in it will move.
+The user drags on the page's own grid, at its real sizes. No drop is
+refused. Before the mouse is released, the grid shows the result, and
+only the widgets named in it will move.
 
 - While editing, every slot is drawn, with one more row and one more
   column of "+" slots. Every widget has a bar to drag it by. Its Edit
   and Remove buttons never start a drag.
-- Dropped on free slots, a widget keeps its size if there is room.
-  Otherwise it takes as much as fits from that slot, or the one slot.
+- Dropped on a free slot, a widget keeps its size: first where it was
+  grabbed, then with its corner at that slot. If neither place is free,
+  it takes the one slot.
 - Dropped on another widget, the two change places, whatever their
   sizes.
-- Dropped on a "+" slot, it adds a row or a column. Dragging never
-  removes one; the form does.
+- Dropped on a "+" slot, it adds a row or a column. A widget is never
+  pushed past the edge otherwise. Dragging never removes a row or a
+  column; the form does.
 - Pulled at an edge or the corner, a widget takes the slots it covers. A
   neighbour that still has a rectangle shrinks. One that has an L or
   nothing left loses its slot.
