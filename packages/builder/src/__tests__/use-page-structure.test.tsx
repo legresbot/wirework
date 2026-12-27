@@ -7,7 +7,14 @@
  */
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { CellBase, UserViewModels } from "@wirework/schema";
+import {
+  NO_EVENTS,
+  pageViewModelSchema,
+  widgetBindingsSchema,
+  type AnyWidgetDefinition,
+  type CellBase,
+  type UserViewModels,
+} from "@wirework/schema";
 import { createMigrations, defineMigration, renameWidget, type Migrations } from "@wirework/engine";
 import { DEFAULT_BUILDER_NAMING } from "../use-builder";
 import type { Commit, EditableTrees } from "../use-commit";
@@ -39,6 +46,18 @@ const strictEngine: typeof listEngine = {
   ],
 };
 
+/** A container that brings its layout by its schema: its template need not say it. */
+const chest: AnyWidgetDefinition = {
+  type: "chest",
+  io: { inputs: {} },
+  events: NO_EVENTS,
+  viewModel: widgetBindingsSchema({ inputs: {} }, NO_EVENTS).extend({
+    content: pageViewModelSchema.default({ engine: "list", cells: [cell()] }),
+  }),
+  contains: ["content"],
+  component: () => null,
+};
+
 interface Props {
   canEdit: boolean;
   target: EditTarget;
@@ -54,7 +73,7 @@ function setup(overrides: Partial<Props> = {}) {
   const initialProps: Props = { canEdit: true, target: "base", trees: treesWithCounter(), ...overrides };
   const hook = renderHook(
     ({ engine = listEngine, ...props }: Props) => {
-      const registry = registryWith(counter, dial, box);
+      const registry = registryWith(counter, dial, box, chest);
       const layoutEngines = enginesWith(engine, gridEngine);
       const editing = usePageEditing({
         commit,
@@ -1310,6 +1329,29 @@ describe("usePageStructure — a user's own view holds what the page gives them"
       file: given,
       page: given,
     });
+  });
+
+  it("lets a user put back a cell of a container whose layout comes from its schema, and no other", () => {
+    const { viewModels } = treesWithBoxedCounter();
+    const { custom } = viewModels.widgets as { custom: Record<string, object> };
+    const holding = cell({ id: "custom-2", widget: "chest", model: "widgets.custom.custom-2" });
+    const trees: EditableTrees = {
+      viewModels: {
+        pages: { demo: { default: listOf(holding) } },
+        widgets: { custom: { ...custom, "custom-2": { default: {} } } },
+      },
+      userViewModels: mine("custom-2"),
+    };
+    const hook = setup({ target: "user", trees, at: "custom-2" });
+    editAs(hook, listOf(cell()));
+    expect(hook.result.current.structure.problem).toBeUndefined();
+    act(() => hook.result.current.structure.change(JSON.stringify(listOf(cell({ widget: "dial" })))));
+    expect(hook.result.current.structure.problem).toEqual({ kind: "foreign-cell", cell: "custom-1" });
+    act(() => hook.result.current.structure.change(JSON.stringify(listOf(cell()))));
+    act(() => hook.result.current.structure.goBack());
+    expect(hook.result.current.editing.cells.map(({ key, problem }) => [key, problem])).toEqual([
+      ["custom-1", undefined],
+    ]);
   });
 
   it("lets a user put back a cell their role gives them, which their view had left out", () => {

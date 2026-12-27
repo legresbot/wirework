@@ -288,9 +288,11 @@ view file is imported by (engine `given.ts`), so it neither refuses a cell the
 page shows nor takes one it does not: a cell is one the page has there for this
 person, in whatever view or for a role they hold, under its own id and in a
 template the page shows them that cell in. It is moved, resized, left out and
-put back. A view that holds another one already can be edited around it, and is
-rid of it by leaving it out. A role's view and the shared page are not held to
-this: whoever edits those may place widgets.
+put back. One case differs: where a role or the person picks another template
+for a container than its layout names, Edit content opens the named one, and the
+text is held to that. A view that holds another cell already can be edited
+around it, and is rid of it by leaving it out. A role's view and the shared
+page are not held to this: whoever edits those may place widgets.
 
 While the page refuses a person's whole document, "Customize for me" is locked,
 and with it the text (`refused-data`, ADR-0019). Customizing for a role or for
