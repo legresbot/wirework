@@ -523,7 +523,7 @@ export const SideBySideStaysLevel: Story = {
     await userEvent.click(compareButton(canvas));
     const { inside, saved, now } = await comparison();
     await waitFor(() => expect(undoButtons(inside)).toHaveLength(2));
-    const height = () => now.querySelector(".ww-structure-changed")?.getBoundingClientRect().height ?? 0;
+    const height = () => now.querySelector(".ww-text-changed")?.getBoundingClientRect().height ?? 0;
     const before = height();
     const sides: unknown = now.closest(".ww-compare-sides");
     if (!(sides instanceof HTMLElement)) throw new Error("no sides");

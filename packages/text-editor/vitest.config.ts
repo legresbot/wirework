@@ -25,6 +25,13 @@ export default defineConfig({
         // What the linked packages pull in, pre-bundled: discovering it mid-run reloads the page and fails the tests in flight.
         optimizeDeps: {
           include: [
+            "@codemirror/commands",
+            "@codemirror/lang-json",
+            "@codemirror/language",
+            "@codemirror/merge",
+            "@codemirror/search",
+            "@codemirror/state",
+            "@codemirror/view",
             "antd",
             "react",
             "react-dom",
