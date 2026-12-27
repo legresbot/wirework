@@ -3506,6 +3506,7 @@
       "kind": "text-comparison",
       "description": "Two texts, code or JSON, to compare: read side by side, with what differs between them marked",
       "contains": [],
+      "cellSize": "tall",
       "inputs": [
         {
           "name": "value",
@@ -3568,6 +3569,7 @@
       "kind": "text-editor",
       "description": "A textarea for a longer text, code or JSON, with line numbers and undo; with a second text to compare with it marks what differs",
       "contains": [],
+      "cellSize": "tall",
       "inputs": [
         {
           "name": "value",

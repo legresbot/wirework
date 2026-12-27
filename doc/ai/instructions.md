@@ -1679,6 +1679,8 @@ Short status text in a semantic tone (a badge or chip)
 
 Two texts, code or JSON, to compare: read side by side, with what differs between them marked
 
+It needs height: in a layout whose cells have an `h`, give its cell twice the `h` of that layout engine's example.
+
 **Inputs** (under `inputs`, each a store path):
 
 - `value` — REQUIRED — Store path holding the text
@@ -1708,6 +1710,8 @@ Two texts, code or JSON, to compare: read side by side, with what differs betwee
 ### `antd-text-editor` — kind `text-editor`
 
 A textarea for a longer text, code or JSON, with line numbers and undo; with a second text to compare with it marks what differs
+
+It needs height: in a layout whose cells have an `h`, give its cell twice the `h` of that layout engine's example.
 
 **Inputs** (under `inputs`, each a store path):
 
