@@ -514,7 +514,7 @@ describe("usePageStructure — where the text's change goes", () => {
     expect(inside.result.current.structure.problem).toEqual({ kind: "foreign-cell", cell: "custom-2" });
   });
 
-  it("takes a left-out cell's own settings with it — the page's, and one's inside a container under its chain", () => {
+  it("keeps the person's own settings of a cell left out — the page's, and one's inside a container under its chain", () => {
     const own = { settings: { default: { label: "Mine" } } };
     const onPage = setup({
       target: "user",
@@ -522,7 +522,7 @@ describe("usePageStructure — where the text's change goes", () => {
     });
     editAs(onPage, EMPTY);
     act(() => void onPage.result.current.structure.save());
-    expect(JSON.stringify(committed(onPage)?.userViewModels)).not.toContain("Mine");
+    expect(committed(onPage)?.userViewModels?.pages?.["demo"]?.cells).toEqual({ "custom-1": own });
 
     const inside = setup({
       target: "user",
@@ -535,7 +535,7 @@ describe("usePageStructure — where the text's change goes", () => {
     editAs(inside, EMPTY);
     act(() => void inside.result.current.structure.save());
     const saved = committed(inside)?.userViewModels;
-    expect(JSON.stringify(saved)).not.toContain("Mine");
+    expect(saved?.pages?.["demo"]?.cells).toEqual({ "custom-2/custom-1": own });
     // The layout inside the container is the person's own view's; the shared template is not even handed over.
     expect(saved?.pages?.["demo"]?.viewCells?.["my-own"]).toEqual({
       "custom-2": { settings: { default: { content: EMPTY } } },

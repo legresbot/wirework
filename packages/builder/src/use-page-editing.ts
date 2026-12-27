@@ -56,7 +56,7 @@ import {
   type EditTarget,
   type Op,
 } from "./page-edits";
-import { hiddenCells, layoutIn, newWidget, placeOf, placeWidgetOp, restoreCellOp } from "./page-cells";
+import { hiddenCells, lastingCells, layoutIn, newWidget, placeOf, placeWidgetOp, restoreCellOp } from "./page-cells";
 import { asEdited, asSaved, idAsSaved, placedIds, takenMeanwhile } from "./page-ids";
 import { readStructure, structureText, type StructureReading } from "./page-structure";
 import { sameContent } from "./same-content";
@@ -440,6 +440,8 @@ export function usePageEditing({
       viewModel: resolveCells([cell], { ...plannedInput(where, seen), ...rules })[0]?.viewModel,
     }));
   }, [inSession, where, states, registry, layoutEngines, actions, predicates, appearances]);
+  const lasting = useMemo(() => lastingCells(where, shown), [where, shown]);
+  const goesForGood = useCallback((cellId: string) => !lasting.has(cellId), [lasting]);
   const restoreCell = useCallback(
     (cellId: string) => {
       const cell = hidden.find((candidate) => candidate.id === cellId);
@@ -474,7 +476,7 @@ export function usePageEditing({
     (name: string) => {
       const plugin = layoutEngines.get(name);
       if (mayEdit && plugin !== undefined && engine !== undefined && cells.length === 0) {
-        push(replaceLayoutOp(ctx, plugin.empty() as PageViewModel, []));
+        push(replaceLayoutOp(ctx, plugin.empty() as PageViewModel));
       }
     },
     [mayEdit, layoutEngines, engine, cells, ctx, push],
@@ -589,6 +591,11 @@ export function usePageEditing({
     revision: history.revision,
     forgetUndone,
     hiddenCells: hidden,
+    /**
+     * Whether a widget taken out cannot be shown again once that is saved: the page has it nowhere but in the layout
+     * that is edited — always so on the shared page. Its button says "Remove" then, and not "Hide".
+     */
+    goesForGood,
     restoreCell,
     placeWidget,
     chooseEngine,

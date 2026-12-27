@@ -121,9 +121,7 @@ export function readStructure(text: string, input: StructureInput): StructureRea
     if (foreign !== undefined) return { problem: { kind: "foreign-cell", cell: foreign.id } };
   }
 
-  const kept = new Set(read.cells.map((cell) => cell.id));
-  const gone = plan.cells.map((cell) => cell.key).filter((id) => !kept.has(id));
-  const op = replaceLayoutOp(ctx, read.template, gone);
+  const op = replaceLayoutOp(ctx, read.template);
   // The page as it would be: a cell that is broken today may stay so, and no other may become it.
   const next = resolvePage({ ...plannedInput(ctx, op(shown)), registry, layoutEngines, ...checks });
   if (next.problem !== undefined) return { problem: { kind: "invalid-layout", detail: next.problem } };

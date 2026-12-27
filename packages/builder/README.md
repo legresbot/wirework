@@ -191,7 +191,8 @@ are kept.
   layout library reports of the change just made belongs to the press that
   made it. `hiddenCells` are the cells the page gives this person and their
   layout leaves out, `restoreCell(id)` puts one back where it was
-  (`placeCell` of the engine, appended without it), `placeWidget` adds a
+  (`placeCell` of the engine, appended without it), `goesForGood(id)` says
+  that one cannot be shown again once it is out and saved, `placeWidget` adds a
   widget as a change of the session. An id it gave that somebody else saved
   a widget under meanwhile stays theirs: the added widget is saved under a
   free one (`page-ids.ts`; `savedId(cellId)` says which — give it to

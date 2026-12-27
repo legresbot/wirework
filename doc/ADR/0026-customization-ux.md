@@ -283,14 +283,26 @@ the shared page, where the widget goes for everybody, **Remove**. What is
 hidden is what the page gives the person and their layout leaves out — read
 from the shared page and the roles below them, NEVER from their own copy: a
 widget taken from the page since, or never theirs, is not offered and does
-not come back (ADR-0019, finding 1).
+not come back (ADR-0019, finding 1). So a widget that only the layout being
+edited has — one added for a role, one of the role's own view — cannot be
+shown again once it is out and saved: its button says **Remove** as well
+(`goesForGood`), and the list beside the text and the menu of what is hidden
+say that this is so after Save. Until then it is in both, and Undo brings it
+back like any other.
 
-Shown again, a widget is where it was, as wide and as high, with the words
-the person had given it. When nothing else changed since, the layout is the
-old one itself, whatever the engine; else the engine makes room
-(`placeCell`, ADR-0003 — react-grid-layout, gridstack, flex rows), and one
-that has no such method appends the cell. The page then scrolls to it, frames
-it (`data-arrived`) until the next change, and gives its tools the focus.
+Hiding leaves the person's words and settings for the widget where they are:
+their other versions show the widget with them, and so does this one when it
+comes back. Only "Back to the original" takes them, and says so. A setting
+kept for a widget that no version shows is no problem of the page, no change
+of the next edit, and travels in the page's file.
+
+Shown again, a widget is where it was, as wide and as high. When nothing else
+changed since, the layout is the old one itself — without what is still
+hidden, so that two come back each to its own place in any order —, whatever
+the engine; else the engine makes room (`placeCell`, ADR-0003 —
+react-grid-layout, gridstack, flex rows), and one that has no such method
+appends the cell. The page then scrolls to it, frames it (`data-arrived`)
+until the next change, and gives its tools the focus.
 
 ### Widgets by the words they show
 

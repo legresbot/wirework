@@ -8,6 +8,7 @@
  */
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { exportPageFile, importPageFile, pageFile, validateViewModels } from "@wirework/engine";
 import { getPath, type PageUserViewModel } from "@wirework/schema";
 import { DEFAULT_BUILDER_NAMING } from "../use-builder";
 import type { Commit, EditableTrees } from "../use-commit";
@@ -776,7 +777,7 @@ describe("usePageEditing — what is hidden, and shown again", () => {
     const { result } = setup({ target: "user", trees });
     act(() => result.current.startEditing());
     press(() => result.current.removeCellById("two"));
-    expect(result.current.shownUserViewModels?.pages?.["demo"]?.cells).toEqual({});
+    expect(result.current.shownUserViewModels?.pages?.["demo"]?.cells).toEqual({ two: mine });
     press(() => result.current.restoreCell("two"));
     expect(keys(result.current)).toEqual(["one", "two", "three"]);
     expect(result.current.shownUserViewModels?.pages?.["demo"]?.cells).toEqual({ two: mine });
@@ -797,6 +798,108 @@ describe("usePageEditing — what is hidden, and shown again", () => {
     act(() => result.current.startEditing());
     act(() => result.current.restoreCell("two"));
     expect(keys(result.current)).toEqual(["one", "two", "three"]);
+  });
+
+  // This engine keeps no places, so only the layout itself says where a widget stood. Every engine: the playground's
+  // host/hidden-cells.test.ts.
+  it("regression: brings two back each to its own place, shown again in the order they were hidden", () => {
+    const { result } = setup({ target: "user", trees: treesWithThree() });
+    act(() => result.current.startEditing());
+    press(() => result.current.removeCellById("one"));
+    press(() => result.current.removeCellById("two"));
+    press(() => result.current.restoreCell("one"));
+    expect(keys(result.current)).toEqual(["one", "three"]);
+    press(() => result.current.restoreCell("two"));
+    expect(keys(result.current)).toEqual(["one", "two", "three"]);
+  });
+
+  it("regression: hidden and saved, a widget keeps the person's words in their other versions and for when it comes back", () => {
+    const mine = { settings: { default: { label: "Mine" } } };
+    const trees = treesWithThree();
+    const weekly = list(page("two"), page("one"));
+    trees.userViewModels = { pages: { demo: { templates: { weekly }, cells: { two: mine } } } };
+    const { result, commit } = setup({ target: "user", trees });
+    act(() => result.current.startEditing());
+    press(() => result.current.removeCellById("two"));
+    act(() => void result.current.save());
+    const after: EditableTrees = { ...trees, ...commit.mock.calls[0]?.[0] };
+    expect(after.userViewModels.pages?.["demo"]?.cells).toEqual({ two: mine });
+
+    // What is kept for a widget no version shows is no problem of the page, and no change of the next edit.
+    const checked = {
+      registry: registryWith(counter, box),
+      layoutEngines: enginesWith(listEngine),
+      actions: actions(),
+    };
+    expect(validateViewModels({ ...after, ...checked })).toMatchObject({ ok: true, errors: [], warnings: [] });
+    const next = setup({ target: "user", trees: after });
+    act(() => next.result.current.startEditing());
+    expect(next.result.current.pendingChanges).toBe(0);
+    expect(next.result.current.hiddenCells).toMatchObject([{ id: "two", viewModel: { label: "Mine" } }]);
+    press(() => next.result.current.restoreCell("two"));
+    expect(next.result.current.cells.find(({ key }) => key === "two")?.viewModel).toMatchObject({ label: "Mine" });
+    act(() => next.result.current.cancel());
+
+    const { demo } = after.userViewModels.pages ?? {};
+    const inWeekly = setup({
+      target: "user",
+      trees: { ...after, userViewModels: { pages: { demo: { ...demo, view: "weekly" } } } },
+    });
+    expect(inWeekly.result.current.cells[0]?.viewModel).toMatchObject({ label: "Mine" });
+  });
+
+  it("keeps a role's words for a hidden widget as well, and the page's file is taken with them", () => {
+    const settings = { settings: { default: { label: "For admins" } } };
+    const trees = treesWithThree();
+    trees.viewModels.roles = { admin: { pages: { demo: { cells: { two: settings } } } } };
+    const { result, commit } = setup({ target: { role: "admin" }, roles: ["admin"], trees });
+    act(() => result.current.startEditing());
+    press(() => result.current.removeCellById("two"));
+    act(() => void result.current.save());
+    const { viewModels } = { ...trees, ...commit.mock.calls[0]?.[0] };
+    expect(viewModels.roles?.["admin"]?.pages?.["demo"]?.cells).toEqual({ two: settings });
+
+    const input = {
+      viewModels,
+      registry: registryWith(counter, box),
+      layoutEngines: enginesWith(listEngine),
+      actions: actions(),
+    };
+    expect(validateViewModels(input)).toMatchObject({ ok: true, errors: [], warnings: [] });
+    const file = pageFile(input, "demo");
+    if (file === undefined) throw new Error("the page has no file");
+    expect(importPageFile(input, "demo", exportPageFile(file))).toMatchObject({ viewModels, warnings: [] });
+  });
+
+  it("knows what cannot be shown again once it is out and saved: what only the edited layout has", () => {
+    const trees = treesWithThree();
+    trees.viewModels.roles = {
+      admin: { pages: { demo: { view: "admin", templates: { admin: list(page("one"), page("extra")) } } } },
+    };
+    trees.viewModels.widgets["page"] = {
+      ...(getPath(trees.viewModels.widgets, "page") as object),
+      extra: { default: {} },
+    };
+    const forGood = ({ result }: ReturnType<typeof setup>) =>
+      ["one", "two", "extra"].filter((id) => result.current.goesForGood(id));
+    const admin = { target: { role: "admin" }, roles: ["admin"], trees };
+    const role = setup(admin);
+    act(() => role.result.current.startEditing());
+    expect(forGood(role)).toEqual(["extra"]);
+
+    // Taken out, it can be shown again as before — until that is saved.
+    press(() => role.result.current.removeCellById("extra"));
+    expect(ids(role.result.current.hiddenCells)).toContain("extra");
+    expect(forGood(role)).toEqual(["extra"]);
+    act(() => void role.result.current.save());
+    const after = setup({ ...admin, trees: { ...trees, ...role.commit.mock.calls[0]?.[0] } });
+    act(() => after.result.current.startEditing());
+    expect(ids(after.result.current.hiddenCells)).toEqual(["two", "three"]);
+
+    // A person's page is what their roles have: there the same widget comes back, and not the one the role leaves out.
+    expect(forGood(setup({ ...admin, target: "user" }))).toEqual(["two"]);
+    // Everyone's page has nothing below it.
+    expect(forGood(setup({ trees }))).toEqual(["one", "two", "extra"]);
   });
 
   it("puts it at the end when the layout was changed since and its engine keeps no places", () => {
@@ -1045,16 +1148,15 @@ describe("usePageEditing — layouts inside containers (doc/ADR/0009-containers.
     });
   });
 
-  it("removes a cell from the user's own layout inside a container with its overlay entry under the chain key", () => {
+  it("hides a cell of the user's own layout inside a container and keeps what they set for it under the chain key", () => {
     const trees = treesWithBoxedCounter();
-    trees.userViewModels = {
-      pages: { demo: { cells: { "custom-2/custom-1": { settings: { default: { label: "Mine" } } } } } },
-    };
+    const cells = { "custom-2/custom-1": { settings: { default: { label: "Mine" } } } };
+    trees.userViewModels = { pages: { demo: { cells } } };
     const { result } = setup({ trees, at: "custom-2", target: "user" });
     act(() => result.current.startEditing());
     act(() => result.current.removeCellById("custom-1"));
     expect(result.current.cells).toEqual([]);
-    expect(result.current.shownUserViewModels).toEqual({ pages: { demo: boxedOwn("my-own", {}) } });
+    expect(result.current.shownUserViewModels).toEqual({ pages: { demo: boxedOwn("my-own", cells) } });
   });
 
   it("the user's commit under a container carries the user's copy and nothing else; a container's own form keeps its layout", () => {

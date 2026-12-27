@@ -319,19 +319,6 @@ export function selectUserCellView(
   });
 }
 
-/** Write one cell's customisation whole into the USER overlay — what it held before the cell was removed, when the cell comes back. */
-export function putUserCell(
-  userViewModels: UserViewModels,
-  page: string,
-  cellId: string,
-  cell: WidgetUserViewModel,
-): UserViewModels {
-  return updateUserPage(userViewModels, page, (userPage) => ({
-    ...userPage,
-    cells: withCell(userPage.cells, cellId, cell),
-  }));
-}
-
 /** Drop one cell's customisation from the USER overlay (after the cell is removed). */
 export function removeUserCell(userViewModels: UserViewModels, page: string, cellId: string): UserViewModels {
   if (!userViewModels.pages?.[page]?.cells?.[cellId]) return userViewModels;

@@ -50,7 +50,7 @@ export {
 } from "./page-edits";
 export type { EditContext, EditLocation, EditTarget, Op, OverlayTarget } from "./page-edits";
 // Cells that come to a layout: a new widget, and a hidden one shown again where it was.
-export { hiddenCells, newWidget, placeOf, placeWidgetOp, restoreCellOp } from "./page-cells";
+export { hiddenCells, lastingCells, newWidget, placeOf, placeWidgetOp, restoreCellOp } from "./page-cells";
 export type { HiddenCell, NewWidget } from "./page-cells";
 export { usePageEditing } from "./use-page-editing";
 export type { PageEditingInput, SaveOutcome, TemplateChoice } from "./use-page-editing";
@@ -133,7 +133,7 @@ export { usePalettePress, useWidgetSearch } from "./use-widget-palette";
 export type { PaletteItem, TitleOf, WidgetSearch } from "./use-widget-palette";
 
 export { useWidgetEditor } from "./use-widget-editor";
-export type { EditableCell, TypedWidget, WidgetEditorInput } from "./use-widget-editor";
+export type { EditableCell, FinishedWidget, TypedWidget, WidgetEditorInput } from "./use-widget-editor";
 
 export { usePathCombobox } from "./use-path-combobox";
 export type { PathComboboxInput } from "./use-path-combobox";

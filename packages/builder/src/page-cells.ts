@@ -8,12 +8,11 @@
  * arranges what the page gives them (doc/ADR/0019-security.md, finding 1), so a widget taken from the page since is
  * not offered, and one brought back is not put there when the page has lost it meanwhile.
  */
-import type { AnyLayoutEngine, CellBase, PageViewModel, WidgetBindings, WidgetUserViewModel } from "@wirework/schema";
+import type { AnyLayoutEngine, CellBase, PageViewModel, WidgetBindings } from "@wirework/schema";
 import {
   layoutsOf,
   locateLayoutAt,
   pageTemplates,
-  putUserCell,
   resolveTemplate,
   shownView,
   updateWidgetTemplate,
@@ -21,16 +20,7 @@ import {
 } from "@wirework/engine";
 import { templateOf, type WidgetSettings } from "./form-drafts";
 import { modelNamespaceOf, withEmptyLayouts } from "./naming";
-import {
-  chained,
-  layersOf,
-  overlayTargetOf,
-  pageOp,
-  roleOf,
-  type EditContext,
-  type EditLocation,
-  type Op,
-} from "./page-edits";
+import { layersOf, pageOp, roleOf, type EditContext, type EditLocation, type Op } from "./page-edits";
 import type { EditableTrees } from "./use-commit";
 
 /* ---- a new widget ---- */
@@ -79,8 +69,7 @@ export const placeWidgetOp = (ctx: EditContext, { cell, template, layouts }: New
 
 /**
  * A cell the page has and the shown layout leaves out. `seen` are the session's last trees that show it, where it says
- * what a person knows it by — their own words too, which go with it when it is hidden —; the present ones for a cell
- * that was hidden before.
+ * what a person knows it by; the present ones for a cell that was hidden before.
  */
 export type HiddenCell = CellBase & { seen: EditableTrees };
 
@@ -147,51 +136,57 @@ export function hiddenCells(where: EditLocation, states: readonly EditableTrees[
     }));
 }
 
-/** Where a hidden cell stood: the layout that had it last, and what the target's own overlay held for it. */
-interface Place {
-  like: PageViewModel | undefined;
-  held: WidgetUserViewModel | undefined;
-}
+/**
+ * The cells that can be hidden and shown again later, by id: those of the page below the target. One that only the
+ * target's own layout has — a widget added for a role, a prebuilt view's that the page's first view has not — is
+ * nobody's to offer once it is out and saved. On the shared page there is nothing below.
+ */
+export const lastingCells = (where: EditLocation, source: EditableTrees): ReadonlySet<string> =>
+  new Set(where.target === "base" ? [] : layoutIn(below(where), source)?.cells.map((cell) => cell.id));
 
-/** The session's last state that shows the cell — else the page's own layout, for one that was hidden and saved. */
-export function placeOf(where: EditLocation, states: readonly EditableTrees[], cell: CellBase): Place {
-  const overlay = overlayTargetOf(where.target);
-  for (const state of [...states].reverse()) {
-    const layout = layoutIn(where, state);
-    if (layout === undefined || !holds(layout, cell)) continue;
-    return {
-      like: layout.template,
-      held: overlay?.read(state).pages?.[where.page]?.cells?.[chained(where.at, cell.id)],
-    };
-  }
+/**
+ * Where a hidden cell stood: the session's last layout that has it together with every cell shown now — in a later
+ * one, from which another cell was gone, the gap of that one is closed —, else the last that has it at all, else the
+ * page's own, for one that was hidden and saved. Undefined when none has it.
+ */
+export function placeOf(
+  where: EditLocation,
+  states: readonly EditableTrees[],
+  cell: CellBase,
+): PageViewModel | undefined {
   const shown = states.at(-1);
-  const page = shown === undefined ? undefined : layoutIn(below(where), shown);
-  return { like: holds(page, cell) ? page?.template : undefined, held: undefined };
+  if (shown === undefined) return undefined;
+  const now = layoutIn(where, shown)?.cells ?? [];
+  const having = [...states]
+    .reverse()
+    .map((state) => layoutIn(where, state))
+    .filter((layout) => holds(layout, cell));
+  const whole = having.find((layout) => now.every((other) => layout?.cells.some(({ id }) => id === other.id)));
+  const page = layoutIn(below(where), shown);
+  return (whole ?? having[0] ?? (holds(page, cell) ? page : undefined))?.template;
 }
 
 /**
- * A hidden cell shown again: in its old place and size, with the settings the target had given it. When nothing else
- * changed since, the layout is `like` itself, in every engine; else the engine makes room for it (`placeCell`), and
- * an engine that cannot — or another one, chosen meanwhile — appends it.
+ * A hidden cell shown again in its old place and size. Other cells of `like` that are not shown are hidden, too, and
+ * leave it first: when nothing else changed since, what is left is the layout, in every engine; else the engine makes
+ * room for the cell (`placeCell`), and an engine that cannot — or another one, chosen meanwhile — appends it.
  */
-export const restoreCellOp = (ctx: EditContext, hidden: CellBase, { like, held }: Place): Op => {
+export const restoreCellOp = (ctx: EditContext, hidden: CellBase, like: PageViewModel | undefined): Op => {
   const { id, widget, model, template } = hidden;
   const cell: CellBase = { id, widget, model, template };
-  const overlay = overlayTargetOf(ctx.target);
   const holdsLayout = (ctx.registry.get(cell.widget)?.contains ?? []).length > 0;
   const restore = pageOp(ctx, (engine, shown) => {
-    if (engine.cells(shown).some((other) => other.id === cell.id)) return shown;
+    const ids = new Set(engine.cells(shown).map((other) => other.id));
+    if (ids.has(id)) return shown;
     if (like !== undefined && like.engine === engine.name) {
-      if (JSON.stringify(engine.removeCell(like, cell.id)) === JSON.stringify(shown)) return like;
-      if (engine.placeCell !== undefined) return engine.placeCell(shown, cell.id, like);
+      const place = engine
+        .cells(like)
+        .filter((other) => other.id !== id && !ids.has(other.id))
+        .reduce<PageViewModel>((left, other) => engine.removeCell(left, other.id), like);
+      if (JSON.stringify(engine.removeCell(place, id)) === JSON.stringify(shown)) return place;
+      if (engine.placeCell !== undefined) return engine.placeCell(shown, id, place);
     }
     return engine.appendCell(shown, cell, sizeOf(holdsLayout));
   });
-  return (source) => {
-    if (!gives(ctx, source, cell)) return source;
-    const restored = restore(source);
-    return overlay === undefined || held === undefined
-      ? restored
-      : overlay.write(restored, (entry) => putUserCell(entry, ctx.page, chained(ctx.at, cell.id), held));
-  };
+  return (source) => (gives(ctx, source, cell) ? restore(source) : source);
 };

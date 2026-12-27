@@ -88,9 +88,10 @@ There is one edit session, `usePageEditing`'s, and the text is a part of it:
 - The end of the edit is the end of the text — also when the next edit
   begins at once, as it does after a layout engine is chosen.
 
-A cell left out of the text goes as a removed cell does: with its entry in
-an overlay, with the builder's own templates on the shared page. A cell
-under another id is another cell: the settings kept for the old id go. An
+A cell left out of the text goes as a removed cell does: on the shared page
+with the builder's own templates; in an overlay it is hidden, and what the
+overlay holds for it stays (ADR-0026, "Hidden, not gone"). A cell under
+another id is another cell: the settings stay with the old id. An
 engine that places its cells in a part of its own — FlexLayout's `model`,
 css-grid's `areas` — wants the cell taken out of both, and says so.
 
@@ -102,9 +103,9 @@ layout's order. Beside the text where there is room for both, above it and
 short where there is not; its rows scroll inside it.
 
 - A name is a button: its place in the text is found, in sight and marked.
-- **Hide** — **Remove** on the shared page — is a change like any other:
-  counted, taken back by Undo. The text follows. The focus goes on to the
-  next row's button.
+- **Hide** — **Remove** on the shared page, and for a widget that only this
+  version of the page has — is a change like any other: counted, taken back
+  by Undo. The text follows. The focus goes on to the next row's button.
 - What is hidden stays in the list, struck out, with **Show again**: only
   what the page still gives this person (ADR-0026, "Hidden, not gone").
 - While the text is changed, or cannot be taken, the list waits and says why:

@@ -83,13 +83,32 @@ describe("the ops, by target", () => {
     expect(changeLayoutOp(context({ view: undefined }), emptyList)(trees)).toBe(trees);
   });
 
-  it("remove a cell with its orphaned template on the shared page, with its entry in an overlay", () => {
+  it("remove a cell with its orphaned template on the shared page; hide it in an overlay, which keeps its entry", () => {
     const trees = treesWithCounter();
     expect(removeCellOp(context(), "custom-1")(trees).viewModels.widgets["custom"]).toEqual({});
-    const overlay = { pages: { demo: { cells: { "custom-1": { view: "x" } } } } };
+    const cells = { "custom-1": { view: "x" } };
+    const overlay = { pages: { demo: { cells } } };
     const forUser = removeCellOp(context({ target: "user" }), "custom-1")({ ...trees, userViewModels: overlay });
     expect(forUser.viewModels).toBe(trees.viewModels);
-    expect(forUser.userViewModels.pages?.["demo"]?.cells).toEqual({});
+    expect(forUser.userViewModels.pages?.["demo"]).toEqual({
+      view: "my-own",
+      templates: { "my-own": emptyList },
+      cells,
+    });
+
+    const forAdmin = removeCellOp(
+      context({ target: { role: "admin" }, roles: ["admin"] }),
+      "custom-1",
+    )({
+      ...trees,
+      viewModels: { ...trees.viewModels, roles: { admin: overlay } },
+    });
+    expect(forAdmin.viewModels.widgets).toEqual(trees.viewModels.widgets);
+    expect(forAdmin.viewModels.roles?.["admin"]?.pages?.["demo"]).toEqual({
+      view: "admin",
+      templates: { admin: emptyList },
+      cells,
+    });
   });
 
   it("wrap only on the shared page and only in a container; choose a template only for an overlay", () => {

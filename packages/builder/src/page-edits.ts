@@ -61,7 +61,6 @@ import {
   overlayLayers,
   pageTemplates,
   putUserViewCells,
-  removeUserCell,
   removeUserPageTemplate,
   resetUserCellSettings,
   resolveTemplate,
@@ -363,32 +362,30 @@ export const chooseViewOp = ({ target, page }: EditContext, name: string): Op =>
     overlay === undefined ? source : overlay.write(source, (entry) => selectUserPageView(entry, page, name));
 };
 
-/** A cell gone from the shown layout — and in an overlay's view its entry, on the shared page the templates nobody uses any more. */
-export const removeCellOp = (ctx: EditContext, cellId: string): Op => {
-  const overlay = overlayTargetOf(ctx.target);
-  const remove = pageOp(ctx, (plugin, template) => plugin.removeCell(template, cellId));
-  const key = chained(ctx.at, cellId);
-  return (source) =>
-    overlay === undefined
-      ? withoutOrphans(ctx, source, remove(source))
-      : overlay.write(remove(source), (entry) => removeUserCell(entry, ctx.page, key));
-};
+/**
+ * A layout op that may take cells out: on the shared page the templates nobody uses any more go with them. In an
+ * overlay's view a cell is hidden, not gone (doc/ADR/0026-customization-ux.md): what the overlay holds for it stays —
+ * the overlay's other views show the cell with it, and so does this one when the cell comes back.
+ */
+const takingOut = (ctx: EditContext, edit: Op): Op =>
+  overlayTargetOf(ctx.target) === undefined ? (source) => withoutOrphans(ctx, source, edit(source)) : edit;
+
+/** A cell gone from the shown layout. */
+export const removeCellOp = (ctx: EditContext, cellId: string): Op =>
+  takingOut(
+    ctx,
+    pageOp(ctx, (plugin, template) => plugin.removeCell(template, cellId)),
+  );
 
 /**
  * The shown layout REPLACED whole by one its engine has validated — the page's structure edited as text
- * (doc/ADR/0033-page-structure-as-text.md). A cell that is `gone` from it goes as a removed one does: in an
- * overlay's view with its entry, on the shared page with the templates nobody uses any more.
+ * (doc/ADR/0033-page-structure-as-text.md). A cell that is not in it goes as a removed one does.
  */
-export const replaceLayoutOp = (ctx: EditContext, template: PageViewModel, gone: readonly string[]): Op => {
-  const overlay = overlayTargetOf(ctx.target);
-  const replace = pageOp(ctx, () => template);
-  return (source) =>
-    overlay === undefined
-      ? withoutOrphans(ctx, source, replace(source))
-      : overlay.write(replace(source), (entry) =>
-          gone.reduce((kept, cellId) => removeUserCell(kept, ctx.page, chained(ctx.at, cellId)), entry),
-        );
-};
+export const replaceLayoutOp = (ctx: EditContext, template: PageViewModel): Op =>
+  takingOut(
+    ctx,
+    pageOp(ctx, () => template),
+  );
 
 /** The PAGE's view an edit at a location belongs to — the plan's on the page, the page's own from inside a container. */
 const pageViewOf = (ctx: EditContext, source: EditableTrees): string | undefined =>
