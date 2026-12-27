@@ -264,6 +264,7 @@ describe("an added widget keeps its own place when somebody else's is saved unde
     saveTheirs(result);
     // "Edit content" saves on its way, and must lead into the card it was pressed on.
     const saved = result.current.editing.savedId("custom-1");
+    expect(saved).not.toBe("custom-1");
     act(() => void result.current.structure.save());
     expect(result.current.trees.viewModels.widgets["custom"]).toMatchObject({
       "custom-1": { default: { label: "Theirs" } },
@@ -470,5 +471,18 @@ describe("an administrator's edit for a role: what a widget reads or does is eve
     expect(result.current.editing.wiringIsEveryones).toBe(false);
     saveWidget(result, "custom-1", wired("demo.newest"), {});
     expect(result.current.editing.reachesEveryone).toBe(false);
+  });
+
+  it("is everyone's for a widget made in the builder that somebody else's page has too", () => {
+    const { result, rerender } = customizing(treesOf(), { target: "base" });
+    act(() => result.current.editing.startEditing());
+    act(() => void result.current.editing.placeWidget("counter", wired("demo.new"), {}));
+    act(() => void result.current.structure.save());
+    rerender(forAdmin);
+    act(() => result.current.editing.startEditing());
+    act(() => result.current.editing.selectCell("custom-1"));
+    expect(result.current.editing.wiringIsEveryones).toBe(true);
+    saveWidget(result, "custom-1", wired("demo.newer"), {});
+    expect(result.current.editing.reachesEveryone).toBe(true);
   });
 });
