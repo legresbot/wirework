@@ -3,11 +3,11 @@
  * from the cell's resolved view model, Save reports what was collected,
  * Cancel reports nothing, and a user's own view locks the bindings.
  */
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createStore } from "@wirework/store";
 import { WidgetEditor, type WidgetEditorProps } from "../widget-editor";
-import { portFieldId, reactionFieldId, settingFieldId } from "../widget-form";
+import { conditionFieldId, portFieldId, reactionFieldId, settingFieldId } from "../widget-form";
 import { actions, placedCounter } from "./fixtures";
 
 function renderEditor(bindingsLocked = false, templates?: WidgetEditorProps["templates"]) {
@@ -109,6 +109,13 @@ describe("WidgetEditor", () => {
       rewired: false,
     });
     fireEvent.change(label, { target: { value: "Count" } });
+    expect(typed).toHaveBeenLastCalledWith(undefined);
+    // A condition half filled says nothing yet that could be saved: it is a change all the same, until it is taken off.
+    fireEvent.click(screen.getByTestId(conditionFieldId("add")));
+    const path = within(screen.getByTestId(conditionFieldId("path"))).getByRole("combobox");
+    fireEvent.change(path, { target: { value: "demo.count" } });
+    expect(typed).toHaveBeenLastCalledWith("unfinished");
+    fireEvent.click(screen.getByTestId(conditionFieldId("remove")));
     expect(typed).toHaveBeenLastCalledWith(undefined);
     // What happens on “changed” is required: without it the form cannot be taken.
     fireEvent.change(screen.getByTestId(reactionFieldId("changed", "set")), { target: { value: "" } });

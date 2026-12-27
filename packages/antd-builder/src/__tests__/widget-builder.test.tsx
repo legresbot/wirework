@@ -141,6 +141,20 @@ describe("WidgetBuilder", () => {
     expect(await screen.findByText("Added “Counter” to the page")).toBeTruthy();
   });
 
+  it("says that a widget was not added when the page takes none, and keeps the form", async () => {
+    const { onAdd, add } = renderBuilder();
+    onAdd.mockReturnValue(false);
+    fireEvent.click(screen.getByTestId("widget-browse"));
+    fireEvent.click(screen.getByTestId("widget-card"));
+    fireEvent.change(screen.getByTestId(reactionFieldId("changed", "set")), {
+      target: { value: "builder.counter.value" },
+    });
+    fireEvent.click(add());
+    expect(await screen.findByText("Not added: this page cannot be changed now.")).toBeTruthy();
+    expect(screen.queryByText(/^Added/)).toBeNull();
+    expect(screen.getByTestId("widget-selected")).toBeTruthy();
+  });
+
   it("lets the host say a lock in its own words", () => {
     renderBuilder("user-view", { "user-view": "Switch your view off first" });
     expect(screen.getByTestId("add-widget-locked").textContent).toBe("Switch your view off first");

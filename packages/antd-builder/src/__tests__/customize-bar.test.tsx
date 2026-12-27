@@ -8,7 +8,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { ConfigProvider } from "antd";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { getPath } from "@wirework/schema";
-import { usePageToolbar, type EditTarget } from "@wirework/builder";
+import { usePageToolbar, type EditTarget, type PageImportState } from "@wirework/builder";
 import { CustomizeBar } from "../customize-bar";
 import { DEFAULT_CUSTOMIZE_TEXTS } from "../customize-texts";
 import { useSaveGuard } from "../use-save-guard";
@@ -547,6 +547,39 @@ describe("a write that is refused", () => {
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete view" }));
     await said(REFUSED);
     expect(screen.queryByText("Deleted the view “mine”")).toBeNull();
+  });
+
+  it("is said of a view chosen from the list, which stays the one before", async () => {
+    render(<Customized trees={withMine()} refuses />);
+    fireEvent.mouseDown(screen.getByRole("combobox"));
+    fireEvent.click(await screen.findByTitle("Original page"));
+    await said(REFUSED);
+    expect(cells()).toHaveLength(1);
+  });
+
+  it("is said of Back to the original, once it was answered", async () => {
+    const own = { view: "my-own", templates: { "my-own": { engine: "list", cells: [] } } };
+    render(<Customized trees={twoCounters({ pages: { demo: own } })} refuses />);
+    press(/Back to the original/);
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Back to the original" }));
+    await said(REFUSED);
+    expect(cells()).toHaveLength(0);
+  });
+
+  it("is said of a page file that was to replace the page", async () => {
+    const importing: PageImportState = {
+      canImport: true,
+      editLock: undefined,
+      panel: { text: "the page file", summary: { views: ["default"], roles: [], widgets: 2, warnings: [] } },
+      open: vi.fn(),
+      close: vi.fn(),
+      setText: vi.fn(),
+      readFile: vi.fn(),
+      apply: () => "refused",
+    };
+    render(<Customized bar={{ importing }} />);
+    fireEvent.click(await screen.findByTestId("page-import-apply"));
+    await said(REFUSED);
   });
 });
 

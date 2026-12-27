@@ -632,6 +632,21 @@ describe("usePageEditing — what is typed in an open widget's form", () => {
     expect(hook.result.current.cells).toHaveLength(4);
   });
 
+  it("regression: another view chosen for a role waits for an unfinished form, too, and takes along what a finished one holds", () => {
+    const trees = treesWithThree();
+    trees.viewModels.pages["demo"] = { ...trees.viewModels.pages["demo"], short: list(page("one")) };
+    const hook = typedIn("one", "Typed", { target: { role: "admin" }, roles: ["admin"], trees });
+    act(() => hook.result.current.editingCell?.typed?.("unfinished"));
+    press(() => hook.result.current.chooseView("short"));
+    expect(hook.result.current.editingCell?.key).toBe("one");
+    expect(hook.result.current.editingCell?.asked).toBeDefined();
+    expect(keys(hook.result.current)).toEqual(["one", "two", "three"]);
+    type(hook, "Typed");
+    press(() => hook.result.current.chooseView("short"));
+    expect(keys(hook.result.current)).toEqual(["one"]);
+    expect(labelOf(hook, "one")).toBe("Typed");
+  });
+
   it("regression: says it reaches everyone when a role's form changes what the widget reads", () => {
     const trees = treesWithThree();
     const hook = renderHook(() =>
