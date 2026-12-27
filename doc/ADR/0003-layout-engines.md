@@ -139,8 +139,11 @@ The React adapter narrows the renderer slot (`ReactLayoutEngine`,
   renderer's settings and the tabset pressed last, without what is a default —,
   so `asWritten` (`tree.ts`) puts only what the user changed into the document
   as it was written: the text of the page (doc/ADR/0033-page-structure-as-text.md)
-  shows nothing else as a difference. A tab that is only pressed is no change,
-  and a splitter is one, reported when it is let go.
+  shows nothing else as a difference. Pressing the tab that is in front is no
+  change; opening another is, for the document says which is in front. A
+  splitter is one change, reported when it is let go. A pane left alone in its
+  row takes the row's place and size, so a weight written for it in there goes
+  with the next change: what is saved is what was seen.
 
 Each engine package ships its own stylesheet; a host imports the adapter's
 plus one per engine. `@wirework/react` depends on no layout library.

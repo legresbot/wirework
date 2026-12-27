@@ -77,13 +77,16 @@ export function useFlexLayout({ template, cellById, editable, onChange, renderCe
 
   const onModelChange = useCallback(
     (changed: Model, action: Action): void => {
-      if (!editable || onChange === undefined || action.type === Actions.UPDATE_MODEL_ATTRIBUTES) return;
+      if (!editable || onChange === undefined) return;
       // A splitter still being pulled: it is one change, reported when it is let go.
       if (action.isAdjusting()) return;
       const now = writtenBy(changed);
-      const next = asWritten(JSON.parse(document) as FlexLayoutModelJson, drawn, now);
+      const after = (library: FlexLayoutModelJson) =>
+        asWritten(JSON.parse(document) as FlexLayoutModelJson, drawn, library);
+      const next = after(now);
       const nextDocument = JSON.stringify(next);
-      if (nextDocument === document) return;
+      // … nor is it one when all that differs is what the library made of the document before anybody did a thing.
+      if (nextDocument === document || nextDocument === JSON.stringify(after(drawn))) return;
       setCurrent({ document: nextDocument, model: changed, drawn: now });
       onChange(next);
     },

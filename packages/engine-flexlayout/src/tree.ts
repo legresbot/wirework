@@ -106,6 +106,9 @@ function nodesBehind(drawn: FlexLayoutModelJson, written: FlexLayoutModelJson) {
   return found;
 }
 
+/** The library's, which it does not write. */
+const DEFAULT_WEIGHT = 100;
+
 /**
  * What the user changed, put into the document as it was written. The library writes its whole document its own way:
  * with ids it made up, the settings the renderer gave it and the tabset that was pressed last, and without what is a
@@ -126,7 +129,11 @@ export function asWritten(
     const known = behind.get(id);
     if (known === undefined) return { ...(isMadeUp(id) ? {} : { id }), ...said, ...children };
     const { was, mine } = known;
-    const kept = Object.entries(mine).filter(([name]) => name in node || !(name in was));
+    // What the library left out as a default is still written, when it is one. A weight can be left out because it is
+    // that of a row which was dissolved: what was written for the tabset in it is not what is seen.
+    const kept = Object.entries(mine).filter(
+      ([name, value]) => name in node || (!(name in was) && (name !== "weight" || value === DEFAULT_WEIGHT)),
+    );
     // A weight the library gave by itself is that of a row it dissolved, whose tabset stands in its place.
     const news = Object.entries(said).filter(([name]) => name in mine || name === "weight" || !same(name, node, was));
     return { ...Object.fromEntries(kept), ...Object.fromEntries(news), ...children };

@@ -176,7 +176,7 @@ Feature: The page's structure as text — what Edit layout opens on
     And I open the page's structure with Edit layout
     Then the structure marks no change
 
-  Scenario: In a layout of panes the text marks the two sizes I changed, and pressing a tab changes nothing
+  Scenario: In a layout of panes the text marks the two sizes I changed, and pressing a tab that is in front changes nothing
     Given I open the "flexlayout" page
     When I open the page's structure with Edit layout
     And I go back from the structure to the page
