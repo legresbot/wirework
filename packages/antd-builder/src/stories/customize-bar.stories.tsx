@@ -121,6 +121,47 @@ export const SavingAsANewView: Story = {
   },
 };
 
+/**
+ * Behind the arrow beside Save, what was changed becomes a version of its own, and the one it was changed in stays as
+ * it was. The arrow is there before the first change, so nothing moves with it; the keyboard goes there and comes back.
+ */
+export const KeepingTheOldVersionToo: Story = {
+  args: { trees: withMine },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for me/ }));
+    const save = canvas.getByTestId("page-save");
+    const arrow = canvas.getByRole("button", { name: "Other ways to save" });
+    await expect(arrow).toBeDisabled();
+    const place = () => [save, arrow].map((button) => button.getBoundingClientRect().left);
+    const before = place();
+    await userEvent.click(canvas.getByRole("button", { name: "Take off visits" }));
+    await expect(save).toHaveTextContent("Save for me");
+    await expect(place()).toEqual(before);
+    save.focus();
+    await userEvent.tab();
+    await expect(arrow).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    const entry = await page().findByRole("menuitem", { name: /Save as a new version…/ });
+    await expect(entry).toHaveTextContent("“mine” keeps its layout.");
+    await waitFor(() => expect(entry).toHaveFocus());
+    await userEvent.keyboard("{Enter}");
+    const dialog = await page().findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(arrow).toHaveFocus());
+    await expect(canvas.getByTestId("pending-changes")).toHaveTextContent("1 change, not saved yet.");
+
+    await userEvent.click(arrow);
+    await userEvent.click(await page().findByRole("menuitem", { name: /Save as a new version…/ }));
+    const name = await page().findByTestId("view-name");
+    await userEvent.clear(name);
+    await userEvent.type(name, "empty{Enter}");
+    const toast = await page().findByText("Saved the version “empty”");
+    await waitFor(() => expect(toast).toBeVisible());
+    await waitFor(() => expect(canvas.getByTestId("page-view-select")).toHaveTextContent("empty"));
+    await expect(canvas.queryByRole("button", { name: "Take off visits" })).toBeNull();
+  },
+};
+
 /** Without the permission, what changes a page is locked, each saying why under its name. */
 export const WithoutPermission: Story = {
   args: { editLock: "permission" },
