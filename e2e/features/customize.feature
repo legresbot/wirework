@@ -238,7 +238,8 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
     When I show the hidden widget "custom-2" again
     Then the widgets on the page are "Team news, Birthdays, Lunch"
     And the cell "custom-2" is marked as the one that came
-    And the edit banner counts 2 changes
+    # In its old place: the page is the saved one again.
+    And the edit banner counts no changes
     And no widget is hidden
 
     Examples:

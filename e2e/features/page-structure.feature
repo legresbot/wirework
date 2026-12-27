@@ -27,7 +27,8 @@ Feature: The page's structure as text — what "Customize for me" opens on
     When I open the page's structure with Customize
     Then the list beside the text calls the cell "label-main" "WIREWORK PLAYGROUND!!!"
     When I hide the cell "echo-demo" in the list
-    Then the structure marks 1 difference from the saved layout
+    # The widget itself, and the one below it, which moved up: one change of the person's.
+    Then the structure marks 2 differences from the saved layout
     And the edit banner counts unsaved changes
     And the structure does not hold the cell "echo-demo"
     When I find the cell "echo-permissions" in the text
@@ -84,13 +85,13 @@ Feature: The page's structure as text — what "Customize for me" opens on
     Then the page cannot be saved
     And the list beside the text waits: "The text cannot be used as it is"
     When I press Undo
-    Then the structure marks 1 difference from the saved layout
+    Then the structure marks 2 differences from the saved layout
     And the structure does not hold the cell "echo-demo"
     When I press Undo
     Then the edit banner counts no changes
     And the structure holds the cell "echo-demo"
     When I press Redo
-    Then the structure marks 1 difference from the saved layout
+    Then the structure marks 2 differences from the saved layout
     And the edit banner counts unsaved changes
 
   Scenario: The text's own undo keys take back what was typed, never what the list did
@@ -98,7 +99,7 @@ Feature: The page's structure as text — what "Customize for me" opens on
     When I open the page's structure with Customize
     And I hide the cell "echo-demo" in the list
     And I press the undo keys in the text
-    Then the structure marks 1 difference from the saved layout
+    Then the structure marks 2 differences from the saved layout
     And the structure does not hold the cell "echo-demo"
 
   Scenario: An empty page says that there is nothing to list yet
