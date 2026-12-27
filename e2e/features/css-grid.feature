@@ -160,7 +160,8 @@ Feature: CSS grid — a page laid out by template areas, filled by drag and drop
     And I set the setting "text" to "second"
     And I add the widget
     And I edit the page
-    Then the slot row 1 column 1 offers "empty, custom-1, custom-2"
+    # By the words each widget shows, never by its id.
+    Then the slot row 1 column 1 offers "empty, first, second"
     When I add a column
     Then the grid has 2 rows and 2 columns
     When I put "custom-2" into the slot row 1 column 2

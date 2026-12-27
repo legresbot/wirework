@@ -23,7 +23,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { UserViewModels, ViewModels } from "@wirework/schema";
-import { validateViewModels } from "@wirework/engine";
+import { validateViewModels, type ResolvedCell } from "@wirework/engine";
 import { useStorePath } from "@wirework/react";
 import {
   DEFAULT_BUILDER_NAMING,
@@ -47,7 +47,7 @@ import {
   type SaveTrees,
 } from "@wirework/builder";
 import { DEMO_ROLES, samplePeople, type DemoRole } from "@wirework/view-data-models-examples";
-import { AI_HAND_BACK } from "@wirework/antd-builder";
+import { AI_HAND_BACK, DEFAULT_CUSTOMIZE_TEXTS, cellTitle, useSaveGuard, type CellTitle } from "@wirework/antd-builder";
 import { RECIPES, applicationCatalog } from "../ai/application";
 import type { PageVisit, Playground } from "../host/boot";
 import { PAGE_ROUTES } from "../host/routes";
@@ -92,8 +92,9 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
    * The user's views as stored may be of a data format this version cannot
    * read (doc/ADR/0017-versioning-and-upgrades.md), or hold what the page
    * refuses (doc/ADR/0019-security.md). They stay in the store exactly as
-   * they are and are not written over; the page, and every layout inside
-   * it, shows without them and says so.
+   * they are and are not written over — until the person gives up the parts
+   * that are refused, in the bar —; the page, and every layout inside it,
+   * shows without them and says so.
    */
   const documentLock = useMemo(() => personalDocumentLock(userViewModels, migrations), [userViewModels, migrations]);
   const trees = useMemo(() => ({ viewModels, userViewModels }), [viewModels, userViewModels]);
@@ -208,16 +209,16 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     setRoleTarget(ownRole);
     setOverlayWanted(ownRole === undefined && visit.userOverlayOnOpen);
   }
-  const target = useMemo<EditTarget>(
+  const wanted = useMemo<EditTarget>(
     () => (withUserOverlay ? "user" : roleTarget === undefined ? "base" : { role: roleTarget }),
     [withUserOverlay, roleTarget],
   );
-  const viewerRoles = useMemo(() => {
-    const role = roleOf(target);
-    if (role === undefined) return target === "user" ? roles : [];
+  const wantedRoles = useMemo(() => {
+    const role = roleOf(wanted);
+    if (role === undefined) return wanted === "user" ? roles : [];
     const held = knownRoles?.indexOf(role) ?? -1;
     return held === -1 ? [role] : knownRoles?.slice(0, held + 1);
-  }, [target, roles, knownRoles]);
+  }, [wanted, roles, knownRoles]);
   const editing = usePageEditing({
     commit,
     canEdit: canEditPages,
@@ -229,16 +230,23 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     migrations,
     page,
     at,
-    target,
-    roles: viewerRoles,
+    target: wanted,
+    roles: wantedRoles,
     trees,
     naming: DEFAULT_BUILDER_NAMING,
-    // An admin rewires a widget from any session: the wiring goes to the shared template, the settings to the target.
+    // An admin's edit for a ROLE may change what a widget reads or does — for everyone, and every place that says who
+    // will see the change says so (doc/ADR/0026-customization-ux.md). In an edit for oneself nobody's does: the editor locks it.
     rewires: isAdmin,
   });
+  /**
+   * Whom the page is shown and changed for: the choice above — or, while an edit is open, whom it was begun for, also
+   * when the session says meanwhile that somebody else is signed in, or that they hold other roles. The strip, Save
+   * and where it writes all go by this one.
+   */
+  const { target, roles: viewerRoles } = editing.context;
 
   /**
-   * "Edit layout" opens on the page's STRUCTURE as text (doc/ADR/0033-page-structure-as-text.md): the shown layout's
+   * "Customize for me" opens on the page's STRUCTURE as text (doc/ADR/0033-page-structure-as-text.md): the shown layout's
    * JSON to read, copy and change, with the page itself one press away. The text is part of the edit session, so
    * Save, the count of unsaved changes and what asks before they are lost go through it.
    */
@@ -299,7 +307,7 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
    * offered: the widget's template is everyone's and its cell goes into the
    * role's own view (doc/ADR/0012-roles.md), so the role sees one widget
    * more. On the application's pages it is the other way about: widgets are
-   * added IN an edit session only (`adding` below), which Add saves first.
+   * added IN an edit session only (`adding` below), as a change of it.
    */
   const inApplication = page !== BUILDER_PAGE;
   const addLock: AddLock | undefined = !canEditPages
@@ -320,9 +328,14 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
   const [reloadKey, setReloadKey] = useState(0);
   const loadAgain = useCallback(() => setReloadKey((loads) => loads + 1), []);
 
-  /** Save page: commit the session; if something was committed, the page loads again — by what was just saved. */
+  /**
+   * Save page: commit the session; if something was committed, the page loads again — by what was just saved. What
+   * became of it is the bar's to say.
+   */
   const savePage = useCallback(() => {
-    if (saveSession() === "committed") loadAgain();
+    const outcome = saveSession();
+    if (outcome === "committed") loadAgain();
+    return outcome;
   }, [saveSession, loadAgain]);
 
   /**
@@ -345,6 +358,7 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     at,
     onAt: setAt,
     save: savePage,
+    savedId: editing.savedId,
     startEditing,
     target,
     // The builder's page takes widgets — and so does any page while it is edited FOR A ROLE: the widget's cell goes
@@ -365,7 +379,7 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     page,
     at: addAt,
     naming: DEFAULT_BUILDER_NAMING,
-    // Editing for a role: the placed widget's cell lands in the role's own view, through the session's ops.
+    // For a role chosen on the builder's page: the placed widget's cell lands in the role's own view.
     context: editing.context,
     cancelEditing,
     onAdded,
@@ -378,29 +392,44 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
    * role. The builder's page is as it was — it has no session, so nobody
    * there holds a role, and its palette is the page itself.
    *
-   * A placed widget is a commit of its own, and an open session would be
-   * stale after it: so Add (and choosing the engine of an empty layout)
-   * saves what is pending first, like Save page, and opens the session
-   * again — the admin stays in edit mode. Cancel after it drops only what
-   * was changed since.
+   * There a placed widget is a change of the SESSION (`placeWidget` of
+   * `usePageEditing`): nobody has it before Save, Undo takes it back and
+   * Discard drops it with the rest — the page loads again so that the new
+   * widget asks for its data. The engine of an empty layout, chosen during
+   * an edit, waits for Save the same way. The form that places one comes when it
+   * is asked for ("Add a widget" in the strip), and goes with the session.
    */
-  const adding = takesWidgets && (!inApplication || (editing.editing && isAdmin));
+  const mayAdd = takesWidgets && (!inApplication || (editing.editing && isAdmin));
+  /** The press on "Add a widget", a new object each time. */
+  const [asked, setAsked] = useState<object | undefined>(undefined);
+  if (asked !== undefined && !editing.editing) setAsked(undefined);
+  const askToAdd = useCallback(() => setAsked({}), []);
+  const adding = mayAdd && (!inApplication || asked !== undefined);
+  const { placeWidget: placeInSession, chooseEngine: chooseInSession } = editing;
   const addWidget = useCallback<typeof placeWidget>(
     (...placed) => {
       if (!inApplication) return placeWidget(...placed);
-      saveSession();
-      placeWidget(...placed);
-      startEditing();
+      if (placeInSession(...placed) === undefined) return false;
+      loadAgain();
     },
-    [inApplication, placeWidget, saveSession, startEditing],
+    [inApplication, placeWidget, placeInSession, loadAgain],
   );
+  const { changed: textChanged, undo: dropText } = structure;
   const setEngine = useCallback<typeof chooseEngine>(
     (name) => {
+      if (editing.editing) {
+        // The text was of the engine before this one.
+        if (textChanged) dropText();
+        chooseInSession(name);
+        return;
+      }
       chooseEngine(name);
       if (inApplication) startEditing();
     },
-    [inApplication, chooseEngine, startEditing],
+    [editing.editing, textChanged, dropText, chooseInSession, inApplication, chooseEngine, startEditing],
   );
+  /** A choice only while the layout is empty — also of what the open session has put into it. */
+  const shownEngineLock = engineLock ?? (editing.cells.length > 0 ? "widgets-placed" : undefined);
 
   const toolbar = usePageToolbar({
     page,
@@ -409,15 +438,19 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     engines: layoutEngines.keys(),
     engine: editing.engine,
     // A demo page's engine is its configuration; the builder's — and an empty layout inside a container — is a choice.
-    engineLock: takesWidgets ? engineLock : "configured",
+    engineLock: takesWidgets ? shownEngineLock : "configured",
     onSelectEngine: setEngine,
     editing: editing.editing,
     pendingChanges: structure.pendingChanges,
+    reachesEveryone: editing.reachesEveryone,
+    unplaced: editing.unplaced,
     editLock,
+    // Also while the page is seen as somebody else has it: the way back to one's own version leads to no edit that cannot be saved.
+    ownEditLock: documentLock,
     onEdit: structure.edit,
     onSave: savePage,
     onCancel: cancelEditing,
-    overlay: withUserOverlay,
+    overlay: target === "user",
     overlayLock,
     onToggleOverlay: toggleUserOverlay,
     target,
@@ -426,6 +459,19 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     // The roles the application grants are a LIST in the store (app.lists.roles, doc/ADR/0012-roles.md): a builder adds one there.
     onAddRole: (role) => store.set("app.lists.roles", [...(knownRoles ?? []), role]),
   });
+
+  /** "Edit content" saves the page on its way (doc/ADR/0009-containers.md): with changes unsaved it asks first. */
+  const { holder: saveQuestion, guarded: savingFirst } = useSaveGuard(toolbar, DEFAULT_CUSTOMIZE_TEXTS);
+  const openLayout = useCallback<typeof editLayout>(
+    (cellId, layoutPath) => savingFirst(() => editLayout(cellId, layoutPath)),
+    [savingFirst, editLayout],
+  );
+
+  /** A placed widget by what it says on the page — its own words, or the data in the store that takes their place. */
+  const nameOf = useCallback<CellTitle>((id, cell) => cellTitle(id, cell, (path) => store.get(path)), [store]);
+  const titleOf = useCallback((cell: ResolvedCell) => nameOf(cell.key, cell), [nameOf]);
+  const { goesForGood } = editing;
+  const removeLabel = useCallback((cellId: string) => (goesForGood(cellId) ? "Remove" : "Hide"), [goesForGood]);
 
   /**
    * The page's VIEWS (doc/ADR/0006-page-views.md): the team's prebuilt
@@ -444,6 +490,9 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     target,
     roles: viewerRoles,
     shown: editing.pageView,
+    beganWith: editing.beganWith,
+    // What a role sees is chosen in an edit for the role: by who may edit, and kept with Save.
+    chooseForRole: editing.chooseView,
     cancelEditing,
     // A shared view of an older data format is brought forward on Import; a newer one is refused.
     door: viewDoor,
@@ -527,10 +576,19 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     person,
     signInAs,
     adding,
+    /** "Add a widget" in the strip of an open edit: for who may add one there; and the press that asked for the form. */
+    askToAdd: inApplication && mayAdd ? askToAdd : undefined,
+    asked,
     addLock,
     addWidget,
-    editLayout,
+    /** There the form goes with the edit, so a widget set up in it is one of the edit's changes; the builder's page keeps it. */
+    onSetUp: inApplication ? editing.setUnplaced : undefined,
+    openLayout,
+    saveQuestion,
     wrapInCard,
+    nameOf,
+    titleOf,
+    removeLabel,
     toolbar,
     views,
     /**
@@ -542,9 +600,9 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     exporting: administers ? exporting : undefined,
     importing: administers ? importing : undefined,
     instructing: administers ? instructing : undefined,
-    /** The editor's wiring fields are locked in an overlay's session — a user's own view, a role's — except for an admin. */
-    bindingsLocked: target !== "base" && !isAdmin,
     ...editing,
+    /** The edit session itself, for the bar's Undo and its hidden widgets. */
+    session: editing,
     structure,
     reloadKey,
   };

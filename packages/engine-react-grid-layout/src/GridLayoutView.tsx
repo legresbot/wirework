@@ -16,6 +16,7 @@ export function GridLayoutView({
   onChange,
   renderCell,
   renderChrome,
+  titleOf,
 }: LayoutRendererProps<GridPage, GridPlacements>) {
   const { width, containerRef, mounted } = useContainerWidth();
   const { layout, gridConfig, dragConfig, resizeConfig, handleLayoutChange } = useGridView(
@@ -39,6 +40,7 @@ export function GridLayoutView({
         >
           {template.cells.map((gridCell) => {
             const cell = cellById(gridCell.id);
+            const name = titleOf?.(gridCell.id) ?? gridCell.id;
             return (
               // A plain element as direct child: react-grid-layout injects its
               // position style/class and ref here; data-* attributes survive.
@@ -54,7 +56,9 @@ export function GridLayoutView({
               >
                 {editable ? (
                   <div className="ww-grid-handle" data-testid="grid-handle">
-                    <span className="ww-grid-handle-label">{gridCell.id}</span>
+                    <span className="ww-grid-handle-label" data-testid="grid-handle-label" title={name}>
+                      {name}
+                    </span>
                     {cell ? renderChrome?.(cell) : null}
                   </div>
                 ) : null}

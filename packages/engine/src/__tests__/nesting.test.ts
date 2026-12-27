@@ -19,7 +19,7 @@ import {
   updateUserLayoutAt,
 } from "../nesting";
 import { foldViewCells, ownLayer, viewLayers, type Overlays } from "../layers";
-import { holdsUserCellSettings, resetUserCellSettings } from "../trees";
+import { holdsUserCellSettings, renameUserPageTemplate, resetUserCellSettings } from "../trees";
 import { cell, counter, enginesWith, listEngine, plain, registryWith } from "./fixtures";
 
 /** A container: `content` holds a layout, `tabs` a list of items with one each. */
@@ -196,6 +196,26 @@ describe("the layout at a chain — located, as the user sees it, and the user's
     expect(holdsUserCellSettings(held, "demo", "default", "box-1", ["content"])).toBe(false);
     expect(resetUserCellSettings(held, "demo", "my-own", "box-1", ["content"])).toEqual({ pages: { demo: {} } });
   });
+
+  it.each(["constructor", "toString", "valueOf"])(
+    "a view may be named %s: it holds what was stored for it, never what every object has under that name",
+    (name) => {
+      const held = {
+        pages: {
+          demo: {
+            templates: { [name]: inner },
+            viewCells: { "my-own": { "box-1": { settings: { default: { content: mine } } } } },
+          },
+        },
+      };
+      expect(foldViewCells([held], "demo", name)).toBeUndefined();
+      expect(viewLayers([held], "demo", name)[0]).toBe(held);
+      expect(renameUserPageTemplate(held, "demo", name, "kept").pages?.["demo"]).toEqual({
+        templates: { kept: inner },
+        viewCells: held.pages.demo.viewCells,
+      });
+    },
+  );
 
   it("narrows every overlay to the cells of the layout at a chain, keyed under the nested page name", () => {
     const seen = (overlays: Overlays, at: string): Overlays =>

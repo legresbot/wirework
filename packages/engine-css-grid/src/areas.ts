@@ -168,6 +168,17 @@ export function resizedSpan(span: Span, edge: ResizeEdge, slot: { row: number; c
   }
 }
 
+/** What the slot table calls each cell: by its name — with the id, where two of one name would be told apart by nothing. */
+export const slotNames = (
+  cellIds: readonly string[],
+  nameOf: (id: string) => string,
+): readonly { id: string; name: string }[] =>
+  cellIds.map((id) => {
+    const name = nameOf(id);
+    const shared = cellIds.some((other) => other !== id && nameOf(other) === name);
+    return { id, name: shared ? `${name} (${id})` : name };
+  });
+
 /** One slot filled with `id` (or emptied with undefined); the slot table's pick. */
 export const withSlot = (
   tokens: readonly (readonly string[])[],

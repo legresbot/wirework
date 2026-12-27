@@ -1,8 +1,11 @@
 /**
  * ALL logic of the structure's text editor lives here (guidelines: render-only components): one CodeMirror view in
  * the element it is given, for as long as the component stands. The text is the caller's — `value` — and what is
- * typed goes back through `onChange`; a value that is not what the editor shows (the page changed under it, somebody
- * else saved) is put in where it differs. That is no step for Undo, which takes back the person's own and no other.
+ * typed goes back through `onChange`; a value that is not what the editor shows is put in where it differs and told to
+ * nobody. It is no step for Undo here, which takes back what was typed and nothing else. Where somebody else saved the
+ * page, what was typed can be taken back as before. Where the value alone is another one — a change taken back in the
+ * strip — it is a step of the edit session, which has an Undo of its own: the text's begins again there, or its key
+ * would bring the old text back as something newly typed.
  *
  * What differs from the `saved` text is marked where it is (structure-marks.ts), for as long as it differs, and the
  * text opens on the first of it: what was done on the page before is what somebody looks for. The same
@@ -61,6 +64,9 @@ export interface CodeMirrorInput {
   invalid: boolean;
   describedBy: string;
 }
+
+/** On a change that came with `value`: nobody typed it. */
+const given = Annotation.define<true>();
 
 /** The editor, for a second view of its text. */
 export interface TextEditor {
@@ -212,8 +218,10 @@ export function useCodeMirror({
   describedBy,
 }: CodeMirrorInput): CodeMirrorState {
   const parent = useRef<HTMLDivElement>(null);
-  const drawn = useRef<{ view: EditorView; said: Compartment } | undefined>(undefined);
+  const drawn = useRef<{ view: EditorView; said: Compartment; past: Compartment } | undefined>(undefined);
   const follower = useRef<EditorView | undefined>(undefined);
+  /** Something was typed, and the next `value` answers to it: the typed text itself, or the page's where it was all taken back. */
+  const typed = useRef(false);
   const [differences, setDifferences] = useState<Differences | undefined>(undefined);
   const view = useCallback(() => drawn.current?.view, []);
   const { actions, bringBackButton, focusBringBack } = useDifferences(view, view);
@@ -226,6 +234,7 @@ export function useCodeMirror({
   useEffect(() => {
     if (parent.current === null) return undefined;
     const said = new Compartment();
+    const past = new Compartment();
     const state = EditorState.create({
       doc: latest.current.value,
       extensions: [
@@ -233,7 +242,7 @@ export function useCodeMirror({
         foldGutter(),
         // Its last lines come to the middle too, and in a low window up from under its lower edge.
         scrollPastEnd(),
-        history(),
+        past.of(history()),
         highlightActiveLine(),
         highlightSelectionMatches(),
         undoKeys(undo, redo),
@@ -243,12 +252,14 @@ export function useCodeMirror({
         tells(() => follower.current),
         EditorView.updateListener.of((update) => {
           setDifferences(news(differencesIn(update.state)));
-          if (update.docChanged) latest.current.onChange(update.state.doc.toString());
+          if (!update.transactions.some((change) => change.docChanged && change.annotation(given) !== true)) return;
+          typed.current = true;
+          latest.current.onChange(update.state.doc.toString());
         }),
       ],
     });
     const view = new EditorView({ parent: parent.current, ...onTheFirst(state) });
-    drawn.current = { view, said };
+    drawn.current = { view, said, past };
     return () => {
       drawn.current = undefined;
       view.destroy();
@@ -256,13 +267,21 @@ export function useCodeMirror({
   }, [focusBringBack]);
 
   useEffect(() => {
-    const view = drawn.current?.view;
-    if (view === undefined) return;
-    // In one step: a page that was saved anew under the text is not, for a moment, a change of the person's.
+    if (drawn.current === undefined) return;
+    const { view, past } = drawn.current;
     const changes = changesTo(view.state.doc, value);
     const effects = savedAnew(view.state, saved);
-    if (changes.length === 0 && effects.length === 0) return;
-    view.dispatch({ changes, effects, annotations: Transaction.addToHistory.of(false) });
+    const annotations = [given.of(true), Transaction.addToHistory.of(false)];
+    const answers = typed.current;
+    typed.current = false;
+    if (effects.length > 0 || (answers && changes.length > 0)) {
+      // In one step: a page that was saved anew under the text is not, for a moment, a change of the person's.
+      view.dispatch({ changes, effects, annotations });
+    } else if (changes.length > 0) {
+      // A step of the session's: what was typed before it is no more to be taken back here.
+      view.dispatch({ changes, effects: past.reconfigure([]), annotations });
+      view.dispatch({ effects: past.reconfigure(history()) });
+    }
   }, [value, saved]);
   // Also what a new editor is first told, so the count is right before anything is typed.
   useEffect(() => {

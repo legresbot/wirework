@@ -12,7 +12,24 @@
   overflow: auto;
 }
 
+.ww-flexlayout .flexlayout__tabset {
+  container: ww-tabset / inline-size;
+}
+
 .ww-flexlayout-chrome {
   display: inline-flex;
   margin-left: var(--ww-gap, 0.5rem);
+}
+
+/* FlexLayout cuts off what of a tab does not fit: in a narrow tabset a cell's buttons stand under the tab's name. */
+@container ww-tabset (max-width: 15rem) {
+  .ww-flexlayout .flexlayout__tab_button:has(.ww-flexlayout-chrome) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .ww-flexlayout-chrome {
+    margin-left: 0;
+  }
 }

@@ -25,3 +25,6 @@ export const PAGE_ROUTES: readonly PageRoute[] = [
   ...demoPageRoutes,
   { page: "builder", path: "/builder", title: "Builder", menu: true },
 ];
+
+/** What the menu calls a page; undefined for one the playground does not have. */
+export const pageTitle = (page: string): string | undefined => PAGE_ROUTES.find((route) => route.page === page)?.title;

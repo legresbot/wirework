@@ -46,6 +46,13 @@ export const hasTemplate = (templates: unknown, name: string): boolean =>
   templates[name] !== undefined &&
   templates[name] !== null;
 
+/** What a page of an overlay holds for one view alone (`viewCells`). Own properties only, as above: a person names a view as they like, "constructor" too. */
+export const cellsOfView = (
+  userPage: PageUserViewModel | undefined,
+  view: string,
+): Record<string, WidgetUserViewModel> | undefined =>
+  userPage?.viewCells !== undefined && Object.hasOwn(userPage.viewCells, view) ? userPage.viewCells[view] : undefined;
+
 /**
  * One ROLE's entry of the view models (doc/ADR/0012-roles.md), rebuilt
  * immutably (created when absent): the overlay ops below write a role's
@@ -158,7 +165,8 @@ export function renameUserPageTemplate(
   return updateUserPage(userViewModels, page, (userPage) => {
     const { [from]: _renamed, ...rest } = templates;
     // What the overlay holds for the view alone (the layouts inside its containers) follows the name.
-    const { [from]: held, ...others } = userPage.viewCells ?? {};
+    const held = cellsOfView(userPage, from);
+    const { [from]: _held, ...others } = userPage.viewCells ?? {};
     return {
       ...userPage,
       ...(userPage.view === from ? { view: to } : {}),

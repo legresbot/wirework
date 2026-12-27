@@ -5,6 +5,8 @@
  *  - `appendCell` keeps the cell's identity and binding, in order, and the
  *    result is still valid;
  *  - `removeCell` removes exactly that cell, and ignores an unknown id;
+ *  - `placeCell`, where an engine has it, puts a removed cell back exactly
+ *    where the other layout has it, and ignores one that is not there;
  *  - no operation mutates the template it was given (hosts REPLAY ops).
  * The registry checks that the operations exist; this checks what they do.
  * Returns the broken promises (empty = conformant), so every engine
@@ -64,6 +66,19 @@ export function layoutEngineProblems(engine: AnyLayoutEngine): string[] {
     );
     const unknown = pure(withBoth, "removeCell", () => engine.removeCell(withBoth, "no-such-cell"));
     expect(engine.cells(unknown).length === 2, "removeCell: an unknown id changed the cells");
+
+    if (engine.placeCell !== undefined) {
+      const back = pure(removed, "placeCell", () => engine.placeCell?.(removed, "first", withBoth));
+      valid(back, "placeCell");
+      expect(
+        JSON.stringify(back) === JSON.stringify(withBoth),
+        "placeCell: a cell removed and placed again is not where it was",
+      );
+      expect(
+        JSON.stringify(engine.placeCell(removed, "no-such-cell", withBoth)) === JSON.stringify(removed),
+        "placeCell: a cell the other layout does not have changed the cells",
+      );
+    }
   } catch (error) {
     problems.push(`an operation threw: ${errorText(error)}`);
   }
