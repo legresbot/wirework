@@ -27,7 +27,7 @@ export interface CustomizeTexts {
   editLocks: Record<EditLock, string>;
   overlayLocks: Record<OverlayLock, string>;
   viewsLocks: Record<ViewsLock, string>;
-  /** Why a submit was refused; `{name}`, `{page}`, `{detail}` and `{containers}` are filled in. */
+  /** Why a submit was refused; `{name}`, `{page}`, `{detail}`, `{cell}` and `{containers}` are filled in. */
   problems: Record<ViewProblem["kind"], string>;
   /** Why the shown view cannot be renamed or deleted though the user may edit: it is not the audience's own. */
   notOwnView: string;
@@ -146,6 +146,8 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     permission: "Your permissions do not include editing pages",
     loading: "Whether you may edit pages is not known yet",
     "newer-data": "Saved by a newer version of the application — it is kept as it is and cannot be changed here",
+    "refused-data":
+      "Your own view could not be applied — it is kept as it is and cannot be changed here. The page shows without it.",
   },
   overlayLocks: { "no-widgets": "Add a widget first — there is nothing to personalize yet" },
   viewsLocks: {
@@ -161,6 +163,8 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     "other-page": 'This view is for the page "{page}"',
     "invalid-template": "The layout cannot be used here: {detail}",
     "not-a-layout": "This file holds more than a layout, so it is not imported: {detail}",
+    "foreign-cell":
+      'This page does not have the widget "{cell}" there for you, or not in this form. A view arranges the widgets of the page and brings none of its own, so it is not imported.',
     "inner-layouts":
       "This view has its own layouts inside {containers}, and a view made for everyone cannot keep them. Choose “Only me” or a role under Customizing for, then import it.",
     permission: "Your permissions do not include editing pages",

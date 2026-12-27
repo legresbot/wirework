@@ -12,6 +12,7 @@ export function usePagePlan(input: ResolveInput, provided?: ResolvedPage): Resol
     userViewModels,
     roles,
     overlays,
+    overlayProblem,
     page,
     registry,
     layoutEngines,
@@ -23,7 +24,7 @@ export function usePagePlan(input: ResolveInput, provided?: ResolvedPage): Resol
   return useMemo(() => {
     if (provided) return provided;
     // The layers one way or the other (ResolveLayers): ready-made for a layout inside a container, else the user's.
-    const layers: ResolveLayers = overlays === undefined ? { roles, userViewModels } : { overlays };
+    const layers: ResolveLayers = overlays === undefined ? { roles, userViewModels } : { overlays, overlayProblem };
     return resolvePage({
       viewModels,
       page,
@@ -41,6 +42,7 @@ export function usePagePlan(input: ResolveInput, provided?: ResolvedPage): Resol
     userViewModels,
     roles,
     overlays,
+    overlayProblem,
     page,
     registry,
     layoutEngines,

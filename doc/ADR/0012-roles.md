@@ -143,9 +143,10 @@ widgets.pagination.table: {
 
 ### Resolution: base → roles → user
 
-`overlayLayers(viewModels, roles, userViewModels)` (engine, `layers.ts`)
-is the fold's input everywhere: the roles' entries that exist, in the
-order given, then the user's. Later wins, per thing:
+`overlayLayers(viewModels, roles, userViewModels, migrations)` (engine,
+`layers.ts`) is the fold's input everywhere: the roles' entries that exist,
+in the order given, then the user's — unless the user's document is refused
+(`checkOverlay`, ADR-0019): then there is none. Later wins, per thing:
 
 - **The page's templates** (`pageTemplates`): the base's, each layer's
   own templates laid on by name.
@@ -154,7 +155,9 @@ order given, then the user's. Later wins, per thing:
   keeps it — also through a promotion.
 - **A cell's template** (`cellViewCandidates`): the user's `view` for the
   cell, else the last role's, else the cell's `template`; the same
-  fallback note when a name is missing.
+  fallback note when a name is missing. On a page read through the user's
+  own overlay a name counts when the page shows them this cell in it, by its
+  layouts or by the choice of a role they hold (ADR-0019).
 - **A cell's settings** (`foldSettings`): the base template, then each
   layer's settings for that template, `deepMerge`d in order, one key at
   a time.
@@ -165,7 +168,13 @@ More rules:
   `roles` and `userViewModels` for a page, or `overlays` ready-made for a
   layout inside a container. `PageScope` carries the narrowed list, so a
   role's entry for a cell inside a card (`card-1/inner`) applies too.
-  `locateLayoutAt` and `innerOverlaysAt` take the same list.
+  `locateLayoutAt` takes the same list and answers with the one inside.
+- **What a role adds is the role's.** A role's view may add widgets; a
+  person's own view may hold them while the person holds the role. Without
+  it they are a note in their place, and the role's template of a cell falls
+  back (ADR-0019, "A personal view arranges what the page gives"). Until the
+  session has said the roles, such a widget says that it waits for them
+  (`awaiting-roles`).
 - **A role sets only what differs.** The Wirework admin's entry says
   nothing about the Pagination page, so a Wirework admin sees the
   admin's.

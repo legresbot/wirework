@@ -47,7 +47,7 @@ import {
   type ViewFileDoor,
 } from "./page-views";
 import type { Commit, EditableTrees, TreesChange } from "./use-commit";
-import { overlayTargetOf, roleOf, type EditTarget } from "./page-edits";
+import { overlayTargetOf, personalDocumentLock, roleOf, type EditTarget } from "./page-edits";
 
 /** What the panel under the list is for. */
 export type PageViewPanelKind = "save-as" | "rename" | "import" | "share";
@@ -111,7 +111,7 @@ export interface PageViewsInput {
 
 export function usePageViews({
   commit,
-  editLock,
+  editLock: hostLock,
   registry,
   layoutEngines,
   page,
@@ -124,9 +124,10 @@ export function usePageViews({
   door,
 }: PageViewsInput) {
   const role = roleOf(target);
+  const migrations = door?.migrations;
   /** The overlay the target writes (use-page-editing's): none for the shared page. */
-  const overlay = useMemo(() => overlayTargetOf(target), [target]);
-  const views = useMemo(() => pageViews(trees, page, roles), [trees, page, roles]);
+  const overlay = useMemo(() => overlayTargetOf(target, migrations), [target, migrations]);
+  const views = useMemo(() => pageViews(trees, page, roles, migrations), [trees, page, roles, migrations]);
   const shownView = useMemo(() => views.find((view) => view.name === shown), [views, shown]);
   const taken = useMemo(() => views.map((view) => view.name), [views]);
   /**
@@ -138,7 +139,8 @@ export function usePageViews({
   const { shownTemplate, shownCells, sharedCells } = useMemo(() => {
     if (shown === undefined) return { shownTemplate: undefined, shownCells: undefined, sharedCells: undefined };
     const source = shownTrees ?? trees;
-    const overlays = overlayLayers(source.viewModels, roles, target === "user" ? source.userViewModels : undefined);
+    const own = target === "user" ? source.userViewModels : undefined;
+    const overlays = overlayLayers(source.viewModels, roles, own, migrations);
     const template = resolveTemplate(layoutEngines, pageTemplates(source.viewModels, overlays, page)?.[shown]).template;
     const cells = foldViewCells(overlays, page, shown);
     return {
@@ -151,10 +153,13 @@ export function usePageViews({
           : viewLayoutCells({ registry, layoutEngines, viewModels: source.viewModels, overlays, page }, template, cells)
               .cells,
     };
-  }, [registry, layoutEngines, trees, shownTrees, page, roles, target, shown]);
+  }, [registry, layoutEngines, trees, shownTrees, page, roles, target, shown, migrations]);
 
   const viewsLock: ViewsLock | undefined =
     views.length === 0 ? "no-page" : target === "base" ? "overlay-off" : undefined;
+  // The user's own document takes no view and no choice while the page refuses it: it would be saved and never shown.
+  const documentLock = target === "user" ? personalDocumentLock(trees.userViewModels, migrations) : undefined;
+  const editLock = hostLock ?? documentLock;
   const canManage = editLock === undefined;
   /** The shown view is the TARGET's own: the user's with the user target, the role's with that role's. */
   const ownShown =
@@ -182,11 +187,11 @@ export function usePageViews({
 
   const select = useCallback(
     (name: string) => {
-      if (viewsLock !== undefined) return;
+      if (viewsLock !== undefined || documentLock !== undefined) return;
       cancelEditing();
       commitOverlay((entry) => selectUserPageView(entry, page, name));
     },
-    [viewsLock, cancelEditing, commitOverlay, page],
+    [viewsLock, documentLock, cancelEditing, commitOverlay, page],
   );
 
   /**
@@ -256,10 +261,13 @@ export function usePageViews({
     if ("problem" in parsed) return refuse(parsed.problem);
     if (parsed.file.page !== page) return refuse({ kind: "other-page", page: parsed.file.page });
     // The file is somebody else's: of its cells only the layouts inside this view's containers are taken — anything
-    // beside them, or a layout its engine refuses, refuses the file (doc/ADR/0019-security.md).
-    const overlays = overlayLayers(trees.viewModels, roles, target === "user" ? trees.userViewModels : undefined);
+    // beside them, a layout its engine refuses, or a cell the page does not have refuses the file
+    // (doc/ADR/0019-security.md) — the page as those the view is for have it: for everyone no role counts, whoever imports.
+    const own = target === "user" ? trees.userViewModels : undefined;
+    const theirRoles = target === "base" ? [] : roles;
+    const overlays = overlayLayers(trees.viewModels, theirRoles, own, migrations);
     const inside = viewLayoutCells(
-      { registry, layoutEngines, viewModels: trees.viewModels, overlays, page },
+      { registry, layoutEngines, viewModels: trees.viewModels, overlays, page, roles: theirRoles },
       parsed.file.template,
       parsed.file.cells,
     );
@@ -267,6 +275,8 @@ export function usePageViews({
     if (beside !== undefined) return refuse({ kind: "not-a-layout", detail: beside });
     const [refused] = inside.problems;
     if (refused !== undefined) return refuse({ kind: "invalid-template", detail: refused });
+    const [foreign] = inside.foreign;
+    if (foreign !== undefined) return refuse({ kind: "foreign-cell", cell: foreign });
     // A view of the shared page has no layouts of its own inside containers: said, never dropped in silence.
     if (overlay === undefined && inside.cells !== undefined) {
       return refuse({ kind: "inner-layouts", containers: Object.keys(inside.cells) });
@@ -299,6 +309,7 @@ export function usePageViews({
     target,
     overlay,
     door,
+    migrations,
   ]);
 
   /** Delete the shown view (the target's own only): the page goes back to its default. */

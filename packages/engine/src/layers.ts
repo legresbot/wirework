@@ -8,22 +8,87 @@
  * view, a cell's template, one setting). No inheritance between roles: the
  * host orders the list, because it knows who is also an admin. A role entry
  * has the tree's shape (`viewModelsSchema`), so it is read as it is.
+ *
+ * The person's own layer is MARKED as such (`own`): a role's entry is
+ * written by the page's authors and may add what it likes, a person's own
+ * arranges what the page gives them (given.ts, doc/ADR/0019-security.md).
  */
 import type { UserViewModels, ViewModels, WidgetUserViewModel } from "@wirework/schema";
+import type { Migrations } from "./migrations";
+import { checkOverlay } from "./overlay";
 import { deepMerge } from "./paths";
 
-/** The overlays a page is read through, in the order they apply. */
-export type Overlays = readonly UserViewModels[];
+/**
+ * The chain step for a layout inside a container cell: the cell's id, with
+ * the layout's path when it is not the one `content` — `card-1`,
+ * `tabs-1/tabs.0.content`. Chains join with "/".
+ */
+export const layoutChain = (container: string, layoutPath: string): string =>
+  layoutPath === "content" ? container : `${container}/${layoutPath}`;
 
-/** The whole fold: the entries of the roles held (a role without an entry is nothing), then the user's own overlay. */
+/**
+ * The key of an inner cell in the overlays of its page: the chain to its
+ * layout, then its id — `card-1/button`, `tabs-1/tabs.0.content/button`.
+ */
+export const innerCellKey = (container: string, layoutPath: string, cell: string): string =>
+  `${layoutChain(container, layoutPath)}/${cell}`;
+
+/** A container's cell and the layout taken inside it: where the cells of a nested layout stand. */
+export interface ContainerPlace {
+  /** The page's own name, however deep the layout is. */
+  readonly page: string;
+  /** The container as the page's overlays key it: `card-1`, `card-1/card-2`. */
+  readonly key: string;
+  readonly widget: string;
+  readonly model: string;
+  readonly template: string;
+  readonly layoutPath: string;
+  /** The layout itself, while the person's own layer has no setting of the widget: nothing of theirs can be in it, so it is the page's as it stands — one the widget makes in its code too. */
+  readonly layout?: unknown;
+}
+
+/** Where a person's own layer is read: with which roles — undefined while they are not known —, and inside which container, none on the page itself. */
+export interface OwnPlace {
+  readonly roles: readonly string[] | undefined;
+  readonly inside?: ContainerPlace;
+}
+
+/** One overlay as a page is read through it. `own` is on the PERSON'S layer alone, put there by `ownLayer` and never stored (the schemas are strict). */
+export interface Layer extends UserViewModels {
+  readonly own?: OwnPlace;
+}
+
+/** The overlays a page is read through, in the order they apply; the person's own is the last. */
+export type Overlays = readonly Layer[];
+
+/** The person's own overlay as a layer, with the roles they hold — undefined while nobody knows them: what the page gives them is measured by both. */
+export const ownLayer = (userViewModels: UserViewModels, roles: readonly string[] | undefined): Layer => ({
+  ...userViewModels,
+  own: { roles },
+});
+
+/** Where the person's own layer stands, when there is one among the layers. */
+export const ownPlace = (overlays: Overlays): OwnPlace | undefined => overlays.at(-1)?.own;
+
+/**
+ * The whole fold: the entries of the roles held (a role without an entry is
+ * nothing), then the user's own overlay — as it was STORED: a document that
+ * is refused (`checkOverlay`) makes no layer here, so nobody who reads the
+ * page through its layers can read it all the same. `migrations` are the
+ * formats this version reads; absent, format 1 alone.
+ */
 export const overlayLayers = (
   viewModels: ViewModels,
   roles: readonly string[] | undefined,
   userViewModels: UserViewModels | undefined,
-): Overlays => [
-  ...(roles ?? []).map((role) => viewModels.roles?.[role]).filter((entry) => entry !== undefined),
-  ...(userViewModels === undefined ? [] : [userViewModels]),
-];
+  migrations?: Migrations,
+): Overlays => {
+  const { overlay } = checkOverlay(userViewModels, migrations);
+  return [
+    ...(roles ?? []).map((role) => viewModels.roles?.[role]).filter((entry) => entry !== undefined),
+    ...(overlay === undefined ? [] : [ownLayer(overlay, roles)]),
+  ];
+};
 
 /**
  * The layers as ONE VIEW of a page reads them: in every layer, what it

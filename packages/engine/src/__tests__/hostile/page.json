@@ -1,0 +1,141 @@
+{
+  "pages": {
+    "desk": {
+      "default": {
+        "engine": "list",
+        "cells": [
+          { "id": "note", "widget": "field", "model": "widgets.desk.note", "template": "default" },
+          { "id": "roles", "widget": "echo", "model": "widgets.desk.roles", "template": "default" },
+          { "id": "session", "widget": "box", "model": "widgets.desk.session", "template": "default" },
+          { "id": "panel", "widget": "box", "model": "widgets.desk.panel", "template": "default" },
+          { "id": "tabs", "widget": "box", "model": "widgets.desk.tabs", "template": "default" },
+          { "id": "review", "widget": "box", "model": "widgets.desk.review", "template": "default" },
+          { "id": "outer", "widget": "box", "model": "widgets.desk.outer", "template": "default" }
+        ]
+      },
+      "short": {
+        "engine": "list",
+        "cells": [{ "id": "note", "widget": "field", "model": "widgets.desk.note", "template": "default" }]
+      }
+    }
+  },
+  "roles": {
+    "admin": {
+      "pages": {
+        "desk": {
+          "view": "admin",
+          "templates": {
+            "admin": {
+              "engine": "list",
+              "cells": [
+                { "id": "note", "widget": "field", "model": "widgets.desk.note", "template": "default" },
+                { "id": "panel", "widget": "box", "model": "widgets.desk.panel", "template": "default" },
+                { "id": "danger", "widget": "box", "model": "widgets.desk.danger", "template": "default" }
+              ]
+            }
+          },
+          "cells": { "panel": { "view": "admin" }, "review": { "view": "admin" } }
+        }
+      }
+    }
+  },
+  "widgets": {
+    "desk": {
+      "note": {
+        "default": { "inputs": { "value": "desk.note" } },
+        "loud": { "inputs": { "value": "desk.note" }, "label": "NOTE" }
+      },
+      "roles": { "default": { "inputs": { "value": "app.user.roles" } } },
+      "session": {
+        "default": {
+          "content": {
+            "engine": "list",
+            "cells": [
+              { "id": "who", "widget": "echo", "model": "widgets.desk.who", "template": "default" },
+              { "id": "more", "widget": "box", "model": "widgets.desk.more", "template": "default" }
+            ]
+          }
+        }
+      },
+      "who": { "default": { "inputs": { "value": "app.user.name" } } },
+      "more": {
+        "default": {
+          "content": {
+            "engine": "list",
+            "cells": [{ "id": "mail", "widget": "echo", "model": "widgets.desk.mail", "template": "default" }]
+          }
+        }
+      },
+      "mail": { "default": { "inputs": { "value": "app.user.mail" } } },
+      "panel": {
+        "default": {
+          "content": {
+            "engine": "list",
+            "cells": [{ "id": "how", "widget": "echo", "model": "widgets.desk.how", "template": "default" }]
+          }
+        },
+        "admin": {
+          "content": {
+            "engine": "list",
+            "cells": [{ "id": "approve", "widget": "button", "model": "widgets.desk.approve", "template": "default" }]
+          }
+        }
+      },
+      "how": { "default": { "inputs": { "value": "desk.how" } } },
+      "approve": { "default": { "on": { "clicked": [{ "set": "desk.approved", "value": true }] } } },
+      "danger": {
+        "default": {
+          "content": {
+            "engine": "list",
+            "cells": [{ "id": "reset", "widget": "button", "model": "widgets.desk.reset", "template": "default" }]
+          }
+        }
+      },
+      "reset": { "default": { "on": { "clicked": [{ "set": "desk", "value": {} }] } } },
+      "tabs": {
+        "default": {
+          "tabs": [
+            {
+              "key": "one",
+              "content": {
+                "engine": "list",
+                "cells": [{ "id": "seen", "widget": "echo", "model": "widgets.desk.seen", "template": "default" }]
+              }
+            },
+            { "key": "two", "content": { "engine": "list", "cells": [] } }
+          ]
+        }
+      },
+      "seen": { "default": { "inputs": { "value": "app.user.seen" } } },
+      "review": {
+        "default": {
+          "content": {
+            "engine": "list",
+            "cells": [{ "id": "remark", "widget": "field", "model": "widgets.desk.remark", "template": "default" }]
+          }
+        },
+        "admin": {
+          "content": {
+            "engine": "list",
+            "cells": [{ "id": "remark", "widget": "field", "model": "widgets.desk.remark", "template": "approval" }]
+          }
+        }
+      },
+      "remark": {
+        "default": { "inputs": { "value": "desk.remark" } },
+        "approval": { "inputs": { "value": "desk.approval" } }
+      },
+      "outer": {
+        "default": {
+          "content": {
+            "engine": "list",
+            "cells": [
+              { "id": "panel", "widget": "box", "model": "widgets.desk.panel", "template": "default" },
+              { "id": "panel-2", "widget": "box", "model": "widgets.desk.panel", "template": "default" }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -6,7 +6,7 @@
  * Cell checking is NOT re-implemented here: `resolveCells` is the single
  * pipeline and this pass maps its problems. What is added on top is what
  * only a whole-tree walk can see: structural shape of every tree, EVERY
- * template a cell could pick (a user may select any of them later), views
+ * template a cell could pick (a layer may select one of them later), views
  * that do not exist, and overlay config nobody reads.
  *
  * The LAYERS (doc/ADR/0012-roles.md): the shared page is checked as everyone
@@ -16,22 +16,24 @@
  * (`roles.admin pages.runs.default`, `user pages.runs.templates.mine`), so
  * a problem a layer causes names the layer; what the shared page already
  * reported is not repeated. A layer's own templates are checked the same
- * way. The fold itself is the resolver's: nothing here folds by hand.
+ * way. The fold itself is the resolver's: nothing here folds by hand. Who
+ * the user is is not known here, so their own cells are held to what the
+ * page gives with EVERY role; the resolver holds them to the roles they have.
  *
  * Problems carry a SEVERITY: a fallback that engaged, or overlay config that
  * is simply dead, is a warning (the page renders as designed); an unknown
  * widget is an error. `ok` counts errors only.
  */
 import { viewModelsSchema, type CellBase, type UserViewModels } from "@wirework/schema";
-import { foldSettings, viewLayers, type Overlays } from "./layers";
+import { foldSettings, ownLayer, viewLayers, type Overlays } from "./layers";
 import { resolveTemplate } from "./layout-engines";
 import { issuesText } from "./messages";
 import { stampProblem } from "./migrations";
 import { MAX_LAYOUT_DEPTH, innerOverlay, innerOverlays, layoutsOf } from "./nesting";
+import { checkOverlay } from "./overlay";
 import { checkPageReactions } from "./page-events";
 import type { WidgetRegistry } from "./registry";
 import {
-  checkOverlay,
   checkTemplate,
   pickTemplate,
   resolveCells,
@@ -39,7 +41,7 @@ import {
   type CellProblem,
   type ResolveCommon,
 } from "./resolve";
-import { pageTemplates } from "./trees";
+import { hasTemplate, pageTemplates } from "./trees";
 
 export type ProblemSeverity = "error" | "warning";
 
@@ -89,6 +91,10 @@ function cellProblemMessage(problem: CellProblem, registry: WidgetRegistry): str
       return `unknown widget "${problem.widget}" (registered: ${registry.keys().join(", ") || "none"})`;
     case "duplicate-cell-id":
       return `duplicate cell id "${problem.id}" — cell ids must be unique per page`;
+    case "foreign-cell":
+      return `the page has no cell "${problem.id}" (${problem.widget} over ${problem.model}) here — a user's own view arranges the page's cells and adds none`;
+    case "awaiting-roles":
+      return `the cell "${problem.id}" is a role's, and the roles are not known`;
     case "dangling-model-path":
       return `dangling model path "${problem.path}"`;
     case "missing-template":
@@ -141,7 +147,9 @@ export function validateViewModels(input: ValidateInput): ValidationReport {
       const entry = roles[role];
       return entry === undefined ? [] : [{ name: `roles.${role}`, entry, overlays: roleEntries.slice(0, index + 1) }];
     }),
-    ...(overlay === undefined ? [] : [{ name: "user", entry: overlay, overlays: [overlay] }]),
+    ...(overlay === undefined
+      ? []
+      : [{ name: "user", entry: overlay, overlays: [ownLayer(overlay, [...new Set(roleNames)])] }]),
   ];
 
   const pageNames = new Set([
@@ -272,7 +280,7 @@ function validateCells(
     }
 
     // A container's layouts are pages inside the page: the same checks, one level down.
-    if (resolved.definition && resolved.viewModel !== undefined) {
+    if (resolved.problem === undefined && resolved.viewModel !== undefined) {
       for (const { path, template } of layoutsOf(resolved.definition, resolved.viewModel)) {
         const innerLocation = `${cellLocation} ${path}`;
         if (depth + 1 >= MAX_LAYOUT_DEPTH) {
@@ -285,23 +293,26 @@ function validateCells(
           continue;
         }
         for (const message of inner.warnings) error(innerLocation, message);
-        const innerInput = { ...input, overlays: innerOverlays(overlays, page, resolved.key, path) };
+        const innerInput = { ...input, overlays: innerOverlays(overlays, page, resolved, path) };
         const innerOwn = innerOverlay(own, page, resolved.key, path);
         validateCells(inner.cells, innerLocation, innerInput, innerOwn, error, warn, depth + 1);
       }
     }
+    const templateMap = widgetTemplates(input.viewModels, resolved.model);
     if (resolved.fallback) {
-      warn(
-        cellLocation,
-        `template "${resolved.fallback.requested}" missing at "${resolved.model}" — falling back to "${resolved.fallback.used}"`,
-      );
+      const { requested, used } = resolved.fallback;
+      // A layout inside a container is its template's, the same in every view: there a view of the page offers nothing.
+      const offer = depth === 0 ? "name it for this cell in a layout of the page" : "let a role pick it for this cell";
+      const [why, advice] = hasTemplate(templateMap, requested)
+        ? ["is not one the page shows this cell in", `; to offer it, ${offer}`]
+        : ["missing", ""];
+      warn(cellLocation, `template "${requested}" ${why} at "${resolved.model}" — falling back to "${used}"${advice}`);
     }
 
     // A repeated id was reported above; its templates belong to the first cell.
-    const templateMap = widgetTemplates(input.viewModels, resolved.model);
     if (!templateMap || !resolved.definition || resolved.problem?.kind === "duplicate-cell-id") return;
 
-    // The templates this cell does not show today: a user may select any of them.
+    // The templates this cell does not show today: a layer may select one of them.
     for (const [name, template] of Object.entries(templateMap)) {
       if (name === resolved.template || template === undefined || template === null) continue;
       const checked = checkTemplate(resolved.definition, template, foldSettings(overlays, page, resolved.key, name), {

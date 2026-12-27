@@ -47,16 +47,36 @@ const emptied = layout([]);
 
 describe("viewLayoutCells — what a view carries of its containers", () => {
   it("is nothing for a view that holds nothing of its own", () => {
-    expect(viewLayoutCells(input, template, undefined)).toEqual({ cells: undefined, beside: [], problems: [] });
-    expect(viewLayoutCells(input, template, {})).toEqual({ cells: undefined, beside: [], problems: [] });
+    expect(viewLayoutCells(input, template, undefined)).toEqual({
+      cells: undefined,
+      beside: [],
+      problems: [],
+      foreign: [],
+    });
+    expect(viewLayoutCells(input, template, {})).toEqual({ cells: undefined, beside: [], problems: [], foreign: [] });
   });
 
   it("keeps the layout inside a container, one inside a container inside it, and a tab's — by their keys", () => {
     const cells = {
       "box-1": { settings: { default: { content: swapped } } },
-      "box-1/inner": { settings: { default: { content: emptied, tabs: [{ key: "t", content: swapped }] } } },
+      "box-1/inner": { settings: { default: { content: emptied, tabs: [{ key: "t", content: emptied }] } } },
     };
-    expect(viewLayoutCells(input, template, cells)).toEqual({ cells, beside: [], problems: [] });
+    expect(viewLayoutCells(input, template, cells)).toEqual({ cells, beside: [], problems: [], foreign: [] });
+  });
+
+  it("names the cells the page does not have where the view places them — on the page, in a container, in a tab", () => {
+    const cells = {
+      "box-1": { settings: { default: { content: layout([cell({ id: "a" }), cell({ id: "deep" })]) } } },
+      inner: { settings: { default: { tabs: [{ key: "t", content: swapped }] } } },
+    };
+    const view = layout([boxCell("box-1"), boxCell("inner"), cell({ id: "count", model: "widgets.a" })]);
+    expect(viewLayoutCells(input, view, cells).foreign).toEqual([
+      "inner",
+      "count",
+      "box-1/deep",
+      "inner/tabs.0.content/a",
+      "inner/tabs.0.content/inner",
+    ]);
   });
 
   it("finds a container inside a layout the view itself holds — and not one that layout no longer has", () => {
@@ -85,7 +105,12 @@ describe("viewLayoutCells — what a view carries of its containers", () => {
       "box-1/tabs.0.content": { settings: { default: { content: emptied } } },
       "a/b/c/d/e": { settings: { default: { content: emptied } } },
     };
-    expect(viewLayoutCells(input, template, cells)).toEqual({ cells: undefined, beside: [], problems: [] });
+    expect(viewLayoutCells(input, template, cells)).toEqual({
+      cells: undefined,
+      beside: [],
+      problems: [],
+      foreign: [],
+    });
     // Another view's layout of the page is not this view's: its cells are not found here.
     expect(viewLayoutCells(input, layout([cell({ id: "count" })]), { "box-1": cells.nobody }).cells).toBeUndefined();
   });
@@ -113,6 +138,7 @@ describe("viewLayoutCells — what a view carries of its containers", () => {
       cells: outer,
       beside: [],
       problems: [expect.stringMatching(/^box-1: content: unknown layout engine "nope"/)],
+      foreign: [],
     });
     const inner = {
       "box-1/inner": { settings: { default: { content: "text", tabs: [{ key: "t", content: { engine: "list" } }] } } },

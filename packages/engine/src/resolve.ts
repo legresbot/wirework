@@ -21,11 +21,16 @@
  * the entries of the roles the user holds — `roles`, in the session's order
  * from the broadest to the most specific — then the user's own overlay;
  * the last layer that sets a thing wins (`ResolveLayers`).
+ *
+ * The user's own layer ARRANGES what the page gives them: a cell the page
+ * does not have at that place for them is a `foreign-cell` problem
+ * (`awaiting-roles` while their roles are not known), and a template counts
+ * only when the page shows them that cell in it (given.ts,
+ * doc/ADR/0019-security.md, finding 1).
  */
 import {
   getPath,
   isPlainObject,
-  userViewModelsSchema,
   validatorKeys,
   type AnyWidgetDefinition,
   type CellBase,
@@ -37,28 +42,42 @@ import {
   type WidgetEvents,
 } from "@wirework/schema";
 import type { ActionRegistry } from "./actions";
+import { givenAt, type Given } from "./given";
 import { resolveTemplate, type LayoutEngineRegistry } from "./layout-engines";
-import { cellViewCandidates, foldSettings, overlayLayers, viewCandidates, viewLayers, type Overlays } from "./layers";
-import { errorText, issuesText, problemText } from "./messages";
+import {
+  cellViewCandidates,
+  foldSettings,
+  overlayLayers,
+  ownPlace,
+  viewCandidates,
+  viewLayers,
+  type Overlays,
+} from "./layers";
+import { errorText, problemText } from "./messages";
 import { stampProblem, type Migrations } from "./migrations";
+import { checkOverlay } from "./overlay";
 import { checkPageReactions } from "./page-events";
 import { deepMerge } from "./paths";
 import { appearanceProblems, type AppearanceRegistry } from "./appearances";
 import { whenProblems, type PredicateRegistry } from "./predicates";
 import { actionArguments, withDefaultReactions } from "./reactions";
 import type { WidgetRegistry } from "./registry";
-import { pageTemplates } from "./trees";
+import { hasTemplate, pageTemplates } from "./trees";
 
 export type CellProblem =
   | { kind: "unknown-widget"; widget: string }
   | { kind: "duplicate-cell-id"; id: string }
+  /** A person's own view holds a cell the page does not have at that place for them. */
+  | { kind: "foreign-cell"; id: string; widget: string; model: string }
+  /** The same, while the person's roles are not known: a role there is has the cell, and it may be theirs. */
+  | { kind: "awaiting-roles"; id: string; widget: string; model: string }
   | { kind: "dangling-model-path"; path: string }
   | { kind: "missing-template"; path: string; template: string }
   | { kind: "invalid-view-model"; message: string }
   /** The template parses, but the widget's CONTRACT is unmet (ports, events, actions). */
   | { kind: "unmet-contract"; message: string };
 
-/** Emitted when a requested template was absent and a fallback engaged. */
+/** Emitted when a requested template was absent — or not one the page shows the person this cell in — and a fallback engaged. */
 export interface FallbackNote {
   requested: string;
   used: string;
@@ -105,6 +124,13 @@ interface ResolvedPageBase {
   fallback?: FallbackNote;
   /** Set when a user overlay was given but is invalid, so the page ignores ALL of it. */
   overlayProblem?: string;
+  /**
+   * The layers the page was read through, as the shown view reads them
+   * (`viewLayers`): what the layouts inside its containers are read through
+   * too (`innerOverlays`). Taken from the plan, so that nobody folds them a
+   * second time and comes to another answer. None on a page that cannot render.
+   */
+  overlays: Overlays;
   /**
    * The PAGE's own reactions (`viewModels.on.<page>`, e.g. what to load when
    * it opens), checked: empty when there are none or they are ignored —
@@ -158,11 +184,24 @@ export interface ResolveCommon {
  *    read between the base and the user's overlay), and the user's overlay,
  *    which `resolvePage` checks once (`checkOverlay`) and reports;
  *  - a LAYOUT INSIDE A CONTAINER: the layers ready-made, as the cells of
- *    that layout see them (`innerOverlays`).
+ *    that layout see them (`innerOverlays`). A person's own layer among them
+ *    is marked (`overlayLayers` does it, `innerOverlays` keeps it): what is
+ *    in it is held to what the page gives them.
  */
 export type ResolveLayers =
-  | { roles?: readonly string[] | undefined; userViewModels?: UserViewModels | undefined; overlays?: undefined }
-  | { overlays: Overlays; roles?: undefined; userViewModels?: undefined };
+  | {
+      roles?: readonly string[] | undefined;
+      userViewModels?: UserViewModels | undefined;
+      overlays?: undefined;
+      overlayProblem?: undefined;
+    }
+  | {
+      overlays: Overlays;
+      /** Why the user's own document is not among the layers (`checkOverlay`): the plan says it, as a page's does. */
+      overlayProblem?: string | undefined;
+      roles?: undefined;
+      userViewModels?: undefined;
+    };
 
 export type ResolveInput = ResolveCommon & ResolveLayers;
 
@@ -173,31 +212,9 @@ export interface CheckRegistries {
   appearances?: AppearanceRegistry | undefined;
 }
 
-/**
- * The user overlay when it is structurally valid; otherwise undefined and
- * WHY — an invalid overlay is ignored as a whole, and that must be visible.
- */
-export function checkOverlay(
-  userViewModels: UserViewModels | undefined,
-  migrations?: Migrations,
-): {
-  overlay?: UserViewModels;
-  problem?: string;
-} {
-  if (userViewModels === undefined) return {};
-  // A document this version cannot read — saved by a newer one, say — is not guessed at
-  // (doc/ADR/0017-versioning-and-upgrades.md): the page shows without it, and it is never written over.
-  const unread = stampProblem((userViewModels as { versions?: unknown } | null)?.versions, migrations);
-  if (unread !== undefined) return { problem: `user view models ignored: ${unread}` };
-  const parsed = userViewModelsSchema.safeParse(userViewModels);
-  return parsed.success
-    ? { overlay: parsed.data }
-    : { problem: `user view models ignored: ${issuesText(parsed.error)}` };
-}
-
 /** The layers a resolution reads the base through: the ones given, else the fold of the roles' entries and the user's overlay. */
 const layersOf = (input: ResolveInput): Overlays =>
-  input.overlays ?? overlayLayers(input.viewModels, input.roles, input.userViewModels);
+  input.overlays ?? overlayLayers(input.viewModels, input.roles, input.userViewModels, input.migrations);
 
 /** The same resolution over layers given ready-made. */
 const withOverlays = (
@@ -216,18 +233,17 @@ export function widgetTemplates(viewModels: ViewModels, model: string): Record<s
 
 /**
  * Shared template selection (used by resolve AND boot validation so the two
- * can never disagree): first candidate present and non-null wins.
+ * can never disagree): first candidate present, non-null and `given` wins.
  */
 export function pickTemplate(
   templateMap: Record<string, unknown>,
   candidates: readonly (string | undefined)[],
+  given: (name: string) => boolean = () => true,
 ): { name: string; fallback?: FallbackNote } | undefined {
   const requested = candidates.find((name): name is string => typeof name === "string");
   for (const name of candidates) {
     if (typeof name !== "string") continue;
-    // Own properties only: "valueOf" or "toString" would otherwise "resolve"
-    // to an inherited function and fail later with a confusing message.
-    if (Object.hasOwn(templateMap, name) && templateMap[name] !== undefined && templateMap[name] !== null) {
+    if (hasTemplate(templateMap, name) && given(name)) {
       return requested !== undefined && requested !== name ? { name, fallback: { requested, used: name } } : { name };
     }
   }
@@ -337,9 +353,16 @@ export function checkTemplate(
  * One cell of a page: registry lookup, template selection (through the
  * layers: the user's choice, then the roles' from the most specific), the
  * settings of every layer merged in order, validation by the widget's own
- * schema and the contract check.
+ * schema and the contract check. `given` is what the page gives the person
+ * here, when a layer of their own is among the layers.
  */
-function resolveCell(cell: CellBase, input: ResolveInput, overlays: Overlays, duplicate: boolean): ResolvedCell {
+function resolveCell(
+  cell: CellBase,
+  input: ResolveInput,
+  overlays: Overlays,
+  duplicate: boolean,
+  given: Given | undefined,
+): ResolvedCell {
   const { viewModels, page, registry, actions, predicates, appearances } = input;
   const base = { key: cell.id, widget: cell.widget, model: cell.model } as const;
 
@@ -350,6 +373,11 @@ function resolveCell(cell: CellBase, input: ResolveInput, overlays: Overlays, du
   if (duplicate) {
     return { ...base, definition, problem: { kind: "duplicate-cell-id", id: cell.id } };
   }
+  if (given !== undefined && !given.holds(cell)) {
+    const { id, widget, model } = cell;
+    const kind = given.awaits(cell) ? "awaiting-roles" : "foreign-cell";
+    return { ...base, definition, problem: { kind, id, widget, model } };
+  }
 
   const templateMap = widgetTemplates(viewModels, cell.model);
   if (!templateMap) {
@@ -357,9 +385,15 @@ function resolveCell(cell: CellBase, input: ResolveInput, overlays: Overlays, du
   }
 
   // Per-CELL customisation (two cells of one widget type stay independent).
-  // Fallback chain: the user's view -> the roles' views, the last role's first -> cell template -> "default".
+  // Fallback chain: the user's view -> the roles' views, the last role's first -> cell template -> the page's own
+  // for the cell (when the user's layout names another) -> "default". Read through a layer of the user's own, each
+  // counts only when the page shows them this cell in it.
   const wanted = cellViewCandidates(overlays, page, cell.id);
-  const picked = pickTemplate(templateMap, [...wanted, cell.template, "default"]);
+  const picked = pickTemplate(
+    templateMap,
+    [...wanted, cell.template, given?.template(cell), "default"],
+    (name) => given === undefined || given.shows(cell, name),
+  );
   if (!picked) {
     return {
       ...base,
@@ -394,11 +428,13 @@ function resolveCell(cell: CellBase, input: ResolveInput, overlays: Overlays, du
  */
 export function resolveCells(cells: readonly CellBase[], input: ResolveInput): ResolvedCell[] {
   const overlays = layersOf(input);
+  const own = ownPlace(overlays);
+  const given = own === undefined ? undefined : givenAt(input, own);
   const seen = new Set<string>();
   return cells.map((cell) => {
     const repeated = seen.has(cell.id);
     seen.add(cell.id);
-    return resolveCell(cell, input, overlays, repeated);
+    return resolveCell(cell, input, overlays, repeated, given);
   });
 }
 
@@ -406,17 +442,17 @@ export function resolvePage(input: ResolveInput): ResolvedPage {
   const { viewModels, page, layoutEngines } = input;
   // Checked once per page. A broken overlay is ignored here exactly as boot
   // validation ignores it — and the plan says so.
-  const { overlay: userViewModels, problem: overlayProblem } = checkOverlay(input.userViewModels, input.migrations);
+  const overlayProblem = input.overlayProblem ?? checkOverlay(input.userViewModels, input.migrations).problem;
   // The page's own reactions belong to the BASE view models only: a user's view never carries any.
   const pageReactions = checkPageReactions(viewModels, page, input.actions);
-  const notes = { on: pageReactions.on, ...(overlayProblem === undefined ? {} : { overlayProblem }) };
+  const notes = { on: pageReactions.on, overlays: [], ...(overlayProblem === undefined ? {} : { overlayProblem }) };
   // The shared tree itself from a format this version does not read: nothing of it is shown.
   const unread = stampProblem(viewModels.versions, input.migrations);
   if (unread !== undefined) {
     return { page, view: "default", problem: `The pages cannot be read: they were ${unread}`, ...notes };
   }
   // The layers: the roles' entries in the session's order, then the user's — made once, read everywhere below.
-  const overlays = input.overlays ?? overlayLayers(viewModels, input.roles, userViewModels);
+  const overlays = layersOf(input);
 
   // Base templates with the roles' and the user's own layered on top.
   const templates = pageTemplates(viewModels, overlays, page);
@@ -441,16 +477,18 @@ export function resolvePage(input: ResolveInput): ResolvedPage {
       ...notes,
     };
   }
+  // The cells are read as THIS view shows them: what a layer holds for the view alone on top of its cells.
+  const shown = viewLayers(overlays, page, picked.name);
   return {
     page,
     view: picked.name,
     ...(picked.fallback === undefined ? {} : { fallback: picked.fallback }),
     ...notes,
+    overlays: shown,
     engine: resolution.engine.name,
     template: resolution.template,
     warnings: [...resolution.warnings, ...(pageReactions.problem === undefined ? [] : [pageReactions.problem])],
-    // The cells are read as THIS view shows them: what a layer holds for the view alone on top of its cells.
-    cells: resolveCells(resolution.cells, withOverlays(input, viewLayers(overlays, page, picked.name))),
+    cells: resolveCells(resolution.cells, withOverlays(input, shown)),
   };
 }
 

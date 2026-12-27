@@ -107,6 +107,9 @@ export interface BuilderInput {
    * layout when the role has none yet — through the same op every edit for
    * a role uses; its template is everyone's, as every template is. Absent,
    * or with the shared page as the target, the cell goes to the shared page.
+   * With the USER's own view as the target nothing is placed: it holds the
+   * page's widgets only (doc/ADR/0019-security.md). A host says so with the
+   * `AddLock` `"user-view"`.
    */
   context?: EditContext | undefined;
 }
@@ -161,7 +164,8 @@ export function useBuilder({
    */
   const addWidget = useCallback(
     (widgetType: string, bindings: WidgetBindings, settings: WidgetSettings) => {
-      if (!canEdit) return;
+      // A user's own view takes no new widget: the page would show a note in its place, and its template would stay.
+      if (!canEdit || context?.target === "user") return;
       const prev = store.get<ViewModels>("viewModels");
       if (!prev) return;
       const path = builderLayoutPath(layoutEngines, prev, page, naming, at);
@@ -192,9 +196,9 @@ export function useBuilder({
           },
         },
       });
-      const overlay = context === undefined ? undefined : overlayTargetOf(context.target);
+      const overlay = context === undefined ? undefined : overlayTargetOf(context.target, context.migrations);
       if (context !== undefined && overlay !== undefined) {
-        // For a role (or a user's own view): the cell into the target's own view, the template shared.
+        // For a role: the cell into the role's own view, the template shared.
         const place = pageOp(context, (engine, shown) => engine.appendCell(shown, cell, size));
         commit(
           place({ viewModels: withTemplate(prev), userViewModels: store.get<UserViewModels>("userViewModels") ?? {} }),
