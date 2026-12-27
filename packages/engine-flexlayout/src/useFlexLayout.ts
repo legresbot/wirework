@@ -3,42 +3,53 @@
  * Builds the library Model from the template's JSON, renders cells through
  * `factory`, places the edit-mode chrome in each tab's header through
  * `onRenderTab`, and reports the WHOLE model document as the change payload
- * after every action while editing.
+ * after every change made while editing: the document as it was written, with
+ * what the user changed in it (tree.ts, `asWritten`).
  *
- * The Model instance is rebuilt only when the document's CONTENT changes:
- * the library's own change (a tab selection on mousedown) round-trips to
- * the same JSON, and rebuilding would replace the tab strip's DOM before
- * mouseup — the browser would then drop the click on a chrome button. Edit
+ * The Model instance is rebuilt only for a document it does not show yet:
+ * the library's own change (a tab selection on mousedown) comes back as the
+ * document it was reported as, and rebuilding would replace the tab strip's
+ * DOM before mouseup — the browser would then drop the click on a chrome
+ * button, the more so as a new model makes up new ids for its tabsets. Edit
  * mode (drag on or off) is an attribute update on the SAME model, so
  * toggling it keeps the tabs' DOM — and is never reported as a change.
  */
-import { createElement, useCallback, useEffect, useMemo, type ReactNode } from "react";
+import { createElement, useCallback, useEffect, useState, type ReactNode } from "react";
 import { Actions, Model, type Action, type IJsonModel, type ITabRenderValues, type TabNode } from "flexlayout-react";
 import type { LayoutRendererProps } from "@wirework/react";
 import type { FlexLayoutModelJson, FlexLayoutPage } from "./schema";
+import { asWritten } from "./tree";
 
 type Props = LayoutRendererProps<FlexLayoutPage, FlexLayoutModelJson>;
 
 /** What the layout's global attributes say about editing. */
 const editing = (editable: boolean) => ({ tabEnableDrag: editable, tabSetEnableDrag: editable });
 
+/** The library's own writing of the model. Boundary cast: the schema leaves the library's document to the library. */
+const writtenBy = (model: Model) => model.toJson() as unknown as FlexLayoutModelJson;
+
+/** The model that shows a document, and what the library made of it before anything was changed. */
+function shown(document: string, editable: boolean) {
+  const json = JSON.parse(document) as IJsonModel;
+  const model = Model.fromJson({
+    ...json,
+    global: {
+      ...(json.global ?? {}),
+      tabEnableClose: false,
+      tabEnableRename: false,
+      tabSetEnableMaximize: false,
+      ...editing(editable),
+    },
+  });
+  return { document, model, drawn: writtenBy(model) };
+}
+
 export function useFlexLayout({ template, cellById, editable, onChange, renderCell, renderChrome }: Props) {
   const document = JSON.stringify(template.model);
-  const model = useMemo(() => {
-    const json = JSON.parse(document) as IJsonModel;
-    return Model.fromJson({
-      ...json,
-      global: {
-        ...(json.global ?? {}),
-        tabEnableClose: false,
-        tabEnableRename: false,
-        tabSetEnableMaximize: false,
-        ...editing(editable),
-      },
-    });
-    // `editable` is read once at creation; the effect below keeps it current on the same model.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [document]);
+  // `editable` is read once, when the model is made; the effect below keeps it current on the same model.
+  const [current, setCurrent] = useState(() => shown(document, editable));
+  if (current.document !== document) setCurrent(shown(document, editable));
+  const { model, drawn } = current;
 
   useEffect(() => {
     model.doAction(Actions.updateModelAttributes(editing(editable)));
@@ -66,11 +77,17 @@ export function useFlexLayout({ template, cellById, editable, onChange, renderCe
 
   const onModelChange = useCallback(
     (changed: Model, action: Action): void => {
-      if (editable && action.type !== Actions.UPDATE_MODEL_ATTRIBUTES) {
-        onChange?.(changed.toJson() as unknown as FlexLayoutModelJson);
-      }
+      if (!editable || onChange === undefined || action.type === Actions.UPDATE_MODEL_ATTRIBUTES) return;
+      // A splitter still being pulled: it is one change, reported when it is let go.
+      if (action.isAdjusting()) return;
+      const now = writtenBy(changed);
+      const next = asWritten(JSON.parse(document) as FlexLayoutModelJson, drawn, now);
+      const nextDocument = JSON.stringify(next);
+      if (nextDocument === document) return;
+      setCurrent({ document: nextDocument, model: changed, drawn: now });
+      onChange(next);
     },
-    [editable, onChange],
+    [editable, onChange, document, drawn],
   );
 
   return { model, factory, onRenderTab, onModelChange };

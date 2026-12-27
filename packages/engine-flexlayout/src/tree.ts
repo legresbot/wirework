@@ -75,6 +75,69 @@ export function reconcile(model: FlexLayoutModelJson, cellIds: readonly string[]
   return cellIds.filter((id) => !present.has(id)).reduce((current, id) => addTab(current, id), pruned);
 }
 
+/** What finds a row or a tabset again that was written without an id: its kind and the tabs in it. */
+function placeOf(node: JsonNode): string {
+  const tabs = (within: JsonNode): unknown[] =>
+    within.type === "tab" ? [within.id] : childrenOf(within).flatMap(tabs);
+  return JSON.stringify([node.type, tabs(node)]);
+}
+
+const everyNode = (node: JsonNode): JsonNode[] => [node, ...childrenOf(node).flatMap(everyNode)];
+
+const same = (name: string, one: Record<string, unknown>, other: Record<string, unknown>): boolean =>
+  JSON.stringify(one[name]) === JSON.stringify(other[name]);
+
+/** The library makes up an id for each node without one, another one each time it reads the document. */
+const isMadeUp = (id: unknown): boolean => typeof id === "string" && id.startsWith("#");
+
+/**
+ * For each node the library drew, the one that was written: by its id, or else by what it holds, the outer one first
+ * where one row in another holds the same. Each is found once: the library refuses the same id twice.
+ */
+function nodesBehind(drawn: FlexLayoutModelJson, written: FlexLayoutModelJson) {
+  const own = everyNode(written.layout as JsonNode);
+  const nameless = own.filter((node) => node.id === undefined);
+  const found = new Map<unknown, { was: JsonNode; mine: JsonNode }>();
+  for (const was of everyNode(drawn.layout as JsonNode)) {
+    const at = nameless.findIndex((node) => placeOf(node) === placeOf(was));
+    const mine = own.find((node) => node.id === was.id) ?? (at === -1 ? undefined : nameless.splice(at, 1)[0]);
+    if (mine !== undefined) found.set(was.id, { was, mine });
+  }
+  return found;
+}
+
+/**
+ * What the user changed, put into the document as it was written. The library writes its whole document its own way:
+ * with ids it made up, the settings the renderer gave it and the tabset that was pressed last, and without what is a
+ * default anyway. None of that is a change of the layout, so what was written stands.
+ *
+ * `drawn` is the library's own writing of `written`, before anything was changed: what is missing there already was a
+ * default, and nothing that was taken away.
+ */
+export function asWritten(
+  written: FlexLayoutModelJson,
+  drawn: FlexLayoutModelJson,
+  changed: FlexLayoutModelJson,
+): FlexLayoutModelJson {
+  const behind = nodesBehind(drawn, written);
+  const write = (node: JsonNode): JsonNode => {
+    const { id, active: _pressedLast, ...said } = node;
+    const children = Array.isArray(node.children) ? { children: childrenOf(node).map(write) } : {};
+    const known = behind.get(id);
+    if (known === undefined) return { ...(isMadeUp(id) ? {} : { id }), ...said, ...children };
+    const { was, mine } = known;
+    const kept = Object.entries(mine).filter(([name]) => name in node || !(name in was));
+    // A weight the library gave by itself is that of a row it dissolved, whose tabset stands in its place.
+    const news = Object.entries(said).filter(([name]) => name in mine || name === "weight" || !same(name, node, was));
+    return { ...Object.fromEntries(kept), ...Object.fromEntries(news), ...children };
+  };
+
+  const others = Object.entries(changed).filter(
+    ([name]) => name !== "global" && name !== "layout" && !same(name, changed, drawn),
+  );
+  return { ...written, ...Object.fromEntries(others), layout: write(changed.layout as JsonNode) };
+}
+
 /** An empty model: one root row holding the (empty) main tabset. */
 export function emptyModel(): FlexLayoutModelJson {
   return {

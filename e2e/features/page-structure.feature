@@ -106,6 +106,20 @@ Feature: The page's structure as text — what Edit layout opens on
     And I open the page's structure with Edit layout
     Then the structure marks no change
 
+  Scenario: In a layout of panes the text marks the two sizes I changed, and pressing a tab changes nothing
+    Given I open the "flexlayout" page
+    When I open the page's structure with Edit layout
+    And I go back from the structure to the page
+    And I select the tab "Session"
+    And I select the tab "Counter"
+    Then the edit banner counts no changes
+    When I pull the line between the panes 80 pixels to the right
+    Then the edit banner reads "1 unsaved change"
+    When I show the page's structure again
+    Then the structure marks 2 differences from the saved layout
+    And the structure marks '"weight": 40,' as removed
+    And the structure marks '"weight": 60,' as removed
+
   Scenario: Side by side I see the saved layout and my text, undo one change there, and pull the dialog to my size
     Given I open the "settings" page
     When I open the page's structure with Edit layout

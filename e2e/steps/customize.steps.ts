@@ -30,6 +30,10 @@ Then("the edit banner counts no changes", async ({ page }) => {
   await expect(page.getByTestId("pending-changes")).toHaveText("No changes yet");
 });
 
+Then("the edit banner reads {string}", async ({ page }, words: string) => {
+  await expect(page.getByTestId("pending-changes")).toHaveText(words);
+});
+
 /**
  * Some changes unsaved — how many a removal or a move makes is the engine's business, not the banner's. While the
  * page is shown as text it says no number: what differs in the text is counted there.
