@@ -57,7 +57,8 @@ said).
   person makes, and `value` is written back where it was read. What comes from
   the data is shown and not emitted: it goes in where it differs, the caret
   stays, and Undo takes back the person's own steps alone. It is controlled: when a
-  reaction stores another text, or none, the editor shows what the data has.
+  reaction stores another text, or the old one again, the editor shows what the
+  data has, and Undo takes that back with the person's step.
 - A text that is not valid in its language is stored all the same; `valid` is for
   a reaction that wants to know.
 - Nothing at `value` is an empty text. Something that is NO text — a number, an

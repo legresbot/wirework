@@ -78,7 +78,8 @@ Both have the same inputs and settings.
   dialog.
 - Both ask the builder for a tall cell (`cellSize` in the contract, ADR-0003): in
   a usual one of the grid engines the name and the buttons would take all the
-  room, and there would be no line to write in.
+  room, and there would be no line to write in. The AI instructions (ADR-0032)
+  say it of them too.
 
 ### What is typed, and what comes from the data
 
@@ -86,9 +87,14 @@ The editor is controlled, as every input is (ADR-0004): the text lives in the
 page's data, every change a person makes emits `changed`, and the default
 reaction stores it. `valid` and `message` go with it for a second reaction: a
 Save that is off while the text is wrong. A text that is not valid is stored all
-the same. A reaction that stores something else, or nothing — a text cut to so
-many characters, a change refused — is seen at once: after every change the
-editor shows what the data has.
+the same.
+
+A page's own reaction can store another text after that: one cut to so many
+characters, or the old one again. After every change the editor shows what the
+data has. This answer is a part of the person's step: Undo takes back both, and
+leads to a text that was there. A key of which nothing was left is a step in
+which nothing changes. While an input method makes its signs out of what is typed
+(Japanese, Chinese), the answer waits until they are there.
 
 What comes from the data — a server's answer, another widget, a colleague's
 change — is shown and is nobody's typing:
@@ -172,7 +178,8 @@ it is in the entry, whichever way it came.
 
 - A cell of a fixed height, as the grid engines have, scrolls when it is lower
   than `rows` says. The editor does not fill the cell by itself: an author who
-  makes the cell higher gives it more `rows` as well.
+  makes the cell higher gives it more `rows` as well. GridStack's tall cell is 140
+  pixels: with a second text a line or two are in sight, and the rest scrolls.
 - The builder shows a live preview of each widget, so opening its list loads the
   editor (ADR-0018, phase 2).
 

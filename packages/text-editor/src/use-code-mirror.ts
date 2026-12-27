@@ -3,8 +3,10 @@
  * is given, for as long as the component stands. The text is the caller's — `value` — and what is typed goes back
  * through `onChange`; a value that is not what the editor shows (the page changed under it, another editor of the same
  * text, somebody else saved) is put in where it differs. That is no step for Undo, which takes back the person's own
- * and no other, and it is not told to `onChange`, which speaks of the person alone. So it is when what the person typed is
- * refused, or cut: after every change the editor shows what `value` is then, as an input of the page does.
+ * and no other, and it is not told to `onChange`, which speaks of the person alone.
+ *
+ * After every change of the person's the editor shows what `value` is then, as an input of the page does: what they typed
+ * can be cut, or refused. That ANSWER is a part of their step: Undo takes back both, and leads to a text that was there.
  *
  * What differs from `compareWith` is marked where it is (marks.ts), for as long as it differs, and the text opens on the
  * first of it: that is what somebody looks for. The same text can stand in a second view, the comparison side by side:
@@ -156,6 +158,8 @@ const oneCaret: Extension = ViewPlugin.fromClass(
 /** What came from the page's data, and is nothing the person did. */
 const fromData = Annotation.define<true>();
 export const asData = [fromData.of(true), Transaction.addToHistory.of(false)];
+/** … and is the answer to what they did last. The history has one word for a change that is always a part of the last step. */
+const asAnswer = [fromData.of(true), Transaction.userEvent.of("input.type.compose")];
 /** The person did something in the text: wrote in it, or went to a place in it. */
 export const isPersons = (done: Transaction): boolean =>
   done.annotation(fromData) !== true && (done.docChanged || done.selection !== undefined);
@@ -220,6 +224,9 @@ export function openOnTheFirst(view: EditorView): void {
   view.dispatch({ selection: { anchor: first.fromB }, effects: inTheMiddle(first.fromB), annotations: asData });
 }
 
+/** How soon it is looked again whether an input method is done, in milliseconds. */
+const LOOKS_AGAIN = 50;
+
 /** The same said again is no news: the component is drawn once for what a person sees, not once for every key. */
 export const news = (now: Differences) => (was: Differences | undefined) =>
   was?.count === now.count && was.current === now.current && was.undone === now.undone ? was : now;
@@ -237,6 +244,8 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
   const touched = useRef(false);
   /** How often the person changed the text: each time it is looked at what `value` has become, also when it is what it was. */
   const [told, tell] = useReducer((times: number) => times + 1, 0);
+  /** … and up to which of these times it was looked at. */
+  const answered = useRef(0);
   // What the editor starts with and whom it tells, read when they are needed: a new function is no new editor.
   const latest = useRef(input);
   useEffect(() => {
@@ -293,14 +302,28 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
   // At once with what is drawn: a key pressed in between would be taken for what the data does not have.
   useLayoutEffect(() => {
     const view = drawn.current?.view;
-    if (view === undefined) return;
+    if (view === undefined) return undefined;
     // In one step: a page that was saved anew under the text is not, for a moment, a change of the person's.
     const changes = changesTo(view.state.doc, value);
     const effects = compareWith === undefined ? [] : comparedAnew(view.state, compareWith);
-    if (changes.length === 0 && effects.length === 0) return;
+    const answer = told !== answered.current;
+    // An input method is making its signs out of what was typed, here or side by side: a text changed under it would take
+    // them away. The answer waits until it is done, which not every phone says: so it is looked again.
+    if (answer && changes.length > 0 && [view, follower.current].some((shown) => shown?.composing === true)) {
+      const again = setTimeout(tell, LOOKS_AGAIN);
+      return () => clearTimeout(again);
+    }
+    answered.current = told;
+    if (changes.length === 0 && effects.length === 0) return undefined;
     const nothingYet = groupsIn(view.state).length === 0;
-    view.dispatch({ changes, effects, annotations: asData });
+    // To the letter: an answer is not indented, as something typed is.
+    view.dispatch({
+      changes,
+      effects,
+      ...(answer ? { annotations: asAnswer, filter: false } : { annotations: asData }),
+    });
     if (nothingYet && !touched.current) openOnTheFirst(view);
+    return undefined;
   }, [value, compareWith, told]);
   // Also what a new editor is first told, so the count is right before anything is typed.
   useEffect(() => {

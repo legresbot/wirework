@@ -4,7 +4,7 @@
  * comes later, and the comparison, in which nothing writes. How they look is in the stories.
  */
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { undo } from "@codemirror/commands";
+import { redo, undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "@wirework/store";
@@ -18,22 +18,23 @@ const DRAFT = PUBLISHED.replace("4", "8");
 
 interface Page {
   data?: Record<string, unknown>;
-  /** What the page's reaction makes of the text: as it is, unless a test says otherwise; undefined writes nothing. */
-  reaction?: (text: string) => string | undefined;
+  /** What the page's own reaction makes of a new text; `was` is the one before it. */
+  reaction?: (text: string, was: string) => string;
   settings?: Record<string, unknown>;
   options?: TextWidgetOptions;
 }
 const inputs = { value: "page.draft", compareWith: "page.published" };
 
-/** An editor on a page: its default reaction writes what it emits back, as the engine has it. */
+/** An editor on a page: the default reaction writes what it emits back, and the page's own comes after, as the engine has it. */
 function editors(
   count: number,
   { data = { draft: DRAFT }, reaction = (text) => text, settings = {}, options = {} }: Page = {},
 ) {
   const store = createStore({ page: data });
   const changed = vi.fn(({ value }: { value: string }) => {
-    const next = reaction(value);
-    if (next !== undefined) store.set("page.draft", next);
+    const was = store.get<string>("page.draft") ?? "";
+    store.set("page.draft", value);
+    store.set("page.draft", reaction(value, was));
   });
   const Editor = createTextEditor(options);
   const viewModel = textEditorContract.viewModel.parse({ inputs, language: "json", ...settings });
@@ -65,6 +66,15 @@ const writtenAnew = (view: EditorView, text: string) =>
   act(() => {
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, userEvent: "input.paste" });
   });
+/** The line the caret is in as an input method writes it: into the page itself, where CodeMirror reads it. */
+async function composed(view: EditorView, line: string) {
+  await act(async () => {
+    const written = document.createTextNode(line);
+    view.contentDOM.querySelector(".cm-line")?.replaceChildren(written);
+    document.getSelection()?.collapse(written, line.length);
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+}
 /** The page's data has these in a text's place, and none of them is a text. */
 const NO_TEXTS: [string, unknown][] = [
   ["an object", { retries: 1 }],
@@ -203,7 +213,7 @@ describe("the text editor", () => {
   it("regression: shows the text as the page's data has it when a reaction refuses what was typed", async () => {
     const { store, changed, viewOf } = editors(1, {
       data: { draft: DRAFT, published: PUBLISHED },
-      reaction: () => undefined,
+      reaction: (_, was) => was,
     });
     typed(viewOf(), DRAFT.indexOf("main"), "x");
     expect(changed).toHaveBeenCalledTimes(1);
@@ -218,7 +228,8 @@ describe("the text editor", () => {
     if (beside === null) throw new Error("there is no text in the dialog");
     typed(beside, DRAFT.indexOf("main"), "x");
     expect([textOf(beside), textOf(viewOf())]).toEqual([DRAFT, DRAFT]);
-    expect(store.get("page.draft")).toBe(DRAFT);
+    fireEvent.keyDown(inDialog, { key: "z", ctrlKey: true });
+    expect([textOf(beside), textOf(viewOf()), store.get("page.draft")]).toEqual([DRAFT, DRAFT, DRAFT]);
   });
 
   it("regression: shows what a reaction made of the text: cut to so many characters", () => {
@@ -226,10 +237,85 @@ describe("the text editor", () => {
     typed(viewOf(), 3, "d");
     typed(viewOf(), 4, "e");
     expect([textOf(viewOf()), store.get("page.draft")]).toEqual(["abcd", "abcd"]);
-    // What was cut is no step of the person's: Undo takes back the "d".
+    // The key of which nothing was left is a step in which nothing changes; the one before it takes the "d" back.
+    act(() => void undo(viewOf()));
+    expect(textOf(viewOf())).toBe("abcd");
     act(() => void undo(viewOf()));
     expect([textOf(viewOf()), store.get("page.draft")]).toEqual(["abc", "abc"]);
   });
+
+  it.each(["in the page", "side by side"])(
+    "regression: takes nothing from an input method while it makes its signs, %s: a text cut too early would lose them",
+    async (where) => {
+      const { store, viewOf } = editors(1, {
+        data: { draft: "ab", published: "ac" },
+        settings: { language: "text" },
+        reaction: (text) => text.slice(0, 4),
+      });
+      let view = viewOf();
+      if (where === "side by side") {
+        fireEvent.click(screen.getByRole("button", { name: "Compare side by side" }));
+        const inDialog = await within(await screen.findByRole("dialog")).findByRole("textbox", { name: "Text" });
+        view = EditorView.findFromDOM(inDialog) ?? view;
+      }
+      act(() => view.focus());
+      fireEvent.compositionStart(view.contentDOM);
+      for (const line of ["abk", "abka", "abkan", "abkanj", "abkanji"]) {
+        await composed(view, line);
+        expect(textOf(view)).toBe(line);
+        expect(store.get("page.draft")).toBe(line.slice(0, 4));
+      }
+      await composed(view, "ab漢字");
+      fireEvent.compositionEnd(view.contentDOM);
+      expect([textOf(view), store.get("page.draft")]).toEqual(["ab漢字", "ab漢字"]);
+
+      // What is too long when it is done is cut then, and is one step for Undo.
+      fireEvent.compositionStart(view.contentDOM);
+      await composed(view, "ab漢字kana");
+      expect(textOf(view)).toBe("ab漢字kana");
+      fireEvent.compositionEnd(view.contentDOM);
+      await waitFor(() => expect(textOf(view)).toBe("ab漢字"));
+      expect(textOf(viewOf())).toBe("ab漢字");
+    },
+  );
+
+  const reactions: [string, (text: string, was: string) => string][] = [
+    ["puts a word back that was deleted", (text, was) => (text.includes("TWO") ? text : was)],
+    ["keeps a least length", (text, was) => (text.length < 7 ? was : text)],
+    ["cuts the text", (text) => text.slice(0, 8)],
+    ["writes capitals", (text) => text.toUpperCase()],
+    ["takes spaces off the end", (text) => text.trimEnd()],
+    ["refuses everything", (_, was) => was],
+  ];
+  it.each(reactions)(
+    "regression: Undo and Redo lead to no text that was never there: a page that %s",
+    (_, reaction) => {
+      const { store, viewOf } = editors(1, { data: { draft: "ONE TWO" }, reaction, settings: { language: "text" } });
+      const has = () => store.get<string>("page.draft") ?? "";
+      const were = new Set([has()]);
+      const view = viewOf();
+      const steps = [
+        () => writtenAnew(view, ""),
+        () => typed(view, view.state.doc.length, " x"),
+        () => typed(view, 0, "ab"),
+        () => act(() => view.dispatch({ changes: { from: 0, to: 1 }, userEvent: "delete.backward" })),
+        () => typed(view, view.state.doc.length, " "),
+        () => writtenAnew(view, "TWO and more"),
+      ];
+      for (const step of steps) {
+        step();
+        expect(textOf(view)).toBe(has());
+        were.add(has());
+      }
+      for (const command of [undo, redo]) {
+        for (let times = 0; times < 2 * steps.length; times++) {
+          act(() => void command(view));
+          expect(textOf(view)).toBe(has());
+          expect([...were]).toContain(has());
+        }
+      }
+    },
+  );
 
   it("leaves the caret to who writes when the second text comes", () => {
     const { store, viewOf } = editors(1);
@@ -352,6 +438,21 @@ describe.each([
     await waitFor(() => expect(counted()).toBe(""));
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.getByTestId("text-comparison-nothing").textContent).toBe("Nothing to compare yet");
+  });
+
+  it("regression: takes the keyboard from nobody when its texts come back, and opens at their first difference", async () => {
+    const { store } = comparison();
+    render(<input aria-label="Elsewhere" />);
+    await waitFor(() => expect(counted()).toBe("Difference 1 of 1"));
+    act(() => now().focus());
+    expect(lineOf(now())).toContain('"parallel"');
+    act(() => store.set("page.published", undefined));
+    screen.getByRole("textbox", { name: "Elsewhere" }).focus();
+
+    act(() => store.set("page", { draft: PUBLISHED.replace("main", "next"), published: PUBLISHED }));
+    await waitFor(() => expect(counted()).toBe("Difference 1 of 1"));
+    expect(lineOf(now())).toContain('"branch"');
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Elsewhere" }));
   });
 
   const said = (name: string) => `“${name}” is not a text in the page's data, so it cannot be shown.`;
