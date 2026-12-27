@@ -237,6 +237,8 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     // An admin's edit for a ROLE may change what a widget reads or does — for everyone, and every place that says who
     // will see the change says so (doc/ADR/0026-customization-ux.md). In an edit for oneself nobody's does: the editor locks it.
     rewires: isAdmin,
+    // The whole page as text, with what its widgets read and do, is an administrator's, as its file is.
+    wholePage: administers,
   });
   /**
    * Whom the page is shown and changed for: the choice above — or, while an edit is open, whom it was begun for, also

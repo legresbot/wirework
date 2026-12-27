@@ -355,11 +355,11 @@ export function tellProblem(state: EditorState, problem: PlacedProblem | undefin
 
 /** What puts places away, each in one line: what is on one line already stays as it is. */
 export function putAway(state: EditorState, paths: readonly TextPath[]): StateEffect<unknown>[] {
-  return paths.flatMap((path) => {
-    const place = placeAt(state, path);
-    if (place === undefined || state.doc.lineAt(place.from).to >= place.to) return [];
-    return [foldEffect.of({ from: place.from + 1, to: place.to - 1 })];
-  });
+  return paths
+    .flatMap((path) => placeAt(state, path) ?? [])
+    .filter(({ from, to }) => state.doc.lineAt(from).to < to)
+    .sort((one, other) => one.from - other.from)
+    .map(({ from, to }) => foldEffect.of({ from: from + 1, to: to - 1 }));
 }
 
 /** What stands for lines that are put away: how the caller calls them, or a mark. A press brings them back. */

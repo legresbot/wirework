@@ -62,6 +62,8 @@ export interface CustomizedProps {
   answers?: SaveOutcome | undefined;
   /** An administrator's: each widget has a button that changes what it reads. */
   rewires?: boolean | undefined;
+  /** An administrator's too: the text can be the whole page. */
+  wholePage?: boolean | undefined;
   /** With the forms of a page: Edit on each widget opens its own, and one adds a new widget. */
   forms?: boolean | undefined;
   /** The write path writes nothing, and says so. */
@@ -84,6 +86,7 @@ export function Customized({
   tellsSession = true,
   answers,
   rewires = false,
+  wholePage = false,
   forms = false,
   refuses = false,
   onCommit,
@@ -122,6 +125,7 @@ export function Customized({
     trees,
     naming: DEFAULT_BUILDER_NAMING,
     rewires,
+    wholePage,
   });
   const { target, roles } = editing.context;
   const structure = usePageStructure(editing);
@@ -243,7 +247,13 @@ export function Customized({
           Somebody else saves
         </button>
       )}
-      {text ? <PageStructure structure={structure}>{page}</PageStructure> : page}
+      {text ? (
+        <PageStructure structure={structure} session={editing}>
+          {page}
+        </PageStructure>
+      ) : (
+        page
+      )}
     </>
   );
 }

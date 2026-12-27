@@ -169,7 +169,7 @@ describe("what is folded", () => {
   const foldedAs = (names: readonly PlaceName[]) => `${names.length} inside`;
 
   it("is what the caller says when the text opens, and says how much is in it", () => {
-    const { view } = drawn({ names: NAMES, foldedAtFirst: [["first"], ["second"], ["third"]], foldedAs });
+    const { view } = drawn({ names: NAMES, foldedAtFirst: [["third"], ["second"], ["first"]], foldedAs });
     // The third is on one line as it is.
     expect(foldsIn(view)).toEqual(['"first": {', '"second": {']);
     expect(lines()).toContain('"first": {2 inside},');

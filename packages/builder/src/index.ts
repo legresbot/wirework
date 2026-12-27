@@ -73,7 +73,7 @@ export type { StructureInput, StructureReading } from "./page-structure";
 export { pageTextReader, wholePageText } from "./page-text";
 export type { PageTextChange, PageTextInput, PageTextReader, PageTextReading } from "./page-text";
 export { usePageStructure } from "./use-page-structure";
-export type { PageStructureState, StructureSaveOutcome, StructureSession } from "./use-page-structure";
+export type { PageStructureState, StructureSaveOutcome, StructureSession, StructureView } from "./use-page-structure";
 
 export { useLayoutNavigation } from "./use-layout-navigation";
 export type { LayoutNavigation, LayoutNavigationInput } from "./use-layout-navigation";

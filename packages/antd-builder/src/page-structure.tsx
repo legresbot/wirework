@@ -10,9 +10,13 @@
  * to redo.
  */
 import { useMemo, type ReactNode } from "react";
+import { Modal } from "antd";
 import { lazyComponent } from "@wirework/react";
 import type { PageStructureState } from "@wirework/builder";
-import { structureProblemText, textsOf, type CustomizeTextsInput } from "./customize-texts";
+import { textsOf, type CustomizeTextsInput } from "./customize-texts";
+import type { CustomizeSession } from "./edit-strip";
+import { useTextGuard } from "./use-text-guard";
+import { cellTitle as titleOfCell, type CellTitle } from "./widget-words";
 
 const StructureEditor = lazyComponent(() => import("./structure-editor"), {
   name: "structure editor",
@@ -24,27 +28,31 @@ export interface PageStructureProps {
   structure: PageStructureState;
   /** The words, over the defaults (English) — the ones the bar is given. */
   texts?: CustomizeTextsInput | undefined;
+  /** The edit session, as the bar is given it. */
+  session?: Pick<CustomizeSession, "cells"> | undefined;
+  /** What a widget is called; what it says on the page when absent (`cellTitle`). */
+  cellTitle?: CellTitle | undefined;
   /** The page, and what stands beside it only while it is seen. */
   children: ReactNode;
 }
 
-export function PageStructure({ structure, texts, children }: PageStructureProps) {
+export function PageStructure({ structure, texts, session, cellTitle = titleOfCell, children }: PageStructureProps) {
   const words = useMemo(() => textsOf(texts), [texts]);
   const { labels } = words;
-  const { open, text, savedText, problem, problemId, change, comparing, stopComparing } = structure;
+  const { open, showView } = structure;
+  const [modal, question] = Modal.useModal();
+  const { leavingText } = useTextGuard({ modal, structure, cells: session?.cells, cellTitle, texts: words });
   return (
     <>
+      {question}
       {open ? (
         <section className="ww-structure" aria-label={labels.structure} data-testid="page-structure">
           <StructureEditor
-            value={text}
-            compareWith={savedText}
-            onChange={change}
-            name={labels.structure}
+            structure={structure}
+            texts={words}
             labels={texts?.labels}
-            problem={problem === undefined ? undefined : structureProblemText(problem, words)}
-            describedBy={problemId}
-            comparison={{ open: comparing, onClose: stopComparing }}
+            cellTitle={cellTitle}
+            onView={(view) => leavingText(() => showView(view))}
           />
         </section>
       ) : null}

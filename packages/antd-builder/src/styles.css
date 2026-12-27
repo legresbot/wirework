@@ -476,6 +476,30 @@
   --ww-text-height: max(65vh, 24rem);
 }
 
+/* Above it what the text shows, a line on that, and Find: on a phone the line has a row of its own under them. */
+.ww-structure-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.ww-structure-switch > .ww-customize-quiet {
+  flex: 1 1 20rem;
+}
+
+@media (max-width: 40rem) {
+  .ww-structure-switch > .ant-btn {
+    margin-inline-start: auto;
+  }
+
+  .ww-structure-switch > .ww-customize-quiet {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
 /* The page under the text: unseen and out of the way, yet as wide as it was — a layout that measures itself has nothing to redo. */
 .ww-structure-page {
   height: 0;

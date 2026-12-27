@@ -1,0 +1,304 @@
+/**
+ * The switch between the layout and the whole page, on live hooks and the real editor (doc/ADR/0033-page-structure-as-text.md):
+ * who has it, that the two are one edit, what is asked before a text is left, the names in the text, where it opens,
+ * and that a mistake is said at its line in the bar's own words.
+ */
+import type { ReactNode } from "react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { EditorView } from "@codemirror/view";
+import { ConfigProvider } from "antd";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { reactionFieldId } from "../widget-form";
+import { Customized, twoCounters, type CustomizedProps } from "./customized";
+
+beforeAll(() => Promise.all([import("../structure-editor"), import("../customize-dialogs")]));
+
+/** Without motions: jsdom never says that one has ended, and a question is gone only then. */
+const unmoved = ({ children }: { children: ReactNode }) => (
+  <ConfigProvider theme={{ token: { motion: false } }}>{children}</ConfigProvider>
+);
+
+const placed = (id: string) => ({ id, widget: "counter", model: `widgets.${id}`, template: "default" });
+/** Two versions for everyone, and one that the role "admin" sees. */
+const versions = () => {
+  const trees = twoCounters();
+  trees.viewModels.pages["demo"] = {
+    ...trees.viewModels.pages["demo"],
+    small: { engine: "list", cells: [placed("orders")] },
+  };
+  const admin = { engine: "list", cells: [placed("visits"), placed("orders")] };
+  trees.viewModels.roles = { admin: { pages: { demo: { view: "admin", templates: { admin } } } } };
+  return trees;
+};
+
+function shownText() {
+  const view = EditorView.findFromDOM(screen.getByTestId("page-structure-text"));
+  if (view === null) throw new Error("no editor in the page");
+  return view;
+}
+const text = () => shownText().state.doc.toString();
+const strip = () => screen.getByTestId("edit-banner").textContent;
+const pending = () => screen.getByTestId("pending-changes").textContent;
+const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
+const press = (name: string | RegExp) => fireEvent.click(button(name));
+const choice = (name: string) => screen.getByRole<HTMLInputElement>("radio", { name });
+const show = (name: "Layout" | "Whole page") => act(() => choice(name).click());
+/** What the person puts in the place of some words of the text. */
+const write = (was: string, is: string) => {
+  const from = text().indexOf(was);
+  if (from < 0) throw new Error(`the text has no ${was}`);
+  act(() =>
+    shownText().dispatch({
+      changes: { from, to: from + was.length, insert: is },
+      selection: { anchor: from },
+      userEvent: "input.type",
+    }),
+  );
+};
+const names = () => screen.queryAllByTestId("structure-name").map((name) => name.textContent);
+const atLine = () => screen.queryByTestId("structure-problem-at-line");
+/** Only the lines in sight are drawn: to where some words stand. */
+const goTo = (words: string) => {
+  const at = text().indexOf(words);
+  act(() => shownText().dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at) }));
+};
+/** The line the caret is in. */
+const line = () => {
+  const { doc, selection } = shownText().state;
+  return doc.lineAt(selection.main.head).text.trim();
+};
+
+async function open(props: CustomizedProps = {}) {
+  const drawn = render(<Customized text wholePage target="base" trees={versions()} {...props} />, { wrapper: unmoved });
+  fireEvent.click(screen.getByTestId("page-edit"));
+  await screen.findByTestId("page-structure-text");
+  return drawn;
+}
+
+describe("the switch", () => {
+  it("is not there for who is no administrator, whomever the page is changed for", async () => {
+    for (const target of ["user", "base"] as const) {
+      const { unmount } = await open({ wholePage: false, target });
+      expect(screen.queryByTestId("structure-view")).toBeNull();
+      unmount();
+    }
+  });
+
+  it("is there and locked in an administrator's edit for themselves, with the reason", async () => {
+    await open({ target: "user", trees: twoCounters() });
+    expect(choice("Whole page").disabled).toBe(true);
+    expect(screen.getByTestId("structure-view-hint").textContent).toMatch(
+      /what a widget reads and does is the same for/,
+    );
+    show("Whole page");
+    expect(text()).not.toContain('"wirework-page"');
+  });
+
+  it("opens on the layout, and shows the whole page and the layout again", async () => {
+    await open();
+    expect(choice("Layout").checked).toBe(true);
+    const layout = text();
+    expect(layout).not.toContain("Visits");
+    expect(screen.queryByTestId("structure-find-open")).toBeNull();
+    show("Whole page");
+    expect(text()).toContain('"label": "Visits"');
+    expect(screen.getByRole("textbox", { name: "The whole page" })).toBeDefined();
+    expect(screen.getByTestId("structure-differences").textContent).toBe("Nothing differs from the saved page");
+    show("Layout");
+    expect(text()).toBe(layout);
+    expect(screen.getByTestId("structure-differences").textContent).toBe("Nothing differs from the saved layout");
+    expect(pending()).toBe("No changes yet.");
+  });
+
+  it("has a name for a screen reader", async () => {
+    await open();
+    expect(screen.getByRole("radiogroup", { name: "What the text shows" })).toBeDefined();
+  });
+});
+
+describe("two texts of one edit", () => {
+  it("add up, and Save keeps both", async () => {
+    const onCommit = vi.fn();
+    await open({ onCommit });
+    write('"id": "visits"', '"id": "visitors"');
+    show("Whole page");
+    expect(text()).toContain('"id": "visitors"');
+    write('"label": "Orders"', '"label": "Sales"');
+    show("Layout");
+    expect(text()).toContain('"id": "visitors"');
+    press("Save for everyone");
+    await waitFor(() => expect(onCommit).toHaveBeenCalledTimes(1));
+    const written = JSON.stringify(onCommit.mock.calls);
+    expect(written).toContain('"id":"visitors"');
+    expect(written).toContain('"label":"Sales"');
+  });
+
+  it("ask before a text that the page cannot take is dropped, in the words that say what is wrong", async () => {
+    await open();
+    show("Whole page");
+    write('"widget": "counter"', '"widget": "countre"');
+    show("Layout");
+    const question = await screen.findByRole("dialog");
+    expect(question.textContent).toContain("Discard what you changed in the text?");
+    expect(question.textContent).toContain("There is no kind of widget called “countre”.");
+    fireEvent.click(within(question).getByRole("button", { name: "Keep editing" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(choice("Whole page").checked).toBe(true);
+    expect(text()).toContain("countre");
+
+    show("Layout");
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Discard the text" }));
+    await waitFor(() => expect(choice("Layout").checked).toBe(true));
+    expect(pending()).toBe("No changes yet.");
+  });
+
+  it("ask before settings that are not finished go with the widget that the text takes away", async () => {
+    await open({ forms: true, trees: twoCounters() });
+    press(/Visual editor/);
+    press("Edit visits");
+    fireEvent.change(screen.getByTestId(reactionFieldId("changed", "set")), { target: { value: "" } });
+    press(/Text editor/);
+    show("Whole page");
+    // Nothing goes with a text that leaves the widget where it is.
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const cells = text().indexOf('"cells": [') + '"cells": ['.length;
+    write(text().slice(cells, text().indexOf('"id": "orders"')), "{ ");
+    show("Layout");
+    const question = await screen.findByRole("dialog");
+    expect(question.textContent).toContain("Close the settings of “Visits”?");
+    fireEvent.click(within(question).getByRole("button", { name: "Close the settings" }));
+    await waitFor(() => expect(choice("Layout").checked).toBe(true));
+    expect(text()).not.toContain("visits");
+    expect(text()).toContain('"orders"');
+  });
+});
+
+describe("the whole page", () => {
+  it("has the widgets' names in it and puts away what is not changed", async () => {
+    await open();
+    show("Whole page");
+    expect(names()).toEqual(["Original page", "Visits Counter", "Orders Counter"]);
+    goTo('"small"');
+    expect(names()).toEqual(expect.arrayContaining(["small", "What the admin role sees"]));
+    const folds = [...shownText().contentDOM.querySelectorAll(".cm-foldPlaceholder")];
+    expect(folds.map((fold) => `${fold.closest(".cm-line")?.textContent.trim()}`)).toEqual([
+      '"small": {small1 widget}',
+      '"admin": {What the admin role sees2 widgets}',
+    ]);
+    // … and none of it is in the text.
+    expect(text()).not.toContain("Original page");
+  });
+
+  it("puts away everything but the role's own part in an edit for the role", async () => {
+    await open({ target: { role: "admin" }, rewires: true });
+    show("Whole page");
+    expect(names()).toEqual(["What the admin role sees", "Page of the admin role", "Visits Counter", "Orders Counter"]);
+    goTo('"small"');
+    expect(names()).toEqual(expect.arrayContaining(["Original page", "small"]));
+    const folds = [...shownText().contentDOM.querySelectorAll(".cm-foldPlaceholder")];
+    expect(folds.map((fold) => fold.textContent)).toEqual(["2 widgets", "1 widget"]);
+  });
+
+  it("keeps the names while a text is no page for a moment, and says the new ones after", async () => {
+    await open();
+    show("Whole page");
+    write('"label": "Visits"', '"label": Visits"');
+    expect(names()).toContain("Visits Counter");
+    write('"label": Visits"', '"label": "Guests"');
+    expect(names()).toContain("Guests Counter");
+  });
+
+  it("opens at the widget that was in hand on the page", async () => {
+    await open({ forms: true, rewires: true });
+    press(/Visual editor/);
+    press("Edit orders");
+    press(/Text editor/);
+    show("Whole page");
+    const { doc } = shownText().state;
+    const { number } = doc.lineAt(shownText().state.selection.main.head);
+    expect(`${line()} ${doc.line(number + 1).text.trim()}`).toBe('{ "id": "orders",');
+  });
+
+  it("opens at the widget that the caret was in under Layout, and not where only the text had put it", async () => {
+    await open();
+    show("Whole page");
+    expect(line()).toBe("{");
+    expect(shownText().state.selection.main.head).toBe(0);
+    show("Layout");
+    act(() => shownText().dispatch({ selection: { anchor: text().indexOf('"orders"') } }));
+    show("Whole page");
+    const { doc, selection } = shownText().state;
+    expect(doc.line(doc.lineAt(selection.main.head).number + 1).text.trim()).toBe('"id": "orders",');
+  });
+
+  it("does not open where only a difference had put the caret, but at the widget last in hand", async () => {
+    await open({ forms: true, trees: twoCounters() });
+    write('"id": "orders"', '"id": "sales"');
+    press(/Visual editor/);
+    press("Edit visits");
+    press(/Text editor/);
+    expect(line()).toBe('"id": "sales",');
+    show("Whole page");
+    const { doc, selection } = shownText().state;
+    expect(doc.line(doc.lineAt(selection.main.head).number + 1).text.trim()).toBe('"id": "visits",');
+  });
+
+  it("is found in with the button, in the version that is changed first", async () => {
+    await open({ target: { role: "admin" }, rewires: true });
+    show("Whole page");
+    goTo('"small"');
+    fireEvent.click(screen.getByTestId("structure-find-open"));
+    const field = await screen.findByRole("textbox", { name: "Find" });
+    expect(document.activeElement).toBe(field);
+    act(() => void fireEvent.input(field, { target: { value: '"orders"' } }));
+    act(() => void fireEvent.keyDown(field, { key: "Enter" }));
+    expect(shownText().state.selection.main.from).toBe(text().indexOf('"orders"'));
+    expect(text().indexOf('"orders"')).toBeLessThan(text().indexOf('"small"'));
+  });
+});
+
+describe("a mistake in the whole page", () => {
+  it("is said at its line and in the strip, and Save waits", async () => {
+    await open();
+    show("Whole page");
+    write('"widget": "counter"', '"widget": "countre"');
+    const words = "There is no kind of widget called “countre”. Did you mean “counter”?";
+    expect(atLine()?.textContent).toBe(words);
+    expect(atLine()?.previousElementSibling?.textContent).toContain("countre");
+    expect(strip()).toContain(words);
+    expect(button("Save for everyone").disabled).toBe(true);
+    write("countre", "counter");
+    expect(atLine()).toBeNull();
+    expect(strip()).not.toContain(words);
+  });
+
+  it("is where the text stops being JSON", async () => {
+    await open();
+    show("Whole page");
+    write('"id": "orders"', '"id": orders"');
+    expect(atLine()?.textContent).toMatch(/^The text is not valid JSON/);
+    expect(atLine()?.previousElementSibling?.textContent).toContain('orders"');
+  });
+
+  it("names who sees another role's part, and where it is changed", async () => {
+    const trees = versions();
+    const holder = trees.viewModels.roles?.["admin"];
+    trees.viewModels.roles = { ...trees.viewModels.roles, qa: structuredClone(holder ?? {}) };
+    await open({ trees, target: { role: "admin" }, rewires: true });
+    show("Whole page");
+    goTo('"qa"');
+    const from = text().indexOf('"qa"');
+    const id = text().indexOf('"id": "visits"', from);
+    act(() =>
+      shownText().dispatch({
+        changes: { from: id, to: id + '"id": "visits"'.length, insert: '"id": "guests"' },
+        selection: { anchor: id },
+        effects: EditorView.scrollIntoView(id),
+        userEvent: "input.type",
+      }),
+    );
+    expect(atLine()?.textContent).toBe(
+      "People with the qa role see this. To change it, save or discard first, then choose “Customize for the qa role”.",
+    );
+  });
+});

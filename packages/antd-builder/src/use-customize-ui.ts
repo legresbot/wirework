@@ -12,14 +12,7 @@ import { createElement, Fragment, useCallback, useEffect, useId, useRef, useStat
 import { message, Modal, type MenuProps, type ModalFuncProps } from "antd";
 import { freeTemplateName, roleOf } from "@wirework/builder";
 import type { PageStructureState, PageToolbarState, PageViewChoice, PageViewsState } from "@wirework/builder";
-import {
-  counted,
-  filled,
-  originalTexts,
-  structureProblemText,
-  viewTitle,
-  type CustomizeTexts,
-} from "./customize-texts";
+import { counted, filled, originalTexts, viewTitle, type CustomizeTexts } from "./customize-texts";
 import type { CustomizeSession } from "./edit-strip";
 import {
   discardQuestion,
@@ -30,6 +23,7 @@ import {
   useSaveGuard,
   type NewViewWords,
 } from "./use-save-guard";
+import { useTextGuard } from "./use-text-guard";
 import { cellTitle as titleOfCell, TOAST, type CellTitle } from "./widget-words";
 
 /** The text onto the clipboard; false where the browser refuses (a page not served over https, a denied permission). */
@@ -347,25 +341,8 @@ export function useCustomizeUi(
     },
     [unplaced, modal, labels, dialogClosed],
   );
-  // Settings that are not finished are no change, so nothing keeps them where the text takes their widget away.
   const formLost = structure?.formLost;
-  const cells = session?.cells;
-  const closingForm = useCallback(
-    (action: () => void) => {
-      if (formLost === undefined) return action();
-      const cell = cells?.find(({ key }) => key === formLost);
-      void modal.confirm({
-        ...KEEPS,
-        title: filled(labels.dropFormTitle, { cell: cell === undefined ? formLost : cellTitle(formLost, cell) }),
-        content: labels.dropFormText,
-        okText: labels.dropFormOk,
-        okButtonProps: { danger: true },
-        cancelText: labels.keepEditing,
-        onOk: action,
-      });
-    },
-    [formLost, cells, cellTitle, modal, labels],
-  );
+  const { closingForm, leavingText } = useTextGuard({ modal, structure, cells: session?.cells, cellTitle, texts });
   const leaveCell = session?.leaveCell;
   const keepingEdit = useCallback(
     (action: () => void) => {
@@ -385,23 +362,12 @@ export function useCustomizeUi(
     [problem, closingForm, savingFirst, endingEdit],
   );
   const leaveStructure = useCallback(
-    (then?: () => void) => {
-      const leave = () => {
+    (then?: () => void) =>
+      leavingText(() => {
         if (inText) goBack?.();
         then?.();
-      };
-      if (problem === undefined) return closingForm(leave);
-      void modal.confirm({
-        ...KEEPS,
-        title: labels.dropTextTitle,
-        content: structureProblemText(problem, texts),
-        okText: labels.dropTextOk,
-        okButtonProps: { danger: true },
-        cancelText: labels.keepEditing,
-        onOk: leave,
-      });
-    },
-    [inText, goBack, problem, closingForm, modal, labels, texts],
+      }),
+    [inText, goBack, leavingText],
   );
 
   const unsaved = toolbar.editing ? toolbar.pendingChanges : 0;
