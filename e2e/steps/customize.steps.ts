@@ -373,6 +373,27 @@ When("I start saving the view as a new one", async ({ page }) => {
   await expect(page.getByTestId("page-view-panel")).toHaveAttribute("data-panel", "save-as");
 });
 
+/* The arrow beside Save: there from the start of an edit, and of use once something was changed. */
+
+const waysToSave = (page: Page) => page.getByTestId("save-others");
+
+Then("there is no other way to save yet", async ({ page }) => {
+  await expect(page.getByTestId("page-save")).toHaveText("Done");
+  await expect(waysToSave(page)).toBeDisabled();
+});
+
+When("I choose {string} behind the arrow beside Save", async ({ page }, words: string) => {
+  await waysToSave(page).click();
+  await page
+    .getByRole("menuitem")
+    .filter({ has: page.getByTestId("save-as-new"), hasText: words })
+    .click();
+});
+
+Then("the arrow beside Save holds the keyboard's focus", async ({ page }) => {
+  await expect(waysToSave(page)).toBeFocused();
+});
+
 Then("the dialog says the new view is saved for {string}", async ({ page }, audience: string) => {
   await expect(page.getByTestId("view-audience")).toHaveText(`Saved for: ${audience}`);
 });

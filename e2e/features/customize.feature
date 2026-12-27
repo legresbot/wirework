@@ -408,6 +408,27 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
     Then the dialog says the new view is saved for "Only me"
     And the name offered is "Original page copy"
 
+  Scenario: Beside Save, what was changed is kept as a new version, and the one it was changed in stays as it was
+    Given I open the "settings" page
+    When I edit the page
+    And I remove the cell "echo-demo"
+    And I save the view as "first"
+    And I edit the page
+    Then there is no other way to save yet
+    When I remove the cell "label-main"
+    And I choose "Save as a new version…" behind the arrow beside Save
+    Then the name offered is "first copy"
+    When I press Escape in the dialog
+    Then the arrow beside Save holds the keyboard's focus
+    And the edit banner counts 1 change
+    When I choose "Save as a new version…" behind the arrow beside Save
+    And I type the name "second" and press Enter
+    Then a toast confirms "Saved the version “second”"
+    And the page uses the "second" view, which is "Only yours"
+    And the page has 10 cells
+    When I choose the view "first"
+    Then the page has 11 cells
+
   Scenario: A shared view can be downloaded as a file named after the page and the view
     Given I open the "settings" page
     When I share the view
