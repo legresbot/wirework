@@ -10,12 +10,12 @@ JSON, in a CodeMirror editor where the page was. It is read, copied and
 changed there. **Visual editor** shows the page itself: there widgets are
 moved, resized, added and hidden, and their settings and what they read are
 changed. **Text editor** leads to the text again. What differs from the saved
-layout is marked in the text, line by line and character by
-character, and each group of changed lines has its own undo. **Compare side
-by side** shows the saved layout and the text beside each other, in a dialog
-of any size. **Discard** and **Save changes** are the edit's own. A text the
-page cannot take says why and is not saved. The editor's code is loaded when
-it is first shown.
+layout is marked in the text, line by line and character by character, and
+each group of changed lines has its own undo. **Compare side by side** shows
+the saved layout and the text beside each other, in a dialog of any size.
+**Discard** and **Save changes** are the edit's own. A text the page cannot
+take says why and is not saved. The editor's code is loaded when it is first
+shown.
 
 ## 2. Problem
 
@@ -47,9 +47,11 @@ replaces the whole page. To set three widths, that is a long way round.
 - What was changed in the text is then on the page, and is one of the unsaved
   changes the banner counts.
 - What was changed in this edit, in the text or by dragging, is seen in the
-  text at once, and any one change of it can be taken back alone.
+  text at once — nothing else is —, and any one change of it can be taken back
+  alone.
 - The saved layout and the text can be seen beside each other, as large as the
-  window allows.
+  window allows; on a phone, one above the other.
+- A layout that is the saved one again is no unsaved change.
 - Discard leaves the page as it was, and asks first.
 - A text the page cannot take is never saved, and says what is wrong.
 - Nobody can do more through the text than they could without it.
@@ -69,10 +71,19 @@ changed the text it follows the page.
 
 There is one edit session, `usePageEditing`'s, and the text is a part of it:
 
-- A changed text is ONE unsaved change, however much was typed. The banner
-  counts it, and everything that asks before changes are lost — another
-  view, another audience, the menu, "Sign in as", a reload — asks for it too.
-- Visual editor makes it a change of the session like a drag: the shown layout replaced whole (`replaceLayoutOp`). So what somebody else
+- A changed text is ONE unsaved change, however much was typed, and everything
+  that asks before changes are lost — another view, another audience, the
+  menu, "Sign in as", a reload — asks for it too.
+- While the text is shown, the banner says **Unsaved changes** and no number,
+  and the question "Discard unsaved changes?": the differences are counted
+  above the text, and two numbers of two things contradict each other.
+- A text that says what is saved, however it came to that — an undo arrow, Undo,
+  typed back —, is no change, and neither are the changes of the layout made
+  before it was opened: nothing is asked, and Save is not offered, so nobody
+  gets a view of their own that is the shared one. A changed setting of a widget
+  is not in the text; it stays counted and is saved.
+- Visual editor makes a changed text a change of the session like a drag: the
+  shown layout replaced whole (`replaceLayoutOp`). So what somebody else
   changes on the page between that press and Save is replaced too; while the
   text is still open, it is noticed (`page-changed`, below).
 - Save commits it with the others. It goes where the edit target says
@@ -80,7 +91,9 @@ There is one edit session, `usePageEditing`'s, and the text is a part of it:
   person's own.
 - Save as a new view takes it along, and so does Share: what is copied is
   the view the session's trees show, with the text's change in them.
-- A text that says the same in other spacing is no change.
+- A text that says the same in other spacing is no change of the page. It is
+  marked all the same, and the banner says why there is nothing to save: "The
+  text differs, the page does not".
 - The end of the edit is the end of the text — also when the next edit
   begins at once, as it does after a layout engine is chosen.
 
@@ -98,7 +111,8 @@ made when the edit began: it is the shown layout read from the trees the
 session keeps its edits on top of, without them (`savedLayoutText`). So
 what was dragged on the page before the text was opened is marked too; and when
 somebody else saves the page meanwhile, the marks go on saying what Save would
-change.
+change. What a layout engine's library fills in by itself is no change, and the
+engine keeps it out of the layout (ADR-0003, FlexLayout).
 
 - Lines that differ and follow each other are one GROUP, of one kind, in the
   colours of a code editor (IntelliJ IDEA): **changed** blue, **added** green,
@@ -106,19 +120,24 @@ change.
   line (`~`, `+`, `−`), so nobody needs the colour. In a changed line the
   characters that changed are stronger, and underlined.
 - The lines removed, and those a change replaced, stand where they were. They
-  are not part of the text: they are never selected or copied, and Save does
-  not know them.
+  are not part of the text: they are never selected or copied, Save does not
+  know them, and keys pressed after a click on them change nothing.
 - Each group has ONE button, a curved arrow at its first line, always in
   sight. It puts the group back as it is saved and leaves the others; the
-  caret is there then, and Undo (Ctrl or Cmd+Z) takes it back. It is reached
-  with Tab from the text. Its name says what it undoes and in which lines; a
-  screen reader is also told what was saved there.
-- Under the text stands how many differences there are, and **Next
-  difference**; without any, neither.
+  caret is there then. It is reached with Tab from the text. Its name says what
+  it undoes and in which lines; a screen reader is also told what was saved
+  there. For a finger it is 43 pixels large.
+- Above the text stand **Previous difference**, **Next difference** and **Bring
+  back**, and which difference it is: "Difference 2 of 3", or how many there are
+  while the caret is in none. The one it is at has a second bar. The keyboard's
+  focus stays on the button, to press it again. Bring back is the way back after
+  an undo arrow, for who has no Ctrl or Cmd+Z. A button with nothing to do is
+  off, and stays where it is.
+- The text opens at its first difference. Without one it opens at its start.
 - Long lines are wrapped: scrolled sideways, a line's sign and its undo would be
   the first to go out of sight.
 - Unchanged lines are not folded away: the text is there to read the structure
-  in, and a fold would hide it. Next difference is for the long ones.
+  in, and a fold would hide it. The two buttons are for the long ones.
 - The text is compared, not what it means: other spacing is marked, though it
   is no change of the page.
 
@@ -138,15 +157,30 @@ while somebody types, and it is seen that there is such a thing.
   together, lines that did not change stand level, and between the sides a band
   leads from a group's lines on the left to its lines on the right. On it is
   the group's undo, the same button as in the text.
+- They stand level after every change of size too: a quick pull, a window made
+  larger at once, a phone turned round. The library sets them level only when
+  it has measured, and skips that right after it has drawn, so it is told to
+  (`use-side-by-side.ts`). It also only estimates the lines out of sight; in
+  some sizes two estimates answer each other for ever, so it is stopped after
+  eight in a row. At the very end of a text of some 700 lines the last ones can
+  therefore be a few lines apart.
+- The saved side is to read, select and copy, and says so: "read only". The side
+  that has the keyboard's focus has a frame.
+- With less than 560 pixels for the two — a phone held upright, a dialog pulled
+  narrow — there is ONE text, as in the editor: what is saved stands above what
+  it became. The lines that nothing happened to are put away but for eight
+  around each change ("51 unchanged lines", which a press opens), and above
+  the text stands what its signs mean.
 - There is ONE text, the editor's. The right side repeats what is done there,
   and what is typed or undone in the dialog is done there at once, so Undo is
   one too: it takes back in either what was changed in the other. Closing the
-  dialog neither keeps nor drops anything.
-- Under the sides stand the count and Next difference, and why the page cannot
-  take the text, as in the banner.
-- It opens on the first difference. Every edge and corner can be pulled; the
-  opposite one stays. It never leaves the window, and is no smaller than 480 by
-  320 pixels unless the window is. The lower right corner is also a button that
+  dialog neither keeps nor drops anything. Pressed before the editor is there,
+  the dialog waits for it.
+- Above the sides stand the same buttons and count as above the text; below
+  them, why the page cannot take the text, as in the banner.
+- It opens on the difference the text is at, or on the first. Every edge and
+  corner can be pulled; the opposite one stays. It never leaves the window, and
+  is no smaller than 480 by 320 pixels unless the window is. The lower right corner is also a button that
   the arrow keys pull. The size is kept until the text is closed.
 - Escape and the close button close it. The keyboard's focus goes back to
   Compare side by side, or into the text when nothing differs any more.
@@ -212,7 +246,9 @@ shared page are not held to it: whoever edits those may place widgets.
 
 CodeMirror 6, its own packages and no wrapper: line numbers, folding,
 search, undo, JSON's colours, and the marks of what changed
-(`structure-marks.ts`). The dialog (`compare-dialog.tsx`) is the
+(`structure-marks.ts`). The rules of the
+marks hold inside `.ww-changes` alone, so another CodeMirror of the application
+looks as before. The dialog (`compare-dialog.tsx`) is the
 `MergeView` of `@codemirror/merge` with the same marks and the same
 comparison; it is resized by a small hook of our own (`use-resizable.ts`),
 since antd's dialog cannot be. `structure-editor.tsx` is loaded by
@@ -229,9 +265,11 @@ own, the dialog in it; `pnpm check:bundle` fails when it gets into the entry.
 - `@wirework/engine`: `cellProblemMessage`, the boot report's words for a
   cell's problem.
 
-Tested by `use-page-structure.test.tsx`, `compare-texts.test.ts`,
-`use-resizable.test.ts`, the stories of `page-structure.stories.tsx` and
-`e2e/features/page-structure.feature`.
+Tested by `use-page-structure.test.tsx`, `use-page-editing.test.tsx`,
+`compare-texts.test.ts`, `structure-marks.test.ts`, `structure-editor.test.tsx`,
+`one-text.test.ts`, `use-resizable.test.ts` and `use-resizable-pull.test.tsx`,
+the stories of `page-structure.stories.tsx` and `structure-editor.stories.tsx`,
+and `e2e/features/page-structure.feature`.
 
 ### For the owner to decide
 

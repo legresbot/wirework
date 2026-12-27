@@ -152,7 +152,8 @@ Its rules:
 
 `edit-banner`, a region named "Editing the layout": "**Editing “default”**
 `Shared` · seen by Only me", then "No changes yet" or "3 unsaved changes"
-(`pending-changes`, polite live region), then **Discard** (`page-cancel`)
+(`pending-changes`, polite live region; without a number while the page is
+shown as text, ADR-0033), then **Discard** (`page-cancel`)
 and **Done** / **Save changes** (`page-save`) — Done while nothing changed —
 and, when the view is not the audience's own, a line of its own: "Saving
 keeps your changes as a new view of its own" (`edit-banner-note`). Before
@@ -210,7 +211,7 @@ a role sees it.
 An action that ends an edit — another view, another audience, Discard,
 Import a view, Import a page file — asks first when changes are unsaved:
 "Discard 3 unsaved changes?" — **Keep editing** / **Discard changes**
-(danger). Delete view says in its own question that the open edit's changes
+(danger); of a text, "Discard unsaved changes?". Delete view says in its own question that the open edit's changes
 go with it. With no changes nothing is asked. What ends an edit from
 OUTSIDE the bar asks the same question through `useDiscardGuard`, which the
 package exports: the playground asks before "Sign in as" and holds its

@@ -188,7 +188,9 @@ are kept.
   (optional, for a host's administrators) a widget edit made from an
   overlay's session writes the form's wiring into the SHARED template and
   its settings to the target; without it an overlay's session saves
-  settings only. With `at`
+  settings only. `changesBeside` counts what is not the layout's own — a
+  widget's settings; a layout that is the saved one again leaves only those
+  unsaved. With `at`
   (doc/ADR/0009-containers.md — a chain of containers, `card-1`,
   `tabs-1/tabs.0.content`) the session edits the layout INSIDE a container's
   template, shown as the page under its nested name (`layoutPage`); every
@@ -200,8 +202,9 @@ are kept.
   layout's JSON (`open`, `text`; `savedText` is the same layout as it is
   saved, to compare it with), `change` takes what was typed, `goBack`
   shows the page with the change among the session's, `show` leads to the
-  text again. `differs` says whether `text` is another than `savedText`, and
-  `compare` / `stopComparing` open and close the two side by side
+  text again. A text that is `savedText` again is no unsaved change, nor is
+  what was done to the layout before it. `differs` says whether `text` is
+  another than `savedText`, and `compare` / `stopComparing` open and close the two side by side
   (`comparing`). A text the page cannot take has a `problem` (a
   `StructureProblem` code) and `save` answers `"invalid"`. Use its `save`,
   `pendingChanges` and `shownTrees` in place of the session's, and `edit`
