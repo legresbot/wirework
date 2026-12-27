@@ -3,7 +3,8 @@ Feature: Containers — a card that holds other widgets
   inside sit on a grid of their own, stored with the card, so a page with
   cards is still one page. The widgets inside read the store, emit and
   react exactly as on the page; a card's content is edited where a page is
-  edited — the builder shows it as the page, with a breadcrumb back.
+  edited — the builder shows it as the page, with the way back above it,
+  in the same edit.
   (doc/ADR/0009-containers.md)
 
   Scenario: The settings page keeps its controls in a card, and they work inside it
@@ -39,7 +40,7 @@ Feature: Containers — a card that holds other widgets
     And I add the widget
     # A placed container OPENS: its empty layout is the page, so the next widgets go inside it. Its cell
     # on the page is twice the usual height — a layout needs the room.
-    Then the breadcrumb reads "builder › custom-1"
+    Then the breadcrumb reads "Builder › Controls"
     And the page mode is "view"
     And the page has 0 cells
     And the state JSON contains '"h": 4'
@@ -48,16 +49,16 @@ Feature: Containers — a card that holds other widgets
     And I add the widget
     Then the page has 1 cell
     And the cell "custom-2" reads "Inside"
-    When I follow the breadcrumb "builder"
+    When I follow the breadcrumb "Builder"
     Then there is no breadcrumb
     And the page has 1 cell
     And the container "custom-1" holds the cells "custom-2"
     And the cell "custom-2" reads "Inside"
-    # Back in later: "Edit content" saves the page (one session is one layout's) and opens the content
-    # in EDIT mode — pressed to edit, it edits; Add waits for Save, as on the builder's page being edited.
+    # Back in later: "Edit content" goes on with the edit; Add waits for Save, as on the builder's page being
+    # edited. Save leaves one inside here, where widgets are added with no edit open.
     When I edit the page
     And I edit the content of the cell "custom-1"
-    Then the breadcrumb reads "builder › custom-1"
+    Then the breadcrumb reads "Builder › Controls"
     And the page mode is "editing"
     And the page has 1 cell
     And adding widgets waits for the page edit to end
@@ -74,18 +75,17 @@ Feature: Containers — a card that holds other widgets
     When I disable the user overlay
     And I edit the page
     And I edit the content of the cell "card-preferences"
-    Then the breadcrumb reads "settings › card-preferences"
+    Then the breadcrumb reads "Settings › Preferences"
     And the page mode is "editing"
     And the page has 5 cells
     And the cell "select-page-size" is placed at x 6 y 0 w 3 h 2
     When I widen the cell "select-page-size" by 1 column
     Then the cell "select-page-size" is placed at x 6 y 0 w 4 h 2
+    # Saved, the whole page is shown.
     When I save the page
-    Then the cell "select-page-size" is placed at x 6 y 0 w 4 h 2
-    When I follow the breadcrumb "settings"
     Then there is no breadcrumb
-    And the page mode is "view"
     And the page has 12 cells
+    And the cell "select-page-size" is placed at x 6 y 0 w 4 h 2
 
   Scenario: On a demo page an admin adds a widget inside a card, in edit mode — a QA editing the same card has no palette
     Given I open the "settings" page
@@ -95,7 +95,7 @@ Feature: Containers — a card that holds other widgets
     And I edit the content of the cell "card-preferences"
     Then the page mode is "editing"
     And widgets cannot be added to the page
-    When I follow the breadcrumb "settings"
+    When I follow the breadcrumb "Settings"
     And I sign in as "admin"
     And the server has had time to answer
     # Inside a card widgets are added to the shared page: the admin edits for everyone.
@@ -113,37 +113,71 @@ Feature: Containers — a card that holds other widgets
     And the edit banner counts 1 change
     When I save the page
     Then widgets cannot be added to the page
-    And the page has 6 cells
+    And the page has 12 cells
+    And the container "card-preferences" holds the cells "input-name, select-page-size, checkbox-auto-refresh, number-refresh-seconds, date-report-day, custom-1"
 
-  Scenario: The way into a card, and back up, saves the page — so with changes unsaved it asks first
+  Scenario: The page and what is inside its cards is one edit — in and out saves nothing, and Save once keeps all of it
     Given I open the "flexlayout" page
     And the server has had time to answer
     When I edit the page
     And I remove the cell "card-counter"
     And I edit the content of the cell "card-profile"
-    Then I am asked to save what I changed first
-    When I keep editing instead
-    Then there is no breadcrumb
+    Then the breadcrumb reads "FlexLayout › Profile in flex rows"
+    And the edit banner says "You are changing what is inside “Profile in flex rows” for yourself."
     And the edit banner counts 1 change
-    When I edit the content of the cell "card-profile"
-    And I save and go on
-    Then a toast says "Saved. Only you see the page like this."
-    And the breadcrumb reads "flexlayout › card-profile"
-    And the edit banner counts no changes
     When I set the flex classes of the cell "label-greeting" to "w-full order-first"
-    And I follow the breadcrumb "flexlayout"
-    Then I am asked to save what I changed first
-    When I save and go on
+    Then the edit banner counts 2 changes
+    When I go back with the button "Back to FlexLayout"
     Then there is no breadcrumb
     And the page has 2 cells
+    And the edit banner counts 2 changes
+    And the button that leads into the cell "card-profile" holds the keyboard's focus
+    # Undo leads to where the change was made; so does Redo.
+    When I press Undo
+    Then the breadcrumb reads "FlexLayout › Profile in flex rows"
+    And the cell "label-greeting" has the flex classes "w-full"
+    When I press Undo
+    Then there is no breadcrumb
+    And the page has 3 cells
+    And the edit banner counts no changes
+    When I press Redo
+    And I press Redo
+    Then the breadcrumb reads "FlexLayout › Profile in flex rows"
     And the cell "label-greeting" has the flex classes "w-full order-first"
+    When I save the page
+    Then a toast says "Saved. Only you see the page like this."
+    And there is no breadcrumb
+    And the page has 2 cells
+    And the cell "label-greeting" has the flex classes "w-full order-first"
+    And the state editor "page" contains '"saved": 1'
+
+  Scenario: The way back stays in sight to the end of the page, in a card inside a card too
+    Given I open the "settings" page
+    And the server has had time to answer
+    When I disable the user overlay
+    And I edit the page
+    And I edit the content of the cell "card-preferences"
+    Then the way back holds the keyboard's focus
+    When I wrap the cell "date-report-day" in a card
+    And I edit the content of the cell "custom-1"
+    Then the breadcrumb reads "Settings › Preferences › Card 1"
+    When I scroll to the end of the page
+    Then the button "Back to Preferences" is in the window
+    # The strip is scrolled away, so the line says what waits to be saved.
+    And the line of the way back counts 1 change
+    When the browser window is 390 pixels wide
+    And I scroll to the end of the page
+    Then the button "Back to Preferences" is in the window
+    When I follow the breadcrumb "Settings"
+    Then there is no breadcrumb
+    And the container "custom-1" holds the cells "date-report-day"
 
   Scenario: With the user overlay on, a card's content is edited into the user's own view — layout and widgets inside — and the shared page is untouched
     Given I open the "flexlayout" page
     And the server has had time to answer
     When I edit the page
     And I edit the content of the cell "card-profile"
-    Then the breadcrumb reads "flexlayout › card-profile"
+    Then the breadcrumb reads "FlexLayout › Profile in flex rows"
     And the page mode is "editing"
     And the page has 3 rows
     # The greeting joins the row of the name field; the user's copy of the card's layout holds it.
@@ -156,11 +190,8 @@ Feature: Containers — a card that holds other widgets
     And I set the setting "text" to "Nobody yet"
     And I save the widget
     And I save the page
-    Then the cell "label-greeting" has the flex classes "w-full order-first"
-    And the cell "label-greeting" reads "Nobody yet"
-    And the state JSON contains '"card-profile/label-greeting"'
-    When I follow the breadcrumb "flexlayout"
-    Then the page layout uses the "flexlayout" engine
+    Then the state JSON contains '"card-profile/label-greeting"'
+    And the page layout uses the "flexlayout" engine
     # The DOM order is the user's layout (the greeting in the second row); order-first only draws it first.
     And the container "card-profile" holds the cells "button-name-alice, button-name-bob, button-name-clear, input-profile-name, switch-profile-refresh, label-greeting"
     And the cell "label-greeting" has the flex classes "w-full order-first"
@@ -181,9 +212,8 @@ Feature: Containers — a card that holds other widgets
     And I set the flex classes of the cell "label-greeting" to "w-full order-first"
     # Save as with the change still pending: the new view takes it, nothing is lost.
     And I save the view as "mine"
-    Then the cell "label-greeting" has the flex classes "w-full order-first"
-    When I follow the breadcrumb "flexlayout"
-    Then the page uses the "mine" view, which is "Only yours"
+    Then there is no breadcrumb
+    And the page uses the "mine" view, which is "Only yours"
     And the cell "label-greeting" has the flex classes "w-full order-first"
     # The card's layout belongs to the view: the prebuilt one shows the card as it was, mine as I left it.
     When I choose the view "default"
@@ -206,7 +236,6 @@ Feature: Containers — a card that holds other widgets
     And I edit the content of the cell "card-profile"
     And I set the flex classes of the cell "label-greeting" to "w-full order-first"
     And I save the page
-    And I follow the breadcrumb "flexlayout"
     Then the page uses the "my-own" view, which is "Only yours"
     When I share the view
     # The file holds the page's layout and, under the card's name, the layout I gave the card.
@@ -235,7 +264,8 @@ Feature: Containers — a card that holds other widgets
     Given I open the "builder" page
     When I choose the "antd-card" widget
     And I add the widget
-    Then the breadcrumb reads "builder › custom-1"
+    # A card with no title goes by its kind.
+    Then the breadcrumb reads "Builder › Card 1"
     And the page layout uses the "react-grid-layout" engine
     # The engine of the layout inside is a choice until its first widget, as a page's is.
     When I select the "gridstack" layout engine
@@ -245,7 +275,7 @@ Feature: Containers — a card that holds other widgets
     And I add the widget
     Then the engine is locked as "gridstack"
     And the cell "custom-2" reads "On gridstack"
-    When I follow the breadcrumb "builder"
+    When I follow the breadcrumb "Builder"
     Then the page layout uses the "react-grid-layout" engine
     And the container "custom-1" holds the cells "custom-2"
     And the cell "custom-2" reads "On gridstack"
@@ -261,7 +291,7 @@ Feature: Containers — a card that holds other widgets
     And I choose the "antd-label" widget
     And I set the setting "text" to "Second"
     And I add the widget
-    Then the breadcrumb reads "builder › custom-1"
+    Then the breadcrumb reads "Builder › Controls"
     And the cell "custom-3" is placed at x 0 y 2 w 12 h 2
     # Inside the card the layout is the page: an edit gives its cells the same handles as any page's.
     When I edit the page
@@ -270,7 +300,7 @@ Feature: Containers — a card that holds other widgets
     When I save the page
     Then the cell "custom-3" is placed at x 0 y 0 w 12 h 2
     And the cell "custom-2" is placed at x 0 y 2 w 12 h 2
-    When I follow the breadcrumb "builder"
+    When I follow the breadcrumb "Builder"
     # The card still lists its cells in template order; the move changed their places on the grid, not the list.
     Then the container "custom-1" holds the cells "custom-2, custom-3"
 
@@ -284,8 +314,8 @@ Feature: Containers — a card that holds other widgets
     And I name entry 2 of the setting "tabs" "History"
     And I add the widget
     # A placed tabs widget opens on its first tab's layout; the tab's key is made from its label.
-    Then the breadcrumb reads "builder › custom-1 · tabs.0.content"
-    When I follow the breadcrumb "builder"
+    Then the breadcrumb reads "Builder › Tabs 1: Runs"
+    When I follow the breadcrumb "Builder"
     Then the cell "custom-1" has the tabs "Runs, History"
     And the state JSON contains '"key": "history"'
     # The editor adds a third tab and removes the first; the new tab gets an empty layout of its own on save.
@@ -300,7 +330,7 @@ Feature: Containers — a card that holds other widgets
     Then the cell "custom-1" has the tabs "History, More"
     When I edit the page
     And I edit the layout "tabs.1.content" of the cell "custom-1"
-    Then the breadcrumb reads "builder › custom-1 · tabs.1.content"
+    Then the breadcrumb reads "Builder › Tabs 1: More"
     And the page has 0 cells
 
   Scenario: Wrap in a card puts a placed widget into a new card, with its wiring intact

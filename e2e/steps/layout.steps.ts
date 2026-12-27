@@ -223,7 +223,7 @@ Then("the container {string} is empty", async ({ page }, id: string) => {
   await expect(layout.locator('[data-testid="cell"]')).toHaveCount(0);
 });
 
-/** Edit mode: a container's "Edit content" shows the layout inside it as the page, with a breadcrumb back. (The chrome sits in the engine's handle bar, beside the cell.) */
+/** Edit mode: a container's "Edit content" shows the layout inside it as the page, with the way back above it. (The chrome sits in the engine's handle bar, beside the cell.) */
 When("I edit the content of the cell {string}", async ({ page }, id: string) => {
   await page.locator(`[data-testid="cell-edit-layout"][data-cell="${id}"]`).click();
 });
@@ -265,6 +265,28 @@ Then("there is no breadcrumb", async ({ page }) => {
 
 When("I follow the breadcrumb {string}", async ({ page }, label: string) => {
   await page.getByTestId("layout-crumbs").getByTestId("layout-crumb").filter({ hasText: label }).click();
+});
+
+/** The line above the strip, inside a container: a button to the layout above, the names, and what waits to be saved. */
+When("I go back with the button {string}", async ({ page }, name: string) => {
+  await page.getByTestId("layout-way").getByRole("button", { name, exact: true }).click();
+});
+
+Then("the button {string} is in the window", async ({ page }, name: string) => {
+  await expect(page.getByTestId("layout-way").getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+});
+
+Then("the way back holds the keyboard's focus", async ({ page }) => {
+  await expect(page.getByTestId("layout-way")).toBeFocused();
+});
+
+Then("the button that leads into the cell {string} holds the keyboard's focus", async ({ page }, id: string) => {
+  await expect(page.locator(`[data-testid="cell-edit-layout"][data-cell="${id}"]`)).toBeFocused();
+});
+
+/** Said there while the strip itself is scrolled away. */
+Then("the line of the way back counts {int} change(s)", async ({ page }, count: number) => {
+  await expect(page.getByTestId("layout-way-changes")).toHaveText(new RegExp(`^${count} changes?, not saved yet\\.$`));
 });
 
 /** Edit mode: "Wrap in a card" — a new card cell holding the cell. */

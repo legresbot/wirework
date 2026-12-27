@@ -27,11 +27,13 @@
   padding: 1.5rem;
 }
 
-/* State + diagnostics on the left, the live app on the right. */
+/*
+ * State + diagnostics on the left, the live app on the right — both as tall as the taller one, so that the way back
+ * from inside a widget stays in sight to the end of the page.
+ */
 .pg-columns {
   display: grid;
   gap: 1.5rem;
-  align-items: start;
 }
 
 /* A column is as wide as the grid makes it, never as wide as what is in it: a wide table scrolls inside itself. */

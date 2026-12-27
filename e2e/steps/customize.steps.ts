@@ -330,26 +330,6 @@ When("I drag the widget {string} down by its name with a finger", async ({ page 
   await client.detach();
 });
 
-/* ------------------------- a step that saves on its way ------------------------- */
-
-const saveQuestion = (page: Page) => page.getByRole("dialog").filter({ hasText: "Save what you changed" });
-
-Then("I am asked to save what I changed first", async ({ page }) => {
-  await expect(saveQuestion(page)).toBeVisible();
-});
-
-When("I keep editing instead", async ({ page }) => {
-  await saveQuestion(page).getByRole("button", { name: "Keep editing" }).click();
-  await expect(saveQuestion(page)).toHaveCount(0);
-});
-
-When("I save and go on", async ({ page }) => {
-  await saveQuestion(page)
-    .getByRole("button", { name: /^Save for/ })
-    .click();
-  await expect(saveQuestion(page)).toHaveCount(0);
-});
-
 /* ------------------------------- the dialogs ------------------------------- */
 
 When("I start deleting the view", async ({ page }) => {

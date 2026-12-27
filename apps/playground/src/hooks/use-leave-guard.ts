@@ -10,7 +10,7 @@ import type { PageToolbarState } from "@wirework/builder";
 import { DEFAULT_CUSTOMIZE_TEXTS, useDiscardGuard, type DiscardGuard } from "@wirework/antd-builder";
 
 export function useLeaveGuard(
-  toolbar: Pick<PageToolbarState, "editing" | "pendingChanges">,
+  toolbar: Pick<PageToolbarState, "editing" | "pendingChanges" | "changedIn">,
   asText: boolean,
 ): DiscardGuard {
   const guard = useDiscardGuard(toolbar, DEFAULT_CUSTOMIZE_TEXTS, asText);

@@ -213,7 +213,7 @@ Feature: CSS grid — a page laid out by template areas, filled by drag and drop
     When I choose the "antd-card" widget
     And I set the setting "title" to "Skeleton"
     And I add the widget
-    Then the breadcrumb reads "builder › custom-1"
+    Then the breadcrumb reads "Builder › Skeleton"
     When I select the "css-grid" layout engine
     And I choose the "antd-label" widget
     And I set the setting "text" to "inside"
@@ -227,6 +227,6 @@ Feature: CSS grid — a page laid out by template areas, filled by drag and drop
     And I drag the cell "custom-3" to the slot row 1 column 2
     Then the cells "custom-2, custom-3" sit side by side
     When I save the page
-    And I follow the breadcrumb "builder"
+    And I follow the breadcrumb "Builder"
     Then the container "custom-1" runs on the "css-grid" engine
     And the container "custom-1" holds the cells "custom-2, custom-3"

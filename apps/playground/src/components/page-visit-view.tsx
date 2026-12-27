@@ -48,8 +48,7 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
     addLock,
     addWidget,
     onSetUp,
-    openLayout,
-    saveQuestion,
+    editLayout,
     wrapInCard,
     nameOf,
     titleOf,
@@ -147,7 +146,6 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
         {/* The page's customization in one bar (doc/ADR/0026-customization-ux.md): what it is shown as, "Customize for
             me" and the strip of an open edit — and, in its menu, the whole shared page as a file (doc/ADR/0011-pages-as-code.md). */}
         {leave.holder}
-        {saveQuestion}
         <CustomizeBar
           toolbar={toolbar}
           views={views}
@@ -225,7 +223,7 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
             removeLabel={removeLabel}
             arrived={arrived}
             /* A container's content is edited as a layout — the user's own copy with the overlay on; a cell is wrapped in a card on the shared page only. */
-            onEditLayout={openLayout}
+            onEditLayout={editLayout}
             wrapCell={target === "base" ? { label: "Wrap in a card", onWrap: wrapInCard } : undefined}
             /* In a user's or a role's view every container can go back to the layout it had: its own one is dropped. */
             resetLayout={
