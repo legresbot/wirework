@@ -1,9 +1,9 @@
 /**
- * The page's structure as text with the page's widgets beside it (doc/ADR/0033-page-structure-as-text.md), on live
- * hooks and the real editor: the list hides and shows again, waits while the text is changed and says why, and never
- * loses the keyboard; what it changes is the session's, never something the editor's own Undo brings back. What differs
- * from the saved layout is marked and counted at the text, so the strip says no number beside it; and a widget's form
- * that stands open under the text is led to, or asked about, before anything typed in it is lost.
+ * The page's structure as text (doc/ADR/0033-page-structure-as-text.md), on live hooks and the real editor: a widget
+ * hidden on the page is out of the text, and in it again when it is shown again; what the session changes is never
+ * something the editor's own Undo brings back. What differs from the saved layout is marked and counted at the text, so
+ * the strip says no number beside it; and a widget's form that stands open under the text is led to, or asked about,
+ * before anything typed in it is lost.
  */
 import type { ReactNode } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -23,75 +23,56 @@ const unmoved = ({ children }: { children: ReactNode }) => (
 );
 
 const pending = () => screen.getByTestId("pending-changes").textContent;
-const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
+/** `under`: the page is there under its text, unseen. */
+const button = (name: string | RegExp, under = false) =>
+  screen.getByRole<HTMLButtonElement>("button", { name, hidden: under });
 /** The strip's Undo: a difference in the text has one of its own, once it is drawn. */
 const undo = () => fireEvent.click(screen.getByTestId("page-undo"));
-const rows = () =>
-  screen
-    .queryAllByTestId("list-row")
-    .map((row) => `${row.textContent}${row.dataset["hidden"] === "true" ? " (hidden)" : ""}`);
+
+/** The editor as it stands now: the text shown again is a new one. */
+function shownText() {
+  const view = EditorView.findFromDOM(screen.getByTestId("page-structure-text"));
+  if (view === null) throw new Error("no editor in the page");
+  return view;
+}
+const text = () => shownText().state.doc.toString();
 
 async function open(props: CustomizedProps = {}) {
   render(<Customized text {...props} />, { wrapper: unmoved });
   fireEvent.click(screen.getByTestId("page-edit"));
-  const field = await screen.findByTestId("page-structure-text");
-  const view = EditorView.findFromDOM(field);
-  if (view === null) throw new Error("no editor in the page");
-  return {
-    text: () => view.state.doc.toString(),
-    /** What the person types, at the text's start. */
-    type: (insert: string) => act(() => view.dispatch({ changes: { from: 0, insert }, userEvent: "input.type" })),
-    undoKey: () => fireEvent.keyDown(field, { key: "z", ctrlKey: true, keyCode: 90 }),
-    line: () => view.state.doc.lineAt(view.state.selection.main.head).text.trim(),
-  };
+  await screen.findByTestId("page-structure-text");
 }
+/** What the person types, at the text's start. */
+const type = (insert: string) =>
+  act(() => shownText().dispatch({ changes: { from: 0, insert }, userEvent: "input.type" }));
+const undoKey = () =>
+  fireEvent.keyDown(screen.getByTestId("page-structure-text"), { key: "z", ctrlKey: true, keyCode: 90 });
 
-describe("the list beside the text", () => {
-  it("lists the page's widgets by the words they say, and hides and shows one again in its row", async () => {
-    const { text } = await open();
+/** Something done on the page itself, between two looks at the text. */
+const onThePage = (work: () => void) => {
+  fireEvent.click(button(/Visual editor/));
+  work();
+  fireEvent.click(button(/Text editor/));
+};
+const hide = (...ids: string[]) => onThePage(() => ids.forEach((id) => fireEvent.click(button(`Take off ${id}`))));
+
+describe("a widget hidden on the page, and the text", () => {
+  it("is out of the text, and in it word for word as before once it is shown again", async () => {
+    await open();
     const before = text();
-    expect(rows()).toEqual(["VisitsHide", "OrdersHide"]);
-
-    button("Hide: Visits").focus();
-    fireEvent.click(button("Hide: Visits"));
+    hide("visits");
     expect(pending()).toBe("Changes, not saved yet.");
-    expect(rows()).toEqual(["VisitsShow again (hidden)", "OrdersHide"]);
     expect(text()).not.toContain('"visits"');
-    // The same button, with the other word: the keyboard is where it was.
-    expect(document.activeElement).toBe(button("Show again: Visits"));
 
-    fireEvent.click(button("Show again: Visits"));
-    expect(rows()).toEqual(["VisitsHide", "OrdersHide"]);
-    expect(text()).toBe(before);
-  });
-
-  it("shows a widget's place in the text — on its name, and when it comes back", async () => {
-    const { line } = await open();
-    fireEvent.click(button("Orders"));
-    expect(line()).toBe('"id": "orders",');
-    fireEvent.click(button("Hide: Visits"));
-    fireEvent.click(button("Show again: Visits"));
-    expect(line()).toBe('"id": "visits",');
-
-    // The text shown again later begins at its top, not at what was looked for before.
     fireEvent.click(button(/Visual editor/));
+    fireEvent.click(button(/Hidden \(1\)/));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Visits/ }));
     fireEvent.click(button(/Text editor/));
-    const again = EditorView.findFromDOM(screen.getByTestId("page-structure-text"));
-    expect(again?.state.selection.main.head).toBe(0);
+    expect(text()).toBe(before);
+    expect(pending()).toBe("No changes yet.");
   });
 
-  it("removes from the shared page, for everyone, and hands the keyboard to the next row — to the list with the last", async () => {
-    await open({ target: "base" });
-    expect(screen.getByTestId("page-structure-list-hint").textContent).toContain("off everyone's page");
-    button("Remove: Visits").focus();
-    fireEvent.click(button("Remove: Visits"));
-    expect(rows()).toEqual(["OrdersRemove"]);
-    expect(document.activeElement).toBe(button("Remove: Orders"));
-    fireEvent.click(button("Remove: Orders"));
-    expect(document.activeElement).toBe(screen.getByTestId("page-structure-list"));
-  });
-
-  it("regression: says Remove of what only the role's page has, and that it is gone after Save; Undo brings it back", async () => {
+  it("regression: the strip says over the text, too, what cannot be shown again after Save; Undo takes that back", async () => {
     const trees = twoCounters();
     const own = (id: string) => ({ id, widget: "counter", model: `widgets.${id}`, template: "default" });
     const admin = { engine: "list", cells: [own("visits"), own("extra")] };
@@ -101,104 +82,36 @@ describe("the list beside the text", () => {
     };
     const strip = () => screen.getByTestId("edit-banner").textContent;
     await open({ trees, target: { role: "admin" } });
-    expect(rows()).toEqual(["VisitsHide", "OrdersShow again (hidden)", "ExtraRemove"]);
-    expect(screen.getByTestId("page-structure-list-hint").textContent).toContain("it cannot be shown again");
     expect(strip()).not.toContain("cannot be shown again");
-
-    fireEvent.click(button("Hide: Visits"));
+    hide("visits");
     expect(strip()).not.toContain("cannot be shown again");
-    fireEvent.click(button("Remove: Extra"));
-    expect(rows()).toEqual(["VisitsShow again (hidden)", "OrdersShow again (hidden)", "ExtraShow again (hidden)"]);
+    hide("extra");
     expect(strip()).toContain("Nothing is kept until you save. After that, this cannot be shown again: Extra.");
     undo();
-    expect(rows()).toEqual(["VisitsShow again (hidden)", "OrdersShow again (hidden)", "ExtraRemove"]);
+    expect(text()).toContain('"extra"');
     expect(strip()).not.toContain("cannot be shown again");
-  });
-
-  it("regression: lists a widget that was hidden before the text was opened where it stands, not at the end", async () => {
-    await open();
-    fireEvent.click(button(/Visual editor/));
-    fireEvent.click(button("Take off visits"));
-    fireEvent.click(button(/Text editor/));
-    await screen.findByTestId("page-structure-list");
-    expect(rows()).toEqual(["VisitsShow again (hidden)", "OrdersHide"]);
-    undo();
-    expect(rows()).toEqual(["VisitsHide", "OrdersHide"]);
-  });
-
-  it("regression: lists a widget that Undo brings back on everyone's page where it stands in the text, too", async () => {
-    const trees = twoCounters();
-    const [first, second] = trees.viewModels.pages["demo"]?.["default"]?.["cells"] as object[];
-    const three = { engine: "list", cells: [first, second, { ...second, id: "last" }] };
-    trees.viewModels.pages["demo"] = { default: three };
-    await open({ trees, target: "base" });
-    fireEvent.click(button(/Visual editor/));
-    fireEvent.click(button("Take off visits"));
-    fireEvent.click(button("Take off orders"));
-    fireEvent.click(button(/Text editor/));
-    await screen.findByTestId("page-structure-list");
-    const listed = () => screen.getAllByTestId("list-row").map((row) => row.dataset["cell"]);
-    expect(listed()).toEqual(["last"]);
-    undo();
-    undo();
-    expect(listed()).toEqual(["visits", "orders", "last"]);
-  });
-
-  it("regression: calls a widget by the words just typed in its form, which stands open under the text", async () => {
-    await open({ forms: true });
-    fireEvent.click(button(/Visual editor/));
-    fireEvent.click(button("Edit visits"));
-    fireEvent.change(screen.getByTestId(settingFieldId("label")), { target: { value: "Guests" } });
-    fireEvent.click(button(/Text editor/));
-    await screen.findByTestId("page-structure-list");
-    expect(rows()).toEqual(["GuestsHide", "OrdersHide"]);
-    expect(pending()).toBe("Settings of a widget, not saved yet.");
-  });
-
-  it("regression: says that there is nothing on an empty page", async () => {
-    await open({
-      trees: {
-        viewModels: { pages: { demo: { default: { engine: "list", cells: [] } } }, widgets: {} },
-        userViewModels: {},
-      },
-    });
-    expect(screen.getByTestId("page-structure-list").textContent).toBe("On this pageThere is nothing here yet.");
-  });
-
-  it("waits while the text is changed, says why, and takes part again after Undo", async () => {
-    const { type, text } = await open();
-    const before = text();
-    type("\n");
-    // Another way to write the same page is no change of it, but the list's would be of another text.
-    expect(button("Hide: Visits").disabled).toBe(true);
-    expect(screen.getByTestId("page-structure-list-hint").textContent).toContain("You changed the text");
-    type("x");
-    expect(pending()).toBe("Changes, not saved yet.");
-    expect(screen.getByTestId("page-structure-list-hint").textContent).toContain("cannot be used as it is");
-    undo();
-    expect(text()).toBe(before);
-    expect(pending()).toBe("No changes yet.");
-    expect(button("Hide: Visits").disabled).toBe(false);
-  });
-
-  it("is not there for a host that does not give the session", async () => {
-    await open({ tellsSession: false });
-    expect(screen.queryByTestId("page-structure-list")).toBeNull();
   });
 });
 
 describe("two histories, the session's and the editor's", () => {
-  it("regression: the Undo key in the text does not bring back what the list changed, as one change more", async () => {
-    const { undoKey, text } = await open();
-    fireEvent.click(button("Hide: Visits"));
+  it("regression: the Undo key in the text does not take back what the strip's Undo and Redo did, as one change more", async () => {
+    await open();
+    const before = text();
+    hide("visits");
     const hidden = text();
+    undo();
+    undoKey();
+    expect(text()).toBe(before);
+    expect(pending()).toBe("No changes yet.");
+
+    fireEvent.click(button(/Redo/));
     undoKey();
     expect(text()).toBe(hidden);
     expect(pending()).toBe("Changes, not saved yet.");
   });
 
   it("regression: the Undo key takes back what was typed, and nothing from before the page changed under it", async () => {
-    const { type, undoKey, text } = await open();
+    await open();
     const before = text();
     type("x");
     undoKey();
@@ -219,7 +132,7 @@ describe("two histories, the session's and the editor's", () => {
   });
 
   it("regression: Redo brings the typed text back after Undo took it: the editor following is not somebody typing", async () => {
-    const { type, text } = await open();
+    await open();
     const before = text();
     type("x");
     undo();
@@ -232,8 +145,7 @@ describe("two histories, the session's and the editor's", () => {
 
 /** The whole text put in place of what the editor shows, as a paste does it. */
 const write = (value: unknown) => {
-  const view = EditorView.findFromDOM(screen.getByTestId("page-structure-text"));
-  if (view === null) throw new Error("no editor in the page");
+  const view = shownText();
   const insert = typeof value === "string" ? value : JSON.stringify(value, null, 2);
   act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert }, userEvent: "input.paste" }));
 };
@@ -242,32 +154,23 @@ const listOf = (...ids: string[]) => ({ engine: "list", cells: ids.map(cellNamed
 const differences = () => screen.getByTestId("structure-differences").textContent;
 
 describe("what differs, in the text and around it", () => {
-  it("regression: hidden in the list a widget is marked as removed; put back at its mark, the list has it again", async () => {
+  it("regression: a widget hidden on the page is marked as removed; put back at its mark, it is on the page again", async () => {
     await open();
-    fireEvent.click(button("Hide: Visits"));
-    expect(differences()).toBe("1 difference from the saved layout");
+    hide("visits");
+    // The text opens at it.
+    expect(differences()).toBe("Difference 1 of 1");
     fireEvent.click(await screen.findByRole("button", { name: /^Undo what was removed/ }));
     expect(differences()).toBe("Nothing differs from the saved layout");
-    expect(rows()).toEqual(["VisitsHide", "OrdersHide"]);
-    expect(button("Hide: Visits").disabled).toBe(false);
     expect(pending()).toBe("No changes yet.");
+    expect(button(/^Take off visits/, true)).toBeTruthy();
     // Two ways back, each for its own: the text's brings its last step again, the strip's the edit's.
     fireEvent.click(button(/^Bring back/));
     expect(differences()).toBe("Difference 1 of 1");
     fireEvent.click(button(/^undo Undo/));
     expect(differences()).toBe("Nothing differs from the saved layout");
     fireEvent.click(button(/^undo Undo/));
-    expect(rows()).toEqual(["VisitsShow again (hidden)", "OrdersHide"]);
-  });
-
-  it("frames the line a name showed, until the caret goes on", async () => {
-    await open();
-    const framed = () => [...document.querySelectorAll(".ww-structure-found")].map((line) => line.textContent.trim());
-    fireEvent.click(button("Hide: Visits"));
-    fireEvent.click(button("Orders"));
-    expect(framed()).toEqual(['"id": "orders",']);
-    fireEvent.click(button("Next difference"));
-    expect(framed()).toEqual([]);
+    expect(text()).not.toContain('"visits"');
+    expect(button(/^Take off/, true).textContent).toBe("Take off orders");
   });
 
   it("says no number in the strip and its questions, but what the text does not show", async () => {

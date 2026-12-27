@@ -3,9 +3,9 @@
  * the element it is given, for as long as the component stands. The text is the caller's — `value` — and what is
  * typed goes back through `onChange`; a value that is not what the editor shows is put in where it differs and told to
  * nobody. It is no step for Undo here, which takes back what was typed and nothing else. Where somebody else saved the
- * page, what was typed can be taken back as before. Where the value alone is another one — a widget hidden from the
- * list beside the text, a change taken back in the strip — it is a step of the edit session, which has an Undo of its
- * own: the text's begins again there, or its key would bring the old text back as something newly typed.
+ * page, what was typed can be taken back as before. Where the value alone is another one — a change taken back in the
+ * strip — it is a step of the edit session, which has an Undo of its own: the text's begins again there, or its key
+ * would bring the old text back as something newly typed.
  *
  * What differs from the `saved` text is marked where it is (structure-marks.ts), for as long as it differs, and the
  * text opens on the first of it: what was done on the page before is what somebody looks for. The same
@@ -42,11 +42,9 @@ import { compareTexts } from "./compare-texts";
 import {
   changeMarks,
   differencesIn,
-  foundLine,
   groupToShow,
   inTheMiddle,
   scrollsAlone,
-  showWords,
   undoKeys,
   type Differences,
   type Labels,
@@ -65,8 +63,6 @@ export interface CodeMirrorInput {
   /** The text cannot be taken as it is; `describedBy` is where it says why. */
   invalid: boolean;
   describedBy: string;
-  /** Show the first place that says this text: a new object each time it is asked for. */
-  find?: { text: string } | undefined;
 }
 
 /** On a change that came with `value`: nobody typed it. */
@@ -220,7 +216,6 @@ export function useCodeMirror({
   labels,
   invalid,
   describedBy,
-  find,
 }: CodeMirrorInput): CodeMirrorState {
   const parent = useRef<HTMLDivElement>(null);
   const drawn = useRef<{ view: EditorView; said: Compartment; past: Compartment } | undefined>(undefined);
@@ -250,7 +245,6 @@ export function useCodeMirror({
         past.of(history()),
         highlightActiveLine(),
         highlightSelectionMatches(),
-        foundLine,
         undoKeys(undo, redo),
         keymap.of([...searchKeymap, ...defaultKeymap, ...historyKeymap, ...foldKeymap]),
         changeMarks({ saved: latest.current.saved, labels: () => latest.current.labels, onPutBack: focusBringBack }),
@@ -289,11 +283,6 @@ export function useCodeMirror({
       view.dispatch({ effects: past.reconfigure(history()) });
     }
   }, [value, saved]);
-  // After the value: a widget just shown again is found in the text that has it.
-  useEffect(() => {
-    const view = drawn.current?.view;
-    if (view !== undefined && find !== undefined) showWords(view, find.text);
-  }, [find]);
   // Also what a new editor is first told, so the count is right before anything is typed.
   useEffect(() => {
     const current = drawn.current;

@@ -292,45 +292,6 @@ Then("the structure is the one I kept", async ({ page }) => {
   expect(await structureOf(page)).toBe(keptStructures.get(page));
 });
 
-/* ------------------------------ the list beside the text ------------------------------ */
-
-const list = (page: Page) => page.getByTestId("page-structure-list");
-const row = (page: Page, id: string) => list(page).locator(`[data-testid="list-row"][data-cell="${id}"]`);
-
-Then("the list beside the text calls the cell {string} {string}", async ({ page }, id: string, name: string) => {
-  await expect(row(page, id).getByTestId("list-find")).toHaveText(name);
-});
-
-/** Its row stays, to show it again: the next one does not slide under the same press. */
-When("I hide the cell {string} in the list", async ({ page }, id: string) => {
-  await row(page, id).getByTestId("list-hide").click();
-  await expect(row(page, id)).toHaveAttribute("data-hidden", "true");
-});
-
-When("I show the cell {string} again in the list", async ({ page }, id: string) => {
-  await row(page, id).getByTestId("list-show").click();
-  await expect(row(page, id)).toHaveAttribute("data-hidden", "false");
-});
-
-When("I find the cell {string} in the text", async ({ page }, id: string) => {
-  await row(page, id).getByTestId("list-find").click();
-});
-
-/** Only the lines in sight are drawn: a line that is there to be seen was gone to. */
-Then("the text shows the place of the cell {string}", async ({ page }, id: string) => {
-  await expect(editor(page).getByText(`"id": "${id}"`)).toBeInViewport();
-});
-
-/** While the text itself is changed the list waits, and says why beside its locked buttons. */
-Then("the list beside the text waits: {string}", async ({ page }, reason: string) => {
-  await expect(list(page).getByTestId("page-structure-list-hint")).toContainText(reason);
-  for (const button of await list(page).getByTestId("list-hide").all()) await expect(button).toBeDisabled();
-});
-
-Then("the list beside the text says {string}", async ({ page }, words: string) => {
-  await expect(list(page).getByTestId("page-structure-list-hint")).toHaveText(words);
-});
-
 Then("the page cannot be saved", async ({ page }) => {
   await expect(page.getByTestId("page-save")).toBeDisabled();
 });

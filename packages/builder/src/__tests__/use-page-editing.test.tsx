@@ -1155,17 +1155,6 @@ describe("usePageEditing — what is hidden, and shown again", () => {
     expect(forGood()).toEqual(["extra"]);
   });
 
-  it("says after which cell a hidden one stands, in the layout that has it", () => {
-    const trees = treesWithThree();
-    trees.userViewModels = { pages: { demo: { view: "my-own", templates: { "my-own": list(page("two")) } } } };
-    const { result } = setup({ target: "user", trees });
-    act(() => result.current.startEditing());
-    expect(result.current.hiddenCells.map(({ id, after }) => [id, after])).toEqual([
-      ["one", undefined],
-      ["three", "two"],
-    ]);
-  });
-
   it("puts it at the end when the layout was changed since and its engine keeps no places", () => {
     const { result } = setup({ target: "user", trees: treesWithThree() });
     act(() => result.current.startEditing());
