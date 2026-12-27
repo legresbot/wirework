@@ -72,7 +72,7 @@ export function CompareDialog({ open, onClose, labels, ...comparison }: CompareD
         if (shown) bringIntoSight();
       }}
       // The button that opened it takes no focus once nothing differs any more; the text does.
-      afterClose={comparison.editor.refocus}
+      afterClose={comparison.editor.resume}
       title={labels.compareTitle}
       footer={null}
       destroyOnHidden

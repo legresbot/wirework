@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import StructureEditor from "../structure-editor";
 
 interface Args {
@@ -95,6 +95,25 @@ export const SidesComeToRest: Story = {
         await new Promise((drawn) => requestAnimationFrame(drawn));
         await expect(height()).toBe(before);
       }
+    });
+  },
+};
+
+/** What the editor says it is at is what it shows, also when somebody went there in the comparison over it. */
+export const ClosedAtAnotherDifference: Story = {
+  play: async ({ canvas }) => {
+    const dialog = within(await within(document.body).findByRole("dialog"));
+    await dialog.findByText("Difference 1 of 4");
+    await userEvent.click(dialog.getByRole("button", { name: "Previous difference" }));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull());
+    await expect(canvas.getByText("Difference 4 of 4")).toBeVisible();
+    const text = canvas.getByRole("textbox", { name: "The text" });
+    await waitFor(async () => {
+      const line = text.querySelector(".cm-line.ww-structure-current")?.getBoundingClientRect();
+      const { top, bottom } = (text.closest(".cm-scroller") ?? text).getBoundingClientRect();
+      await expect(line?.top).toBeGreaterThan(top);
+      await expect(line?.bottom).toBeLessThan(bottom);
     });
   },
 };

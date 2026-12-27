@@ -66,8 +66,8 @@ export interface TextEditor {
   view: () => EditorView | undefined;
   /** Whatever is done in the text is done in `other` as well, until the function this returns is called. */
   follow: (other: EditorView) => () => void;
-  /** The keyboard's place, when nothing else has it. */
-  refocus: () => void;
+  /** The other view is closed: the text shows where the caret went to meanwhile, and has the keyboard when nothing else has. */
+  resume: () => void;
 }
 
 export interface CodeMirrorState extends Pick<DifferencesState, "actions" | "bringBackButton"> {
@@ -265,8 +265,10 @@ export function useCodeMirror({
           follower.current = undefined;
         };
       },
-      refocus: () => {
-        if (document.activeElement === document.body) drawn.current?.view.focus();
+      resume: () => {
+        const current = drawn.current?.view;
+        current?.dispatch({ effects: inTheMiddle(current.state.selection.main.head) });
+        if (document.activeElement === document.body) current?.focus();
       },
     }),
     [view],

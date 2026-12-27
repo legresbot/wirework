@@ -190,7 +190,8 @@ while somebody types, and it is seen that there is such a thing.
   text is closed. A phone that shows a part of a wider page is moved to it when
   it opens.
 - Escape and the close button close it. The keyboard's focus goes back to
-  Compare side by side, or into the text when nothing differs any more.
+  Compare side by side, or into the text when nothing differs any more. The
+  text shows the difference that was gone to last.
 - Folding and search are the editor's alone.
 
 ### What is checked
