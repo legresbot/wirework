@@ -30,6 +30,14 @@ export interface SessionChanges {
   left: readonly Step[];
 }
 
+/**
+ * Whether what is set in a cell is somebody's while the layout is the saved one: always, but for a card that this edit
+ * made. A widget that the saved layout only leaves out — hidden, shown again for a moment — keeps its words for when it
+ * comes back (doc/ADR/0026-customization-ux.md "Hidden, not gone").
+ */
+export const settingsLast = (steps: readonly Step[], saved: SavedLayout | undefined, cell: string): boolean =>
+  saved?.cells.has(cell) !== false || steps.every((step) => step.added !== cell);
+
 const lastIndex = <T>(items: readonly T[], fits: (item: T) => boolean): number =>
   items.reduce((found, item, index) => (fits(item) ? index : found), -1);
 
@@ -50,7 +58,7 @@ export function sessionChanges(
     return step.cell === undefined ? undefined : { ...step, op: step.own };
   };
   const stays = (step: Step, index: number) =>
-    elsewhere(step, index) || (step.cell !== undefined && saved?.cells.has(step.cell) !== false);
+    elsewhere(step, index) || (step.cell !== undefined && settingsLast(steps, saved, step.cell));
   // What was done to the layout before it was the saved one again is undone; what came after it is not.
   const since = saved === undefined ? 0 : lastIndex(texts, (text) => text === saved.text);
   return {

@@ -14,6 +14,7 @@ import { DEFAULT_BUILDER_NAMING } from "../use-builder";
 import type { Commit, EditableTrees } from "../use-commit";
 import type { EditTarget } from "../page-edits";
 import { usePageEditing } from "../use-page-editing";
+import type { FinishedWidget } from "../use-widget-editor";
 import {
   actions,
   box,
@@ -944,6 +945,47 @@ describe("usePageEditing — what is hidden, and shown again", () => {
       trees: { ...after, userViewModels: { pages: { demo: { ...demo, view: "weekly" } } } },
     });
     expect(inWeekly.result.current.cells[0]?.viewModel).toMatchObject({ label: "Mine" });
+  });
+
+  it.each<[string, (hook: ReturnType<typeof setup>, words: FinishedWidget) => void]>([
+    [
+      "saved in its form",
+      ({ result }, { bindings, settings }) => {
+        const { editingCell } = result.current;
+        if (editingCell === undefined) throw new Error("the editor did not open");
+        press(() => result.current.saveWidget(editingCell, bindings, settings));
+        press(() => result.current.removeCellById("two"));
+      },
+    ],
+    [
+      "typed in it alone",
+      ({ result }, words) => {
+        act(() => result.current.editingCell?.typed?.(words));
+        press(() => result.current.removeCellById("two"));
+      },
+    ],
+  ])("regression: a hidden widget shown for a moment keeps the new words it was given then: %s", (_how, give) => {
+    const trees = treesWithThree();
+    trees.userViewModels = {
+      pages: { demo: { view: "my-own", templates: { "my-own": list(page("one"), page("three")) } } },
+    };
+    const hook = setup({ target: "user", trees });
+    const { result, commit } = hook;
+    act(() => result.current.startEditing());
+    press(() => result.current.restoreCell("two"));
+    press(() => result.current.selectCell("two"));
+    give(hook, {
+      bindings: { inputs: { value: "demo.count" }, on: { changed: [{ set: "demo.count" }] } },
+      settings: { label: "New" },
+      rewired: false,
+    });
+    expect(keys(result.current)).toEqual(["one", "three"]);
+    expect(result.current.changesBeside).toBe(1);
+    expect(result.current.pendingChanges).toBe(1);
+    act(() => void result.current.save());
+    const { demo } = (commit.mock.calls[0]?.[0] as EditableTrees | undefined)?.userViewModels.pages ?? {};
+    expect(demo?.cells).toEqual({ two: { settings: { default: { label: "New" } } } });
+    expect(demo?.templates).toEqual({ "my-own": list(page("one"), page("three")) });
   });
 
   it("keeps a role's words for a hidden widget as well, and the page's file is taken with them", () => {

@@ -297,7 +297,9 @@ the hidden ones, and Undo brings it back like any other.
 
 Hiding leaves the person's words and settings for the widget where they are:
 their other versions show the widget with them, and so does this one when it
-comes back. Only "Back to the original" takes them, and says so. A setting
+comes back. So do the words a hidden widget is given while it is shown for a
+moment: they are a change of the edit, though the layout is the saved one
+again. Only "Back to the original" takes them, and says so. A setting
 kept for a widget that no version shows is no problem of the page and no
 change of the next edit; a role's goes along in the page's file.
 

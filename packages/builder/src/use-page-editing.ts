@@ -68,7 +68,7 @@ import {
   type StructureReading,
 } from "./page-structure";
 import { sameContent } from "./same-content";
-import { sessionChanges, type SessionChanges } from "./session-changes";
+import { sessionChanges, settingsLast, type SessionChanges } from "./session-changes";
 import type { BuilderNaming, PlacedWidget } from "./use-builder";
 import type { Commit, EditableTrees } from "./use-commit";
 import { useEditHistory, type ChangeNote } from "./use-edit-history";
@@ -321,8 +321,8 @@ export function usePageEditing({
   } = editor;
   const setUp = inSession && unplaced ? 1 : 0;
   const pending = changes.counted.length + (typed ? 1 : 0) + setUp;
-  /** What is typed for a widget the saved layout has, too: with the layout put back, it is a change still. */
-  const typedBeside = typed && editingCell !== undefined && savedLayout?.cells.has(editingCell.key) !== false;
+  /** What is typed is a change still with the layout put back — but for a card that this edit made. */
+  const typedBeside = typed && editingCell !== undefined && settingsLast(steps ?? [], savedLayout, editingCell.key);
   const besideLayout = changes.left.length + (typedBeside ? 1 : 0) + setUp;
 
   /** The trees with what is typed in the open editor: what is saved, and what is said of it, goes by these. */
