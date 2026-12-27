@@ -183,7 +183,7 @@ it is in the entry, whichever way it came.
 - A cell of a fixed height, as the grid engines have, scrolls when it is lower
   than `rows` says. The editor does not fill the cell by itself: an author who
   makes the cell higher gives it more `rows` as well. GridStack's tall cell is 140
-  pixels: with a second text a line or two are in sight, and the rest scrolls.
+  pixels: with a second text two or three lines are in sight, and the rest scrolls.
 - The builder shows a live preview of each widget, so opening its list loads the
   editor (ADR-0018, phase 2).
 
