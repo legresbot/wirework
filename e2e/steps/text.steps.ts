@@ -5,6 +5,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { cell } from "../support/page";
+import { editStateJson } from "../support/state";
 
 const { When, Then } = createBdd();
 
@@ -130,6 +131,17 @@ Then(
 
 Then("the comparison in the cell {string} says {string}", async ({ page }, id: string, words: string) => {
   await expect(cell(page, id).getByTestId("text-comparison-differences")).toContainText(words);
+});
+
+/** The state editor is in sight from the edit before this one, so writing in it moves nothing. */
+Then("the page stays where it is when the store holds at {string}:", async ({ page }, path: string, json: string) => {
+  const place = () => page.evaluate(() => document.scrollingElement?.scrollTop);
+  const before = await place();
+  await editStateJson(page, path, JSON.parse(json));
+  await expect(page.getByTestId("text-comparison-now")).toBeVisible();
+  // Two frames: the text is brought into sight in the first one after it is drawn.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  expect(await place()).toBe(before);
 });
 
 When("I press keys in the texts of the cell {string}", async ({ page }, id: string) => {

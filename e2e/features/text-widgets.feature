@@ -62,6 +62,20 @@ Feature: The text editor and the text comparison
     And the cell "comparison-main" has no button to put something back
     And the cell "editor-main" says "Difference 1 of 4"
 
+  Scenario: Texts that come back to the comparison move nobody to it
+    Given I open the "editor" page
+    When I press the button "Next difference" in the cell "comparison-main"
+    And the store holds at "editor.published":
+      """
+      null
+      """
+    Then the cell "comparison-main" says "Nothing to compare yet"
+    And the page stays where it is when the store holds at "editor.published":
+      """
+      "[1]"
+      """
+    And the comparison in the cell "comparison-main" says "Difference 1 of 1"
+
   Scenario: A text editor put on a page by its author works on the paths the builder suggests
     Given I open the "builder" page
     When I choose the "antd-text-editor" widget

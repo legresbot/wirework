@@ -315,6 +315,11 @@ export function useSideBySide(input: SideBySideInput) {
   useEffect(() => {
     const main = editor?.view();
     const sides = parent.current;
+    // The person went on elsewhere: texts that come after this are opened as the first ones are, and take nobody along.
+    if (missing) {
+      before.current = undefined;
+      touched.current = false;
+    }
     if (sides === null || missing || narrow === undefined || (editor !== undefined && main === undefined))
       return undefined;
     const said = new Compartment();
