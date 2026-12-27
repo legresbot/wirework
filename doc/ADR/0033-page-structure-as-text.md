@@ -120,8 +120,9 @@ engine keeps it out of the layout (ADR-0003, FlexLayout).
   line (`~`, `+`, `−`), so nobody needs the colour. In a changed line the
   characters that changed are stronger, and underlined.
 - The lines removed, and those a change replaced, stand where they were. They
-  are not part of the text: they are never selected or copied, Save does not
-  know them, and keys pressed after a click on them change nothing.
+  are not part of the text: they are never selected or copied with it, Save does
+  not know them, and keys pressed after a click on them change nothing, but for
+  Undo and Redo. Pressed, they can be selected and copied by themselves.
 - Each group has ONE button, a curved arrow at its first line, always in
   sight. It puts the group back as it is saved and leaves the others; the
   caret is there then. It is reached with Tab from the text. Its name says what
@@ -174,7 +175,7 @@ while somebody types, and it is seen that there is such a thing.
 - With less than 560 pixels for the two — a phone held upright, a dialog pulled
   narrow — there is ONE text, as in the editor: what is saved stands above what
   it became. The lines that nothing happened to are put away but for eight
-  around each change ("51 unchanged lines", which a press opens), and above
+  around each change ("51 unchanged lines", which a press opens, or Enter), and above
   the text stands what its signs mean.
 - There is ONE text, the editor's. The right side repeats what is done there,
   and what is typed or undone in the dialog is done there at once, so Undo is

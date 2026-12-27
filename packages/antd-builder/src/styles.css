@@ -524,10 +524,20 @@
   position: relative;
   padding-left: 0;
   background: none;
-  /* Only looked at: what is selected and copied is the text as it is now, and a press on it writes nowhere. */
+  /* No part of what is selected in the text, and a press on it writes nowhere. */
   user-select: none;
   outline: none;
-  cursor: default;
+  cursor: text;
+}
+
+/* Pressed, it can be selected and copied by itself. */
+.ww-changes .cm-editor .cm-deletedChunk:focus {
+  user-select: text;
+}
+
+.ww-changes .cm-editor .cm-collapsedLines:focus-visible {
+  outline: 2px solid var(--ant-color-primary, #1677ff);
+  outline-offset: -2px;
 }
 
 .ww-changes .cm-editor .cm-line.ww-structure-changed {

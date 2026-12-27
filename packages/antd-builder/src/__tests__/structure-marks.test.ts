@@ -3,10 +3,11 @@
  * way from one to the next and back, which of them the caret is in, the last one undone brought back, and the removed
  * lines, which are looked at and never written in.
  */
-import { history, redo, undo } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, redo, undo } from "@codemirror/commands";
 import { getOriginalDoc } from "@codemirror/merge";
 import { EditorState } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
+import { EditorView, keymap } from "@codemirror/view";
+import { fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_STRUCTURE_LABELS } from "../structure-texts";
 import { changeMarks, differencesIn, groupsIn, putBackIn, showGroup } from "../structure-marks";
@@ -18,12 +19,12 @@ const NOW = ["{", '  "a": 10,', '  "b": 2,', '  "d": 4,', '  "e": 50', "}"].join
 const views: EditorView[] = [];
 afterEach(() => views.splice(0).forEach((view) => view.destroy()));
 
-function editor(doc = NOW) {
+function editor(doc = NOW, { saved = SAVED, folded = false } = {}) {
   const onPutBack = vi.fn();
-  const marks = changeMarks({ saved: SAVED, labels: () => DEFAULT_STRUCTURE_LABELS, onPutBack });
+  const marks = changeMarks({ saved, labels: () => DEFAULT_STRUCTURE_LABELS, onPutBack, folded });
   const view = new EditorView({
     parent: document.body,
-    state: EditorState.create({ doc, extensions: [history(), marks] }),
+    state: EditorState.create({ doc, extensions: [history(), marks, keymap.of([...defaultKeymap, ...historyKeymap])] }),
   });
   views.push(view);
   return { view, onPutBack };
@@ -129,21 +130,38 @@ describe("the last difference undone", () => {
 });
 
 describe("the lines that were removed", () => {
-  const press = (element: Element) =>
-    element.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+  /** A press on the first of them that stand at a group: the keyboard is there then. */
+  function pressed(view: EditorView, at: number) {
+    const removed = view.contentDOM.querySelectorAll<HTMLElement>(".cm-deletedChunk")[at];
+    const row = removed?.querySelector(".cm-deletedLine");
+    if (removed === undefined || row === null || row === undefined) throw new Error("nothing was removed");
+    fireEvent.mouseDown(row);
+    return removed;
+  }
 
   it("regression: take the press on them away from the text, so that a key changes nothing", () => {
     const { view } = editor();
     view.focus();
-    const removed = view.contentDOM.querySelectorAll(".cm-deletedChunk")[1];
-    const [row] = removed?.querySelectorAll(".cm-deletedLine") ?? [];
-    if (row === undefined) throw new Error("nothing was removed");
-    expect(press(row)).toBe(false);
+    const removed = pressed(view, 1);
     expect(document.activeElement).toBe(removed);
-    for (const key of ["Backspace", "Enter", "x"]) {
-      document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
-    }
+    for (const key of ["Backspace", "Enter", "x"]) fireEvent.keyDown(removed, { key });
     expect(view.state.doc.toString()).toBe(NOW);
+  });
+
+  it("regression: leave Undo and Redo to the text, which has the keyboard once they are gone with the step", () => {
+    const { view } = editor(SAVED);
+    const [from, to] = [SAVED.indexOf('  "c"'), SAVED.indexOf('  "d"')];
+    view.dispatch({ changes: { from, to }, userEvent: "delete.selection" });
+    typed(view, "!");
+    const both = view.state.doc.toString();
+    const undoKey = () => fireEvent.keyDown(pressed(view, 0), { key: "z", ctrlKey: true });
+    undoKey();
+    fireEvent.keyDown(pressed(view, 0), { key: "y", ctrlKey: true });
+    expect(view.state.doc.toString()).toBe(both);
+    undoKey();
+    undoKey();
+    expect(view.state.doc.toString()).toBe(SAVED);
+    expect(view.hasFocus).toBe(true);
   });
 
   it("tell whoever drew them that a group was put back by its button", () => {
@@ -151,5 +169,41 @@ describe("the lines that were removed", () => {
     view.contentDOM.querySelectorAll<HTMLElement>(".ww-structure-undo")[1]?.click();
     expect(onPutBack).toHaveBeenCalledOnce();
     expect(said(view)).toMatchObject({ count: 2, undone: true });
+  });
+});
+
+describe("the lines that are put away", () => {
+  const LONG = Array.from({ length: 60 }, (_, at) => `line ${at + 1}`).join("\n");
+  function folded() {
+    const { view } = editor(LONG.replace("line 60", "the last"), { saved: LONG, folded: true });
+    const row = view.contentDOM.querySelector<HTMLElement>(".cm-collapsedLines");
+    if (row === null) throw new Error("nothing is put away");
+    return { view, row, text: view.state.doc.toString() };
+  }
+  const shown = (view: EditorView) => view.contentDOM.querySelectorAll(".cm-line").length;
+
+  it.each(["Enter", " "])(
+    "regression: are opened with the keyboard, which is at the first of them then (%o)",
+    async (key) => {
+      const { view, row, text } = folded();
+      expect(shown(view)).toBeLessThan(12);
+      await vi.waitFor(() => expect(row.tabIndex).toBe(0));
+      row.focus();
+      fireEvent.keyDown(row, { key });
+      expect(view.contentDOM.querySelector(".cm-collapsedLines")).toBeNull();
+      expect(line(view)).toBe("line 1");
+      expect(view.hasFocus).toBe(true);
+      expect(view.state.doc.toString()).toBe(text);
+    },
+  );
+
+  it("take no other key for the text, but Undo", () => {
+    const { view, row, text } = folded();
+    for (const key of ["Backspace", "Delete", "x"]) fireEvent.keyDown(row, { key });
+    expect(view.state.doc.toString()).toBe(text);
+    view.dispatch({ selection: { anchor: text.length } });
+    typed(view, "!");
+    fireEvent.keyDown(row, { key: "z", ctrlKey: true });
+    expect(view.state.doc.toString()).toBe(text);
   });
 });

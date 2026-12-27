@@ -8,8 +8,8 @@
  */
 import { useCallback, useMemo, useRef, type KeyboardEvent, type RefObject } from "react";
 import { undo } from "@codemirror/commands";
-import { runScopeHandlers, type EditorView } from "@codemirror/view";
-import { differencesIn, inTheMiddle, showGroup } from "./structure-marks";
+import type { EditorView } from "@codemirror/view";
+import { differencesIn, inTheMiddle, showGroup, undoBeside } from "./structure-marks";
 
 export interface DifferenceActions {
   showPrevious: () => void;
@@ -45,10 +45,9 @@ export function useDifferences(shown: View, editor: View): DifferencesState {
         undo(main);
         view.dispatch({ effects: inTheMiddle(view.state.selection.main.head) });
       },
-      onKeyDown: (event) => {
+      onKeyDown: ({ nativeEvent }) => {
         const view = shown();
-        if (view === undefined || !(event.metaKey || event.ctrlKey) || !/^[zy]$/i.test(event.key)) return;
-        if (runScopeHandlers(view, event.nativeEvent, "editor")) event.preventDefault();
+        if (view !== undefined) undoBeside(view, nativeEvent);
       },
     };
   }, [shown, editor]);

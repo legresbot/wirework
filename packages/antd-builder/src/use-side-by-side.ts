@@ -21,6 +21,7 @@ import {
   lineMarks,
   nameUndo,
   putBackIn,
+  undoBeside,
   undoButton,
   undoPressed,
   type Labels,
@@ -177,6 +178,8 @@ function besideEachOther({ parent, main, said, labels, onPutBack }: DrawnFor): D
     putBackIn(b, a.state.doc, group);
     onPutBack();
   });
+  // On a button between the sides, or in the text that is only read.
+  dom.addEventListener("keydown", (event) => undoBeside(b, event));
   naming();
   // The library measures its lines when their room changes, but not right after it has drawn: a quick pull, a phone
   // turned round and a window made larger at once would leave the sides as they were. So it is told to, each time.

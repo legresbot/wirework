@@ -164,6 +164,28 @@ describe.each([
     }
   });
 
+  it.runIf(width > 1000)(
+    "regression: takes back from the side that is only read, and from a button between the two",
+    async () => {
+      drawn({ value, comparing: true });
+      await waitFor(() => expect(textIn(NOW)).toBe(value));
+      const now = viewIn(NOW);
+      const undoKey = { key: "z", ctrlKey: true };
+      for (const place of [
+        () => viewIn(LEFT).contentDOM,
+        () => screen.getAllByTestId("structure-undo").find((button) => button.closest(".cm-merge-revert") !== null),
+      ]) {
+        now.dispatch({ ...now.state.replaceSelection(" "), userEvent: "input.type" });
+        expect(textIn(EDITOR)).not.toBe(value);
+        const pressed = place();
+        if (pressed === undefined) throw new Error("there is nothing to press on");
+        fireEvent.keyDown(pressed, undoKey);
+        expect(textIn(EDITOR)).toBe(value);
+        expect(textIn(NOW)).toBe(value);
+      }
+    },
+  );
+
   it("compares with what somebody else has saved meanwhile", async () => {
     const { again } = drawn({ value, comparing: true });
     await waitFor(() => expect(textIn(NOW)).toBe(value));

@@ -93,6 +93,18 @@ Feature: The page's structure as text — what Edit layout opens on
     And I open the page's structure with Edit layout
     Then the structure marks no change
 
+  Scenario: What was removed can be selected where it stands, and from there Undo takes back what I did
+    Given I open the "settings" page
+    When I open the page's structure with Edit layout
+    And I take the cell "echo-counter" out of the structure
+    And I go to the next difference in the structure
+    And I select the removed line '"id": "echo-counter",' of the structure with three presses
+    Then '"id": "echo-counter",' is selected
+    And the structure does not hold the cell "echo-counter"
+    When I press the removed line '"id": "echo-counter",' of the structure and take my last step back
+    Then the structure marks no change
+    And the structure holds the cell "echo-counter"
+
   Scenario: What I write after going to a difference stands there, not where I wrote before
     Given I open the "settings" page
     When I open the page's structure with Edit layout

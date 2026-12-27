@@ -126,6 +126,24 @@ When("I press on the line {string} of the structure", async ({ page }, line: str
   await editor(page).getByText(line).first().click();
 });
 
+const removedLine = (page: Page, line: string) => editor(page).locator(".cm-deletedLine", { hasText: line });
+
+When("I select the removed line {string} of the structure with three presses", async ({ page }, line: string) => {
+  await removedLine(page, line).click({ clickCount: 3 });
+});
+
+Then("{string} is selected", async ({ page }, line: string) => {
+  expect(await page.evaluate(() => getSelection()?.toString().trim())).toBe(line);
+});
+
+When(
+  "I press the removed line {string} of the structure and take my last step back",
+  async ({ page }, line: string) => {
+    await removedLine(page, line).click();
+    await page.keyboard.press("ControlOrMeta+z");
+  },
+);
+
 /** The way of a person with a keyboard: from the button they pressed on to the text, with Tab. */
 When("I go on to the text with the Tab key and write {string}", async ({ page }, words: string) => {
   const inTheText = () => editor(page).evaluate((text) => text === document.activeElement);

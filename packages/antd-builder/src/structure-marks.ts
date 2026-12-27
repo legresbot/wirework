@@ -17,7 +17,15 @@ import {
   type Text,
   type TransactionSpec,
 } from "@codemirror/state";
-import { Decoration, EditorView, gutter, GutterMarker, ViewPlugin, type ViewUpdate } from "@codemirror/view";
+import {
+  Decoration,
+  EditorView,
+  gutter,
+  GutterMarker,
+  runScopeHandlers,
+  ViewPlugin,
+  type ViewUpdate,
+} from "@codemirror/view";
 import { compareTexts } from "./compare-texts";
 import { filled } from "./customize-texts";
 import type { StructureLabels as Labels } from "./structure-texts";
@@ -70,7 +78,7 @@ export const scrollsAlone: Extension = EditorView.scrollHandler.of((view, { head
     (view.dom.closest(".ww-structure") ?? text).scrollIntoView({ block: "nearest", behavior: "instant" });
     seen = inWindow();
   }
-  const { top } = (line.previousElementSibling?.closest(".cm-deletedChunk") ?? line).getBoundingClientRect();
+  const { top } = (line.previousElementSibling?.closest(REMOVED) ?? line).getBoundingClientRect();
   const { bottom } = line.getBoundingClientRect();
   // Of more lines than there is room for the first ones: the undo button is there.
   text.scrollTop += Math.min((top + bottom - seen.from - seen.to) / 2, top - seen.from);
@@ -111,6 +119,17 @@ export function putBack(state: EditorState, saved: Text, { fromA, toA, endA, fro
 export function putBackIn(view: EditorView, saved: Text, group: Chunk): void {
   view.dispatch({ selection: { anchor: group.fromB } });
   view.dispatch(putBack(view.state, saved, group));
+}
+
+/**
+ * Undo and Redo pressed beside the text — on a button, on lines that are only looked at — are the text's. What had the
+ * keyboard can go with the step; then the text has it.
+ */
+export function undoBeside(view: EditorView, event: KeyboardEvent): void {
+  if (event.defaultPrevented || !(event.metaKey || event.ctrlKey) || !/^[zy]$/i.test(event.key)) return;
+  if (!runScopeHandlers(view, event, "editor")) return;
+  event.preventDefault();
+  if (document.activeElement === document.body) view.focus();
 }
 
 /** Of the steps Undo can take back, those that put a group back — each by how many there were with it. */
@@ -276,17 +295,28 @@ export interface MarksInput {
 /** So many lines are shown around a change: as far as a widget's name stands from the last line of its cell. */
 const AROUND = 8;
 
+/** What the library draws between the lines: what was removed there, and that there are lines put away. */
+const REMOVED = ".cm-deletedChunk";
+const PUT_AWAY = ".cm-collapsedLines";
+
+const rowAt = ({ target }: Event, row: string): HTMLElement | null =>
+  target instanceof Element ? target.closest<HTMLElement>(row) : null;
+
 /**
- * What was removed, between the lines: its undo button, made once for a group and named again whenever lines move, and
- * its lines, which are only looked at. They are no text: a press on them takes the keyboard out of it, so no key changes anything.
+ * What stands between the lines and is no text. What was removed has its undo button, made once for a group and named
+ * again whenever lines move; its lines are only looked at, and copied: a press on them takes the keyboard out of the
+ * text. What is put away is opened with a press or with the keyboard. No key pressed on either changes anything, but
+ * for Undo and Redo.
  */
-class RemovedLines {
+class BetweenTheLines {
   constructor(
     private readonly view: EditorView,
     private readonly input: MarksInput,
   ) {
     view.contentDOM.addEventListener("click", this.press);
     view.contentDOM.addEventListener("mousedown", this.leaveText);
+    // Before CodeMirror, which takes a key on what is put away for one of the text's.
+    view.contentDOM.addEventListener("keydown", this.keys, true);
     this.name();
   }
   update() {
@@ -295,14 +325,26 @@ class RemovedLines {
   destroy() {
     this.view.contentDOM.removeEventListener("click", this.press);
     this.view.contentDOM.removeEventListener("mousedown", this.leaveText);
+    this.view.contentDOM.removeEventListener("keydown", this.keys, true);
   }
   private readonly leaveText = (event: MouseEvent) => {
-    const { target } = event;
-    const lines = target instanceof Element ? target.closest<HTMLElement>(".cm-deletedChunk") : null;
+    const lines = rowAt(event, REMOVED);
     if (lines === null || undoPressed(event) !== null) return;
-    event.preventDefault();
     lines.tabIndex = -1;
     lines.focus({ preventScroll: true });
+  };
+  private readonly keys = (event: KeyboardEvent) => {
+    const putAway = rowAt(event, PUT_AWAY);
+    if (event.key === "Escape" || event.key === "Tab") return;
+    if (putAway !== null) event.stopPropagation();
+    if (putAway !== null && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      const at = this.view.posAtDOM(putAway);
+      putAway.click();
+      // To the first of them: the row the keyboard was on is gone.
+      this.view.dispatch({ selection: { anchor: at } });
+      this.view.focus();
+    } else if (putAway !== null || rowAt(event, REMOVED) !== null) undoBeside(this.view, event);
   };
   private groupOf(button: HTMLElement): Chunk | undefined {
     const at = this.view.posAtDOM(button);
@@ -323,13 +365,14 @@ class RemovedLines {
       const current = groupsIn(state)[currentIn(state)];
       for (const button of contentDOM.querySelectorAll<HTMLElement>(".ww-structure-undo")) {
         const group = this.groupOf(button);
-        const lines = button.closest<HTMLElement>(".cm-deletedChunk");
+        const lines = button.closest<HTMLElement>(REMOVED);
         if (group === undefined || lines === null) continue;
         nameUndo(button, group, state.doc, getOriginalDoc(state), this.input.labels());
         lines.dataset["kind"] = kindOf(group);
         lines.classList.toggle("ww-structure-current", group === current);
         if (group.fromA < group.toA) lines.dataset["change"] = "removed";
       }
+      for (const row of contentDOM.querySelectorAll<HTMLElement>(PUT_AWAY)) row.tabIndex = 0;
     },
   };
   private name() {
@@ -353,5 +396,5 @@ export const changeMarks = (input: MarksInput): Extension => [
   putBacks,
   // The library's own words, by its own key for them.
   EditorState.phrases.of({ "$ unchanged lines": input.labels().unchangedLines }),
-  ViewPlugin.define((view) => new RemovedLines(view, input)),
+  ViewPlugin.define((view) => new BetweenTheLines(view, input)),
 ];
