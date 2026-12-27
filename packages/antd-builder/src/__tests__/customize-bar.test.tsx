@@ -748,6 +748,24 @@ describe("a question that stands for a while", () => {
     await waitFor(() => expect(document.activeElement).toBe(button(/Customize for me/)));
   });
 
+  const layout = { engine: "list", cells: [] };
+  const wordsSet = { cells: { visits: { settings: { default: { title: "Mine" } } } } };
+  it.each([
+    ["a setting", wordsSet],
+    ["a second version without a name", { templates: { "my-own": layout, "my-own-2": layout } }],
+    ["a version with a name", { templates: { "my-own": layout, dear: layout } }],
+  ])("regression: Back to the original takes nothing the question did not say: %s came meanwhile", async (_, more) => {
+    const onCommit = vi.fn();
+    const own = { view: "my-own", templates: { "my-own": layout } };
+    const { rerender } = render(<Customized trees={twoCounters({ pages: { demo: own } })} onCommit={onCommit} />);
+    press(/Back to the original/);
+    const question = await screen.findByRole("dialog");
+    rerender(<Customized trees={twoCounters({ pages: { demo: { ...own, ...more } } })} onCommit={onCommit} />);
+    fireEvent.click(within(question).getByRole("button", { name: "Back to the original" }));
+    await said("Nothing was changed: this page cannot be changed now");
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
   it("regression: Delete takes away the view that the question named, whichever is shown by the answer", async () => {
     const onCommit = vi.fn();
     const layout = { engine: "list", cells: [] };

@@ -482,8 +482,10 @@ set up in the form for new ones and not added yet counts too, and Save asks
 A question before something is thrown away has the keyboard on the button that
 keeps it, and the Enter that chose it in the menu does not go on to answer it.
 
-A question may stand for a while, and the page may change under it. The answer
-acts on the page as it is by then, and Delete on the view the question named.
+A question may stand for a while, and what is stored may change under it, as by
+a second tab. The answer acts on the page as it is by then: Delete on the view
+the question named, and Back to the original only while what goes and what stays
+is what the question said — else nothing is written, and the person reads so.
 
 What cannot be written is not called saved, and is not lost: when the
 permission went, or the host's write path answers that it wrote nothing, the

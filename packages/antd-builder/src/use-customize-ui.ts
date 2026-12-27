@@ -451,11 +451,12 @@ export function useCustomizeUi(
   const confirmOriginal = useCallback(() => {
     if (customized === undefined) return;
     const { settings, unnamed, refused: unread } = customized;
-    // What is stored came to be refused — for a page more, or no more — while the question stood: more would go than it said.
-    const named = JSON.stringify(unread);
+    // What the question was made of changed while it stood — a version more, a setting, a page that is refused: more
+    // could go than it said, so nothing does.
+    const said = JSON.stringify(customized);
     const backToOriginal = () => {
       const now = latest.current;
-      settled(JSON.stringify(now?.customized?.refused) === named ? now?.backToOriginal() : "refused");
+      settled(JSON.stringify(now?.customized) === said ? now?.backToOriginal() : "refused");
     };
     // Only versions with a name, and they stay: another view is chosen, nothing is lost.
     if (unread === undefined && !settings && unnamed.length === 0) return leaving(backToOriginal);
