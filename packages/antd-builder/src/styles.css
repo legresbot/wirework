@@ -244,8 +244,10 @@
   list-style: none;
 }
 
+/* (A second time with nothing to read aloud, for the browsers that know how to say so.) */
 .ww-customize-crumbs li + li::before {
   content: "/";
+  content: "/" / "";
   margin-inline: var(--ant-margin-xs, 8px);
   color: var(--ant-color-text-description, rgba(0, 0, 0, 0.45));
 }
