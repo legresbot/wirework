@@ -417,7 +417,6 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
       if (!inApplication) return placeWidget(...placed);
       if (placeInSession(...placed) === undefined) return false;
       loadAgain();
-      return true;
     },
     [inApplication, placeWidget, placeInSession, loadAgain],
   );

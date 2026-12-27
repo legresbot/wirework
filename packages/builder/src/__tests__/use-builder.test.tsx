@@ -61,6 +61,18 @@ describe("useBuilder", () => {
     expect(page()).toEqual({ engine: "list", cells: [] });
   });
 
+  /** What typecheck holds: an answer of another type, and a host that wraps the function no longer builds. */
+  it("regression: a host may wrap the adding in a function of its type that answers nothing", () => {
+    const { result, page } = setup(emptyPage());
+    const { addWidget } = result.current;
+    const wrapped: typeof addWidget = (...placed) => {
+      if (page() === undefined) return addWidget(...placed);
+      addWidget(...placed);
+    };
+    act(() => wrapped("counter", bindings, {}));
+    expect(page()?.["cells"]).toHaveLength(1);
+  });
+
   it("lets the engine be chosen while the page is empty, and locks it once a widget is placed", () => {
     const { result, page, cancelEditing, onAdded, store } = setup(emptyPage());
     expect(result.current.engineLock).toBeUndefined();

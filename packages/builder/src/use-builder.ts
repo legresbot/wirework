@@ -163,11 +163,12 @@ export function useBuilder({
    * Place a widget: a fresh BASE widget template holding the bindings (input
    * paths + event reactions) and the settings the user typed (the widget's
    * defaults fill the rest), plus a cell appended by the page's engine
-   * plugin — a TALL one for a container, whose layout needs the room. Says
-   * whether it did.
+   * plugin — a TALL one for a container, whose layout needs the room. It
+   * answers `false` when nothing was placed, as `commit` does.
    */
   const addWidget = useCallback(
-    (widgetType: string, bindings: WidgetBindings, settings: WidgetSettings): boolean => {
+    // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- a host's own function of this type may answer nothing
+    (widgetType: string, bindings: WidgetBindings, settings: WidgetSettings): void | false => {
       if (!mayWrite) return false;
       const prev = store.get<ViewModels>("viewModels");
       if (!prev) return false;
@@ -202,7 +203,6 @@ export function useBuilder({
       }
       if (written === false) return false;
       onAdded({ id: cell.id, widget: widgetType, layouts });
-      return true;
     },
     [mayWrite, store, commit, registry, layoutEngines, page, at, naming, onAdded, context],
   );
