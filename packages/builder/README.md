@@ -247,7 +247,8 @@ are kept.
   `useWidgetEditor` tells, `taken`, what of it the session has already because
   another change followed, and `asked`, new each time something waits for a
   form that is not finished. `leaveCell()` closes the editor and takes it
-  along (`false`: it stays), `clearCell()` lets it go. A form that adds a
+  along (`false`: it stays), `clearCell()`, the form's own Cancel, lets go
+  what was typed since it was opened, also what is `taken`. A form that adds a
   widget and goes with the session tells `setUnplaced` (`useWidgetBuilder`'s
   `onSetUp`); give `unplaced` to `usePageToolbar`. An open session stays for whom it was begun, whatever `target` and `roles` the input says
   meanwhile: give your toolbar and views the `target` and `roles` of the

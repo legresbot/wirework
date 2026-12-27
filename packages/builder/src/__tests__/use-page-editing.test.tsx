@@ -690,6 +690,58 @@ describe("usePageEditing — what is typed in an open widget's form", () => {
     expect(labelOf(hook, "three")).toBe("Count");
   });
 
+  /** The form's own "Save widget", with these words in it. */
+  const saveForm = ({ result }: Hook, label: string) =>
+    press(() => {
+      const { editingCell } = result.current;
+      if (editingCell === undefined) throw new Error("the editor is not open");
+      result.current.saveWidget(editingCell, wired, { label }, false);
+    });
+
+  it.each([
+    ["the text was looked at", 1, (hook: Hook) => hook.result.current.takeTyped()],
+    ["another widget was hidden", 2, (hook: Hook) => hook.result.current.removeCellById("two")],
+  ])("regression: is one change, not two, when the form is saved after %s", (_what, changes, meanwhile) => {
+    const hook = typedIn("one", "Typed");
+    press(() => meanwhile(hook));
+    saveForm(hook, "Typed");
+    expect(hook.result.current.editingCell).toBeUndefined();
+    expect(hook.result.current.pendingChanges).toBe(changes);
+    for (let count = 0; count < changes; count += 1) press(() => hook.result.current.undo());
+    expect(labelOf(hook, "one")).toBe("Count");
+    expect(keys(hook.result.current)).toEqual(["one", "two", "three"]);
+    expect(hook.result.current.canUndo).toBe(false);
+  });
+
+  it("is one more change when the form is saved with other words than were taken from it", () => {
+    const hook = typedIn("one", "Typed");
+    press(() => hook.result.current.takeTyped());
+    saveForm(hook, "Typed again");
+    expect(hook.result.current.pendingChanges).toBe(2);
+    press(() => hook.result.current.undo());
+    expect(labelOf(hook, "one")).toBe("Typed");
+  });
+
+  it("regression: goes with the form's own Cancel, also what another change took along — which stays", () => {
+    const hook = typedIn("one", "Typed");
+    press(() => hook.result.current.removeCellById("two"));
+    type(hook, "Typed again");
+    press(() => hook.result.current.removeCellById("three"));
+    expect(hook.result.current.pendingChanges).toBe(4);
+    press(() => hook.result.current.clearCell());
+    expect(hook.result.current.editingCell).toBeUndefined();
+    expect(labelOf(hook, "one")).toBe("Count");
+    expect(keys(hook.result.current)).toEqual(["one"]);
+    expect(hook.result.current.pendingChanges).toBe(2);
+    // What was typed when it was open before is a change of its own by now, and no matter of this Cancel.
+    press(() => hook.result.current.selectCell("one"));
+    type(hook, "Kept");
+    press(() => hook.result.current.leaveCell());
+    press(() => hook.result.current.selectCell("one"));
+    press(() => hook.result.current.clearCell());
+    expect(labelOf(hook, "one")).toBe("Kept");
+  });
+
   it("stays in the form when the widget it is open on is chosen again", () => {
     const hook = typedIn("one", "Typed");
     press(() => hook.result.current.selectCell("one"));
@@ -822,9 +874,13 @@ describe("usePageEditing — what is typed in an open widget's form", () => {
     const hook = typedIn("one", "Typed", { target: { role: "admin" }, roles: ["admin"], trees });
     press(() => hook.result.current.templateChoice?.choose("loud"));
     expect(hook.result.current.editingCell?.template).toBe("loud");
-    expect(hook.result.current.shownViewModels.roles?.["admin"]?.pages?.["demo"]?.cells).toEqual({
-      one: { view: "loud", settings: { default: { label: "Typed" } } },
-    });
+    const settings = () => hook.result.current.shownViewModels.roles?.["admin"]?.pages?.["demo"]?.cells;
+    expect(settings()).toEqual({ one: { view: "loud", settings: { default: { label: "Typed" } } } });
+    // The form is the other template's now: its Cancel lets go what is typed in it, and nothing that is out of sight.
+    type(hook, "Louder");
+    press(() => hook.result.current.takeTyped());
+    press(() => hook.result.current.clearCell());
+    expect(settings()).toEqual({ one: { view: "loud", settings: { default: { label: "Typed" } } } });
   });
 
   it("regression: a widget set up in the form for new ones is a change that waits, while an edit is open", () => {

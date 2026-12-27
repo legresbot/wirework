@@ -491,6 +491,19 @@ describe("what is typed in a form and not in the edit yet", () => {
     expect(label().value).toBe("Guests");
   });
 
+  it.each([
+    ["Save widget", "counts it no second time", "2 changes, not saved yet."],
+    ["Cancel", "lets it go, and nothing else", "1 change, not saved yet."],
+  ])("regression: once another change followed, the form's “%s” %s", (name, _what, count) => {
+    editWidget("user", /Customize for me/);
+    press("Take off orders");
+    press(name);
+    expect(waits()).toBe(count);
+    expect(screen.queryByTestId(settingFieldId("label"))).toBeNull();
+    press("Edit visits");
+    expect(label().value).toBe(name === "Cancel" ? "Visits" : "Guests");
+  });
+
   it("regression: not finished, it is what Save, and a copy under a name, wait for", async () => {
     editWidget("base", /Customize for everyone/);
     fireEvent.change(screen.getByTestId(reactionFieldId("changed", "set")), { target: { value: "" } });

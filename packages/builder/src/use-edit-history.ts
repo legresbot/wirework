@@ -24,8 +24,11 @@ export interface ChangeNote {
   wires?: { model: string; template: string };
   /** The id of the widget it added: chosen then, and perhaps somebody else's by the time it is saved (page-ids.ts). */
   added?: string;
-  /** It was made before the press that records it — words typed, then a widget dragged: what the layout reports is no answer to it. */
-  earlier?: true;
+  /**
+   * The opening of a widget's form it was typed in (use-open-editor.ts): what is typed there becomes a change when
+   * another one follows. So it was made before the press that records it, and what the layout reports is no answer to it.
+   */
+  form?: object;
 }
 
 /** One change: what it does, the press it came from, and which one of the session it is. */
@@ -97,7 +100,7 @@ export function useEditHistory() {
   /** A change the person made. Outside a session it goes nowhere. */
   const push = useCallback(
     (op: Op, note: ChangeNote = {}) => {
-      const press = note.earlier === true ? 0 : presses.current;
+      const press = note.form === undefined ? presses.current : 0;
       setHistory((current) => {
         if (current === null) return null;
         const revision = current.revision + 1;
@@ -147,6 +150,16 @@ export function useEditHistory() {
         : { ...current, done: [...current.done, next], undone: current.undone.slice(0, -1) };
     });
   }, [presses]);
+  /** What was typed in this form is let go, wherever it stands among the changes: the others stay. */
+  const forget = useCallback(
+    (form: object) =>
+      setHistory((current) =>
+        current?.done.some((step) => step.form === form) === true
+          ? { ...current, done: current.done.filter((step) => step.form !== form) }
+          : current,
+      ),
+    [],
+  );
   /** What was taken back is let go, as a new change lets it go: something else was begun meanwhile (the text). */
   const forgetUndone = useCallback(
     () =>
@@ -171,6 +184,7 @@ export function useEditHistory() {
     report,
     undo,
     redo,
+    forget,
     forgetUndone,
   };
 }

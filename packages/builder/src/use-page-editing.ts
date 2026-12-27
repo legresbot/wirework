@@ -310,7 +310,8 @@ export function usePageEditing({
     },
     [ctx, rewires],
   );
-  const editor = useOpenEditor({ at, revision: history.revision, editable, changeOf: widgetChange, push });
+  const { revision, forget } = history;
+  const editor = useOpenEditor({ at, revision, editable, changeOf: widgetChange, push, forget });
   const {
     editingCell,
     typed,
@@ -585,10 +586,11 @@ export function usePageEditing({
     (cell: EditableCell, bindings: WidgetBindings, settings: WidgetSettings, rewired = true) => {
       const change = mayEdit ? widgetChange(cell, { bindings, settings, rewired }) : undefined;
       if (change === undefined) return;
-      push(change.op, change.note);
+      // Another change took it along already, or nothing was typed: it is no second one, which Undo would take back unseen.
+      if (!sameContent(change.op(shown), shown)) push(change.op, change.note);
       clearCell();
     },
-    [mayEdit, widgetChange, push, clearCell],
+    [mayEdit, widgetChange, shown, push, clearCell],
   );
 
   const setCellView = useCallback(
@@ -698,8 +700,8 @@ export function usePageEditing({
     /** What is typed in the open editor cannot be a change yet: the form is not finished. */
     unfinished,
     selectCell,
-    /** Close the editor with what is typed in it — its own Cancel. */
-    clearCell,
+    /** The editor's own Cancel: it closes, and what was typed in it since it was opened goes. */
+    clearCell: editor.cancel,
     /** Close it for something else: what is typed becomes a change. `false`: it is not finished, and the editor stays. */
     leaveCell,
     saveWidget,

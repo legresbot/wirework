@@ -471,11 +471,13 @@ pressed: the strip says so, and Save takes it along, as do another widget and
 Save as (`use-open-editor.ts`). The button above the form was the one in sight,
 and pressing it lost the words. A form that is not finished cannot be taken
 along: then nothing closes it, and the line that says what it still needs gets
-the focus. Under the page's text the form stays open as it is (ADR-0033). Only
-its own Cancel, Undo, Discard and hiding its widget let the words go, and a
-text that takes the widget away, once the person has agreed. A widget set up in
-the form for new ones and not added yet counts too, and Save asks "Leave the new
-widget out?" first (`unplaced`).
+the focus. Under the page's text the form stays open as it is (ADR-0033). Its
+own Cancel lets go what was typed in it since it was opened, also what became a
+change because another one followed; Undo and Discard let the words go, too.
+Hidden, the widget keeps them; only a form that is not finished goes with it —
+as with a text that takes the widget away, once the person has agreed. A widget
+set up in the form for new ones and not added yet counts too, and Save asks
+"Leave the new widget out?" first (`unplaced`).
 
 A question before something is thrown away has the keyboard on the button that
 keeps it, and the Enter that chose it in the menu does not go on to answer it.
