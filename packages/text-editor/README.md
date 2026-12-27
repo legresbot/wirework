@@ -92,7 +92,8 @@ that is itself loaded with `import()`.
 />
 ```
 
-It is controlled: what `value` is after `onChange` is what it shows. It is as high as `--ww-text-height` says. A caller who has a button of its own
+It is controlled: what `value` is after `onChange` is what it shows. While a second
+text is on its way, `nothingToCompare` is what it says instead of a count. It is as high as `--ww-text-height` says. A caller who has a button of its own
 for the dialog gives `comparison={{ open, onClose }}`, and one who says the
 problem elsewhere gives `describedBy`, the id of that element. `testIds` names
 the parts for a test (below), where a page has several texts.

@@ -163,10 +163,10 @@ labels })`. What the two texts are called is the page author's: `label` and
 
 ### Size
 
-All ways in share one chunk with CodeMirror, 402 kB (minified, not compressed).
+All ways in share one chunk with CodeMirror, about 400 kB (minified, not compressed).
 In what every visitor downloads are the contracts and the loaders, a few of them.
-`pnpm check:bundle` looks for a class only CodeMirror has and fails when it is in
-the entry, by whichever way it came.
+`pnpm check:bundle` looks for a class only CodeMirror's editor has and fails when
+it is in the entry, whichever way it came.
 
 ### Not built
 
@@ -192,4 +192,4 @@ Tested by `packages/text-editor/src/__tests__`, the stories of
 | A text that is not valid                    | Not stored; stored, with `valid`                                    | Stored. A half-written JSON is wrong most of the time, and nobody wants to lose it.                                                           |
 | Something in a text's place that is no text | Shown as a text; taken for an empty one; said                       | Said. Whoever writes in it would turn an object into a text, or lose it, with one key.                                                        |
 | The language                                | Found out from the text; a setting                                  | A setting: `[1]` is a text as well.                                                                                                           |
-| The demo's stand-in for a heavy editor      | Keep it; the real one                                               | The real one: it does what the stand-in did, and it is heavy.                                                                                 |
+| The demo's stand-in for a heavy editor      | Keep it; the real one                                               | The real one takes its place: it is heavy, and it is of use.                                                                                  |
