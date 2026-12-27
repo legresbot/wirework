@@ -234,6 +234,22 @@
 }
 
 /* The way back up from a layout inside a container: the page, then a crumb per container (doc/ADR/0009-containers.md). */
+.ww-customize-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  font-size: var(--ant-font-size, 14px);
+  line-height: var(--ant-line-height, 1.5714);
+  list-style: none;
+}
+
+.ww-customize-crumbs li + li::before {
+  content: "/";
+  margin-inline: var(--ant-margin-xs, 8px);
+  color: var(--ant-color-text-description, rgba(0, 0, 0, 0.45));
+}
+
 .ww-customize-crumb.ant-btn {
   padding: 0;
   height: auto;

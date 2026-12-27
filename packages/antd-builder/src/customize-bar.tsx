@@ -13,7 +13,7 @@
  */
 import { useId, useMemo } from "react";
 import { ExportOutlined, ImportOutlined, RobotOutlined } from "@ant-design/icons";
-import { Breadcrumb, Button, Flex, Select, type MenuProps } from "antd";
+import { Button, Flex, Select, type MenuProps } from "antd";
 import { lazyComponent } from "@wirework/react";
 import type {
   PageExportState,
@@ -93,29 +93,34 @@ function EngineSelect({
   );
 }
 
-/** Inside a container (doc/ADR/0009-containers.md): the way back up, a crumb per layout. */
+/**
+ * Inside a container (doc/ADR/0009-containers.md): the way back up, a crumb per layout. A list of our own: antd's
+ * Breadcrumb would be 6 kB more for every visitor of every page (doc/ADR/0018-lazy-widgets.md).
+ */
 function LayoutCrumbs({ toolbar: { crumbs, goTo }, ui }: { toolbar: PageToolbarState; ui: CustomizeUi }) {
   const last = crumbs.length - 1;
   return (
-    <Breadcrumb
-      data-testid="layout-crumbs"
-      items={crumbs.map((crumb, index) => ({
-        title:
-          index === last ? (
-            <span data-testid="layout-crumb">{crumb.label}</span>
-          ) : (
-            <Button
-              type="link"
-              size="small"
-              data-testid="layout-crumb"
-              className="ww-customize-crumb"
-              onClick={() => ui.savingEdit(() => goTo?.(crumb.at))}
-            >
-              {crumb.label}
-            </Button>
-          ),
-      }))}
-    />
+    <nav data-testid="layout-crumbs">
+      <ol className="ww-customize-crumbs">
+        {crumbs.map((crumb, index) => (
+          <li key={crumb.at ?? ""}>
+            {index === last ? (
+              <span data-testid="layout-crumb">{crumb.label}</span>
+            ) : (
+              <Button
+                type="link"
+                size="small"
+                data-testid="layout-crumb"
+                className="ww-customize-crumb"
+                onClick={() => ui.savingEdit(() => goTo?.(crumb.at))}
+              >
+                {crumb.label}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ol>
+    </nav>
   );
 }
 
