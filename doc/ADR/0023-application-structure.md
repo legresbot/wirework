@@ -73,10 +73,13 @@ list, `pieces.ts`.
 - It is meant to take the place of this record's answers for actions,
   widgets and styles, and of its refusal to put a page's code with the
   page.
-- It has built from this record: `page.ts`, a folder for each widget,
-  and a start (`boot.ts`) to which a new page or piece adds no line.
-- Still open here: the folders `host/` and `devtools/`, the navigation,
-  the areas, and the needs of forty pages.
+- It has built from this record: `page.ts`, with a page's first data and
+  what runs when it opens; a folder for each widget; and the folder
+  `host/`, whose start (`boot.ts`) gets no new line for a new page or
+  piece.
+- Not built from this record: a `boot.ts` that imports nothing of the
+  demo, `devtools/`, a place for the shell, the navigation, the areas,
+  the lint rules and the needs of forty pages.
 
 Whether ADR-0029 replaces these answers for good is a point for the
 owner there. The menu now has submenus and entries by role (ADR-0025).
@@ -95,9 +98,9 @@ owner there. The menu now has submenus and entries by role (ADR-0025).
 
 ### Areas
 
-**An area** is a part of the product that one team owns: its pages, the
-actions behind them, the code that talks to the server, and the widgets
-only it needs.
+Not built. **An area** is a part of the product that one team owns: its
+pages, the actions behind them, the code that talks to the server, and
+the widgets only it needs.
 
 ```
 src/
@@ -119,10 +122,13 @@ src/
   nothing: its JSON names actions and widgets, also those of another
   area, and the names are checked.
 - `page.ts` is the only code of a page: the data it starts with, what
-  runs when it opens, and a check of its address's parameters.
+  runs when it opens, a check of its address's parameters, and its
+  bridge, `connect(bus, store)`: code that turns an event of the page
+  into data.
 - Names do not change when files move. The first part of an action's
   name is its area's subject (`runs/…`). A page's id is its folder's
-  name, once in the application. Its address is in `page.json`.
+  name and unique in the application: the start refuses two. Its address
+  is in `page.json`.
 - Code moves to `shared/` when a second area needs it, not a second
   page.
 - A new page is a folder and one line in `navigation.json`. A new area
@@ -134,7 +140,8 @@ src/
 
 ### What forty pages need whichever structure is chosen
 
-These are needs of the host and the engine, not of the folders.
+These are needs of the host and the engine, not of the folders. Only the
+submenus of point 9 are built.
 
 1. A page's files loaded when it opens. Today every page's JSON is in
    the first download. The check of saved views, which needs all pages,
@@ -148,7 +155,8 @@ These are needs of the host and the engine, not of the folders.
 4. `scope` on actions (ADR-0005, phase 4). With eighty actions the
    builder's list is unusable. And that any page can call any action for
    the person who looks at it (ADR-0019, finding 2) is then no small
-   finding.
+   finding. An area's `install` is where its actions would get their
+   scope.
 5. A rule for the names in the store. A page's data stands under the
    page's id, what an area shares under the area's name. The start can
    check it. In the demo two pages both start `demo.counter`.
@@ -165,32 +173,43 @@ These are needs of the host and the engine, not of the folders.
 
 ### How it is tested
 
-No scenario changes, because the tests find pages by address and test
-id. New checks in `pnpm check`: the lint rule for areas,
-`check:actions`, and a start that refuses a `navigation.json` with an
-unknown page or the same page twice.
+No scenario would change, because the tests find pages by address and
+test id. New checks would join `pnpm check`:
+
+- the lint rule for areas;
+- a lint rule for a widget's folder: only its `index.ts` and
+  `contract.ts` are imported from outside;
+- `check:actions`.
+
+The start would refuse a `navigation.json` with an unknown page or the
+same page twice.
 
 ### Consequences
 
-- The package `view-data-models-examples` no longer holds the demo's
-  list of pages and their first data. It keeps the people, the servers'
-  data and the broken examples for the tests.
-- `route.menu` leaves `page.json`. The menu is a file of the host, and
-  Import page ignores the field already.
+- The package `view-data-models-examples` would no longer hold the
+  demo's list of pages and their first data. It would keep the people,
+  the servers' data and the broken examples for the tests.
+- `boot.ts` would get the pages and the installer as arguments, and
+  import nothing of the demo.
+- `route.menu` would leave `page.json`. The menu would be a file of the
+  host. Import page ignores the field already.
 - New names for `reset-counter`, `log-event` and `clear-selected-run`
   would be a new data format of the demo (ADR-0017), because stored
   pages name them.
 
 ### Phases
 
-1. `src/` divided into `host/`, `devtools/` and the rest; `page.ts`.
-2. Actions by namespace, and `check:actions`.
+1. `src/` divided into `host/`, `devtools/` and the rest; a `boot.ts`
+   without the demo; `page.ts`.
+2. Actions by namespace, and `check:actions`. The action nobody calls
+   (`clear-selected-run`) and the presets file nobody loads are removed.
 3. A folder for each widget, and its lint rule.
 4. `theme.ts`, `wirework.css`, and each style beside its owner.
 5. `navigation.json`, then pages loaded when they open.
 
-ADR-0029 has built `page.ts`, the lists of actions and the folders for
-widgets.
+ADR-0029 has built `page.ts`, the folder `host/` and the folders for
+widgets. It files an action with the page that uses it or in `common/`,
+not by namespace. The rest is not built.
 
 ### For the owner to decide
 
@@ -200,8 +219,9 @@ widgets.
    in one `pages/`?
 2. The three action names without a namespace: renamed now, or left?
 3. `scope` on actions: built with this, or only the check by a script?
-4. Can the code that reacts to a selected row be a plain reaction of the
-   page? Then the demo needs no such code at all. Not tried.
+4. Can the demo's one bridge, the code that reacts to a selected row, be
+   a plain reaction of the page? Then the demo needs no bridge at all.
+   Not tried.
 5. May a page have a stylesheet of its own, limited to the page?
 6. The menu: an entry hidden from a role by a condition in
    `navigation.json`, by a list from the server, or both?
@@ -246,8 +266,8 @@ All answers divide `src/` into `host/` (what every application keeps),
   code is filed by kind. The least to move. But `run/load` is far from
   the run page.
 - 1B. It also holds the page's own code. What two pages use moves to
-  `shared/`. But the engine knows no "code of a page", so this is only a
-  habit.
+  `shared/`, and a page never imports another page (lint). But the
+  engine knows no "code of a page", so this is only a habit.
 - 1C. As 1B, but shared code is filed by subject (`domains/runs/`). But
   the demo has one subject, and a cell "copy" belongs to none.
 - Dropped early: no change; a package for each page, too much ceremony;
