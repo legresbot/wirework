@@ -669,6 +669,14 @@
   cursor: default;
 }
 
+/* The system's own word for what is off: its colours stand in for the ones above, for a button that is not `disabled`. */
+@media (forced-colors: active) {
+  .ww-structure-differences .ant-btn[aria-disabled="true"] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}
+
 /* No room for the words: the sign alone, whose tip and name say it. */
 @container (width < 36rem) {
   .ww-structure-word {
@@ -777,10 +785,19 @@
   border-radius: 0.5rem;
 }
 
-/* The focus is seen on the side that has it. */
+/* The focus is seen on the side that has it: a frame over it, which the line numbers do not cover. */
 .ww-compare-sides .cm-editor.cm-focused {
-  outline: 1px solid var(--ant-color-primary, #1677ff);
-  outline-offset: -1px;
+  outline: none;
+}
+
+.ww-compare-sides .cm-editor.cm-focused::after {
+  position: absolute;
+  z-index: 300;
+  inset: 0;
+  border: 2px solid var(--ant-color-primary, #1677ff);
+  border-radius: inherit;
+  content: "";
+  pointer-events: none;
 }
 
 .ww-compare-sides .cm-mergeView {
