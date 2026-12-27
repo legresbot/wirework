@@ -23,6 +23,7 @@ import {
   putBackIn,
   undoBeside,
   undoButton,
+  undoKeys,
   undoPressed,
   type Labels,
 } from "./structure-marks";
@@ -44,11 +45,10 @@ export interface SideBySideInput extends Pick<CodeMirrorInput, "saved" | "labels
 
 /** Undo and Redo as the editor's own, for a side that keeps no history: from the keys, and from the browser's menu. */
 const historyOf = (main: EditorView): Extension => [
-  keymap.of([
-    { key: "Mod-z", run: () => undo(main), preventDefault: true },
-    { key: "Mod-y", mac: "Mod-Shift-z", run: () => redo(main), preventDefault: true },
-    { linux: "Ctrl-Shift-z", run: () => redo(main), preventDefault: true },
-  ]),
+  undoKeys(
+    () => undo(main),
+    () => redo(main),
+  ),
   EditorView.domEventHandlers({
     beforeinput: (event) => {
       const command = { historyUndo: undo, historyRedo: redo }[event.inputType];

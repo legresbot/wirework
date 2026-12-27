@@ -23,8 +23,10 @@ import {
   EditorView,
   gutter,
   GutterMarker,
+  keymap,
   runScopeHandlers,
   ViewPlugin,
+  type Command,
   type ViewUpdate,
 } from "@codemirror/view";
 import { compareTexts } from "./compare-texts";
@@ -122,13 +124,25 @@ export function putBackIn(view: EditorView, saved: Text, group: Chunk): void {
   view.dispatch(putBack(view.state, saved, group));
 }
 
+/** Where the keyboard is beside the text. The library finds the key there as it does in the text: also where Z is Я. */
+const BESIDE = "beside";
+
+/** The keys of Undo and Redo, in the text and beside it. */
+export const undoKeys = (undo: Command, redo: Command): Extension =>
+  keymap.of(
+    [
+      { key: "Mod-z", run: undo },
+      { key: "Mod-y", mac: "Mod-Shift-z", run: redo },
+      { linux: "Ctrl-Shift-z", run: redo },
+    ].map((binding) => ({ ...binding, preventDefault: true, scope: `editor ${BESIDE}` })),
+  );
+
 /**
  * Undo and Redo pressed beside the text — on a button, on lines that are only looked at — are the text's. What had the
  * keyboard can go with the step; then the text has it.
  */
 export function undoBeside(view: EditorView, event: KeyboardEvent): void {
-  if (event.defaultPrevented || !(event.metaKey || event.ctrlKey) || !/^[zy]$/i.test(event.key)) return;
-  if (!runScopeHandlers(view, event, "editor")) return;
+  if (event.defaultPrevented || !runScopeHandlers(view, event, BESIDE)) return;
   event.preventDefault();
   if (document.activeElement === document.body) view.focus();
 }

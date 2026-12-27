@@ -3,14 +3,14 @@
  * way from one to the next and back, which of them the caret is in, the last one undone brought back, and the removed
  * lines, which are looked at and never written in.
  */
-import { defaultKeymap, history, historyKeymap, redo, undo } from "@codemirror/commands";
+import { defaultKeymap, history, redo, undo } from "@codemirror/commands";
 import { getOriginalDoc } from "@codemirror/merge";
 import { EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_STRUCTURE_LABELS } from "../structure-texts";
-import { changeMarks, differencesIn, groupsIn, putBackIn, showGroup } from "../structure-marks";
+import { changeMarks, differencesIn, groupsIn, putBackIn, showGroup, undoKeys } from "../structure-marks";
 
 const SAVED = ["{", '  "a": 1,', '  "b": 2,', '  "c": 3,', '  "d": 4,', '  "e": 5', "}"].join("\n");
 /** "a" changed, "c" taken out, "e" changed. */
@@ -24,7 +24,7 @@ function editor(doc = NOW, { saved = SAVED, folded = false } = {}) {
   const marks = changeMarks({ saved, labels: () => DEFAULT_STRUCTURE_LABELS, onPutBack, folded });
   const view = new EditorView({
     parent: document.body,
-    state: EditorState.create({ doc, extensions: [history(), marks, keymap.of([...defaultKeymap, ...historyKeymap])] }),
+    state: EditorState.create({ doc, extensions: [history(), marks, keymap.of(defaultKeymap), undoKeys(undo, redo)] }),
   });
   views.push(view);
   return { view, onPutBack };
@@ -148,15 +148,23 @@ describe("the lines that were removed", () => {
     expect(view.state.doc.toString()).toBe(NOW);
   });
 
-  it("regression: leave Undo and Redo to the text, which has the keyboard once they are gone with the step", () => {
+  // A browser says the letter that is written, and with `keyCode` the Latin one of the key where that is none.
+  it.each([
+    ["Latin", { key: "z" }, { key: "y" }],
+    ["Russian", { key: "я", keyCode: 90 }, { key: "н", keyCode: 89 }],
+  ])("regression: leave Undo and Redo to the text, which has the keyboard once they are gone: %s keys", (_, z, y) => {
     const { view } = editor(SAVED);
     const [from, to] = [SAVED.indexOf('  "c"'), SAVED.indexOf('  "d"')];
     view.dispatch({ changes: { from, to }, userEvent: "delete.selection" });
     typed(view, "!");
     const both = view.state.doc.toString();
-    const undoKey = () => fireEvent.keyDown(pressed(view, 0), { key: "z", ctrlKey: true });
+    // Where a French keyboard has its W, others have Z: it is the letter that counts, not the place.
+    fireEvent.keyDown(pressed(view, 0), { key: "w", code: "KeyZ", keyCode: 87, ctrlKey: true });
+    expect(view.state.doc.toString()).toBe(both);
+    const undoKey = () => fireEvent.keyDown(pressed(view, 0), { ...z, ctrlKey: true });
     undoKey();
-    fireEvent.keyDown(pressed(view, 0), { key: "y", ctrlKey: true });
+    expect(view.state.doc.toString()).not.toBe(both);
+    fireEvent.keyDown(pressed(view, 0), { ...y, ctrlKey: true });
     expect(view.state.doc.toString()).toBe(both);
     undoKey();
     undoKey();

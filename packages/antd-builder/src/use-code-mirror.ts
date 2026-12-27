@@ -11,7 +11,7 @@
  * Tab is not taken: the keyboard leaves the editor as it leaves any field (doc/ADR/0026-customization-ux.md).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { defaultKeymap, history, historyKeymap, isolateHistory } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, isolateHistory, redo, undo } from "@codemirror/commands";
 import { json } from "@codemirror/lang-json";
 import {
   bracketMatching,
@@ -42,6 +42,7 @@ import {
   groupToShow,
   inTheMiddle,
   scrollsAlone,
+  undoKeys,
   type Differences,
   type Labels,
 } from "./structure-marks";
@@ -235,6 +236,7 @@ export function useCodeMirror({
         history(),
         highlightActiveLine(),
         highlightSelectionMatches(),
+        undoKeys(undo, redo),
         keymap.of([...searchKeymap, ...defaultKeymap, ...historyKeymap, ...foldKeymap]),
         changeMarks({ saved: latest.current.saved, labels: () => latest.current.labels, onPutBack: focusBringBack }),
         said.of(attributes({ testId: TEST_ID, ...latest.current })),

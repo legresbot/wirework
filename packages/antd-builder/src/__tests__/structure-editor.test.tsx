@@ -69,6 +69,17 @@ describe("the editor", () => {
     expect(browsersLine()).toContain("30");
   });
 
+  it.each([{ key: "z" }, { key: "я", keyCode: 90 }])(
+    "regression: is taken back from the buttons above it, whatever the letters of the keyboard are ($key)",
+    async (letter) => {
+      const view = await atTheButton();
+      const text = view.state.doc.toString();
+      view.dispatch({ ...view.state.replaceSelection("x"), userEvent: "input.type" });
+      fireEvent.keyDown(screen.getByRole("button", { name: "Next difference" }), { ...letter, ctrlKey: true });
+      expect(view.state.doc.toString()).toBe(text);
+    },
+  );
+
   it("leaves the caret to a press, which puts it where it is pressed", async () => {
     const view = await atTheButton();
     fireEvent.pointerDown(view.contentDOM);
@@ -337,25 +348,30 @@ describe("the comparison, where the room is another", () => {
     expect(document.activeElement).toBe(next);
   });
 
-  it("regression: takes back from the side that is only read, and from a button between the two", async () => {
-    await open(1200);
-    const now = viewIn(NOW);
-    const undoKey = { key: "z", ctrlKey: true };
-    for (const place of [
-      () => viewIn(LEFT).contentDOM,
-      () => screen.getAllByTestId("structure-undo").find((button) => button.closest(".cm-merge-revert") !== null),
-    ]) {
-      // The library draws its buttons in the frame after the sides.
-      const pressed = await waitFor(() => {
-        const found = place();
-        if (found === undefined) throw new Error("there is nothing to press on");
-        return found;
-      });
-      now.dispatch({ ...now.state.replaceSelection(" "), userEvent: "input.type" });
-      expect(textIn(EDITOR)).not.toBe(value);
-      fireEvent.keyDown(pressed, undoKey);
-      expect(textIn(EDITOR)).toBe(value);
-      expect(textIn(NOW)).toBe(value);
-    }
-  });
+  it.each([
+    { key: "z", ctrlKey: true },
+    { key: "я", keyCode: 90, ctrlKey: true },
+  ])(
+    "regression: takes back from the side that is only read, and from a button between the two ($key)",
+    async (undoKey) => {
+      await open(1200);
+      const now = viewIn(NOW);
+      for (const place of [
+        () => viewIn(LEFT).contentDOM,
+        () => screen.getAllByTestId("structure-undo").find((button) => button.closest(".cm-merge-revert") !== null),
+      ]) {
+        // The library draws its buttons in the frame after the sides.
+        const pressed = await waitFor(() => {
+          const found = place();
+          if (found === undefined) throw new Error("there is nothing to press on");
+          return found;
+        });
+        now.dispatch({ ...now.state.replaceSelection(" "), userEvent: "input.type" });
+        expect(textIn(EDITOR)).not.toBe(value);
+        fireEvent.keyDown(pressed, undoKey);
+        expect(textIn(EDITOR)).toBe(value);
+        expect(textIn(NOW)).toBe(value);
+      }
+    },
+  );
 });
