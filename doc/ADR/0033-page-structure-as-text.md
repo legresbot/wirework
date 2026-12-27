@@ -138,6 +138,9 @@ engine keeps it out of the layout (ADR-0003, FlexLayout).
   text, at that difference. Bring back is the way back after an undo arrow,
   for who has no Ctrl or Cmd+Z. A button with nothing to do is off, and stays
   where it is.
+- Undo takes back the person's own steps and no others. What somebody else saves
+  comes into a text that nobody changed where it differs, and is no step: the
+  caret stays in its line, and each step can still be undone where it was done.
 - The text opens at its first difference. Without one it opens at its start.
 - On the way to a difference only the text scrolls, to the middle of what the
   window shows of it; the page stays, and the buttons with it. So the text

@@ -1,8 +1,8 @@
 /**
  * ALL logic of the structure's text editor lives here (guidelines: render-only components): one CodeMirror view in
  * the element it is given, for as long as the component stands. The text is the caller's — `value` — and what is
- * typed goes back through `onChange`; a value that is not what the editor shows (the page changed under it) is put
- * in as one change, which Undo takes back like any other.
+ * typed goes back through `onChange`; a value that is not what the editor shows (the page changed under it, somebody
+ * else saved) is put in where it differs. That is no step for Undo, which takes back the person's own and no other.
  *
  * What differs from the `saved` text is marked where it is (structure-marks.ts), for as long as it differs, and the
  * text opens on the first of it: what was done on the page before is what somebody looks for. The same
@@ -35,6 +35,7 @@ import {
   type Text,
 } from "@codemirror/state";
 import { EditorView, highlightActiveLine, keymap, lineNumbers, scrollPastEnd, ViewPlugin } from "@codemirror/view";
+import { compareTexts } from "./compare-texts";
 import {
   changeMarks,
   differencesIn,
@@ -95,6 +96,17 @@ export const attributes = ({ name, testId, invalid, describedBy }: Said): Extens
 /** What makes `text` of a document, as one change — nothing when it is that already. */
 export const replaced = (doc: Text, text: string): ChangeSpec[] =>
   doc.toString() === text ? [] : [{ from: 0, to: doc.length, insert: text }];
+
+/** … as the changes where it differs: the caret stays in its line, and so does what Undo would take back. */
+export function changesTo(doc: Text, text: string): ChangeSpec[] {
+  const now = doc.toString();
+  if (now === text) return [];
+  return compareTexts(now, text).map(({ fromA, toA, fromB, toB }) => ({
+    from: fromA,
+    to: toA,
+    insert: text.slice(fromB, toB),
+  }));
+}
 
 /** What tells the marks of a text that another one is saved now; nothing when it is that already. */
 export function savedAnew(state: EditorState, saved: string): StateEffect<unknown>[] {
@@ -245,9 +257,10 @@ export function useCodeMirror({
     const view = drawn.current?.view;
     if (view === undefined) return;
     // In one step: a page that was saved anew under the text is not, for a moment, a change of the person's.
-    const changes = replaced(view.state.doc, value);
+    const changes = changesTo(view.state.doc, value);
     const effects = savedAnew(view.state, saved);
-    if (changes.length > 0 || effects.length > 0) view.dispatch({ changes, effects });
+    if (changes.length === 0 && effects.length === 0) return;
+    view.dispatch({ changes, effects, annotations: Transaction.addToHistory.of(false) });
   }, [value, saved]);
   // Also what a new editor is first told, so the count is right before anything is typed.
   useEffect(() => {

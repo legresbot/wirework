@@ -12,6 +12,7 @@ import {
   RangeSetBuilder,
   EditorState,
   StateField,
+  Transaction,
   type Extension,
   type StateEffect,
   type Text,
@@ -139,7 +140,10 @@ const putBacks = StateField.define<readonly number[]>({
     if (!tr.docChanged || tr.isUserEvent("undo") || tr.isUserEvent("redo")) return steps;
     const depth = undoDepth(tr.state);
     // Fewer than before: the history is full and dropped its oldest, so the numbers mean other steps now.
-    const kept = depth < undoDepth(tr.startState) ? [] : steps.filter((step) => step < depth);
+    if (depth < undoDepth(tr.startState)) return [];
+    // What somebody else saved came into the text: no step of Undo, and none is another one for it.
+    if (tr.annotation(Transaction.addToHistory) === false) return steps;
+    const kept = steps.filter((step) => step < depth);
     return tr.isUserEvent("revert") ? [...kept, depth] : kept;
   },
 });

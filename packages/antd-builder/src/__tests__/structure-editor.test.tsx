@@ -5,6 +5,7 @@
  * person does with it, is in the stories.
  */
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { redo, undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { groupsIn } from "../structure-marks";
@@ -91,6 +92,59 @@ describe("the editor", () => {
     // … and is what they saved, when that is what is written here: not a change any more.
     again({ value, saved: value });
     await waitFor(() => expect(said()).toBe("Nothing differs from the saved layout"));
+  });
+});
+
+describe("what somebody else saves while the text is open", () => {
+  const theirs = SAVED.replace("3", "30");
+  const editor = () => viewIn(EDITOR);
+  /** The person changes "a", which the component above is told and gives back. */
+  const write = () =>
+    editor().dispatch({ changes: { from: editor().state.doc.line(2).to - 1, insert: "0" }, userEvent: "input.type" });
+  const mine = SAVED.replace("1", "10");
+  const bringBack = () => screen.getByRole<HTMLButtonElement>("button", { name: /^Bring back/ });
+
+  it("regression: is no step of the person's: Undo does not go into it", async () => {
+    const { again } = drawn();
+    await screen.findByTestId(EDITOR);
+    act(() => again({ value: theirs, saved: theirs }));
+    expect(textIn(EDITOR)).toBe(theirs);
+    act(() => void undo(editor()));
+    expect(textIn(EDITOR)).toBe(theirs);
+    expect(said()).toBe("Nothing differs from the saved layout");
+  });
+
+  it("regression: leaves Undo and Redo the person's own steps, each where it was done", async () => {
+    const { again } = drawn();
+    await screen.findByTestId(EDITOR);
+    act(write);
+    again({ value: mine });
+    // They save while the text is another: it stays, and is compared with theirs.
+    act(() => again({ value: mine, saved: theirs }));
+    expect(textIn(EDITOR)).toBe(mine);
+    // Taken back, it follows the page, which is theirs by now.
+    act(() => void undo(editor()));
+    expect(textIn(EDITOR)).toBe(SAVED);
+    act(() => again({ value: theirs, saved: theirs }));
+    act(() => void undo(editor()));
+    expect(textIn(EDITOR)).toBe(theirs);
+    act(() => void redo(editor()));
+    expect(textIn(EDITOR)).toBe(theirs.replace("1", "10"));
+  });
+
+  it("regression: leaves the caret in its line, and what was undone last to be brought back", async () => {
+    const { again } = drawn();
+    await screen.findByTestId(EDITOR);
+    act(write);
+    again({ value: mine });
+    fireEvent.click(screen.getByTestId("structure-undo"));
+    expect(textIn(EDITOR)).toBe(SAVED);
+    act(() => again({ value: theirs, saved: theirs }));
+    const { doc, selection } = editor().state;
+    expect(doc.lineAt(selection.main.head).number).toBe(2);
+    expect(bringBack().disabled).toBe(false);
+    fireEvent.click(bringBack());
+    expect(textIn(EDITOR)).toBe(theirs.replace("1", "10"));
   });
 });
 
@@ -248,10 +302,14 @@ describe("the comparison, where the room is another", () => {
       () => viewIn(LEFT).contentDOM,
       () => screen.getAllByTestId("structure-undo").find((button) => button.closest(".cm-merge-revert") !== null),
     ]) {
+      // The library draws its buttons in the frame after the sides.
+      const pressed = await waitFor(() => {
+        const found = place();
+        if (found === undefined) throw new Error("there is nothing to press on");
+        return found;
+      });
       now.dispatch({ ...now.state.replaceSelection(" "), userEvent: "input.type" });
       expect(textIn(EDITOR)).not.toBe(value);
-      const pressed = place();
-      if (pressed === undefined) throw new Error("there is nothing to press on");
       fireEvent.keyDown(pressed, undoKey);
       expect(textIn(EDITOR)).toBe(value);
       expect(textIn(NOW)).toBe(value);
