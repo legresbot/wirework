@@ -5,13 +5,11 @@
 
 ## 1. Decision
 
-Both needs are answered by SETTINGS on the two tables — no new widget, port
-or event. **The filter row** (`filterRow`, built, off by default): a
-control per filterable column under the headers, one more view of the
-filter state the header dropdowns and the filter bar share. No demo page
-turns it on; the `FilterRow` story proves it. **Rows as cards** (not
-built): a second renderer in the same widget, taking over below a width of
-the WIDGET (`cards`, `cardsBelow`). Story WW-35.
+Two needs of the tables are met by settings, without a new widget. The
+filter row (`filterRow`, off by default) puts a filter under the title
+of each column, always in view. It is built. Rows as cards (`cards`,
+`cardsBelow`) are not: when the table gets narrow, each row becomes a
+card. No page of the demo turns the filter row on.
 
 ## 2. Problem
 
@@ -49,145 +47,106 @@ between table and cards; a second place where filter choices are kept.
 - A card shows the same data as the row, formatted the same way.
 - A page that turns neither setting on looks exactly as before.
 
-Both tables already filter and sort in their HEADERS (ADR-0007,
-`headerFilters`): a values filter behind a filter icon, a text filter
-behind a search icon, a sort on the title. What is chosen is read from the
-`filterIn` / `filterLike` / `orderBy` ports, and every change emits
-`filter-changed` or `sort-changed` whole. So the search icon exists; what
-a reader cannot see is WHICH filters are on — the choice sits in a closed
-dropdown. And on a phone a six-column table in a 360-pixel cell is a
-sideways scroll nobody reads.
+The tables already filter and sort in their headers (ADR-0007). So the
+filters exist. What a reader cannot see is which of them are on.
 
 ## 3. Details
 
 ### The filter row
 
-`filterRow: boolean`, default `false`, on `table` and through it on
-`infinite-table`. No new port or event.
+`filterRow` is a setting of every table.
 
-- Every column with a `filter` shows its control under its title: a
-  multi-select of the column's values, or a text field with the search
-  icon. `HeaderFilter` (render-only, `useHeaderFilter`) is the title above
-  the control; `useTableHeaders` builds it.
-- The controls read `filterIn` / `filterLike` and emit `filter-changed`
-  through `filterChoice` — the whole choice with one column's replaced. A
-  value picked in the row shows in the header dropdown and in the filter
-  bar, and the other way round.
-- The text is a draft until Enter or blur; the clear icon applies "no
-  text".
-- A control stops its own clicks and keys, a Select's popup included, so
-  the header cell around it never sorts.
-- The search field is `role="searchbox"` on a text input, not
-  `type="search"`: the browser's own clear cross would stand next to
-  antd's. A values control is a combobox. Each is named by its column
-  ("Filter Name") and carries `data-testid="table-filter"` and
-  `data-property`, so a test finds it by role and name.
-- A table with a sticky header (the infinite table) renders every title a
-  second time in the row it measures widths by. The control's copy there
-  is `visibility: hidden`: it keeps the column's width and is out of the
-  keyboard's and a screen reader's reach. A test reads the filters it can
-  SEE.
-- Sorting stays with `headerFilters`: the filter row alone does not sort.
-  A page may turn both on.
-- ONE filter UI per page: the page author chooses, the design does not
-  stack them.
-- No demo page turns it on — the product owner's rule for the demo: a
-  filter shows only when its header icon is clicked, which is what
-  `headerFilters` does.
+- Each column that can be filtered shows its filter under its title: a
+  list of values, a text field, or two dates (ADR-0007).
+- It shows and changes the same choice as the filters in the headers and
+  as the filter bar, and emits the same event, `filter-changed`. A value
+  picked in one shows in all.
+- A text applies on Enter or when the field is left. Its clear button
+  applies "no text".
+- A click or a key in a filter never reaches the header around it, so it
+  never sorts. Sorting stays with the setting `headerFilters`; a page
+  may turn both on.
+- Each filter is named after its column, "Filter Name", for a screen
+  reader and for tests.
+- A page should show its filters in one way only. Which one, its author
+  chooses. In the demo a filter shows only when its icon in the header
+  is pressed, so no demo page has the row.
 
-Proven by the `FilterRow` story. The suite's header steps find the
-dropdown's trigger through `headerFilterTrigger` (`e2e/support/antd.ts`),
-because a header with a filter row holds other buttons and icons.
+The code is in `use-table-headers.ts`, the test is the story
+`FilterRow`.
 
 ### Rows as cards
 
-Not built. The design:
+Not built. The two settings are added together with the cards: a setting
+that does nothing would stand in the builder's form.
 
-```ts
-cards: z.enum(["auto", "always", "never"]).default("auto");
-cardsBelow: z.number().int().min(0).default(560); // px of the widget's width; "auto" switches under it
-```
-
-The two settings are added with the cards, not before — a setting that
-does nothing would sit in the builder's form. The events, the ports,
-`load`, `more`, `row-selected` and `link-clicked` are unchanged: the cards
-are a look, not a behaviour.
-
-- **When**: `useWidgetWidth(rootRef)` (a ResizeObserver, the row window's
-  pattern) decides the view from `cards` and `cardsBelow`. `always` is for
-  a list that should never be a grid; `never` keeps a dense table dense.
-  The root says `data-view="table" | "cards"`.
-- **What**: `TableCards` (render-only) renders the same `renderedRows` as
-  antd `Card`s (size small) in a vertical flex. Each card holds one
-  `DescriptionField` per visible column — the `descriptions` widget's
-  field (ADR-0015), so a status is the same tag and a custom cell the same
-  control. The card carries `data-testid="table-card"`, `data-row-key`,
-  `tabIndex` and the SAME row props (`useRowProps`): a click selects, a
-  link follows, Enter selects.
-- **The bar above the cards** (`CardsBar`): the filter-row controls, when
-  `filterRow` or `headerFilters` is on, and a select of the sortable
-  columns writing `orderBy` through `sort-changed`. The sort select is
-  built last.
-- `AntdTable` and `AntdInfiniteTable` switch between `<Table>` and
-  `<TableCards>` on the view, in one place. The infinite table keeps its
-  scroll box, its row window and its "held of total" line: the window
-  already measures the average height of the rendered rows, so it gets
+- `cards` is `auto` (the default), `always` or `never`. `always` is for
+  a list that should never be a grid, `never` for a table that must stay
+  dense.
+- `cardsBelow`, 560 pixels by default: with `auto` the rows become cards
+  when the table itself, not the window, is narrower.
+- A card is a small antd `Card` with a labelled field for each column in
+  view, the same fields `descriptions` shows (ADR-0015). So a status is
+  the same tag, and a custom cell the same control.
+- A card behaves as its row: a click selects it, a link follows, Enter
+  selects. Ports, events and loading more do not change.
+- Above the cards stand the filters of the row, if the page has any, and
+  a select for sorting. The sorting is built last.
+- The infinite table keeps its scroll box and its row window (ADR-0007).
+  The window measures the height of what it draws, so it simply gets
   taller rows and fewer of them.
-- Styles `.ww-table--cards` and `.ww-table__card`; nothing of antd's DOM
-  is restyled.
-- In the demo: both tables `auto`; the Wirework admin's sessions table
-  `always`. Scenarios narrow the window to 480 pixels and assert the
-  cards, a click selecting, a link followed and `more` still loading —
-  waiting for the fact (`data-held`), never for time.
+- In the demo both tables would be `auto`, and one short list `always`.
 
-After the cards: a user-flipped toggle (cards / table) as a per-cell
-setting the overlay stores; the repeater (ADR-0015), which takes the same
-rows and cell kinds.
+Later: a button with which a user chooses cards or table for themselves,
+and the repeater (ADR-0015), which would take the same rows and cells.
 
 ### Open points
 
-- The builder's palette preview is 200 pixels wide, so with `auto` every
-  table preview becomes cards: either the previews set `cards: "never"` or
-  the preview is accepted as the phone look.
-- The view table API's example first answer
-  (`doc/tableApi/4-data-first-response.json`) carries NO `totalRecords`,
-  so `<into>.total` stays unset — a pagination has nothing to count.
-  Whether the server always counts when asked (`totalRecords: true`) is
-  not answered.
+- The preview in the builder's palette is 200 pixels wide. With `auto`
+  every table's preview becomes cards. Either the previews say `never`,
+  or the preview shows the look on a phone.
+- The first example answer of the server's table API
+  (`doc/tableApi/4-data-first-response.json`) has no `totalRecords`.
+  Does the server always count when it is asked to? The infinite table
+  works without a count (ADR-0007). Pages do not: `pagination` has
+  nothing to count.
 
 ## 4. Options weighed
 
-**Filters**
+Filters:
 
-| Option                                | Verdict                                                                                                                                                                                                                                                   |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A. The header dropdowns alone         | They stay. Not the whole answer: the need is visibility, and a closed dropdown is invisible by design.                                                                                                                                                    |
-| B. A filter row, a setting            | Chosen. Same ports, same event: nothing new in the contract but the setting. antd's Table has no floating-filter row, so the control sits INSIDE the header cell under the title; a second header row faked with the summary row breaks on the next antd. |
-| C. The filter bar widget alone        | Stays as a separate widget the page places. A bar plus a row plus dropdowns would show the filters three times — hence one filter UI per page.                                                                                                            |
-| D. The header title itself as a field | Rejected: crowded, and the sort click and the typing fight for the same pixels.                                                                                                                                                                           |
+- The filters in the headers alone. They stay, but do not answer the
+  need: what is chosen is hidden in a closed list.
+- A row of filters, as a setting. Chosen. Ports and event stay the same.
+  antd's table has no such row, so the filter stands inside the header's
+  cell. A second header row made from antd's summary row would break
+  with the next version.
+- The filter bar alone. It stays as a widget the page may place. Bar,
+  row and headers together would show the filters three times.
+- The title itself as a text field. Dropped. It is crowded, and a click
+  could mean sorting or typing.
 
-**Cards**
+Cards:
 
-| Option                                     | Verdict                                                                                                                                                                                                                     |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A. CSS only (`display: block`, `::before`) | Rejected: antd's table DOM carries its own measurements, the row window measures real row heights and spacer rows, and a `::before` label cannot be a React cell.                                                           |
-| B. A second renderer in the same widget    | Chosen. The table hooks already produce what a card needs — the rendered rows, the columns, the cell renderer, the row props — so filters, paging and `more` keep working with no new wiring.                               |
-| C. A separate `card-list` widget           | That is the repeater: any layout per record, a design of its own. The cards name their fields from the columns and share the row props, so a repeater can later take the same rows and replace them — never two card lists. |
+- CSS only. Dropped. antd's table measures its own cells, the row window
+  measures real rows, and a label made by CSS cannot be a component.
+- A second way to draw, in the same widget. Chosen. The table already
+  has what a card needs, so filters, pages and loading more keep
+  working.
+- A widget `card-list`. Dropped. That is the repeater, a design of its
+  own. The cards share their rows and fields with it, so that there will
+  never be two card lists.
 
-**When the cards show**
+When the cards show:
 
-| Option                             | Verdict                                                                                     |
-| ---------------------------------- | ------------------------------------------------------------------------------------------- |
-| A. A media query on the window     | Rejected: a table in a narrow cell of a wide page must go to cards too.                     |
-| B. The widget's own measured width | Chosen. `cardsBelow` is a number of pixels, which anyone understands; no breakpoint names.  |
-| C. A toggle the USER flips         | After the cards: it is a user preference, and the overlay stores settings per cell already. |
+- By the window's width. Dropped. A table in a narrow cell of a wide
+  page must become cards too.
+- By the table's own width. Chosen. A number of pixels is understood by
+  everybody; names for sizes are not.
+- By a button the user presses. After the cards. It is the user's taste,
+  and a user's own settings for a widget can already be stored.
 
-The filter row came first because which filters are on is a support
-question ("why is the list short?").
-
-Risks:
-
-- A click inside a filter control must not sort the column — a regression
-  test pins it.
-- The infinite list's `more` as cards is the scenario most likely to
-  flake: the window's row height changes with the first card measured.
+The filter row came first, because "why is the list so short?" is a
+question users really ask. One risk stands for the cards: the infinite
+table's row height changes when the first card is measured, so "load
+more" as cards is the test most likely to be unstable.
