@@ -43,6 +43,10 @@ When("I scroll the page down {int} pixels", async ({ page }, by: number) => {
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 });
 
+When("I scroll back to the top of the page", async ({ page }) => {
+  await page.evaluate(() => window.scrollTo(0, 0));
+});
+
 Then("the {string} page is shown", async ({ page }, name: string) => {
   await expect(page.getByTestId("page")).toHaveAttribute("data-page", name);
 });

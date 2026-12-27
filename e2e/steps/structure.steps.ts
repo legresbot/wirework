@@ -22,7 +22,8 @@ async function structureOf(page: Page): Promise<string> {
 
 /** The text replaced as a person would: everything selected, the new text put over it. */
 async function write(page: Page, text: string): Promise<void> {
-  await editor(page).click();
+  // Not a press in its middle: what was removed may stand there, which is no text.
+  await editor(page).focus();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.insertText(text);
 }
@@ -136,6 +137,15 @@ When("I go on to the text with the Tab key and write {string}", async ({ page },
 /** A line in sight, by the kind of change it is marked as. */
 Then("the structure marks {string} as {word}", async ({ page }, line: string, kind: string) => {
   await expect(editor(page).locator(`[data-change="${kind}"]`, { hasText: line }).first()).toBeVisible();
+});
+
+/** … and neither under the window's edge nor out of the text's own box. */
+Then("the window shows {string} in the structure, marked as {word}", async ({ page }, line: string, kind: string) => {
+  await expect(editor(page).locator(`[data-change="${kind}"]`, { hasText: line }).first()).toBeInViewport({ ratio: 1 });
+});
+
+Then("the window shows the whole structure, with the buttons above it", async ({ page }) => {
+  await expect(page.getByTestId("page-structure")).toBeInViewport({ ratio: 0.99 });
 });
 
 When("I undo what was {word} in the structure", async ({ page }, kind: string) => {

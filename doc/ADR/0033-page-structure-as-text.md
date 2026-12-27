@@ -135,6 +135,10 @@ engine keeps it out of the layout (ADR-0003, FlexLayout).
   for who has no Ctrl or Cmd+Z. A button with nothing to do is off, and stays
   where it is.
 - The text opens at its first difference. Without one it opens at its start.
+- On the way to a difference only the text scrolls, to the middle of what the
+  window shows of it; the page stays, and the buttons with it. So the text
+  scrolls on past its last line. The page moves only where the window shows less
+  than a third of the text, or not its first line.
 - Long lines are wrapped: scrolled sideways, a line's sign and its undo would be
   the first to go out of sight.
 - Unchanged lines are not folded away: the text is there to read the structure

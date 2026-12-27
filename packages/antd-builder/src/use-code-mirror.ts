@@ -34,8 +34,16 @@ import {
   type StateEffect,
   type Text,
 } from "@codemirror/state";
-import { EditorView, highlightActiveLine, keymap, lineNumbers, ViewPlugin } from "@codemirror/view";
-import { changeMarks, differencesIn, groupToShow, inTheMiddle, type Differences, type Labels } from "./structure-marks";
+import { EditorView, highlightActiveLine, keymap, lineNumbers, scrollPastEnd, ViewPlugin } from "@codemirror/view";
+import {
+  changeMarks,
+  differencesIn,
+  groupToShow,
+  inTheMiddle,
+  scrollsAlone,
+  type Differences,
+  type Labels,
+} from "./structure-marks";
 import { useDifferences, type DifferencesState } from "./use-differences";
 
 export interface CodeMirrorInput {
@@ -125,6 +133,7 @@ const oneCaret: Extension = ViewPlugin.fromClass(
 /** A JSON text as every view here shows it. */
 export const jsonText: Extension = [
   oneCaret,
+  scrollsAlone,
   // Never scrolled sideways: a line's sign and its undo stand before it, and would be the first to go out of sight.
   EditorView.lineWrapping,
   lineNumbers(),
@@ -209,6 +218,8 @@ export function useCodeMirror({
       extensions: [
         jsonText,
         foldGutter(),
+        // Its last lines come to the middle too, and in a low window up from under its lower edge.
+        scrollPastEnd(),
         history(),
         highlightActiveLine(),
         highlightSelectionMatches(),

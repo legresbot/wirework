@@ -44,8 +44,38 @@ const currentIn = (state: EditorState): number => {
 export const groupToShow = (state: EditorState): Chunk | undefined =>
   groupsIn(state)[currentIn(state)] ?? groupsIn(state)[0];
 
-/** A group brought to the middle: what was removed stands above the line the caret is in. */
+/** A group brought to the middle, by the line the caret is in: what was removed stands above it. */
 export const inTheMiddle = (at: number): StateEffect<unknown> => EditorView.scrollIntoView(at, { y: "center" });
+
+/** With less of the text in the window than this part of it, a difference is not seen with what is around it. */
+const LEAST_IN_SIGHT = 1 / 3;
+
+/**
+ * … and only the text moves for it, to the middle of what the window shows of it. The library moves the page as well,
+ * and takes the button away that was just pressed. The page moves only where the window shows too little of the text:
+ * then the text comes in whole, with the buttons above it.
+ */
+export const scrollsAlone: Extension = EditorView.scrollHandler.of((view, { head }, { y }) => {
+  const { node } = view.domAtPos(head);
+  const line = (node instanceof Element ? node : node.parentElement)?.closest(".cm-line");
+  if (y !== "center" || line === undefined || line === null) return false;
+  // Side by side the two texts scroll as one, in the element around them.
+  const text = view.dom.closest(".cm-mergeView") ?? view.scrollDOM;
+  const inWindow = () => {
+    const { top, bottom, height } = text.getBoundingClientRect();
+    return { top, height, from: Math.max(top, 0), to: Math.min(bottom, window.innerHeight) };
+  };
+  let seen = inWindow();
+  if (seen.top < 0 || seen.to - seen.from < seen.height * LEAST_IN_SIGHT) {
+    (view.dom.closest(".ww-structure") ?? text).scrollIntoView({ block: "nearest", behavior: "instant" });
+    seen = inWindow();
+  }
+  const { top } = (line.previousElementSibling?.closest(".cm-deletedChunk") ?? line).getBoundingClientRect();
+  const { bottom } = line.getBoundingClientRect();
+  // Of more lines than there is room for the first ones: the undo button is there.
+  text.scrollTop += Math.min((top + bottom - seen.from - seen.to) / 2, top - seen.from);
+  return true;
+});
 
 /** The caret in the next group — from the last on to the first — or in the one before. The keyboard stays where it is. */
 export function showGroup(view: EditorView, which: "previous" | "next"): void {

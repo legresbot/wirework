@@ -105,6 +105,37 @@ Feature: The page's structure as text — what Edit layout opens on
     Then the structure marks 'then first      "w": 12,' as changed
     And the structure marks 1 difference from the saved layout
 
+  Scenario: On the way to a difference only the text scrolls, also at its end, and the buttons stay where they are
+    Given I open the "settings" page
+    And the browser window is 1440 pixels wide
+    And the browser window is 800 pixels tall
+    When I open the page's structure with Edit layout
+    And I go back from the structure to the page
+    And I remove the cell "echo-permissions"
+    And I scroll back to the top of the page
+    And I show the page's structure again
+    Then the window shows '"id": "echo-permissions",' in the structure, marked as removed
+    And the page itself has not scrolled
+    When I make the cell "label-main" 7 columns wide in the structure
+    And I scroll back to the top of the page
+    And I go to the next difference in the structure
+    Then the window shows '"w": 7,' in the structure, marked as changed
+    And the page itself has not scrolled
+    When I go to the next difference in the structure
+    Then the window shows '"id": "echo-permissions",' in the structure, marked as removed
+    And the page itself has not scrolled
+
+  Scenario: In a window that shows next to nothing of the text, going to a difference brings the whole of it
+    Given I open the "settings" page
+    And the browser window is 1440 pixels wide
+    And the browser window is 560 pixels tall
+    When I open the page's structure with Edit layout
+    And I make the cell "echo-permissions" 5 columns wide in the structure
+    And I scroll back to the top of the page
+    And I go to the next difference in the structure
+    Then the window shows '"w": 5,' in the structure, marked as changed
+    And the window shows the whole structure, with the buttons above it
+
   Scenario: What I dragged on the page is marked in the text, against the layout as it was saved
     Given I open the "settings" page
     When I open the page's structure with Edit layout
