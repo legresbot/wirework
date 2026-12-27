@@ -130,9 +130,10 @@
  * its height and the keyboard still reaches the action, which shows it. Where nothing hovers (a touch screen) every
  * action is in view.
  *
- * The column is as narrow as its controls: no padding at its sides, and an equal part of it for each (`--ww-row-controls`, how many
- * there are; the width is use-row-actions.ts's) with the control in its middle — so a star alone is in the middle of
- * its cell, and the header's checkbox over the rows'. One wider than its part grows to the right, as far as the cell.
+ * The column is as narrow as its controls: no padding at its sides, and the same room for each
+ * (`--ww-row-action-width`, use-row-actions.ts's number) with the control in its middle — so a star alone is in the
+ * middle of its cell, and the header's checkbox over the rows'. The room is a width, not a part of the cell: with every
+ * column hidden the cell is the whole table, and the controls stay at its start.
  */
 .ww-table .ant-table-wrapper .ant-table .ant-table-cell.ww-table__actions {
   padding-inline: 0;
@@ -146,13 +147,19 @@
 .ww-table__row-action,
 .ww-table__row-select {
   display: inline-flex;
-  flex: 0 0 auto;
+  flex: none;
   align-items: center;
   justify-content: center;
-  min-width: calc(100% / var(--ww-row-controls, 1));
+  width: var(--ww-row-action-width);
 }
 
-/* The keyboard's ring is drawn INSIDE a button: around it the cell's edge would cut it. */
+/* An action wider than its room — a word — shows its beginning and is cut there: the next one is seen and pressed. */
+.ww-table__row-action {
+  justify-content: safe center;
+  overflow-x: clip;
+}
+
+/* The keyboard's ring is drawn INSIDE a button: around it the end of its room would cut it. */
 .ww-table__row-action .ant-btn:not(:disabled):focus-visible {
   outline-offset: -3px;
 }
@@ -202,7 +209,7 @@
 
 /*
  * ROW SELECTION (doc/ADR/0031-row-selection-and-bulk-actions.md): a row's checkbox stands before its actions and is
- * always in view, in a part of the column as wide as an action's; a selected row is tinted — CSS alone, from the
+ * always in view, in as much room as an action has; a selected row is tinted — CSS alone, from the
  * checkbox that says so.
  */
 .ww-table .ant-table-tbody > tr:has(.ww-table__row-select[data-row-selected="true"]) > td {

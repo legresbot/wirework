@@ -1830,6 +1830,8 @@ export const CustomRowActions: Story = {
 const rowControls = tableRowControls((own) => createAntdTable({ rowActions: own }));
 export const StarColumn: Story = rowControls.StarColumn;
 export const RowControlsColumn: Story = rowControls.RowControlsColumn;
+export const WordBeforeStar: Story = rowControls.WordBeforeStar;
+export const EveryColumnHidden: Story = rowControls.EveryColumnHidden;
 
 const selectionViewModel = {
   inputs: { rows: "demo.rows", selectedKeys: "demo.checked" },

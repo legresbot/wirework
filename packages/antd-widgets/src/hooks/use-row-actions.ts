@@ -43,7 +43,7 @@ export interface TableRowActionProps {
   /** Tell the page: emits the table's `row-action` with this action's name, the row and `detail`. */
   act: (detail?: Record<string, unknown>) => void;
 }
-/** An action has `ROW_ACTION_WIDTH` px of the row: an icon. What is wider — words — is cut at the column's edge. */
+/** An action has `ROW_ACTION_WIDTH` px of the row: an icon. What is wider — words — is cut there. */
 export type TableRowAction = ComponentType<TableRowActionProps>;
 /** Row actions by name; a page selects them with `rowActions: [{ name }]`. */
 export type TableRowActions = Readonly<Record<string, TableRowAction>>;
@@ -56,22 +56,24 @@ export interface RowActionEntry {
   params: Record<string, unknown>;
 }
 
-/** What a table does with its row actions: the column to put before its own, how many controls are in it, its width. */
+/** What a table does with its row actions: the column to put before its own, and the width it takes. */
 export interface RowActionsView {
   column: TableColumnType<RenderedRow> | undefined;
-  controls: number;
   width: number;
 }
 
 /**
  * The room ONE control — an action, the checkbox — has in the column, px, and all there is: the cell has no padding at its sides.
  * Four more than the 24 a standard action is wide (and the least a target should be), because an action the host
- * registers may be this wide. It is said here alone: the style sheet divides the column by its controls.
+ * registers may be this wide. It is said here alone: the style sheet is told it (`ROW_ACTION_ROOM`).
  */
 export const ROW_ACTION_WIDTH = 28;
 
+/** The same for the style sheet, on an element around the header and the rows: a control is as wide in both. */
+export const ROW_ACTION_ROOM = { "--ww-row-action-width": `${ROW_ACTION_WIDTH}px` } as CSSProperties;
+
 const NO_PARAMS: Record<string, unknown> = {};
-const NO_ACTIONS: RowActionsView = { column: undefined, controls: 0, width: 0 };
+const NO_ACTIONS: RowActionsView = { column: undefined, width: 0 };
 const warned = new Set<string>();
 
 /** Once per unknown name (see use-table-cell.ts: a runtime name has no boot-time report to land in). */
@@ -93,17 +95,9 @@ export interface RowActionEntriesView {
   act: (name: string, rendered: RenderedRow, detail?: Record<string, unknown>) => void;
   /** The row selection, when rows are selected with checkboxes: the column's first control. */
   selection: RowSelectionView | undefined;
-  /** How many controls the column holds: the actions, and the checkbox. */
-  controls: number;
   /** 0 with no action and no checkbox: there is no column then. */
   width: number;
 }
-
-/**
- * How many controls the column holds, for the style sheet (`--ww-row-controls`): each has an equal part of it, in
- * the rows and in the header alike. It goes on an element around the header and the rows.
- */
-export const rowControlsStyle = (controls: number) => ({ "--ww-row-controls": controls }) as CSSProperties;
 
 export function useRowActionEntries(
   emit: Emit<RowActionEvents>,
@@ -131,7 +125,7 @@ export function useRowActionEntries(
   // The checkbox takes an action's room.
   const controls = entries.length + (selection === undefined ? 0 : 1);
   const width = controls * ROW_ACTION_WIDTH;
-  return useMemo(() => ({ entries, act, selection, controls, width }), [entries, act, selection, controls, width]);
+  return useMemo(() => ({ entries, act, selection, width }), [entries, act, selection, width]);
 }
 
 export function useRowActions(
@@ -140,12 +134,11 @@ export function useRowActions(
   actions: TableRowActions,
   selection?: RowSelectionView,
 ): RowActionsView {
-  const { entries, act, controls, width } = useRowActionEntries(emit, configured, actions, selection);
+  const { entries, act, width } = useRowActionEntries(emit, configured, actions, selection);
 
   return useMemo<RowActionsView>(() => {
     if (width === 0) return NO_ACTIONS;
     return {
-      controls,
       width,
       column: {
         key: "row-actions",
@@ -160,5 +153,5 @@ export function useRowActions(
         onCell: () => ({ "data-cell": "actions" }) as Record<string, string>,
       },
     };
-  }, [entries, act, selection, controls, width]);
+  }, [entries, act, selection, width]);
 }

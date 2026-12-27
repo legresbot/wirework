@@ -99,11 +99,6 @@
   padding: 0;
 }
 
-.ww-ag-grid__cell--actions > .ww-table__row-actions {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
 .ww-ag-grid .ag-header-cell.ww-table__actions {
   padding-inline: 0;
 }

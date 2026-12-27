@@ -214,6 +214,8 @@ const rowControls = tableRowControls((own) =>
 );
 export const StarColumn: Story = rowControls.StarColumn;
 export const RowControlsColumn: Story = rowControls.RowControlsColumn;
+export const WordBeforeStar: Story = rowControls.WordBeforeStar;
+export const EveryColumnHidden: Story = rowControls.EveryColumnHidden;
 
 /** A click on a row tells the page which — and so does Enter on one of its cells: the grid's cells hold the focus. */
 export const RowSelected: Story = {

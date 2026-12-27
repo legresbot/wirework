@@ -143,8 +143,11 @@ createAntdWidgets({ tableCells, tableToolbar, tableRowActions });
   its columns need — the data columns alone share what is left. A standard
   action is 24 px wide, the least a target should be. The room is 28
   because a host's action may be that wide: an icon. A wider one — words —
-  is cut at the column's edge. (Until 27 December 2026 the column had 16 px
-  more and stretched with the table, so a short word could fit by chance.)
+  is cut at the end of its 28 px and never covers the next. (Until 27
+  December 2026 the column had 16 px more and stretched with the table, so a
+  short word could fit by chance.) The two antd tables are a CSS container
+  for it, while they have row actions: `cqw` and an unnamed `@container` in
+  a host's cell then measure the table.
 - **Hover is CSS, never state.** Each action in `.ww-table__row-actions`
   has opacity 0 until its row is hovered (`tr:hover`) or holds the
   KEYBOARD's focus (`:focus-visible`). Opacity, not `display`: the row's
@@ -223,9 +226,9 @@ row in `infinite-list.data`. The server's rows carry `favorite`, which no
 column shows, so a mark survives its rows being dropped and fetched again.
 
 Proven by the stories `RowActions` and `CustomRowActions` (table),
-`RowActions` (infinite table), `StarColumn` and `RowControlsColumn` (all
-three tables: the widths and the middles, measured) and by
-`row-actions.feature`.
+`RowActions` (infinite table), `StarColumn`, `RowControlsColumn`,
+`WordBeforeStar` and `EveryColumnHidden` (all three tables: the widths and
+the middles, measured) and by `row-actions.feature`.
 
 ### For the owner to decide
 

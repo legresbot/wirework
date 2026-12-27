@@ -34,7 +34,7 @@ import { useTableToolbar, type TableToolbarItems, type ToolbarEntry } from "./us
 import { useColumnState, type ColumnEvents, type ColumnMenuView, type ColumnStateView } from "./use-column-state";
 import { useHeaderDrag, type HeaderDragView } from "./use-header-drag";
 import type { TableCellRenderers } from "./use-table-cell";
-import { rowControlsStyle, useRowActions, type RowActionsView, type TableRowActions } from "./use-row-actions";
+import { ROW_ACTION_ROOM, useRowActions, type RowActionsView, type TableRowActions } from "./use-row-actions";
 import { useTableHeaders, type TableHeadersView } from "./use-table-headers";
 import { useToolbarFilters, type ToolbarFilterEntry } from "./use-toolbar-filters";
 import {
@@ -174,12 +174,12 @@ const NO_BOX: TableColumnsView["box"] = {};
  * column twice as wide as it needs. So a data column says its part of the
  * box less the actions' column — never less than its own width, where the
  * table scrolls sideways. `cqw` is a hundredth of the box: styles.css makes
- * the table a container (`ww-table__shared`), so a resize is the browser's
- * alone and renders nothing.
+ * the table a container (`ww-table__shared`), so a resize needs no
+ * render of ours.
  */
 export function useColumnsWithActions(
   { columns, scroll }: Pick<TableHeadersView, "columns" | "scroll">,
-  { column, controls, width }: RowActionsView,
+  { column, width }: RowActionsView,
 ): TableColumnsView {
   return useMemo(() => {
     if (column === undefined) return { columns, scroll, box: NO_BOX };
@@ -195,10 +195,10 @@ export function useColumnsWithActions(
       box: {
         className: "ww-table__shared",
         // A container's width is not its content's: around a table that is as wide as it needs, this is what it needs.
-        style: { ...rowControlsStyle(controls), containIntrinsicInlineSize: `${least}px` },
+        style: { ...ROW_ACTION_ROOM, containIntrinsicInlineSize: `${least}px` },
       },
     };
-  }, [columns, scroll, column, controls, width]);
+  }, [columns, scroll, column, width]);
 }
 
 /** When the table shows that it is loading (use-loading-indicator.ts) — what both table kinds ask with their paths. */

@@ -768,6 +768,8 @@ export const RowActions: Story = {
 const rowControls = tableRowControls((own) => createAntdInfiniteTable({ rowActions: own }));
 export const StarColumn: Story = rowControls.StarColumn;
 export const RowControlsColumn: Story = rowControls.RowControlsColumn;
+export const WordBeforeStar: Story = rowControls.WordBeforeStar;
+export const EveryColumnHidden: Story = rowControls.EveryColumnHidden;
 
 /**
  * ROW SELECTION, as the table has it (doc/ADR/0031-row-selection-and-bulk-actions.md):

@@ -2,10 +2,11 @@
  * Where the controls at the start of a row STAND (doc/ADR/0020-row-actions.md),
  * as stories with measurements: the column is as wide as its controls and no
  * wider, each control is in the middle of its part of it, and the header's
- * checkbox is over the rows'. The same two stories for every table of the kit
- * — a table made with the host's row actions is handed in.
+ * checkbox is over the rows'. The same stories for every table of the kit — a
+ * table made with the host's row actions is handed in.
  */
 import type { StoryObj } from "@storybook/react-vite";
+import { Button } from "antd";
 import { expect, waitFor, within } from "storybook/test";
 import type { AnyWidgetDefinition } from "@wirework/schema";
 import type { TableRowActionProps, TableRowActions } from "../hooks/use-row-actions";
@@ -43,6 +44,15 @@ function WideAction({ act }: TableRowActionProps) {
   );
 }
 
+/** A host's action with a word: wider than its room. */
+function WordAction({ act }: TableRowActionProps) {
+  return (
+    <Button size="small" type="text" onClick={() => act()}>
+      Approve
+    </Button>
+  );
+}
+
 const middle = ({ left, width, top, height }: DOMRect) => ({ across: left + width / 2, down: top + height / 2 });
 const cellOf = (control: Element): DOMRect =>
   (control.closest("td, th, [role='gridcell'], [role='columnheader']") as Element).getBoundingClientRect();
@@ -70,8 +80,8 @@ async function expectControlsInPlace(canvas: Canvas, names: readonly (string | R
 /** `make`: the table's definition with these row actions registered. */
 export function tableRowControls(
   make: (rowActions: TableRowActions) => AnyWidgetDefinition,
-): Record<"StarColumn" | "RowControlsColumn", Story> {
-  const definition = make({ wide: WideAction });
+): Record<"StarColumn" | "RowControlsColumn" | "WordBeforeStar" | "EveryColumnHidden", Story> {
+  const definition = make({ wide: WideAction, word: WordAction });
   return {
     /**
      * A STAR ALONE is in the middle of its cell, and the column takes 28 px however wide the table is: the data
@@ -166,6 +176,78 @@ export function tableRowControls(
         box?.scrollTo({ left: 60 });
         await waitFor(() => expect(id.getBoundingClientRect().left).toBeLessThan(stood - 50));
         await waitFor(expectInPlace);
+      },
+    },
+    /**
+     * AN ACTION WITH A WORD keeps to its 28 px, however much room the table has: the word is cut there, and the star
+     * after it is seen and pressed.
+     */
+    WordBeforeStar: {
+      render: () => (
+        <div style={{ width: 900 }}>
+          <WidgetStory
+            key="word-before-star"
+            definition={definition}
+            seed={{ demo: { rows } }}
+            viewModel={{
+              inputs: { rows: "demo.rows" },
+              columns,
+              rowActions: [{ name: "word" }, { name: "favorite" }],
+              on: { "row-action": [{ set: "demo.acted", from: "name" }] },
+            }}
+          />
+        </div>
+      ),
+      play: async ({ canvas, userEvent }) => {
+        const stars = await canvas.findAllByRole("button", { name: "Favorite" });
+        await waitFor(() => near(cellOf(stars[0] as HTMLElement).width, 2 * ROOM));
+        const words = canvas.getAllByRole("button", { name: "Approve" });
+        for (const [row, star] of stars.entries()) {
+          const cell = cellOf(star);
+          const box = star.getBoundingClientRect();
+          await near(middle(box).across, cell.left + 1.5 * ROOM);
+          // What is under a press there: the word up to the end of its room, the star from its first pixel to its last.
+          const pressed = (x: number) => document.elementFromPoint(x, middle(box).down)?.closest("button");
+          await expect((words[row] as HTMLElement).getBoundingClientRect().width).toBeGreaterThan(ROOM);
+          await expect(pressed(cell.left + ROOM - 2)).toBe(words[row]);
+          await expect(pressed(box.left + 1)).toBe(star);
+          await expect(pressed(middle(box).across)).toBe(star);
+          await expect(pressed(box.right - 1)).toBe(star);
+        }
+        await userEvent.click(stars[1] as HTMLElement);
+        await waitFor(() => expect(canvas.getByTestId("story-store")).toHaveTextContent('"acted": "favorite"'));
+      },
+    },
+    /**
+     * EVERY COLUMN HIDDEN in the column menu: the controls are all the table shows, and they stay at its start, each
+     * in its 28 px, the header's checkbox over the rows' — not spread over the table.
+     */
+    EveryColumnHidden: {
+      render: () => (
+        <div style={{ width: 900 }}>
+          <WidgetStory
+            key="every-column-hidden"
+            definition={definition}
+            seed={{ demo: { rows, columns: { order: [], hidden: columns.map(({ property }) => property) } } }}
+            viewModel={{
+              inputs: { rows: "demo.rows", columnState: "demo.columns" },
+              columns,
+              columnMenu: true,
+              rowSelection: "multiple",
+              rowActions: [{ name: "favorite" }],
+            }}
+            showStore={false}
+          />
+        </div>
+      ),
+      play: async ({ canvas, canvasElement }) => {
+        const stars = await canvas.findAllByRole("button", { name: "Favorite" });
+        await expect(canvas.queryByRole("columnheader", { name: "Name" })).toBeNull();
+        const { left } = (canvasElement.querySelector(".ww-table") as Element).getBoundingClientRect();
+        const boxes = canvas.getAllByRole("checkbox", { name: /^Select row/ });
+        for (const box of [...boxes, canvas.getByRole("checkbox", { name: "Select all rows" })])
+          await near(middle(box.getBoundingClientRect()).across, left + 0.5 * ROOM);
+        for (const star of stars) await near(middle(star.getBoundingClientRect()).across, left + 1.5 * ROOM);
       },
     },
   };
