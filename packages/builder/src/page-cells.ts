@@ -80,10 +80,9 @@ export const placeWidgetOp = (ctx: EditContext, { cell, template, layouts }: New
 
 /**
  * A cell the page has and the shown layout leaves out. `seen` are the session's last trees that show it, where it says
- * what a person knows it by; the present ones for a cell that was hidden before. `after` is the cell it follows in the
- * layout that has it, shown or hidden itself: undefined for the first one.
+ * what a person knows it by; the present ones for a cell that was hidden before.
  */
-export type HiddenCell = CellBase & { seen: EditableTrees; after?: string | undefined };
+export type HiddenCell = CellBase & { seen: EditableTrees };
 
 type Layout = Extract<TemplateResolution, { problem?: undefined }>;
 
@@ -136,15 +135,14 @@ export function hiddenCells(where: Place, states: readonly EditableTrees[]): Hid
   const past = states.map((state) => ({ state, layout: layoutIn(where, state) }));
   const lastSeen = [...past].reverse();
   return [layoutIn(below(where), shown), ...past.map((step) => step.layout)]
-    .flatMap((candidate) => (candidate?.cells ?? []).map((cell, index, all) => ({ cell, ahead: all.slice(0, index) })))
-    .filter(({ cell }) => !known.has(cell.id) && gives(cell) && known.add(cell.id))
-    .map(({ cell, ahead }) => ({
+    .flatMap((candidate) => candidate?.cells ?? [])
+    .filter((cell) => !known.has(cell.id) && gives(cell) && known.add(cell.id))
+    .map((cell) => ({
       id: cell.id,
       widget: cell.widget,
       model: cell.model,
       template: cell.template,
       seen: lastSeen.find((step) => holds(step.layout, cell))?.state ?? shown,
-      after: ahead.reverse().find((other) => known.has(other.id))?.id,
     }));
 }
 

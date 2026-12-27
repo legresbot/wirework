@@ -332,7 +332,7 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
     Then the page has 11 cells
     And the label reads "Wirework playground"
 
-  Scenario: In a narrow window no button is cut off — in the bar, in the strip, beside the text, on the widgets
+  Scenario: In a narrow window no button is cut off — in the bar, in the strip, on the widgets
     Given I open the "settings" page
     When the browser window is 700 pixels wide
     Then no button of the bar or the page is cut off
