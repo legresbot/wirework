@@ -78,10 +78,11 @@ There is one edit session, `usePageEditing`'s, and the text is a part of it:
   and the question "Discard unsaved changes?": the differences are counted
   above the text, and two numbers of two things contradict each other.
 - A text that says what is saved, however it came to that — an undo arrow, Undo,
-  typed back —, is no change, and neither are the changes of the layout made
+  typed back, in whatever spacing —, is no change, and neither are the changes of the layout made
   before it was opened: nothing is asked, and Save is not offered, so nobody
   gets a view of their own that is the shared one. A changed setting of a widget
-  is not in the text; it stays counted and is saved.
+  is not in the text; it stays counted and is saved — but not that of a card
+  which this edit put around a widget, and which is gone with the rest.
 - Visual editor makes a changed text a change of the session like a drag: the
   shown layout replaced whole (`replaceLayoutOp`). So what somebody else
   changes on the page between that press and Save is replaced too; while the

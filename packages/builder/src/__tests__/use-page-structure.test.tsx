@@ -407,6 +407,58 @@ describe("usePageStructure — a text that is the saved layout again", () => {
     },
   );
 
+  it.each<[string, Partial<Props>]>([
+    ["everyone", { target: "base" }],
+    ["the person", { target: "user" }],
+  ])("regression: is no change in other spacing either, and a copy of nothing is not saved: for %s", (_who, props) => {
+    const hook = removedAndPutBack(props);
+    const saved = JSON.parse(hook.result.current.structure.savedText) as Record<string, unknown>;
+    // A word the layout would lose is no spacing: it is told.
+    act(() => hook.result.current.structure.change(JSON.stringify({ ...saved, cels: [] })));
+    expect(hook.result.current.structure.problem).toEqual({ kind: "unknown-key", key: "cels" });
+    expect(hook.result.current.structure.pendingChanges).toBe(2);
+
+    act(() => hook.result.current.structure.change(JSON.stringify(saved)));
+    expect(hook.result.current.structure.problem).toBeUndefined();
+    expect(hook.result.current.structure.pendingChanges).toBe(0);
+    let outcome;
+    act(() => {
+      outcome = hook.result.current.structure.save();
+    });
+    expect(outcome).toBe("unchanged");
+    expect(hook.commit).not.toHaveBeenCalled();
+  });
+
+  it("regression: takes along the settings of a card that this edit made: nothing is left of it, and nothing is saved", () => {
+    const madeAndGone = () => {
+      const hook = setup();
+      act(() => hook.result.current.editing.startEditing());
+      act(() => hook.result.current.editing.wrapCell("custom-1", "box"));
+      const card = hook.result.current.editing.cells[0]?.key ?? "";
+      act(() => hook.result.current.editing.selectCell(card));
+      const { editingCell } = hook.result.current.editing;
+      if (editingCell === undefined) throw new Error("no cell selected");
+      act(() => hook.result.current.editing.saveWidget(editingCell, { inputs: {}, on: {} }, { title: "A card" }));
+      expect(hook.result.current.structure.pendingChanges).toBe(2);
+      act(() => hook.result.current.structure.show());
+      act(() => hook.result.current.structure.change(hook.result.current.structure.savedText));
+      expect(hook.result.current.structure.pendingChanges).toBe(0);
+      return hook;
+    };
+    const fromText = madeAndGone();
+    act(() => void fromText.result.current.structure.save());
+    expect(fromText.commit).not.toHaveBeenCalled();
+
+    const fromPage = madeAndGone();
+    act(() => fromPage.result.current.structure.goBack());
+    expect(fromPage.result.current.structure.pendingChanges).toBe(0);
+    // … nor with the next change.
+    act(() => fromPage.result.current.editing.removeCellById("custom-1"));
+    expect(fromPage.result.current.structure.pendingChanges).toBe(1);
+    act(() => void fromPage.result.current.structure.save());
+    expect(JSON.stringify(committed(fromPage))).not.toContain("A card");
+  });
+
   it("takes the page back to what is saved, and a change after that is the only one", () => {
     const hook = removedAndPutBack();
     act(() => hook.result.current.structure.goBack());

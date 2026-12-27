@@ -105,19 +105,39 @@ const problemsOf = (plan: ResolvedPage, { registry }: EditContext): { cell: stri
         cell.problem === undefined ? [] : [{ cell: cell.key, detail: cellProblemMessage(cell.problem, registry) }],
       );
 
+/** What a text says, read as a layout and nothing more — whatever else keeps the page from taking it. */
+export interface StructureMeaning {
+  /** The layout it says, in the writing of `structureText`: one for all the texts that mean the same. */
+  text: string;
+}
+
+/** Undefined for a text that is no layout, or that has a word the layout would lose. */
+export function structureMeaning(
+  text: string,
+  layoutEngines: EditContext["layoutEngines"],
+): StructureMeaning | undefined {
+  const parsed = parse(text);
+  if ("problem" in parsed) return undefined;
+  const read = resolveTemplate(layoutEngines, parsed.value);
+  if (read.problem !== undefined || droppedKey(parsed.value, read.template) !== undefined) return undefined;
+  return { text: structureText(read.template) };
+}
+
 /**
- * The shown layout as text, as it is in the trees given: in the ones the session keeps its edits on top of, the layout
- * as it is SAVED. Undefined when it does not resolve there.
+ * The shown layout as it is in the trees given — its text and its cells: in the ones the session keeps its edits on
+ * top of, the layout as it is SAVED. Undefined when it does not resolve there.
  */
 export function structureIn(
   trees: EditableTrees,
   where: EditLocation,
   registry: EditContext["registry"],
   checks: StructureInput["checks"],
-): string | undefined {
+): { text: string; cells: ReadonlySet<string> } | undefined {
   const { layoutEngines } = where;
   const plan = resolvePage({ ...plannedInput(where, trees), registry, layoutEngines, ...checks });
-  return plan.problem === undefined ? structureText(plan.template) : undefined;
+  return plan.problem === undefined
+    ? { text: structureText(plan.template), cells: new Set(plan.cells.map(({ key }) => key)) }
+    : undefined;
 }
 
 export function readStructure(text: string, input: StructureInput): StructureReading {

@@ -49,7 +49,14 @@ import {
   type EditTarget,
   type Op,
 } from "./page-edits";
-import { readStructure, structureIn, structureText, type StructureReading } from "./page-structure";
+import {
+  readStructure,
+  structureIn,
+  structureMeaning,
+  structureText,
+  type StructureMeaning,
+  type StructureReading,
+} from "./page-structure";
 import type { BuilderNaming } from "./use-builder";
 import type { Commit, EditableTrees } from "./use-commit";
 import type { EditableCell } from "./use-widget-editor";
@@ -70,10 +77,12 @@ export interface TemplateChoice {
  */
 export type SaveOutcome = "committed" | "unchanged" | "refused";
 
-/** One edit of the session — and of which layout it is, when that is all it changes: what is moved, taken out, wrapped. */
+/** One edit of the session, and the layout it was made in. */
 interface Step {
   op: Op;
-  layout: Pick<EditLocation, "at" | "target"> | undefined;
+  layout: Pick<EditLocation, "at" | "target">;
+  /** The cell whose widget it changes — its settings, its template —; absent when it changes the layout: what is moved, taken out, wrapped. */
+  cell?: string | undefined;
 }
 
 const replayed = (trees: EditableTrees, steps: readonly Step[]): EditableTrees =>
@@ -186,8 +195,8 @@ export function usePageEditing({
    */
   const inSession = ops !== null;
   const mayEdit = inSession && canEdit;
-  const push = useCallback((op: Op | undefined, layout?: Step["layout"]) => {
-    if (op !== undefined) setOps((current) => (current ? [...current, { op, layout }] : current));
+  const push = useCallback((op: Op | undefined, layout: Step["layout"], cell?: string) => {
+    if (op !== undefined) setOps((current) => (current ? [...current, { op, layout, cell }] : current));
   }, []);
 
   /* The shown layout as TEXT (doc/ADR/0033-page-structure-as-text.md): what it says, and what it says as it is saved. */
@@ -198,19 +207,37 @@ export function usePageEditing({
     () => (edited ? structureIn(trees, where, registry, { actions, predicates, appearances, migrations }) : undefined),
     [edited, trees, where, registry, actions, predicates, appearances, migrations],
   );
-  const savedLayoutText = edited ? layoutBefore : layoutText;
+  const savedLayoutText = edited ? layoutBefore?.text : layoutText;
   /**
    * What the session changed BESIDE the shown layout: a widget's settings, the template it shows. It is all there is
    * once the layout is the saved one again — a widget dragged there and back, each change undone in the text —: then
    * nothing of the layout is written, and an overlay gets no view of its own that is the one it was made from.
    */
   const beside = useMemo(
-    () => (ops ?? []).filter(({ layout }) => !layout || layout.at !== at || !sameTarget(layout.target, target)),
+    () =>
+      (ops ?? []).filter(
+        ({ layout, cell }) => cell !== undefined || layout.at !== at || !sameTarget(layout.target, target),
+      ),
     [ops, at, target],
   );
   /** The trees with those alone: what a widget the text puts back comes back with. */
   const saved = useMemo(() => replayed(trees, beside), [trees, beside]);
-  const changes = ops !== null && layoutText !== undefined && layoutText === savedLayoutText ? beside : ops;
+  /**
+   * Those there still is something of in the saved layout: the settings of a card that this edit made, and that is gone
+   * with the layout's other changes, are nobody's.
+   */
+  const left = useMemo(
+    () =>
+      beside.filter(
+        ({ layout, cell }) =>
+          cell === undefined ||
+          layout.at !== at ||
+          !sameTarget(layout.target, target) ||
+          layoutBefore?.cells.has(cell) !== false,
+      ),
+    [beside, at, target, layoutBefore],
+  );
+  const changes = ops !== null && layoutText !== undefined && layoutText === savedLayoutText ? left : ops;
 
   /* ---- session ---- */
 
@@ -245,8 +272,8 @@ export function usePageEditing({
   const save = useCallback(() => finish(changes), [finish, changes]);
   /** … `undefined` for a text that is the saved layout again: what the session did to the layout is undone. */
   const saveWith = useCallback(
-    (last: Op | undefined) => (last === undefined ? finish(beside) : finish(ops, last)),
-    [finish, beside, ops],
+    (last: Op | undefined) => (last === undefined ? finish(left) : finish(ops, last)),
+    [finish, left, ops],
   );
   const cancel = useCallback(() => {
     setOps(null);
@@ -273,14 +300,18 @@ export function usePageEditing({
       readStructure(text, { ctx, shown, saved, plan, checks: { actions, predicates, appearances, migrations } }),
     [ctx, shown, saved, plan, actions, predicates, appearances, migrations],
   );
+  const readMeaning = useCallback(
+    (text: string): StructureMeaning | undefined => structureMeaning(text, layoutEngines),
+    [layoutEngines],
+  );
   const changeWhole = useCallback(
     (op: Op | undefined) => {
       if (!mayEdit) return;
       setSelected(null);
-      if (op === undefined) setOps(beside);
+      if (op === undefined) setOps(left);
       else push(op, ctx);
     },
-    [mayEdit, beside, ctx, push],
+    [mayEdit, left, ctx, push],
   );
 
   const removeCellById = useCallback(
@@ -307,7 +338,7 @@ export function usePageEditing({
   const resetLayout = useCallback(
     (cellId: string) => {
       const widget = cells.find((cell) => cell.key === cellId)?.widget;
-      if (mayEdit && widget !== undefined) push(resetLayoutOp(ctx, cellId, widget));
+      if (mayEdit && widget !== undefined) push(resetLayoutOp(ctx, cellId, widget), ctx, cellId);
     },
     [mayEdit, cells, ctx, push],
   );
@@ -320,7 +351,7 @@ export function usePageEditing({
   const saveWidget = useCallback(
     (cell: EditableCell, bindings: WidgetBindings, settings: WidgetSettings) => {
       if (!mayEdit || cell.template === undefined) return;
-      push(saveWidgetOp(ctx, { ...cell, template: cell.template }, bindings, settings, rewires));
+      push(saveWidgetOp(ctx, { ...cell, template: cell.template }, bindings, settings, rewires), ctx, cell.key);
       setSelected(null);
     },
     [mayEdit, ctx, push, rewires],
@@ -328,7 +359,7 @@ export function usePageEditing({
 
   const setCellView = useCallback(
     (cellId: string, view: string | undefined) => {
-      if (mayEdit) push(setCellViewOp(ctx, cellId, view));
+      if (mayEdit) push(setCellViewOp(ctx, cellId, view), ctx, cellId);
     },
     [mayEdit, ctx, push],
   );
@@ -370,7 +401,7 @@ export function usePageEditing({
     /** The open session's changes (0 when nothing changed yet, and when the layout is the saved one again). */
     pendingChanges: changes?.length ?? 0,
     /** Those that are not of the shown layout: what is left when its text is the saved one again. */
-    changesBeside: beside.length,
+    changesBeside: left.length,
     startEditing,
     save,
     saveWith,
@@ -380,6 +411,7 @@ export function usePageEditing({
     /** The same layout as it is saved, without the session's edits: what a changed text is compared with. */
     savedLayoutText,
     readLayout,
+    readMeaning,
     changeWhole,
     removeCellById,
     wrapCell,

@@ -26,6 +26,7 @@ export type StructureSession = Pick<
   | "layoutText"
   | "savedLayoutText"
   | "readLayout"
+  | "readMeaning"
   | "changeWhole"
   | "saveWith"
 >;
@@ -52,6 +53,7 @@ export function usePageStructure({
   layoutText,
   savedLayoutText,
   readLayout,
+  readMeaning,
   changeWhole,
   saveWith,
 }: StructureSession) {
@@ -73,8 +75,9 @@ export function usePageStructure({
   const open = editing && wanted && layoutText !== undefined;
   // Without the text there is nothing to compare — and when it is back, nobody has asked for it again.
   if (!open && compared) setCompared(false);
-  // The saved layout again, to the letter — every change undone: whatever this edit did to the layout, nothing is left of it.
-  const restored = draft !== undefined && draft.text === savedLayoutText;
+  const meaning = useMemo(() => (draft === undefined ? undefined : readMeaning(draft.text)), [draft, readMeaning]);
+  // The saved layout again, in whatever spacing — every change undone: whatever this edit did to the layout, nothing is left of it.
+  const restored = meaning !== undefined && meaning.text === savedLayoutText;
   const reading = useMemo<StructureReading | undefined>(() => {
     if (!open || draft === undefined) return undefined;
     // The whole layout is replaced: over a page that is not the one the text was begun on, it would undo what came since.
