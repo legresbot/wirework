@@ -20,12 +20,21 @@ export type EditableCell = ResolvedCell & {
   wiring?: "locked" | "everyones";
   /** Told what is typed in the editor and not saved in it: the session takes it along, whatever closes the editor. */
   typed?: (typed: TypedWidget | undefined) => void;
+  /** What of it the session took along while the editor stayed open: from there on, only what differs from it is typed. */
+  taken?: FinishedWidget;
   /** A new object each time something waits for the form to be finished: the editor shows itself. */
   asked?: object;
 };
 
+/** What a form comes to, as it would be saved: `rewired` when that changes the wiring. */
+export interface FinishedWidget {
+  bindings: WidgetBindings;
+  settings: WidgetSettings;
+  rewired: boolean;
+}
+
 /** What an open form holds: as it would be saved — or that it is not finished, and cannot be. */
-export type TypedWidget = { bindings: WidgetBindings; settings: WidgetSettings; rewired: boolean } | "unfinished";
+export type TypedWidget = FinishedWidget | "unfinished";
 
 export interface WidgetEditorInput {
   cell: EditableCell;
@@ -46,8 +55,11 @@ export function useWidgetEditor({ cell, store, actions, predicates, appearances,
   const initial = useMemo(() => valuesFromViewModel(cell.definition, cell.viewModel, predicates), [cell, predicates]);
   const form = useWidgetForm({ definition: cell.definition, store, actions, predicates, appearances, initial });
   const { collect, valid } = form;
-  // The form before anybody touched it: a template may say the same in other words.
-  const [opened] = useState(() => ({ ...collect(), valid }));
+  // The form before anybody touched it: a template may say the same in other words. Later, as the session took it.
+  const [opened, setOpened] = useState(() => ({ ...collect(), valid, taken: cell.taken }));
+  if (cell.taken !== undefined && cell.taken !== opened.taken) {
+    setOpened({ ...cell.taken, valid: true, taken: cell.taken });
+  }
   const content = useMemo(() => {
     const now = collect();
     return { ...now, rewired: !sameContent(now.bindings, opened.bindings) };

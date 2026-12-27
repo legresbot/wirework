@@ -201,7 +201,8 @@ are kept.
   form is not finished) — after the last two the session is
   still open, with everything in it. What is typed in the open widget's form
   is one of the session's changes: the `editingCell` carries `typed`, which
-  `useWidgetEditor` tells, and `asked`, new each time something waits for a
+  `useWidgetEditor` tells, `taken`, what of it the session has already because
+  another change followed, and `asked`, new each time something waits for a
   form that is not finished. `leaveCell()` closes the editor and takes it
   along (`false`: it stays), `clearCell()` lets it go. A form that adds a
   widget and goes with the session tells `setUnplaced` (`useWidgetBuilder`'s

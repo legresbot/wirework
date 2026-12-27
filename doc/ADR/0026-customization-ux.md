@@ -269,6 +269,13 @@ is the echo of the page it was just given and no change at all. So hiding a
 widget counts 1 in every engine and one Undo brings it back. A change typed
 in the text is one more, taken back first (ADR-0033).
 
+What is typed in the open form of a widget is one change, too. When another
+one follows — a widget dragged, hidden, shown again — it was made before
+that one: it becomes a change by itself first, so that Undo takes back what
+was done last, and the form goes on from there. A form that is not finished
+cannot become one: it stays as it is, and Undo takes back what came after it
+first.
+
 ### Hidden, not gone
 
 In a view of one's own or a role's, the button on a widget says **Hide**; on

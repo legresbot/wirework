@@ -474,6 +474,23 @@ describe("what is typed in a form and not in the edit yet", () => {
     );
   });
 
+  it("regression: is a change of its own once another one follows, and the open form goes on from it", () => {
+    editWidget("user", /Customize for me/);
+    press("Take off orders");
+    expect(waits()).toBe("2 changes, not saved yet.");
+    expect(label().value).toBe("Guests");
+    // The widget says "Guests" by now: "Visits" is a change of that, and "Guests" once more is none.
+    fireEvent.change(label(), { target: { value: "Visits" } });
+    expect(waits()).toBe("3 changes, not saved yet.");
+    fireEvent.change(label(), { target: { value: "Guests" } });
+    expect(waits()).toBe("2 changes, not saved yet.");
+    press(/Undo/);
+    expect(cells().map((cell) => cell.textContent)).toContain("Take off orders");
+    expect(waits()).toBe("1 change, not saved yet.");
+    press("Edit visits");
+    expect(label().value).toBe("Guests");
+  });
+
   it("regression: not finished, it is what Save, and a copy under a name, wait for", async () => {
     editWidget("base", /Customize for everyone/);
     fireEvent.change(screen.getByTestId(reactionFieldId("changed", "set")), { target: { value: "" } });

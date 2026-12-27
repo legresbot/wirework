@@ -64,7 +64,7 @@ import type { BuilderNaming, PlacedWidget } from "./use-builder";
 import type { Commit, EditableTrees } from "./use-commit";
 import { useEditHistory, type ChangeNote } from "./use-edit-history";
 import { useOpenEditor } from "./use-open-editor";
-import type { EditableCell, TypedWidget } from "./use-widget-editor";
+import type { EditableCell, FinishedWidget } from "./use-widget-editor";
 import type { WidgetSettings } from "./form-drafts";
 
 /** The widget templates a cell may use, the one it shows, and the choice — the overlay's `view` for the cell. */
@@ -243,7 +243,7 @@ export function usePageEditing({
 
   /** What a widget's form comes to. Told that the wiring was left alone (`rewired`), it writes none. */
   const widgetChange = useCallback(
-    (cell: EditableCell, { bindings, settings, rewired }: Exclude<TypedWidget, "unfinished">) => {
+    (cell: EditableCell, { bindings, settings, rewired }: FinishedWidget) => {
       const { model, template } = cell;
       if (template === undefined) return undefined;
       const wires = rewires && rewired;
@@ -254,14 +254,16 @@ export function usePageEditing({
     },
     [ctx, rewires],
   );
-  const editor = useOpenEditor({ at, editable, changeOf: widgetChange, push });
+  const editor = useOpenEditor({ at, revision: history.revision, editable, changeOf: widgetChange, push });
   const {
     editingCell,
     typed,
+    since,
     waiting,
     unfinished,
     point,
     take: takeTyped,
+    settle: settleTyped,
     leave: leaveCell,
     close: clearCell,
   } = editor;
@@ -336,20 +338,27 @@ export function usePageEditing({
   const save = useCallback(() => finish(undefined), [finish]);
   const saveWith = useCallback((last: Op | "invalid") => finish(last), [finish]);
 
-  /** The last change taken back, the others stay — and brought again. An editor open on a cell closes: the cell may be gone. */
+  /**
+   * The last change taken back, the others stay — and brought again. An editor open on a cell closes: the cell may be
+   * gone. Only a form that is not finished, and was begun before the change in question, stays with what is in it.
+   */
+  const { lastDone = 0, lastUndone = 0 } = history;
   const undo = useCallback(() => {
-    // What is typed is the newest change: taken along first, so that Redo brings it. Not finished, it is just let go.
-    if (waiting !== undefined) push(waiting.op, waiting.note);
-    clearCell();
     setArrived(undefined);
-    if (!unfinished) takeBack();
-  }, [waiting, unfinished, push, clearCell, takeBack]);
-  const redo = useCallback(() => {
-    if (typed) return;
+    if (unfinished && lastDone > since) return takeBack();
+    // What is typed is the newest change: taken along first, so that Redo brings it. Not finished, it is just let go.
+    takeTyped();
     clearCell();
+    if (!unfinished) takeBack();
+  }, [unfinished, lastDone, since, takeTyped, clearCell, takeBack]);
+  /** What is typed was typed since: a new change, which lets go what was taken back before it. */
+  const canRedo = history.canRedo && (!typed || lastUndone > since);
+  const redo = useCallback(() => {
+    if (!canRedo) return;
+    if (!typed) clearCell();
     setArrived(undefined);
     bringBack();
-  }, [typed, clearCell, bringBack]);
+  }, [canRedo, typed, clearCell, bringBack]);
 
   /* ---- edits: gate, then the op (page-edits.ts) ---- */
 
@@ -360,10 +369,13 @@ export function usePageEditing({
       // renderer's bug, a host's) throws at the moment it is made and never
       // becomes an op — a session must not count a change that changes nothing.
       const plugin = engine === undefined ? undefined : layoutEngines.get(engine);
+      if (plugin === undefined) return;
+      const op = changeLayoutOp(ctx, plugin.change.parse(change));
+      takeTyped();
       // Reported by the layout, not pressed: the answer to a change of the same press belongs to it (use-edit-history.ts).
-      if (plugin) report(changeLayoutOp(ctx, plugin.change.parse(change)));
+      report(op);
     },
-    [mayEdit, engine, layoutEngines, ctx, report],
+    [mayEdit, engine, layoutEngines, ctx, takeTyped, report],
   );
 
   /**
@@ -408,14 +420,12 @@ export function usePageEditing({
   const removeCellById = useCallback(
     (cellId: string) => {
       if (!mayEdit) return;
-      // With what is typed in it, so that it says so when it is shown again. Not finished, that goes with the widget.
-      if (editingCell?.key === cellId) {
-        if (!unfinished) takeTyped();
-        clearCell();
-      }
+      // Typed in the widget itself, it says so when it is shown again. Not finished, that goes with the widget.
+      takeTyped();
+      if (editingCell?.key === cellId) clearCell();
       push(removeCellOp(ctx, cellId));
     },
-    [mayEdit, editingCell, unfinished, takeTyped, clearCell, ctx, push],
+    [mayEdit, editingCell, takeTyped, clearCell, ctx, push],
   );
 
   /**
@@ -433,11 +443,11 @@ export function usePageEditing({
   const restoreCell = useCallback(
     (cellId: string) => {
       const cell = hidden.find((candidate) => candidate.id === cellId);
-      if (mayEdit && cell !== undefined) {
-        push(restoreCellOp(ctx, cell, placeOf(where, states, cell)), { brings: cellId });
-      }
+      if (!mayEdit || cell === undefined) return;
+      takeTyped();
+      push(restoreCellOp(ctx, cell, placeOf(where, states, cell)), { brings: cellId });
     },
-    [hidden, mayEdit, ctx, where, states, push],
+    [hidden, mayEdit, ctx, where, states, takeTyped, push],
   );
 
   /** The ids a widget that is added cannot have. */
@@ -485,9 +495,11 @@ export function usePageEditing({
   const resetLayout = useCallback(
     (cellId: string) => {
       const widget = cells.find((cell) => cell.key === cellId)?.widget;
-      if (mayEdit && widget !== undefined) push(resetLayoutOp(ctx, cellId, widget));
+      if (!mayEdit || widget === undefined) return;
+      takeTyped();
+      push(resetLayoutOp(ctx, cellId, widget));
     },
-    [mayEdit, cells, ctx, push],
+    [mayEdit, cells, ctx, takeTyped, push],
   );
   /** The container cells of the shown layout that hold a layout of the target's own — the ones Reset has something to do for. */
   const ownLayoutCells = useMemo(
@@ -509,9 +521,9 @@ export function usePageEditing({
   const setCellView = useCallback(
     (cellId: string, view: string | undefined) => {
       // The open form is another template's then: what is typed in it stays with the one it was typed for.
-      if (mayEdit && takeTyped()) push(setCellViewOp(ctx, cellId, view));
+      if (mayEdit && settleTyped()) push(setCellViewOp(ctx, cellId, view));
     },
-    [mayEdit, takeTyped, ctx, push],
+    [mayEdit, settleTyped, ctx, push],
   );
   /** The templates the editing cell's widget has, for a ROLE's editor to choose from — undefined when there is nothing to choose. */
   const templateChoice = useMemo<TemplateChoice | undefined>(() => {
@@ -572,7 +584,7 @@ export function usePageEditing({
     undo,
     redo,
     canUndo: typed || history.canUndo,
-    canRedo: !typed && history.canRedo,
+    canRedo,
     /** Grows with every new change, never with Undo or Redo. */
     revision: history.revision,
     forgetUndone,

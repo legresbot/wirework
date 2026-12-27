@@ -2,20 +2,24 @@
  * The widget editor's place in the edit session: the cell it is open on, and what is typed in it that is no change of
  * the session yet. Nothing typed goes without a word (doc/ADR/0026-customization-ux.md): the editor tells what its form
  * holds (`EditableCell.typed`), and whatever closes it — Save, another widget, the page's text — takes that along as one
- * change more. While the form cannot be taken as it is, nothing of the kind closes it: it is pointed at (`asked`) and
- * says what it still needs. Its own Cancel, Undo and Discard let it go.
+ * change more. So does another change made while it is open, for that one was made AFTER it: the form stays, and goes on
+ * from what was taken (`EditableCell.taken`). While the form cannot be taken as it is, nothing closes it: it is pointed
+ * at (`asked`) and says what it still needs. Its own Cancel, Undo and Discard let it go.
  */
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { Op } from "./page-edits";
 import { sameContent } from "./same-content";
 import type { ChangeNote } from "./use-edit-history";
-import type { EditableCell, TypedWidget } from "./use-widget-editor";
+import type { EditableCell, FinishedWidget, TypedWidget } from "./use-widget-editor";
 
 /** The cell the editor is open on, with where it was opened: another location closes it. */
 interface Selected {
   cellId: string;
   at: string | undefined;
   typed?: TypedWidget | undefined;
+  /** The session's revision when it was typed: which changes came after it. */
+  since?: number | undefined;
+  taken?: FinishedWidget | undefined;
   asked?: object;
 }
 
@@ -27,26 +31,37 @@ export interface WidgetChange {
 
 export interface OpenEditorInput {
   at: string | undefined;
+  /** The session's, which grows with every change (use-edit-history.ts). */
+  revision: number;
   /** The cell as the editor takes it; undefined when the shown layout has no such widget. */
   editable: (cellId: string) => EditableCell | undefined;
   /** What a form comes to; undefined for a cell nothing can be saved in. */
-  changeOf: (cell: EditableCell, typed: Exclude<TypedWidget, "unfinished">) => WidgetChange | undefined;
+  changeOf: (cell: EditableCell, typed: FinishedWidget) => WidgetChange | undefined;
   /** A change made, into the session. */
   push: (op: Op, note: ChangeNote) => void;
 }
 
-export function useOpenEditor({ at, editable, changeOf, push }: OpenEditorInput) {
+export function useOpenEditor({ at, revision, editable, changeOf, push }: OpenEditorInput) {
   const [selected, setSelected] = useState<Selected | null>(null);
+  if (selected?.typed !== undefined && selected.since === undefined) setSelected({ ...selected, since: revision });
   const here = selected?.at === at ? selected : null;
-  const { cellId, asked } = here ?? {};
+  const { cellId, asked, taken } = here ?? {};
   // An editor that asks for the same again — its form drawn once more — is no news.
   const tell = useCallback((typed: TypedWidget | undefined) => {
-    setSelected((current) => (current === null || sameContent(current.typed, typed) ? current : { ...current, typed }));
+    setSelected((current) =>
+      current === null || sameContent(current.typed, typed) ? current : { ...current, typed, since: undefined },
+    );
   }, []);
   const editingCell = useMemo<EditableCell | undefined>(() => {
     const cell = cellId === undefined ? undefined : editable(cellId);
-    return cell === undefined ? undefined : { ...cell, typed: tell, ...(asked === undefined ? {} : { asked }) };
-  }, [cellId, asked, editable, tell]);
+    if (cell === undefined) return undefined;
+    return {
+      ...cell,
+      typed: tell,
+      ...(taken === undefined ? {} : { taken }),
+      ...(asked === undefined ? {} : { asked }),
+    };
+  }, [cellId, asked, taken, editable, tell]);
 
   const typed = editingCell === undefined ? undefined : here?.typed;
   /** What is typed, as the change it will be; undefined while there is none, or none that could be. */
@@ -61,40 +76,50 @@ export function useOpenEditor({ at, editable, changeOf, push }: OpenEditorInput)
 
   const close = useCallback(() => setSelected(null), []);
   const point = useCallback(() => setSelected((current) => current && { ...current, asked: {} }), []);
-  /** Before something else closes the editor: what is typed becomes a change. False while it cannot — then nothing closes. */
-  const take = useCallback((): boolean => {
-    if (unfinished) {
-      point();
-      return false;
-    }
-    if (waiting !== undefined) {
-      push(waiting.op, waiting.note);
-      setSelected((current) => current && { ...current, typed: undefined });
-    }
-    return true;
-  }, [unfinished, waiting, point, push]);
+  /** What was taken last: a layout may report twice before the page is drawn again. */
+  const recorded = useRef<WidgetChange | undefined>(undefined);
+  /** What is typed becomes a change of its own, before the one that comes now; what cannot be one stays in the form. */
+  const take = useCallback(() => {
+    if (waiting === undefined || recorded.current === waiting) return;
+    recorded.current = waiting;
+    push(waiting.op, { ...waiting.note, earlier: true });
+    setSelected((current) =>
+      current === null || current.typed === "unfinished"
+        ? current
+        : { ...current, typed: undefined, since: undefined, taken: current.typed },
+    );
+  }, [waiting, push]);
+  /** The same before the form is another's: false while it cannot be taken — then it stays, and is pointed at. */
+  const settle = useCallback((): boolean => {
+    if (unfinished) point();
+    else take();
+    return !unfinished;
+  }, [unfinished, point, take]);
   /** Close the editor for something else; false when it stays, because of what is typed. */
   const leave = useCallback((): boolean => {
-    const taken = take();
-    if (taken) close();
-    return taken;
-  }, [take, close]);
+    const settled = settle();
+    if (settled) close();
+    return settled;
+  }, [settle, close]);
   const select = useCallback(
     (next: string) => {
-      if (here?.cellId !== next && take()) setSelected({ cellId: next, at });
+      if (here?.cellId !== next && settle()) setSelected({ cellId: next, at });
     },
-    [here, at, take],
+    [here, at, settle],
   );
 
   return {
     editingCell,
     /** Something is typed that is no change of the session yet. */
     typed: typed !== undefined,
+    /** The session's revision when it was typed. */
+    since: here?.since ?? revision,
     waiting,
     unfinished,
     select,
     point,
     take,
+    settle,
     leave,
     close,
   };

@@ -17,12 +17,16 @@ export interface ChangeNote {
   wires?: { model: string; template: string };
   /** The id of the widget it added: chosen then, and perhaps somebody else's by the time it is saved (page-ids.ts). */
   added?: string;
+  /** It was made before the press that records it — words typed, then a widget dragged: what the layout reports is no answer to it. */
+  earlier?: true;
 }
 
-/** One change: what it does, and the press it came from. */
+/** One change: what it does, the press it came from, and which one of the session it is. */
 interface Step extends ChangeNote {
   op: Op;
+  /** 0: none that was seen. */
   press: number;
+  revision: number;
 }
 
 interface History {
@@ -67,10 +71,12 @@ export function useEditHistory() {
   /** A change the person made. Outside a session it goes nowhere. */
   const push = useCallback(
     (op: Op, note: ChangeNote = {}) => {
-      const step: Step = { ...note, op, press: presses.current };
-      setHistory((current) =>
-        current === null ? null : { done: [...current.done, step], undone: [], revision: current.revision + 1 },
-      );
+      const press = note.earlier === true ? 0 : presses.current;
+      setHistory((current) => {
+        if (current === null) return null;
+        const revision = current.revision + 1;
+        return { done: [...current.done, { ...note, op, press, revision }], undone: [], revision };
+      });
     },
     [presses],
   );
@@ -83,11 +89,12 @@ export function useEditHistory() {
       setHistory((current) => {
         if (current === null) return null;
         const last = current.done.at(-1);
+        const revision = current.revision + 1;
         const done =
           press !== 0 && last?.press === press
             ? [...current.done.slice(0, -1), joined(last, op)]
-            : [...current.done, { op, press }];
-        return { done, undone: [], revision: current.revision + 1 };
+            : [...current.done, { op, press, revision }];
+        return { done, undone: [], revision };
       });
     },
     [presses],
@@ -122,6 +129,9 @@ export function useEditHistory() {
     /** The open session's changes in order; null without a session. */
     steps: history?.done ?? null,
     revision: history?.revision ?? 0,
+    /** The revision that the change came with which Undo would take back, and the one that Redo would bring. */
+    lastDone: history?.done.at(-1)?.revision,
+    lastUndone: history?.undone.at(-1)?.revision,
     canUndo: (history?.done.length ?? 0) > 0,
     canRedo: (history?.undone.length ?? 0) > 0,
     begin,

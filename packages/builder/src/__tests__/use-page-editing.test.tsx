@@ -626,10 +626,55 @@ describe("usePageEditing — what is typed in an open widget's form", () => {
     press(() => void hook.result.current.placeWidget("counter", wired, {}));
     expect(hook.result.current.editingCell?.key).toBe("one");
     expect(hook.result.current.cells).toHaveLength(4);
-    // Taken back it is let go, and the page is as it was before: the widget added stays for the next Undo.
+    // Added after it was typed, the widget is what Undo takes back first, and Redo brings; what is typed goes last.
+    press(() => hook.result.current.undo());
+    expect(hook.result.current.cells).toHaveLength(3);
+    expect(hook.result.current.editingCell?.key).toBe("one");
+    expect(hook.result.current.pendingChanges).toBe(1);
+    press(() => hook.result.current.redo());
+    expect(hook.result.current.cells).toHaveLength(4);
+    press(() => hook.result.current.undo());
     press(() => hook.result.current.undo());
     expect(hook.result.current.editingCell).toBeUndefined();
-    expect(hook.result.current.cells).toHaveLength(4);
+    expect(hook.result.current.pendingChanges).toBe(0);
+  });
+
+  it("regression: typed before a widget is dragged, it is taken back after the drag, and the form goes on from it", () => {
+    const hook = typedIn("one", "Typed");
+    press(() => {
+      // The layout reports the one drag twice before the page is drawn again.
+      hook.result.current.changeLayout(list(page("three"), page("two"), page("one")));
+      hook.result.current.changeLayout(list(page("three"), page("one"), page("two")));
+    });
+    expect(hook.result.current.pendingChanges).toBe(2);
+    expect(hook.result.current.editingCell?.taken?.settings).toEqual({ label: "Typed" });
+    press(() => hook.result.current.undo());
+    expect(keys(hook.result.current)).toEqual(["one", "two", "three"]);
+    expect(labelOf(hook, "one")).toBe("Typed");
+    press(() => hook.result.current.undo());
+    expect(labelOf(hook, "one")).toBe("Count");
+    press(() => hook.result.current.redo());
+    press(() => hook.result.current.redo());
+    expect(keys(hook.result.current)).toEqual(["three", "one", "two"]);
+    expect(labelOf(hook, "one")).toBe("Typed");
+  });
+
+  it.each([
+    ["hidden", ["one", "two", "three"], (hook: Hook) => hook.result.current.removeCellById("two")],
+    ["shown again", ["one", "two"], (hook: Hook) => hook.result.current.restoreCell("three")],
+  ] as const)("regression: typed before another widget is %s, it is taken back after that", (_done, before, change) => {
+    const hook = setup({ target: "user", trees: treesWithThree() });
+    act(() => hook.result.current.startEditing());
+    if (before.length === 2) press(() => hook.result.current.removeCellById("three"));
+    press(() => hook.result.current.selectCell("one"));
+    type(hook, "Typed");
+    press(() => change(hook));
+    expect(keys(hook.result.current)).not.toEqual(before);
+    press(() => hook.result.current.undo());
+    expect(keys(hook.result.current)).toEqual(before);
+    expect(labelOf(hook, "one")).toBe("Typed");
+    press(() => hook.result.current.undo());
+    expect(labelOf(hook, "one")).toBe("Count");
   });
 
   it("regression: another view chosen for a role waits for an unfinished form, too, and takes along what a finished one holds", () => {
@@ -956,6 +1001,15 @@ describe("usePageEditing — layouts inside containers (doc/ADR/0009-containers.
     // The user's view of the page stays; the box shows the shared layout again.
     const { viewCells: _held, ...kept } = boxedOwn("my-own");
     expect(result.current.shownUserViewModels).toEqual({ pages: { demo: kept } });
+    // What was typed in a form before it is taken back after it.
+    act(() => result.current.undo());
+    act(() => result.current.selectCell("custom-2"));
+    act(() => result.current.editingCell?.typed?.({ bindings: { inputs: {}, on: {} }, settings: {}, rewired: true }));
+    act(() => result.current.resetLayout("custom-2"));
+    expect(result.current.pendingChanges).toBe(2);
+    act(() => result.current.undo());
+    expect(result.current.pendingChanges).toBe(1);
+    expect(result.current.ownLayoutCells).toEqual(["custom-2"]);
     // Nothing of the kind on the shared page: there the layout IS the original.
     const base = setup({ trees: treesWithBoxedCounter() });
     expect(base.result.current.ownLayoutCells).toEqual([]);
