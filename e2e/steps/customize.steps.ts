@@ -248,9 +248,18 @@ Then("every widget of the page has a button that hides it", async ({ page }) => 
 Then("every widget of the page shows the name it is dragged by", async ({ page }) => {
   const names = page.getByTestId("page").getByTestId("grid-handle-label");
   await expect(names.first()).toBeVisible();
-  const narrowest = () =>
-    names.evaluateAll((labels) => Math.min(...labels.map((label) => label.getBoundingClientRect().width)));
-  await expect.poll(narrowest).toBeGreaterThan(50);
+  const missing = () =>
+    names.evaluateAll((labels) =>
+      labels
+        .filter((label) => {
+          const { bottom, width } = label.getBoundingClientRect();
+          const line = bottom - parseFloat(getComputedStyle(label).paddingBottom);
+          const item = label.closest('[data-testid="grid-item"]')?.getBoundingClientRect();
+          return width <= 50 || item === undefined || line > item.bottom + 1;
+        })
+        .map((label) => label.textContent),
+    );
+  await expect.poll(missing).toEqual([]);
 });
 
 Then("{int} widgets of the page have a button that hides them", async ({ page }, count: number) => {
@@ -292,7 +301,7 @@ When("I drag the widget {string} down by its name with a finger", async ({ page 
   const box = await name.boundingBox();
   if (box === null) throw new Error(`The widget "${id}" shows no name`);
   const client = await page.context().newCDPSession(page);
-  const [x, start] = [box.x + 15, box.y + 15];
+  const [x, start] = [box.x + 15, box.y + 18];
   const touch = (type: "touchStart" | "touchMove", y: number) =>
     client.send("Input.dispatchTouchEvent", { type, touchPoints: [{ x, y, radiusX: 8, radiusY: 8 }] });
   await touch("touchStart", start);

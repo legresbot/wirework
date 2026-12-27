@@ -296,6 +296,9 @@ own, under them: the corner that resizes the widget lies over the end of the
 name and never over a button. That corner shows as long as the page is
 changed, not only under a mouse, and the strip's hint names both: "Drag a
 widget by its name to move it, by the mark in its corner to resize it."
+An edit for everyone has one button more, "Wrap in a card": where its words
+have no room it is the sign of a card, and a widget two columns wide on a
+phone goes without.
 
 A FINGER is wide, and a browser gives what it touches to the nearest element
 that answers a press. The name answers one too (a rule for `:active` in each

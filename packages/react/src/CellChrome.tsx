@@ -119,10 +119,12 @@ export function CellChrome({
       {wrapCell ? (
         <button
           type="button"
-          className="ww-cell-action"
+          className="ww-cell-action ww-cell-wrap"
           data-testid="cell-wrap"
           data-cell={cell.key}
           aria-label={of(wrapCell.label)}
+          /* On a narrow cell the button is a sign (styles.css): under a mouse it says the words. */
+          title={of(wrapCell.label) ?? wrapCell.label}
           onPointerDown={keepPress}
           onMouseDown={keepPress}
           onClick={only(() => wrapCell.onWrap(cell.key))}

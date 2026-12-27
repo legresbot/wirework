@@ -356,6 +356,18 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
     Then the cell "label-welcome" is placed at x 3 y 4 w 6 h 1
     And the edit banner counts 1 change
 
+  # A widget has one button more there, "Wrap in a card": a sign where its words have no room.
+  Scenario: regression: In an edit for everyone too each widget of a narrow window has its name and all its buttons
+    Given I open the "settings" page
+    When I sign in as "admin"
+    And the browser window is 700 pixels wide
+    And I edit for everyone
+    And I edit the page
+    Then every widget of the page shows the name it is dragged by
+    And no button of the bar or the page is cut off
+    When I wrap the cell "tag-role" in a card
+    Then the edit banner counts 1 change
+
   # A row whose cells are as wide as their content, and a tab of FlexLayout, which cuts off what does not fit.
   Scenario Outline: regression: neither is a button of a widget in a <what>, in a narrow window
     Given I open the "<page>" page

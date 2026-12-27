@@ -257,8 +257,30 @@
   background: var(--ww-color-action, var(--ant-color-primary-bg, #eff6ff));
 }
 
-/* On a narrow cell (its handle is a container of this name, in an engine that has such cells) they sit closer. */
-@container ww-handle (max-width: 9rem) {
+/*
+ * A narrow cell — its handle is a container of this name, in an engine that has such cells. First the longest words go:
+ * "Wrap in a card" becomes the sign of a card, read out and pointed at by the same words.
+ */
+@container ww-handle (max-width: 16rem) {
+  .ww-cell-wrap {
+    font-size: 0;
+  }
+
+  .ww-cell-wrap::before {
+    content: "";
+    display: inline-block;
+    vertical-align: middle;
+    box-sizing: border-box;
+    width: 0.75rem;
+    height: 0.6875rem;
+    border: 1px solid;
+    border-top-width: 3px;
+    border-radius: 2px;
+  }
+}
+
+/* Then they sit closer. */
+@container ww-handle (max-width: 12rem) {
   .ww-cell-actions {
     gap: 1px;
   }
@@ -268,8 +290,8 @@
   }
 }
 
-/* On the narrowest — two columns of a page on a phone — Edit and Hide share one line that goes to the cell's edges. */
-@container ww-handle (max-width: 4rem) {
+/* Then they share one line that goes to the cell's edges. */
+@container ww-handle (max-width: 7rem) {
   .ww-cell-actions {
     flex: 1 1 100%;
     margin-inline: calc(1px - var(--ww-gap, 0.5rem));
@@ -278,6 +300,13 @@
   .ww-cell-action {
     flex: 1 1 auto;
     padding: 0;
+  }
+}
+
+/* On the narrowest — two columns of a page on a phone — there is room for two: a card is put around it when it is wider. */
+@container ww-handle (max-width: 4rem) {
+  .ww-cell-wrap {
+    display: none;
   }
 }
 

@@ -40,7 +40,8 @@ ww-<name>` in the host's stylesheet.
 - `CellChrome` (`CellChromeProps`) — the Edit / Remove actions an engine
   places per cell in edit mode; for a container, "Edit content" per layout
   it holds (`onEditLayout(cellId, layoutPath)`), and a host's wrap action
-  (`WrapCell`: `{ label, onWrap }`, `PageView.wrapCell`).
+  (`WrapCell`: `{ label, onWrap }`, `PageView.wrapCell`), which on a narrow
+  cell is the sign of a card instead of the label.
 - `NestedLayout` (`NestedLayoutProps`: `template`, `path`) — a layout INSIDE
   a widget (doc/ADR/0009-containers.md): a container renders the page
   template its own view model holds with the page's registries, store and
