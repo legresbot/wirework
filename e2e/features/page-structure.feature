@@ -279,6 +279,12 @@ Feature: The page's structure as text — what Edit layout opens on
     And I go back from the structure to the page
     Then the page has 11 cells
     And the setting "text" holds "Half typed"
+    # Taken into the edit, it is no part of the layout: the text is the saved one, and the banner says what is unsaved.
+    When I save the widget
+    And I show the page's structure again
+    And I undo what was removed in the structure
+    Then the structure marks no change
+    And the edit banner reads "Unsaved settings of a widget"
 
   Scenario: A text that takes away the widget whose settings are open asks before they close
     Given I open the "settings" page

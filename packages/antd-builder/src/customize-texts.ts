@@ -90,6 +90,8 @@ export interface CustomizeTexts {
     noChanges: string;
     /** … and of a text that is written differently and means the same: other spaces, another order. */
     samePage: string;
+    /** … and of one that is the saved layout, while a widget was changed: that is not in the text. */
+    unsavedBeside: string;
     unsaved: string;
     unsavedMany: string;
     discard: string;
@@ -255,6 +257,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     compare: "Compare side by side",
     noChanges: "No changes yet",
     samePage: "The text differs, the page does not",
+    unsavedBeside: "Unsaved settings of a widget",
     unsaved: "{count} unsaved change",
     unsavedMany: "{count} unsaved changes",
     discard: "Discard",

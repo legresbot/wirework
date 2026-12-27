@@ -163,6 +163,18 @@ function AudienceSelect({ toolbar, texts, ui }: { toolbar: PageToolbarState; tex
   );
 }
 
+/** What the banner says of the unsaved changes. While the page is text, what differs is counted there: here is said what is not in it. */
+function changesText(
+  pending: number,
+  structure: PageStructureState | undefined,
+  labels: CustomizeTexts["labels"],
+): string {
+  if (structure?.open !== true)
+    return pending === 0 ? labels.noChanges : counted(pending, labels.unsaved, labels.unsavedMany);
+  if (pending === 0) return structure.differs ? labels.samePage : labels.noChanges;
+  return structure.differs ? counted(undefined, labels.unsaved, labels.unsavedMany) : labels.unsavedBeside;
+}
+
 /**
  * While the layout is edited: what, who sees it, how many changes are unsaved — and Save and Discard, always in
  * view. When the view shown is not the audience's own, it says that Save makes one: the copy is no surprise.
@@ -201,11 +213,7 @@ function EditBanner({
         <span>· {filled(labels.seenBy, { audience: audienceWords(toolbar, texts) })}</span>
       </span>
       <span className="ww-customize-banner-count" data-testid="pending-changes" aria-live="polite">
-        {pendingChanges > 0
-          ? counted(structure?.open === true ? undefined : pendingChanges, labels.unsaved, labels.unsavedMany)
-          : structure?.open === true && structure.differs
-            ? labels.samePage
-            : labels.noChanges}
+        {changesText(pendingChanges, structure, labels)}
       </span>
       <span className="ww-customize-banner-actions">
         {structure === undefined ? null : structure.open ? (
