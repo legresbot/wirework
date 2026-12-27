@@ -204,13 +204,17 @@ While the page is changed `edit-banner`, a region named "Changing this page"
 with `data-audience`, stands in the line's place:
 
 - **Whose page, and who will see it**, as sentences: "You are changing this
-  page for everybody with the admin role. They will see it as soon as you
-  save. Anyone who uses another version, such as their own, keeps its
-  layout." — its LAYOUT: what is set in a widget is every version's
-  (ADR-0006) and reaches them too. For anybody but oneself the
-  strip is the theme's warning colour. Then, where the page has several
-  versions, which one (`edit-banner-note`): "Version: mine" — or "Starting
-  from “Original page”. A changed layout becomes a new version."
+  page for everyone. They see it once you save. Other versions, such as
+  people's own, keep their layout, but get new words and settings of
+  widgets." — what is set in a widget is every version's (ADR-0006). An edit
+  for everyone then names the roles that have another page than the shared one
+  ("Roles with a version of their own: admin, wirework-admin.", `rolesApart`):
+  whoever holds one of them, the administrator who makes the change included,
+  sees nothing of a changed layout. For anybody but oneself the strip is the
+  theme's warning colour. Then, where the page has several versions, which one
+  (`edit-banner-note`): "Version: mine" — or "Starting from “Original page”. A
+  changed layout becomes a new version." — or, once another version is chosen
+  for a role, what that change is: "The admin role will see “Original page”."
 - **How many changes wait** (`pending-changes`, polite live region): "No
   changes yet." / "3 changes, not saved yet.", what can be done here, and —
   where the host gives the bar its `session` — "Nothing is kept until you
@@ -303,7 +307,11 @@ nothing is asked: the original page is chosen.
 What an edit names itself — `my-own`, `my-own-2` — is how it is known that
 nobody did. So those names are refused where a person types one
 (`reserved-name`): a version somebody called that would go without a word. A
-shared "My version" is imported as one more of them (ADR-0006).
+shared "My version" is imported as one more of them (ADR-0006). The names the
+bar SAYS for such views are refused as well, in the bar's own language, for
+everybody and every role: "Original page", "My version 2", "Page of the admin
+role" (`isViewTitle`, given to the hook's `submitUnless`). A version called so
+could not be told from the one it is named after.
 
 ### The dialogs
 
@@ -490,7 +498,9 @@ The logic stays in `@wirework/builder`:
   target.
 - `usePageViews` returns `done: { kind, name, seq }`, the last action that
   succeeded, `page`, `customized` — what is the person's own on the page:
-  settings, views without a name, named ones — and `backToOriginal`.
+  settings, views without a name, named ones — and `backToOriginal`;
+  `rolesApart` and `chosen`, which the strip says; and `submitUnless`, a
+  `submit` that is told which names the UI says itself.
 - `usePageEditing` returns `undo`, `redo`, `canUndo`, `canRedo`,
   `hiddenCells`, `restoreCell`, `placeWidget`, `chooseEngine` and `arrived`,
   and `save` answers what became of it: `committed`, `unchanged`, or

@@ -321,7 +321,7 @@ Feature: Roles — one page, different for an admin and for everybody else
     Then the page uses the "admin" view, which is "For a role"
     When I choose the view "compact"
     Then the edit banner says "You are changing this page for everybody with the admin role."
-    And the edit banner says of the version "Starting from “compact”. A changed layout becomes a new version."
+    And the edit banner says of the version "The admin role will see “compact”."
     And the edit banner counts 1 change
     When I press Discard in the edit banner
     And I discard the changes

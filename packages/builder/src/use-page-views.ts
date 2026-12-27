@@ -162,6 +162,18 @@ export function usePageViews({
     const listed = (name: string | undefined) => views.find((view) => view.name === name);
     return listed(shown) ?? listed(beganWith) ?? listed(viewShownBy(trees.viewModels, overlays, page));
   }, [views, shown, beganWith, trees, roles, target, page]);
+  /** The roles that see another view than the shared page's: a change for everyone leaves their layout as it is. */
+  const rolesApart = useMemo(() => {
+    const { viewModels } = trees;
+    const seenBy = (held?: readonly string[]) =>
+      viewShownBy(viewModels, overlayLayers(viewModels, held, undefined), page);
+    return Object.keys(viewModels.roles ?? {}).filter((name) => seenBy([name]) !== seenBy());
+  }, [trees, page]);
+  /** A role's open edit chose another of the views for it — which the role sees once it is saved, and not before. */
+  const chosen =
+    role !== undefined &&
+    shownView?.name === shown &&
+    shown !== viewShownBy(trees.viewModels, overlayLayers(trees.viewModels, roles, undefined), page);
   const taken = useMemo(() => views.map((view) => view.name), [views]);
   /**
    * The shown view AS IT IS ON SCREEN — an open session's changes included:
@@ -293,95 +305,99 @@ export function usePageViews({
     [copying, target, shownTrees, where, trees],
   );
 
-  /** What is wrong with a name: of the user's own views also one an edit gives, which says "nobody named this". */
-  const nameProblem = useCallback(
-    (name: string): ViewProblem | undefined =>
-      target === "user" && isUnnamedView(name) ? { kind: "reserved-name", name } : templateNameProblem(name, taken),
-    [target, taken],
-  );
-
-  /** What the open panel asks for, checked; a refusal stays on the panel, a success closes it. */
-  const submit = useCallback(() => {
-    if (!panel) return;
-    const refuse = (problem: ViewProblem) => setPanel({ ...panel, problem });
-    /** Said to have succeeded only once it is written; refused, the panel stays, with why. */
-    const settle = (kind: PageViewDone["kind"], view: string, outcome: SaveOutcome) =>
-      outcome === "refused" ? refuse({ kind: "refused" }) : succeeded(kind, view);
-    if (panel.kind === "share") return close();
-    if (!canManage) return refuse({ kind: "permission" });
-    const name = panel.name.trim();
-    if (panel.kind === "rename") {
-      if (shown === undefined || !canRename) return refuse({ kind: unsaved ? "unsaved-changes" : "no-view" });
-      const problem = nameProblem(name);
-      if (problem) return refuse(problem);
-      return settle(
-        "rename",
-        name,
-        writeOverlay((entry) => renameUserPageTemplate(entry, page, shown, name)),
+  /**
+   * What the open panel asks for, checked; a refusal stays on the panel, a success closes it. A UI that calls a view
+   * nobody named by words of its own ("Original page") says which names those are: nobody gives a view one of them.
+   */
+  const submitUnless = useCallback(
+    (isTitle: (name: string) => boolean) => {
+      if (!panel) return;
+      /** What is wrong with a name: of the user's own views also one an edit gives, which says "nobody named this". */
+      const nameProblem = (name: string): ViewProblem | undefined =>
+        (target === "user" && isUnnamedView(name)) || isTitle(name)
+          ? { kind: "reserved-name", name }
+          : templateNameProblem(name, taken);
+      const refuse = (problem: ViewProblem) => setPanel({ ...panel, problem });
+      /** Said to have succeeded only once it is written; refused, the panel stays, with why. */
+      const settle = (kind: PageViewDone["kind"], view: string, outcome: SaveOutcome) =>
+        outcome === "refused" ? refuse({ kind: "refused" }) : succeeded(kind, view);
+      if (panel.kind === "share") return close();
+      if (!canManage) return refuse({ kind: "permission" });
+      const name = panel.name.trim();
+      if (panel.kind === "rename") {
+        if (shown === undefined || !canRename) return refuse({ kind: unsaved ? "unsaved-changes" : "no-view" });
+        const problem = nameProblem(name);
+        if (problem) return refuse(problem);
+        return settle(
+          "rename",
+          name,
+          writeOverlay((entry) => renameUserPageTemplate(entry, page, shown, name)),
+        );
+      }
+      if (panel.kind === "save-as") {
+        if (shownTemplate === undefined) return refuse({ kind: "no-view" });
+        const problem = nameProblem(name);
+        if (problem) return refuse(problem);
+        // The edit ends with it, so everything the edit holds goes along — not the layout alone.
+        const copy = { name, template: shownTemplate, cells: shownCells };
+        return settle("save-as", name, ending(write(withCopy(where, trees, shownTrees ?? trees, copy))));
+      }
+      const parsed = parsePageViewFile(panel.text, layoutEngines, door);
+      if ("problem" in parsed) return refuse(parsed.problem);
+      if (parsed.file.page !== page) return refuse({ kind: "other-page", page: parsed.file.page });
+      // The file is somebody else's: of its cells only the layouts inside this view's containers are taken — anything
+      // beside them, or a layout its engine refuses, refuses the file (doc/ADR/0019-security.md).
+      const overlays = overlayLayers(trees.viewModels, roles, target === "user" ? trees.userViewModels : undefined);
+      const inside = viewLayoutCells(
+        { registry, layoutEngines, viewModels: trees.viewModels, overlays, page },
+        parsed.file.template,
+        parsed.file.cells,
       );
-    }
-    if (panel.kind === "save-as") {
-      if (shownTemplate === undefined) return refuse({ kind: "no-view" });
-      const problem = nameProblem(name);
+      const [beside] = inside.beside;
+      if (beside !== undefined) return refuse({ kind: "not-a-layout", detail: beside });
+      const [refused] = inside.problems;
+      if (refused !== undefined) return refuse({ kind: "invalid-template", detail: refused });
+      // A view of the shared page has no layouts of its own inside containers: said, never dropped in silence.
+      if (overlay === undefined && inside.cells !== undefined) {
+        return refuse({ kind: "inner-layouts", containers: Object.keys(inside.cells) });
+      }
+      // A version nobody named, shared by somebody else: nobody names it here either, so it gets the name an edit would
+      // give a view of this target — a free one, never in the place of a version that is there.
+      const unnamed = name === "" && isUnnamedView(parsed.file.name);
+      const given = name === "" ? parsed.file.name : name;
+      const imported = unnamed ? freeTemplateName(overlay?.copyName ?? "shared-view", taken) : given;
+      const problem = unnamed ? undefined : nameProblem(imported);
       if (problem) return refuse(problem);
-      // The edit ends with it, so everything the edit holds goes along — not the layout alone.
-      const copy = { name, template: shownTemplate, cells: shownCells };
-      return settle("save-as", name, ending(write(withCopy(where, trees, shownTrees ?? trees, copy))));
-    }
-    const parsed = parsePageViewFile(panel.text, layoutEngines, door);
-    if ("problem" in parsed) return refuse(parsed.problem);
-    if (parsed.file.page !== page) return refuse({ kind: "other-page", page: parsed.file.page });
-    // The file is somebody else's: of its cells only the layouts inside this view's containers are taken — anything
-    // beside them, or a layout its engine refuses, refuses the file (doc/ADR/0019-security.md).
-    const overlays = overlayLayers(trees.viewModels, roles, target === "user" ? trees.userViewModels : undefined);
-    const inside = viewLayoutCells(
-      { registry, layoutEngines, viewModels: trees.viewModels, overlays, page },
-      parsed.file.template,
-      parsed.file.cells,
-    );
-    const [beside] = inside.beside;
-    if (beside !== undefined) return refuse({ kind: "not-a-layout", detail: beside });
-    const [refused] = inside.problems;
-    if (refused !== undefined) return refuse({ kind: "invalid-template", detail: refused });
-    // A view of the shared page has no layouts of its own inside containers: said, never dropped in silence.
-    if (overlay === undefined && inside.cells !== undefined) {
-      return refuse({ kind: "inner-layouts", containers: Object.keys(inside.cells) });
-    }
-    // A version nobody named, shared by somebody else: nobody names it here either, so it gets the name an edit would
-    // give a view of this target — a free one, never in the place of a version that is there.
-    const unnamed = name === "" && isUnnamedView(parsed.file.name);
-    const given = name === "" ? parsed.file.name : name;
-    const imported = unnamed ? freeTemplateName(overlay?.copyName ?? "shared-view", taken) : given;
-    const problem = unnamed ? undefined : nameProblem(imported);
-    if (problem) return refuse(problem);
-    return settle("import", imported, ending(write(put(imported, parsed.file.template, inside.cells))));
-  }, [
-    panel,
-    close,
-    succeeded,
-    canManage,
-    canRename,
-    unsaved,
-    shown,
-    shownTrees,
-    shownTemplate,
-    shownCells,
-    taken,
-    nameProblem,
-    write,
-    writeOverlay,
-    ending,
-    page,
-    put,
-    where,
-    registry,
-    layoutEngines,
-    trees,
-    roles,
-    target,
-    overlay,
-    door,
-  ]);
+      return settle("import", imported, ending(write(put(imported, parsed.file.template, inside.cells))));
+    },
+    [
+      panel,
+      close,
+      succeeded,
+      canManage,
+      canRename,
+      unsaved,
+      shown,
+      shownTrees,
+      shownTemplate,
+      shownCells,
+      taken,
+      write,
+      writeOverlay,
+      ending,
+      page,
+      put,
+      where,
+      registry,
+      layoutEngines,
+      trees,
+      roles,
+      target,
+      overlay,
+      door,
+    ],
+  );
+  const submit = useCallback(() => submitUnless(() => false), [submitUnless]);
 
   /**
    * Delete a view of the target's own — the shown one, or the one a question named: another may be shown by the time it
@@ -427,6 +443,10 @@ export function usePageViews({
     customized,
     backToOriginal,
     shown: shownView,
+    /** `shown` was chosen for the role in the open edit, and is what the role will see: nobody does before Save. */
+    chosen,
+    /** The roles whose page is another than the shared one, which a change for everyone therefore does not move. */
+    rolesApart,
     viewsLock,
     editLock,
     canManage,
@@ -444,6 +464,7 @@ export function usePageViews({
     setName,
     setText,
     submit,
+    submitUnless,
     /** While a name for a copy is asked for: saved for everyone, it changes the page they have now, too. */
     copyReachesPage,
     remove,

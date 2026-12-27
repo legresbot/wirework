@@ -57,23 +57,40 @@ describe("the page at rest", () => {
     const strip = screen.getByTestId("edit-banner");
     expect(strip.dataset["audience"]).toBe("role");
     expect(strip.textContent).toContain("You are changing this page for everybody with the qa role.");
-    expect(strip.textContent).toContain("They will see it as soon as you save");
+    expect(strip.textContent).toContain("They see it once you save.");
   });
 
   it.each([
     ["everyone", /Customize for everyone/, "base"],
     ["the qa role", /Customize for the qa role/, { role: "qa" }],
   ] as const)(
-    "regression: says of an edit for %s who will not see it, whatever version they use",
+    "regression: says of an edit for %s what reaches those who use another version, and what does not",
     (_whom, begin, target) => {
       render(<Customized target={target} />);
       press(begin);
+      const strip = screen.getByTestId("edit-banner");
       // Their own, a role's above, another one they chose: its LAYOUT stays — what is set in a widget reaches them too.
-      expect(screen.getByTestId("edit-banner").textContent).toContain(
-        "They will see it as soon as you save. Anyone who uses another version, such as their own, keeps its layout.",
+      expect(strip.textContent).toContain(
+        "They see it once you save. Other versions, such as people's own, keep their layout, but get new words and settings of widgets.",
       );
+      expect(strip.textContent).not.toContain("Roles with a version of their own");
     },
   );
+
+  it("regression: names the roles that keep a page of their own in an edit for everyone — and in that one only", () => {
+    const trees = twoCounters();
+    const own = { pages: { demo: { view: "own", templates: { own: { engine: "list", cells: [] } } } } };
+    trees.viewModels.roles = { admin: own, sales: own };
+    const { unmount } = render(<Customized trees={trees} target="base" />);
+    press(/Customize for everyone/);
+    expect(screen.getByTestId("edit-banner").textContent).toContain(
+      " Roles with a version of their own: admin, sales.",
+    );
+    unmount();
+    render(<Customized trees={trees} target={{ role: "qa" }} />);
+    press(/Customize for the qa role/);
+    expect(screen.getByTestId("edit-banner").textContent).not.toContain("Roles with a version of their own");
+  });
 
   it("regression: my own version is locked with the reason behind the arrow, too, when a newer version saved it", async () => {
     render(<Customized target={{ role: "qa" }} ownEditLock="newer-data" />);
@@ -251,6 +268,22 @@ describe("the strip while the page is changed", () => {
     expect(screen.getByTestId("edit-banner-note").textContent).toContain("Starting from “Original page”");
   });
 
+  it("regression: says what a role will see once another version is chosen for it — until its layout is changed, too", async () => {
+    const trees = twoCounters();
+    const { default: shared } = trees.viewModels.pages["demo"] ?? {};
+    if (shared === undefined) throw new Error("The page has its view");
+    trees.viewModels.roles = { qa: { pages: { demo: { view: "qa", templates: { qa: shared } } } } };
+    render(<Customized trees={trees} target={{ role: "qa" }} />);
+    fireEvent.mouseDown(screen.getByRole("combobox"));
+    fireEvent.click(await screen.findByTitle("Original page"));
+    expect(screen.getByTestId("pending-changes").textContent).toBe("1 change, not saved yet.");
+    expect(screen.getByTestId("edit-banner-note").textContent).toBe(" The qa role will see “Original page”.");
+    press("Take off visits");
+    expect(screen.getByTestId("edit-banner-note").textContent).toBe(
+      " Starting from “Original page”. A changed layout becomes a new version.",
+    );
+  });
+
   it("names the version of one's own that is changed", () => {
     const own = { pages: { demo: { view: "mine", templates: { mine: { engine: "list", cells: [] } } } } };
     render(<Customized trees={twoCounters(own)} />);
@@ -353,6 +386,22 @@ describe("saving under a name", () => {
       await said(after);
     },
   );
+
+  it("regression: no version is given a name the bar says for another — in the words of the host", async () => {
+    render(<Customized bar={{ texts: { labels: { originalView: "Ursprüngliche Seite" } } }} />);
+    await openDialog("Save as a new view…");
+    const name = screen.getByTestId("view-name");
+    for (const taken of ["ursprüngliche Seite", "My version 2"]) {
+      fireEvent.change(name, { target: { value: taken } });
+      fireEvent.click(screen.getByTestId("view-apply"));
+      expect(screen.getByTestId("view-problem").textContent).toContain(
+        `The page uses the name “${taken}” itself. Give it another name`,
+      );
+    }
+    fireEvent.change(name, { target: { value: "Original page" } });
+    fireEvent.click(screen.getByTestId("view-apply"));
+    await said("Saved the view “Original page”");
+  });
 
   it("regression: an imported view says for whom it is, too, and what follows", async () => {
     render(<Customized target={{ role: "qa" }} />);

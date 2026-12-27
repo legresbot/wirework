@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_CUSTOMIZE_TEXTS,
   forAudience,
+  isViewTitle,
   originalTexts,
   textsOf,
   viewProblemText,
@@ -71,6 +72,25 @@ describe("viewTitle", () => {
     expect(title({ kind: "user", name: "Q4-2" })).toBe("Q4-2");
     expect(title({ kind: "role", role: "admin", name: "admin" })).toBe("Page of the admin role");
     expect(title({ kind: "role", role: "admin", name: "night-shift" })).toBe("night-shift");
+  });
+});
+
+describe("isViewTitle", () => {
+  it("knows the names the page itself says for views nobody named, however their letters are written", () => {
+    const said = (name: string) => isViewTitle(name, DEFAULT_CUSTOMIZE_TEXTS);
+    for (const name of ["Original page", "original PAGE", "My version", "My version 12", "Page of the sales-eu role"]) {
+      expect(said(name), name).toBe(true);
+    }
+    for (const name of ["Original page copy", "My versions", "My version of Monday", "Original"]) {
+      expect(said(name), name).toBe(false);
+    }
+  });
+
+  it("knows them in a host's own words, whatever signs are in them", () => {
+    const texts = textsOf({ labels: { originalView: "Übersicht (Original)", ownViewNumbered: "{number}. Fassung" } });
+    expect(isViewTitle("übersicht (original)", texts)).toBe(true);
+    expect(isViewTitle("2. Fassung", texts)).toBe(true);
+    expect(isViewTitle("Original page", texts)).toBe(false);
   });
 });
 

@@ -54,9 +54,13 @@ export interface EditStripProps {
   menu: ReactNode;
 }
 
-/** Which version is changed — said where the page has several: one's own by its name, else what the new one begins with. */
-function versionText({ shown, views }: PageViewsState, audience: AudienceOption, texts: CustomizeTexts) {
+/**
+ * Which version is changed — said where the page has several: one's own by its name, else what the new one begins with.
+ * Another version chosen for a role IS the change: what the role will see.
+ */
+function versionText({ shown, chosen, views }: PageViewsState, audience: AudienceOption, texts: CustomizeTexts) {
   if (shown === undefined || views.length < 2) return undefined;
+  if (chosen) return filled(texts.labels.roleWillSee, { role: audience.role ?? "", name: viewTitle(shown, texts) });
   const own =
     audience.kind === "me"
       ? shown.kind === "user"
@@ -122,6 +126,7 @@ export function EditStrip({
   const problem = structure?.problem;
   const inText = structure?.open === true;
   const version = views === undefined ? undefined : versionText(views, audience, texts);
+  const apart = audience.kind === "everyone" ? (views?.rolesApart ?? []) : [];
   const lockId = useId();
   // The permission may go while the edit is open: what waits cannot be saved then, and Save says why.
   const lock = pendingChanges === 0 ? undefined : toolbar.editLock;
@@ -140,6 +145,7 @@ export function EditStrip({
         <span>
           <EditOutlined className="ww-customize-banner-icon" /> <strong>{forAudience(texts.changing, audience)}</strong>{" "}
           {forAudience(texts.whoSees, audience)}
+          {apart.length === 0 ? null : ` ${filled(labels.rolesApart, { roles: apart.join(", ") })}`}
           {alsoEveryone ? ` ${texts.alsoEveryone.whoSees}` : null}
           {version === undefined ? null : <span data-testid="edit-banner-note"> {version}</span>}
         </span>

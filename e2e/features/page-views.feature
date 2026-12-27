@@ -79,7 +79,10 @@ Feature: Page views
     Then the view panel says "cannot contain a dot"
     # What an edit nobody named is kept under: "Back to the original" takes it away, so nobody's own name may be it.
     When I save the view as "my-own"
-    Then the view panel says "“my-own” is what a view is called that nobody named. Give it another name"
+    Then the view panel says "The page uses the name “my-own” itself. Give it another name"
+    # What the bar says for it: "Showing Original page" is the original page and no other.
+    When I save the view as "Original page"
+    Then the view panel says "The page uses the name “Original page” itself. Give it another name"
 
   Scenario: Sharing a view as JSON
     Given I open the "settings" page

@@ -90,7 +90,8 @@ Those names say that NOBODY gave one (`isUnnamedView`): the screen calls such
 a view "My version", and "Back to the original" (ADR-0026) takes it away with
 the settings the user gave the page's widgets, while a view with a name
 stays. So a person cannot type one: Save as, Rename and Import refuse it
-(`reserved-name`). A FILE that carries one — somebody shared their "My
+(`reserved-name`) — and the words the screen says for a view nobody named
+("My version", "Original page"), whoever the view is for. A FILE that carries one — somebody shared their "My
 version" — is imported without being asked for a name: nobody gave it one
 here either, so it gets the name an edit would give, a free one ("My version"
 or "My version 2" for oneself, the role's for a role, `shared-view` for

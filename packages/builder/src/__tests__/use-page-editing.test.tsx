@@ -8,7 +8,7 @@
  */
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { PageUserViewModel } from "@wirework/schema";
+import { getPath, type PageUserViewModel } from "@wirework/schema";
 import { DEFAULT_BUILDER_NAMING } from "../use-builder";
 import type { Commit, EditableTrees } from "../use-commit";
 import type { EditTarget } from "../page-edits";
@@ -545,7 +545,7 @@ describe("usePageEditing — what is typed in an open widget's form", () => {
     return hook;
   };
   const labelOf = ({ result }: Hook, id: string) =>
-    result.current.cells.find((shown) => shown.key === id)?.viewModel?.["label"];
+    getPath(result.current.cells.find((shown) => shown.key === id)?.viewModel, "label");
   const saved = ({ result }: Hook) => {
     let outcome;
     act(() => {

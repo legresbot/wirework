@@ -115,10 +115,15 @@ export interface CustomizeTexts {
     instructionsTitle: string;
     instructionsText: string;
     instructionsAll: string;
-    /** The strip while the page is changed: its name; which version is changed, or which one a new version begins with. */
+    /**
+     * The strip while the page is changed: its name; which version is changed, which one a new version begins with, or
+     * which one a role is to see from now on; and the roles that an edit for everyone leaves with their own.
+     */
     banner: string;
     changingVersion: string;
     startingFrom: string;
+    roleWillSee: string;
+    rolesApart: string;
     /** Its counts; what can be done here — in the text, on the page —; and that Save is what keeps it. */
     noChanges: string;
     unsaved: string;
@@ -227,8 +232,8 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     // Who does not: whoever has a version of their own, or of a role above, or chose another view. Their LAYOUT stays —
     // what was set in a widget is every version's (doc/ADR/0006-page-views.md) and reaches them too.
     everyone:
-      "They will see it as soon as you save. Anyone who uses another version, such as their own, keeps its layout.",
-    role: "They will see it as soon as you save. Anyone who uses another version, such as their own, keeps its layout.",
+      "They see it once you save. Other versions, such as people's own, keep their layout, but get new words and settings of widgets.",
+    role: "They see it once you save. Other versions, such as people's own, keep their layout, but get new words and settings of widgets.",
   },
   saveFor: { me: "Save for me", everyone: "Save for everyone", role: "Save for the {role} role" },
   saved: {
@@ -274,7 +279,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     "empty-name": "Give the view a name",
     "dotted-name": "A view's name cannot contain a dot",
     "name-taken": 'There is already a view named "{name}"',
-    "reserved-name": "“{name}” is what a view is called that nobody named. Give it another name",
+    "reserved-name": "The page uses the name “{name}” itself. Give it another name",
     "not-a-view": "This is not a Wirework page view: {detail}",
     "other-page": 'This view is for the page "{page}"',
     "invalid-template": "The layout cannot be used here: {detail}",
@@ -362,6 +367,8 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     banner: "Changing this page",
     changingVersion: "Version: {name}",
     startingFrom: "Starting from “{name}”. A changed layout becomes a new version.",
+    roleWillSee: "The {role} role will see “{name}”.",
+    rolesApart: "Roles with a version of their own: {roles}.",
     noChanges: "No changes yet.",
     unsaved: "{count} change, not saved yet.",
     unsavedMany: "{count} changes, not saved yet.",
@@ -500,6 +507,25 @@ export function viewTitle(view: PageViewChoice, { labels }: CustomizeTexts): str
   if (view.kind !== "user" || !isUnnamedView(view.name)) return view.name;
   const number = /-(\d+)$/.exec(view.name)?.[1];
   return number === undefined ? labels.ownView : filled(labels.ownViewNumbered, { number });
+}
+
+const literal = (text: string): string => text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+
+/**
+ * Whether a name is one of those the page itself says for a view nobody named — "Original page", "My version 2", "Page
+ * of the qa role" —, however its letters are written: a view called so by a person could not be told from it.
+ */
+export function isViewTitle(name: string, { labels }: CustomizeTexts): boolean {
+  const { originalView, ownView, ownViewNumbered, roleView } = labels;
+  return [originalView, ownView, ownViewNumbered, roleView].some((words) =>
+    new RegExp(
+      `^${words
+        .split(/\{\w+\}/)
+        .map(literal)
+        .join("\\S+")}$`,
+      "iu",
+    ).test(name),
+  );
 }
 
 /** What "Back to the original" takes away and what it leaves, a sentence each. */

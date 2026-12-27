@@ -267,7 +267,10 @@ are kept.
   views nobody named, named ones, settings — and `backToOriginal`, which
   drops all but the named ones. A name an edit gives (`my-own`) is refused
   where a person types one (`reserved-name`); a file that carries one is
-  imported under a free one. A write that is refused ends no edit: the panel
+  imported under a free one. A UI with words of its own for such views submits
+  with `submitUnless(isTitle)`: those are refused too. `chosen` says that
+  `shown` was chosen for the role in the open edit, `rolesApart` which roles
+  have another page than the shared one. A write that is refused ends no edit: the panel
   says so (`refused`), and `select`, `remove` and `backToOriginal` answer
   `"refused"`.
 - `usePageExport` — the whole shared page as a file to download and hand to

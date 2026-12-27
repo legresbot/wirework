@@ -293,7 +293,7 @@ describe("usePageStructure — Save, back to the page, Discard", () => {
     act(() => result.current.editing.editingCell?.typed?.(typed));
     act(() => result.current.structure.show());
     expect(result.current.structure.open).toBe(true);
-    expect(result.current.editing.cells[0]?.viewModel?.["label"]).toBe("Typed");
+    expect(result.current.editing.cells[0]?.viewModel).toMatchObject({ label: "Typed" });
   });
 
   it("takes the builder's own templates along with a cell the text leaves out", () => {

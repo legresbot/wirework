@@ -161,6 +161,32 @@ describe("usePageViews — for a ROLE (doc/ADR/0012-roles.md)", () => {
     expect(commit).not.toHaveBeenCalled();
   });
 
+  it("knows the view an open edit chose for the role from the one it has, and from a copy that is not kept yet", () => {
+    const { result, rerender, initialProps } = setup(forAdmin());
+    expect(result.current.chosen).toBe(false);
+    rerender({ ...initialProps, shown: "default" });
+    expect(result.current.shown).toEqual({ name: "default", kind: "base" });
+    expect(result.current.chosen).toBe(true);
+    // The chosen view's layout was changed: that is a new view of the role's, begun with it.
+    rerender({ ...initialProps, shown: "admin-2" });
+    expect(result.current.chosen).toBe(false);
+    // One's own is chosen at once.
+    expect(setup({ trees: treesWithRole(), shown: "compact" }).result.current.chosen).toBe(false);
+  });
+
+  it("names the roles that see another page than the shared one: a view of their own, or another chosen for them", () => {
+    const trees = treesWithRole();
+    const settings = { cells: { "counter-1": { settings: { default: { label: "Theirs" } } } } };
+    trees.viewModels.roles = {
+      ...trees.viewModels.roles,
+      qa: { pages: { demo: settings } },
+      sales: { pages: { demo: { view: "compact" } } },
+      support: { pages: { other: { view: "compact" } } },
+    };
+    expect(setup({ trees, target: "base", shown: "default" }).result.current.rolesApart).toEqual(["admin", "sales"]);
+    expect(setup({ target: "base", shown: "default" }).result.current.rolesApart).toEqual([]);
+  });
+
   it("editing for the role: Save as makes the role's own, Rename and Delete work on it", () => {
     const { result, commit } = setup(forAdmin());
     expect(result.current.canRename).toBe(true);
@@ -331,6 +357,31 @@ describe("usePageViews — the original page (doc/ADR/0026-customization-ux.md)"
     act(() => result.current.setName("from Ann"));
     act(() => result.current.submit());
     expect(committedUser(commit)?.view).toBe("from Ann");
+  });
+
+  it("gives no view a name the UI says for one that nobody named — typed or in a file, whoever the view is for", () => {
+    const isTitle = (name: string) => name === "Original page";
+    for (const target of ["user", "base", { role: "qa" }] as const) {
+      const { result, commit } = setup({ target, shown: "compact" });
+      act(() => result.current.openSaveAs());
+      act(() => result.current.setName("  Original page "));
+      act(() => result.current.submitUnless(isTitle));
+      expect(result.current.panel?.problem).toEqual({ kind: "reserved-name", name: "Original page" });
+
+      act(() => result.current.openImport());
+      act(() => result.current.setText(exportPageView(pageViewFile("demo", "Original page", compact))));
+      act(() => result.current.submitUnless(isTitle));
+      expect(result.current.panel?.problem).toEqual({ kind: "reserved-name", name: "Original page" });
+      expect(commit).not.toHaveBeenCalled();
+    }
+    const { result, commit } = setup();
+    act(() => result.current.openRename());
+    act(() => result.current.setName("Original page"));
+    act(() => result.current.submitUnless(isTitle));
+    expect(result.current.panel?.problem).toEqual({ kind: "reserved-name", name: "Original page" });
+    act(() => result.current.setName("Original"));
+    act(() => result.current.submitUnless(isTitle));
+    expect(committedUser(commit)?.view).toBe("Original");
   });
 
   it("gives a version without a name its first one: the field is empty, and the edit's name is refused", () => {

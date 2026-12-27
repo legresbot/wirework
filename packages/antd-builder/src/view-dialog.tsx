@@ -6,7 +6,7 @@
 import { CopyOutlined, DownloadOutlined, InboxOutlined } from "@ant-design/icons";
 import { Alert, Button, Flex, Input, Modal, Typography, Upload } from "antd";
 import { downloadTextFile, type PageViewsState } from "@wirework/builder";
-import { filled, viewProblemText, viewTitle, type CustomizeTexts } from "./customize-texts";
+import { filled, isViewTitle, viewProblemText, viewTitle, type CustomizeTexts } from "./customize-texts";
 import type { CustomizeUi } from "./use-customize-ui";
 
 export interface ViewDialogProps {
@@ -23,6 +23,8 @@ export function ViewDialog({ views, audience, texts, ui }: ViewDialogProps) {
   const kind = panel?.kind ?? "save-as";
   const problem = panel?.problem === undefined ? undefined : viewProblemText(panel.problem, texts);
   const fileName = `${views.page}.${panel?.name ?? "view"}.view.json`;
+  /** No view is given a name the bar itself says, in the bar's own language. */
+  const submit = () => views.submitUnless((name) => isViewTitle(name, texts));
   const title = {
     "save-as": labels.saveAsTitle,
     rename: labels.renameTitle,
@@ -51,7 +53,7 @@ export function ViewDialog({ views, audience, texts, ui }: ViewDialogProps) {
         >
           {labels.download}
         </Button>
-        <Button type="primary" data-testid="view-apply" onClick={views.submit}>
+        <Button type="primary" data-testid="view-apply" onClick={submit}>
           {apply}
         </Button>
       </Flex>
@@ -60,7 +62,7 @@ export function ViewDialog({ views, audience, texts, ui }: ViewDialogProps) {
         <Button data-testid="view-cancel" onClick={views.close}>
           {labels.cancel}
         </Button>
-        <Button type="primary" data-testid="view-apply" onClick={views.submit}>
+        <Button type="primary" data-testid="view-apply" onClick={submit}>
           {apply}
         </Button>
       </Flex>
@@ -109,7 +111,7 @@ export function ViewDialog({ views, audience, texts, ui }: ViewDialogProps) {
                 // The dialog closes and the edit ends at the key's press: left alone, the same press would go on to
                 // "Customize", which has the focus by then — and begin the next edit.
                 event.preventDefault();
-                views.submit();
+                submit();
               }}
             />
           </label>
