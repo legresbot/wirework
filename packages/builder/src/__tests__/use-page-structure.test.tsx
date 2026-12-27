@@ -799,6 +799,49 @@ describe("usePageStructure — where the text's change goes", () => {
     expect(hook.result.current.structure.problem).toEqual({ kind: "foreign-cell", cell: changed.id });
   });
 
+  describe("inside a container, where the user has a layout of their own", () => {
+    const other = cell({ id: "custom-3", model: "widgets.custom.custom-3" });
+    /** The page's box, holding these widgets as everyone sees it. */
+    const boxOf = (...cells: unknown[]): EditableTrees => {
+      const { viewModels, userViewModels } = treesWithBoxedCounter();
+      const custom = viewModels.widgets["custom"] as Record<string, Record<string, object>>;
+      const inner = { default: { ...custom["custom-2"]?.["default"], content: listOf(...cells) } };
+      return {
+        viewModels: {
+          ...viewModels,
+          widgets: { custom: { ...custom, "custom-2": inner, "custom-3": custom["custom-1"] } },
+        },
+        userViewModels,
+      };
+    };
+    /** The box as the user left it — these widgets —, while everyone's holds others by now. */
+    const ownOver = (own: unknown[], everyones: EditableTrees) => {
+      const hook = setup({ target: "user", trees: boxOf(cell(), other), at: "custom-2" });
+      editAs(hook, listOf(...own));
+      act(() => void hook.result.current.structure.save());
+      const { userViewModels } = committed(hook) ?? hook.initialProps.trees;
+      expect(userViewModels).not.toEqual({});
+      hook.rerender({ ...hook.initialProps, trees: { ...everyones, userViewModels } });
+      act(() => hook.result.current.structure.edit());
+      expect(JSON.parse(hook.result.current.structure.text)).toEqual(listOf(...own));
+      return hook;
+    };
+
+    it("lets them put back a widget that is in it without their changes", () => {
+      const hook = ownOver([cell()], boxOf(cell(), other));
+      act(() => hook.result.current.structure.change(JSON.stringify(listOf(cell(), other))));
+      expect(hook.result.current.structure.problem).toBeUndefined();
+      expect(hook.result.current.structure.pendingChanges).toBe(1);
+    });
+
+    it("lets them keep a widget that is in theirs only: everyone's lost it since", () => {
+      const hook = ownOver([other, cell()], boxOf(cell()));
+      act(() => hook.result.current.structure.change(JSON.stringify(listOf(cell(), other))));
+      expect(hook.result.current.structure.problem).toBeUndefined();
+      expect(hook.result.current.structure.pendingChanges).toBe(1);
+    });
+  });
+
   it("does not let a user take a cell out of its container onto the page, nor back in under the page's name", () => {
     const trees = treesWithBoxedCounter();
     const boxed = cell({ id: "custom-2", widget: "box", model: "widgets.custom.custom-2" });

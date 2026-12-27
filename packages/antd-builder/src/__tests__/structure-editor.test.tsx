@@ -83,6 +83,16 @@ describe("the editor", () => {
     expect(screen.getByRole("button", { name: "Previous difference" })).toBeDefined();
   });
 
+  it("is taken down with what shows it", async () => {
+    const { unmount } = drawn();
+    await screen.findByTestId(EDITOR);
+    const view = viewIn(EDITOR);
+    const destroy = vi.spyOn(EditorView.prototype, "destroy");
+    unmount();
+    expect(destroy.mock.contexts).toContain(view);
+    destroy.mockRestore();
+  });
+
   it("marks what differs from the layout somebody else has saved meanwhile", async () => {
     const value = SAVED.replace("1", "10");
     const { again } = drawn({ value });
@@ -238,12 +248,29 @@ describe.each([
     await waitFor(() => expect(screen.queryByTestId(NOW)).toBeNull());
     expect(destroy.mock.contexts).toEqual(expect.arrayContaining(views));
   });
+
+  it("is told nothing any more once it is closed", async () => {
+    const { again } = drawn({ value });
+    again({ value, comparing: true });
+    await waitFor(() => expect(textIn(NOW)).toBe(value));
+    const closed = viewIn(NOW);
+    const writeOnce = () => act(() => viewIn(EDITOR).dispatch({ changes: { from: 0, insert: " " } }));
+    writeOnce();
+    expect(closed.state.doc.toString()).toBe(` ${value}`);
+    again({ value: ` ${value}` });
+    await waitFor(() => expect(screen.queryByTestId(NOW)).toBeNull());
+    writeOnce();
+    expect(closed.state.doc.toString()).toBe(` ${value}`);
+  });
 });
 
 describe("the comparison, where the room is another", () => {
   let width = 1200;
   /** Whoever measures a room, to be told that it has changed: jsdom lays nothing out. */
   let observers: (() => void)[] = [];
+  /** … and who of them measures what, until it has stopped. */
+  const watched = new Map<ResizeObserver, Element>();
+  const watchTheSides = () => [...watched.values()].filter((element) => element.matches(".ww-compare-sides")).length;
   const roomFor = (next: number) => {
     width = next;
     act(() => observers.forEach((tell) => tell()));
@@ -251,12 +278,15 @@ describe("the comparison, where the room is another", () => {
   const { ResizeObserver: idle } = window;
   beforeEach(() => {
     observers = [];
+    watched.clear();
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => width);
     window.ResizeObserver = class extends idle {
       constructor(tell: ResizeObserverCallback) {
         super(tell);
         observers.push(() => tell([], this));
       }
+      override observe = (element: Element) => void watched.set(this, element);
+      override disconnect = () => void watched.delete(this);
     };
   });
   afterEach(() => {
@@ -267,9 +297,22 @@ describe("the comparison, where the room is another", () => {
   const value = SAVED.replace("1", "10").replace("3", "30");
   const open = async (at: number) => {
     width = at;
-    drawn({ value, comparing: true });
+    const { again } = drawn({ value, comparing: true });
     await waitFor(() => expect(textIn(NOW)).toBe(value));
+    return again;
   };
+
+  it("measures the room for two sides no longer than they stand there", async () => {
+    const again = await open(1200);
+    expect(watchTheSides()).toBe(2);
+    const was = viewIn(NOW);
+    roomFor(300);
+    await waitFor(() => expect(viewIn(NOW)).not.toBe(was));
+    expect(watchTheSides()).toBe(1);
+    again({ comparing: false });
+    await waitFor(() => expect(screen.queryByTestId(NOW)).toBeNull());
+    expect(watchTheSides()).toBe(0);
+  });
 
   it.each([
     [1200, 300],
