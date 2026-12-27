@@ -4,72 +4,12 @@
  * role —, each beginning at once, so nobody sets who it is for first and has to remember that they did. Somebody who
  * may not edit has the button locked, and reads why beside it.
  */
-import { useId, useRef, useState } from "react";
+import { useId } from "react";
 import { DownOutlined, EditOutlined, LockOutlined, PlusOutlined } from "@ant-design/icons";
-import { Button, Dropdown, Input, message, Modal, Space, Typography, type MenuProps } from "antd";
+import { Button, Dropdown, Space, type MenuProps } from "antd";
 import type { AudienceOption, PageToolbarState } from "@wirework/builder";
-import { filled, forAudience, type CustomizeTexts } from "./customize-texts";
+import { forAudience, type CustomizeTexts } from "./customize-texts";
 import type { CustomizeUi } from "./use-customize-ui";
-import { TOAST } from "./widget-words";
-
-interface AddRoleProps {
-  newRole: NonNullable<PageToolbarState["newRole"]>;
-  open: boolean;
-  onClose: () => void;
-  /** The dialog is gone from the screen: the keyboard's focus is free. */
-  onClosed: () => void;
-  onAdded: (name: string) => void;
-  texts: CustomizeTexts;
-}
-
-/** "Add a role…": the name asked for in a dialog of its own. */
-function AddRole({ newRole, open, onClose, onClosed, onAdded, texts }: AddRoleProps) {
-  const { labels } = texts;
-  const problemId = useId();
-  const add = () => {
-    if (!newRole.canAdd) return;
-    newRole.add();
-    onAdded(newRole.name);
-    onClose();
-  };
-  return (
-    <Modal
-      open={open}
-      title={labels.addRoleTitle}
-      okText={labels.addRoleButton}
-      cancelText={labels.cancel}
-      okButtonProps={{ disabled: !newRole.canAdd }}
-      onOk={add}
-      onCancel={onClose}
-      afterClose={onClosed}
-      width={440}
-      destroyOnHidden
-    >
-      <div className="ww-customize-dialog">
-        <label className="ww-customize-field">
-          <span>{labels.name}</span>
-          <Input
-            data-testid="add-role"
-            autoFocus
-            aria-invalid={newRole.problem !== undefined}
-            aria-describedby={problemId}
-            status={newRole.problem === undefined ? "" : "error"}
-            value={newRole.name}
-            onChange={(event) => newRole.change(event.target.value)}
-            onPressEnter={(event) => {
-              // The same press must not reach the button that has the focus when the dialog is gone (view-dialog.tsx).
-              event.preventDefault();
-              add();
-            }}
-          />
-        </label>
-        <Typography.Text id={problemId} type="danger" className="ww-customize-hint" data-testid="add-role-problem">
-          {newRole.problem ?? ""}
-        </Typography.Text>
-      </div>
-    </Modal>
-  );
-}
 
 /** Why the page cannot be customized for an audience: it cannot be seen as theirs, or theirs cannot be changed. */
 const lockedBecause = ({ lock, editLock }: AudienceOption, texts: CustomizeTexts): string | undefined =>
@@ -78,16 +18,15 @@ const lockedBecause = ({ lock, editLock }: AudienceOption, texts: CustomizeTexts
 export interface CustomizeButtonProps {
   toolbar: PageToolbarState;
   audience: AudienceOption;
+  /** "Add a role…": its dialog is the bar's, with the others (add-role-dialog.tsx). */
+  onAddRole: () => void;
   texts: CustomizeTexts;
   ui: CustomizeUi;
 }
 
-export function CustomizeButton({ toolbar, audience, texts, ui }: CustomizeButtonProps) {
+export function CustomizeButton({ toolbar, audience, onAddRole, texts, ui }: CustomizeButtonProps) {
   const { labels } = texts;
   const lockId = useId();
-  const arrow = useRef<HTMLButtonElement>(null);
-  const [toast, toastHolder] = message.useMessage();
-  const [naming, setNaming] = useState(false);
   const { editLock, newRole } = toolbar;
   const reason = editLock === undefined ? undefined : texts.editLocks[editLock];
   const others = toolbar.audience.options.filter((option) => option.value !== audience.value);
@@ -117,14 +56,13 @@ export function CustomizeButton({ toolbar, audience, texts, ui }: CustomizeButto
             key: "add-role",
             icon: <PlusOutlined />,
             label: <span data-testid="add-role-open">{texts.addRole}</span>,
-            onClick: () => setNaming(true),
+            onClick: onAddRole,
           },
         ]),
   ];
 
   return (
     <span className="ww-customize-edit" data-testid="edit-target" data-audience={audience.value}>
-      {toastHolder}
       {/* Why it is locked, IN SIGHT: a disabled button takes no focus, so a tip it could show is never read. */}
       {reason === undefined ? null : (
         <span id={lockId} className="ww-customize-quiet ww-customize-lock" data-testid="edit-lock-reason">
@@ -146,7 +84,7 @@ export function CustomizeButton({ toolbar, audience, texts, ui }: CustomizeButto
         {reason !== undefined || items.length === 0 ? null : (
           <Dropdown menu={{ items }} trigger={["click"]} placement="bottomRight" autoFocus>
             <Button
-              ref={arrow}
+              id={ui.othersId}
               type="primary"
               icon={<DownOutlined />}
               data-testid="edit-audience"
@@ -155,17 +93,6 @@ export function CustomizeButton({ toolbar, audience, texts, ui }: CustomizeButto
           </Dropdown>
         )}
       </Space.Compact>
-      {newRole === undefined ? null : (
-        <AddRole
-          newRole={newRole}
-          open={naming}
-          texts={texts}
-          onClose={() => setNaming(false)}
-          // The entry that opened it is gone with its menu.
-          onClosed={() => arrow.current?.focus()}
-          onAdded={(name) => void toast.success({ content: filled(labels.roleAdded, { name }), className: TOAST })}
-        />
-      )}
     </span>
   );
 }

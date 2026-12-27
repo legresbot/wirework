@@ -52,6 +52,7 @@ export interface CustomizedProps {
   editLock?: EditLock | undefined;
   ownEditLock?: EditLock | undefined;
   knownRoles?: readonly string[] | undefined;
+  onAddRole?: ((role: string) => void) | undefined;
   /** With the text of the page's structure, which an edit then opens on. */
   text?: boolean | undefined;
   /** What the bar is told of the open session: everything, unless a host of before is tried. */
@@ -77,6 +78,7 @@ export function Customized({
   editLock,
   ownEditLock,
   knownRoles,
+  onAddRole,
   text = false,
   tellsSession = true,
   answers,
@@ -145,6 +147,7 @@ export function Customized({
     onToggleOverlay: (on) => setTarget(on ? "user" : "base"),
     target,
     knownRoles,
+    onAddRole,
     onSelectRole: (name) => setTarget(name === undefined ? "base" : { role: name }),
   });
   const views = usePageViews({

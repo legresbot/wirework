@@ -11,7 +11,7 @@
  * keyboard's place — is useCustomizeUi's. Every word is in `customize-texts.ts`, which a host overrides through
  * `texts`.
  */
-import { useId, useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import { ExportOutlined, ImportOutlined, RobotOutlined } from "@ant-design/icons";
 import { Button, Flex, Select, type MenuProps } from "antd";
 import { lazyComponent } from "@wirework/react";
@@ -28,7 +28,7 @@ import { ActionLabel, CustomizeMenu } from "./customize-menu";
 import { forAudience, textsOf, type CustomizeTexts, type CustomizeTextsInput } from "./customize-texts";
 import { EditStrip, type CustomizeSession } from "./edit-strip";
 import { useCustomizeUi, type CustomizeUi } from "./use-customize-ui";
-import { useLazyDialogs } from "./use-lazy-dialogs";
+import { useLazyDialogs, type DialogState } from "./use-lazy-dialogs";
 import { audienceShown } from "./use-save-guard";
 import { ViewSwitcher } from "./view-switcher";
 import { cellTitle as titleOfCell, type CellTitle } from "./widget-words";
@@ -143,9 +143,11 @@ export function CustomizeBar({
   const history = structure ?? session;
   const ui = useCustomizeUi(toolbar, views, words, structure, history, session, cellTitle);
   const { engineChoice, hasPage, editing } = toolbar;
+  const [askingRole, setAskingRole] = useState(false);
+  const addingRole: DialogState = { panel: askingRole ? "add-role" : undefined, close: () => setAskingRole(false) };
   const dialogs = useLazyDialogs(
     CustomizeDialogs,
-    [views, exporting, importing, instructing],
+    [views, exporting, importing, instructing, addingRole],
     editing ? ui.bannerId : ui.editId,
   );
   const audience = audienceShown(toolbar);
@@ -243,12 +245,22 @@ export function CustomizeBar({
           <span className="ww-customize-begin">
             {engine}
             {menu}
-            {hasPage ? <CustomizeButton toolbar={toolbar} audience={audience} texts={words} ui={ui} /> : null}
+            {hasPage ? (
+              <CustomizeButton
+                toolbar={toolbar}
+                audience={audience}
+                onAddRole={() => setAskingRole(true)}
+                texts={words}
+                ui={ui}
+              />
+            ) : null}
           </span>
         </Flex>
       )}
       {dialogs.shown ? (
         <CustomizeDialogs
+          newRole={toolbar.newRole}
+          addingRole={addingRole}
           views={views}
           exporting={exporting}
           importing={importing}

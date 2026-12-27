@@ -683,6 +683,24 @@ describe("the keyboard's place", () => {
     expect(screen.getByTestId("page-views").dataset["shown"]).toBe("other");
   });
 
+  it("is the arrow beside Customize again once a role is added, which is said — or not added after all", async () => {
+    const added = vi.fn();
+    render(<Customized knownRoles={["qa"]} onAddRole={added} />, { wrapper: unmoved });
+    for (const [name, answer] of [
+      ["qa", "Cancel"],
+      ["auditor", "Add"],
+    ] as const) {
+      press("Customize for somebody else");
+      fireEvent.click(await screen.findByText("Add a role…"));
+      fireEvent.change(await screen.findByTestId("add-role"), { target: { value: name } });
+      expect(button("Add").disabled).toBe(name === "qa");
+      press(answer);
+      await has("Customize for somebody else");
+    }
+    expect(added.mock.calls).toEqual([["auditor"]]);
+    expect(await screen.findByText("The role “auditor” is in the list now")).toBeTruthy();
+  });
+
   it("regression: is the three dots again after a question they led to, and the Enter that chose the entry does not answer it", async () => {
     render(<Customized />, { wrapper: unmoved });
     press(/Customize for me/);

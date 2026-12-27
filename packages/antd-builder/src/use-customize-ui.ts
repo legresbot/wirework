@@ -152,9 +152,10 @@ export interface CustomizeUi {
   copy: (text: string) => void;
   /** A dropped or chosen file's text, handed to `take`; false keeps antd's upload from sending it anywhere. */
   readFile: (file: File, take: (text: string) => void) => false;
-  /** The ids of where the keyboard goes: to the strip when an edit begins, back to Customize when it ends — or to the three dots, while that is locked; Undo, Redo. */
+  /** The ids of where the keyboard goes: to the strip when an edit begins, back to Customize when it ends — or to the three dots, while that is locked —, to the arrow beside Customize after "Add a role…"; Undo, Redo. */
   bannerId: string;
   editId: string;
+  othersId: string;
   menuId: string;
   undoId: string;
   redoId: string;
@@ -225,6 +226,7 @@ export function useCustomizeUi(
   const [toast, toastHolder] = message.useMessage();
   const [modal, modalHolder] = Modal.useModal();
   const editId = useId();
+  const othersId = useId();
   const menuId = useId();
   // What was opened from the three dots cannot give the focus back to its entry, which is gone by then.
   const dialogClosed = useCallback(() => {
@@ -503,6 +505,7 @@ export function useCustomizeUi(
     readFile,
     bannerId,
     editId,
+    othersId,
     menuId,
     ...stepping,
   };
