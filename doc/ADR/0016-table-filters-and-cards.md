@@ -90,8 +90,9 @@ that does nothing would stand in the builder's form.
   the same tag, and a custom cell the same control.
 - A card behaves as its row: a click selects it, a link follows, Enter
   selects. Ports, events and loading more do not change.
-- Above the cards stand the filters of the row, if the page has any, and
-  a select for sorting. The sorting is built last.
+- Above the cards stand the filters, when `filterRow` or `headerFilters`
+  is on, because cards have no headers. Beside them stands a select for
+  sorting. It is built last.
 - The infinite table keeps its scroll box and its row window (ADR-0007).
   The window measures the height of what it draws, so it simply gets
   taller rows and fewer of them.
