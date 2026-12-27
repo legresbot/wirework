@@ -202,11 +202,14 @@ are kept.
   layout's JSON (`open`, `text`; `savedText` is the same layout as it is
   saved, to compare it with), `change` takes what was typed, `goBack`
   shows the page with the change among the session's, `show` leads to the
-  text again. A text that is `savedText` again is no unsaved change, nor is
-  what was done to the layout before it. `differs` says whether `text` is
-  another than `savedText`, and `compare` / `stopComparing` open and close the two side by side
-  (`comparing`). A text the page cannot take has a `problem` (a
-  `StructureProblem` code) and `save` answers `"invalid"`. Use its `save`,
+  text again. A text that says the same as `savedText`, in whatever spacing,
+  is no unsaved change, nor is what was done to the layout before it.
+  `differs` says whether `text` is another than `savedText`, and `compare` /
+  `stopComparing` open and close the two side by side (`comparing`). A text
+  the page cannot take has a `problem` (a `StructureProblem` code) and
+  `save` answers `"invalid"`. `formLost` is the cell whose open settings
+  (`editingCell`) `goBack` closes, since the text leaves it out or makes
+  another of it: ask before. Use its `save`,
   `pendingChanges` and `shownTrees` in place of the session's, and `edit`
   for Edit layout.
 - `useBuilder` — the layout being built (the page, or the one `at` a chain),

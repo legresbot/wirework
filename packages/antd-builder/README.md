@@ -37,7 +37,8 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   as a file (export, import). While editing, a banner under it says what is
   edited, for whom and how many changes are unsaved, with Discard and Save.
   Every action asks in a dialog, every success is a toast, and nothing that
-  would throw changes away happens without asking.
+  would throw changes away happens without asking. The dialogs' code is a
+  chunk of its own, asked for when the first of them opens.
 - `PageStructure` (doc/ADR/0033-page-structure-as-text.md) goes AROUND the
   page, and takes what `usePageStructure` returns (`structure`) — which the
   bar is given too. Edit layout then opens on the page's structure as text, a
@@ -45,7 +46,9 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   Visual editor in the banner. Visual editor shows the page itself, to move,
   resize, add and hide widgets, and to change their settings and what they
   read; the page, and whatever else is inside, stays mounted under the text,
-  and Text editor leads from there to the text again. What differs from the
+  and Text editor leads from there to the text again. So put `WidgetEditor`
+  inside it: what is half typed there is kept, and a text that takes that
+  widget away asks before its settings close. What differs from the
   saved layout is marked in the text — changed, added and removed lines, and
   the characters inside a changed one —, each group of lines with a button
   that undoes it alone; above the text stand Previous and Next difference,
