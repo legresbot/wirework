@@ -278,6 +278,13 @@ describe("PageView", () => {
       expect(shown()).toEqual(["c1", "c2"]);
     });
 
+    it("calls the widget by its name, on its button and in the bar, where the host gives one", () => {
+      renderPage({ viewModels: twoCells(), focusable: true, cellTitle: (of) => `The ${of.key}` });
+      fireEvent.click(button("The c2"));
+      expect(screen.getByTestId("alone-bar").textContent).toContain("Showing The c2 alone");
+      expect(screen.getByTestId("page").getAttribute("data-alone")).toBe("c2");
+    });
+
     it("leaves Escape to a field of the widget", () => {
       renderPage({ viewModels: twoCells(), focusable: true });
       fireEvent.click(button("c1"));

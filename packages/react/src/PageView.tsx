@@ -100,7 +100,10 @@ export interface PageViewProps {
    * function says it for each cell by its id; keep it stable.
    */
   removeLabel?: RemoveLabel | undefined;
-  /** A cell's name as a person reads it, for its handle, its tab and its buttons in edit mode; its id when absent. Keep it stable. */
+  /**
+   * A cell's name as a person reads it, for its handle, its tab and its buttons in edit mode, and where it is shown
+   * alone; its id when absent. Keep it stable.
+   */
   cellTitle?: ((cell: ResolvedCell) => string) | undefined;
   /** The cell the last edit BROUGHT (added, shown again): scrolled into view, marked, and given the keyboard's focus. */
   arrived?: ArrivedCell | undefined;
@@ -242,7 +245,7 @@ export function PageView({
       {alone !== undefined && focus !== undefined ? (
         <div role="region" aria-label="One widget alone" className="ww-alone-bar" data-testid="alone-bar">
           <span className="ww-alone-text">
-            Showing <strong>{alone.key}</strong> alone — the other widgets are hidden.
+            Showing <strong>{titleOf(alone.key) ?? alone.key}</strong> alone — the other widgets are hidden.
           </span>
           <button
             type="button"

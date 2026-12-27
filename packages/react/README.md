@@ -21,7 +21,7 @@ import "@wirework/react/styles.css";
   given the focus (`useCellPlace.ts`, doc/ADR/0026-customization-ux.md); `reloadKey`
   makes the page load again in place; `focusable` gives every cell of the
   page a "Show alone" button that shows that widget alone across the page,
-  under a bar with "Show all widgets" (Escape too; never in edit mode —
+  under a bar with its name and "Show all widgets" (Escape too; never in edit mode —
   `useCellFocus`, doc/ADR/0027-one-widget-alone.md); `onError` reports a `PageError` — a
   widget's or the layout renderer's crash, or a predicate that threw — that
   the page isolated; `predicates` is the registry a cell's `when` may name

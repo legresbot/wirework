@@ -112,8 +112,9 @@ export function usePageRenderers({
         onError: (error: Error, info: ErrorInfo) =>
           onError?.({ in: "widget", cell: cell.key, widget: cell.widget, error, info }),
         focus: toggle === undefined ? undefined : { alone: alone === cell.key, toggle: () => toggle(cell.key) },
+        title: cellTitle?.(cell),
       }),
-    [page, store, bus, predicates, editable, onError, toggle, alone],
+    [page, store, bus, predicates, editable, onError, toggle, alone, cellTitle],
   );
 
   const renderChrome = useMemo(
