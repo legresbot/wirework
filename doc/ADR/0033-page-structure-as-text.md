@@ -7,17 +7,15 @@
 
 "Customize for me" — or for everyone, or a role (ADR-0026) — opens on the
 page's current STRUCTURE: the shown layout as JSON, in a CodeMirror editor
-where the page was. It is read, copied and changed there. Beside it stands
-the LIST of the page's widgets by the words they show, each with **Hide** and
-its place in the text one press away. What differs from the saved layout is
-marked in the text, line by line and character by character, and each group of
-changed lines has its own undo. **Compare side by side** shows the saved
-layout and the text beside each other, in a dialog of any size. **Visual
-editor** shows the page itself: there widgets are moved, resized, added and
-hidden, and their settings and what they read are changed. **Text editor**
-leads to the text again. **Undo**, **Discard** and **Save** are the edit's
-own. A text the page cannot take says why and is not saved. The editor's code
-is loaded when it is first shown.
+where the page was. It is read, copied and changed there. What differs from
+the saved layout is marked in the text, line by line and character by
+character, and each group of changed lines has its own undo. **Compare side by
+side** shows the saved layout and the text beside each other, in a dialog of
+any size. **Visual editor** shows the page itself: there widgets are moved,
+resized, added and hidden, and their settings and what they read are changed.
+**Text editor** leads to the text again. **Undo**, **Discard** and **Save**
+are the edit's own. A text the page cannot take says why and is not saved. The
+editor's code is loaded when it is first shown.
 
 ## 2. Problem
 
@@ -35,9 +33,8 @@ replaces the whole page. To set three widths, that is a long way round.
 **Scope.**
 
 - In: the layout shown — the page's, or the one inside a container — as
-  text to read, copy and change; what changed in it since it was saved; its
-  widgets as a list, for whoever does not read JSON; the way between the text
-  and the page; what is checked before a text is taken.
+  text to read, copy and change; what changed in it since it was saved; the
+  way between the text and the page; what is checked before a text is taken.
 - Not in: the widgets' own settings, data and reactions, which the widget
   editor changes and the page file carries (ADR-0011); completion or help
   while typing.
@@ -47,7 +44,8 @@ replaces the whole page. To set three widths, that is a long way round.
 - Customize shows the structure of what is on the screen, at once.
 - One press copies the whole text; one press, on a button that says so,
   leads to the page itself, to edit it by eye.
-- A widget is hidden, and shown again, without reading a line of the text.
+- A widget is hidden, and shown again, without reading a line of the text: in
+  the Visual editor.
 - What was changed in the text is then on the page, and is one of the unsaved
   changes the strip counts there.
 - What was changed in this edit, in the text or by dragging, is seen in the
@@ -124,33 +122,12 @@ css-grid's `areas` — wants the cell taken out of both, and says so.
   nothing else. What somebody else saves comes into a text that nobody changed
   where it differs, and is no step: the caret stays in its line, and each step
   can still be undone where it was done.
-- A step of the edit — a widget hidden from the list, the strip's Undo — ends
-  the text's own steps: they begin anew there. Else the key would bring the old
-  text back, as a change nobody made.
+- A step of the edit — the strip's Undo or Redo — ends the text's own steps:
+  they begin anew there. Else the key would bring the old text back, as a
+  change nobody made.
 - A text put back to the saved layout to the letter is on the page at once, as
   one change that the strip's Undo takes back. So nothing waits for Visual
-  editor, and the list beside the text can be used again.
-
-### The list beside the text
-
-`structure-list.tsx`, with the bar's `session` (ADR-0026): "On this page",
-every widget of the layout by the words it shows (`cellTitle`), in the
-layout's order, a hidden one after the widget it follows on the page. Beside
-the text where there is room for both, above it and short where there is not;
-its rows scroll inside it, and a shadow lies at the edge where there are more.
-
-- A name is a button: its place in the text is brought in sight, and its line
-  has a frame until the caret goes on. The frame is not one of the marks of
-  what changed.
-- **Hide** — **Remove** on the shared page, and for a widget that only this
-  version of the page has — is a change like any other: taken back by Undo,
-  and marked in the text, which follows. The focus goes on to the next row's
-  button.
-- What is hidden stays in the list, struck out, with **Show again**: only
-  what the page still gives this person (ADR-0026, "Hidden, not gone").
-- While the text is changed, or cannot be taken, the list waits and says why:
-  a widget hidden then would be hidden from a text nobody has read yet.
-- An empty page says that there is nothing on it yet.
+  editor.
 
 ### What changed
 
@@ -324,19 +301,19 @@ everyone stays open.
 ### The editor
 
 It is `TextEditor` of `@wirework/text-editor`, the one that a page has as a
-widget (ADR-0034), with the words of a layout (`structure-texts.ts`), the
-strip's button for its dialog and the list beside it: `structure-editor.tsx`.
-The list tells it which place to show (`find`), and it is told that the edit has
-an Undo of its own (`undoneByCaller`): only then its Undo begins again after a
-step of the edit. It is CodeMirror 6, its own packages and no wrapper: line
-numbers, folding, search, undo, JSON's colours, and the marks of what changed
-(`marks.ts`). The rules of the marks hold inside `.ww-changes` alone, so another
-CodeMirror of the application looks as before. The dialog (`compare-dialog.tsx`)
-is the `MergeView` of `@codemirror/merge` with the same marks and the same
-comparison; it is resized by a small hook of our own (`use-resizable.ts`), since
-antd's dialog cannot be. `PageStructure` loads the editor with the adapter's
-`lazyComponent`, so it is in a chunk apart, with the list, the dialog and the
-words of both; `pnpm check:bundle` fails when it gets into the entry.
+widget (ADR-0034), with the words of a layout (`structure-texts.ts`) and the
+strip's button for its dialog: `structure-editor.tsx`. That file also tells it
+that the edit has an Undo of its own (`undoneByCaller`): the text's begins again
+after a step of the edit. It is CodeMirror 6, its own packages and no wrapper:
+line numbers, folding, search, undo, JSON's colours, and the marks of what
+changed (`marks.ts`). The rules of the marks hold inside `.ww-changes` alone, so
+another CodeMirror of the application looks as before. The dialog
+(`compare-dialog.tsx`) is the `MergeView` of `@codemirror/merge` with the same
+marks and the same comparison; it is resized by a small hook of our own
+(`use-resizable.ts`), since antd's dialog cannot be. `PageStructure` loads the
+editor with the adapter's `lazyComponent`, so it is in a chunk apart, with the
+dialog and the words of both; `pnpm check:bundle` fails when it gets into the
+entry.
 
 ### Packages
 
@@ -344,9 +321,7 @@ words of both; `pnpm check:bundle` fails when it gets into the entry.
   returns), `readStructure`, `structureText`, `replaceLayoutOp`.
 - `@wirework/antd-builder`: `PageStructure` around the page, the
   `structure` prop of `CustomizeBar`. A host that gives neither has a
-  Customize that opens on the page. `PageStructure`'s `session` and
-  `cellTitle` are options: without `session` the text stands alone, without
-  the list.
+  Customize that opens on the page.
 - `@wirework/text-editor`: the editor and its dialog, as plain components. Its
   stylesheet comes with that of `@wirework/antd-builder`.
 - `@wirework/engine`: `cellProblemMessage`, the boot report's words for a
@@ -386,4 +361,4 @@ person's own view, `e2e/features/own-view.feature`.
 | Where the change is seen        | A list of changes; beside the text; in the text             | In the text, without pressing anything: a person sees it where they made it. Beside it in a dialog, for who asks.                           |
 | The right side of the dialog    | To read, with the undo; to change as well                   | To change: a difference seen is put right where it is seen. It is a second view of the one text, not a second text.                         |
 | The page while the text is seen | Taken away; kept, unseen                                    | Kept: taken away, every widget would ask the server again on the way back.                                                                  |
-| For who does not read JSON      | The page first; a list beside the text; one line per widget | A list: the owner wants the text first for everybody. One line per widget would be wrapped into several again beside it.                    |
+| For who does not read JSON      | The page first; a list beside the text; one line per widget | The Visual editor, one press away: widgets go by their names there. A list beside the text was built, seen and taken out again.             |

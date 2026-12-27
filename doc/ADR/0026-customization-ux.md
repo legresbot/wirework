@@ -306,11 +306,11 @@ still theirs.
 
 So a widget that only the layout being edited has — one added for a role, one
 of the role's own view — cannot be shown again once it is out and saved: its
-button says **Remove** as well (`goesForGood`), the list beside the text says
-why, and once it is out the strip names it: after Save it cannot be shown
-again. Until then it is among the hidden ones, and Undo brings it back like any
-other. Another version chosen for a role takes nothing out of the one before
-it: what only that one has is not named.
+button says **Remove** as well (`goesForGood`), and once it is out the strip
+names it: after Save it cannot be shown again. Until then it is among the
+hidden ones, and Undo brings it back like any other. Another version chosen
+for a role takes nothing out of the one before it: what only that one has is
+not named.
 
 Hiding leaves the person's words and settings for the widget where they are:
 their other versions show the widget with them, and so does this one when it
@@ -330,14 +330,14 @@ until the next change, and gives its tools the focus.
 
 ### Widgets by the words they show
 
-A handle, a tab, the list beside the text, a toast and the button that hides
-a widget call it by what a person knows it by: its title, label or text — or
-the data that stands in their place —, else its id in words (`cellTitle`).
-"custom-2" is "Infinite table 2". It is also what a widget is dragged by, so
-on a widget too narrow for its buttons beside it the name has a line of its
-own, under them: the corner that resizes the widget lies over the end of the
-name and never over a button. That corner shows as long as the page is
-changed, not only under a mouse, and the strip's hint names both: "Drag a
+A handle, a tab, a toast and the button that hides a widget call it by what a
+person knows it by: its title, label or text — or the data that stands in
+their place —, else its id in words (`cellTitle`). "custom-2" is "Infinite
+table 2". It is also what a widget is dragged by, so on a widget too narrow
+for its buttons beside it the name has a line of its own, under them: the
+corner that resizes the widget lies over the end of the name and never over a
+button. That corner shows as long as the page is changed, not only under a
+mouse, and the strip's hint names both: "Drag a
 widget by its name to move it, by the mark in its corner to resize it."
 An edit for everyone has one button more, "Wrap in a card": where its words
 have no room it is the sign of a card, and a widget two columns wide on a
@@ -640,8 +640,8 @@ it does.
 
 - **Tools on the page itself**: moving and sizing by keyboard, a widget added
   under the one pointed at. The best next step.
-- **One line per widget in the text.** Beside the list the text is about 48
-  characters wide: a widget's line would be wrapped into several again.
+- **One line per widget in the text.** In a narrow window a widget's line
+  would be wrapped into several again.
 - **Settings of a widget per view**, so that Back to the original leaves the
   named ones as they were (ADR-0006).
 - **Undo** after a view is deleted, instead of the question: what is saved has

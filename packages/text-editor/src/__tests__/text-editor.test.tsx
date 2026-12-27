@@ -250,35 +250,6 @@ describe("another text of the caller's, which nobody typed here", () => {
   });
 });
 
-describe("a place that is asked for beside the text", () => {
-  const framed = () => [...document.querySelectorAll(".ww-text-found")].map((line) => line.textContent.trim());
-
-  it("is shown and framed until the caret goes on, each time it is asked for, and the keyboard stays", async () => {
-    const onChange = vi.fn();
-    const { again } = drawn({ onChange });
-    const view = viewIn(EDITOR);
-    again({ onChange, find: { text: '"b"' } });
-    expect(framed()).toEqual(['"b": 2,']);
-    expect(view.state.doc.lineAt(view.state.selection.main.head).number).toBe(3);
-    expect(document.activeElement).toBe(document.body);
-    act(() => view.dispatch({ selection: { anchor: 0 } }));
-    expect(framed()).toEqual([]);
-    again({ onChange, find: { text: '"b"' } });
-    expect(framed()).toEqual(['"b": 2,']);
-    // What nobody wrote is nowhere: the text stays where it is.
-    again({ onChange, find: { text: '"nowhere"' } });
-    expect(view.state.doc.lineAt(view.state.selection.main.head).number).toBe(3);
-    expect(onChange).not.toHaveBeenCalled();
-  });
-
-  it("is looked for in the text that comes with it", async () => {
-    const { again } = drawn({ undoneByCaller: true });
-    await screen.findByTestId(EDITOR);
-    again({ value: SAVED.replace('"c"', '"new"'), undoneByCaller: true, find: { text: '"new"' } });
-    expect(framed()).toEqual(['"new": 3']);
-  });
-});
-
 describe.each([
   ["side by side", 1200],
   ["one above the other, without the room for two", 300],

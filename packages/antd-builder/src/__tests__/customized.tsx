@@ -243,13 +243,7 @@ export function Customized({
           Somebody else saves
         </button>
       )}
-      {text ? (
-        <PageStructure structure={structure} session={tellsSession ? editing : undefined}>
-          {page}
-        </PageStructure>
-      ) : (
-        page
-      )}
+      {text ? <PageStructure structure={structure}>{page}</PageStructure> : page}
     </>
   );
 }

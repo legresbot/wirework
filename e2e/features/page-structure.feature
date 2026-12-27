@@ -1,14 +1,13 @@
 Feature: The page's structure as text — what "Customize for me" opens on
   A change of a page begins on the page's current structure: its layout as
   JSON, in an editor where the page was. It is there to read, to copy — for a
-  colleague, a ticket, an AI assistant — and to change. Beside it stand the
-  page's widgets by their names, to hide and to show again without reading
-  the text. What differs from the saved layout is marked where it is, and
-  "Compare side by side" shows the two beside each other. "Visual editor"
-  shows the page itself, with what was changed in the text: there widgets are
-  moved, resized, added and hidden, and their settings and what they read are
-  changed; "Text editor" leads to the text again. Undo, Save and Discard are
-  the edit's own. A text the page cannot take says why and is not saved.
+  colleague, a ticket, an AI assistant — and to change. What differs from the
+  saved layout is marked where it is, and "Compare side by side" shows the two
+  beside each other. "Visual editor" shows the page itself, with what was
+  changed in the text: there widgets are moved, resized, added and hidden, and
+  their settings and what they read are changed; "Text editor" leads to the
+  text again. Undo, Save and Discard are the edit's own. A text the page cannot
+  take says why and is not saved.
   (doc/ADR/0033-page-structure-as-text.md)
 
   Scenario: The button "Visual editor" leads from the text to the page itself, and "Text editor" to the text again
@@ -22,17 +21,16 @@ Feature: The page's structure as text — what "Customize for me" opens on
     When I press the button "Text editor" in the edit banner
     Then the page's structure is shown in the page's place
 
-  Scenario: Beside the text a widget is hidden and found by its name, by somebody who reads no JSON
+  Scenario: A widget hidden on the page is out of the text, and marked there as removed
     Given I open the "settings" page
-    When I open the page's structure with Customize
-    Then the list beside the text calls the cell "label-main" "WIREWORK PLAYGROUND!!!"
-    When I hide the cell "echo-demo" in the list
+    When I edit the page
+    And I remove the cell "echo-demo"
+    Then the edit banner counts 1 change
+    When I show the page's structure again
     # The widget itself, and the one below it, which moved up: one change of the person's.
     Then the structure marks 2 differences from the saved layout
     And the edit banner counts unsaved changes
     And the structure does not hold the cell "echo-demo"
-    When I find the cell "echo-permissions" in the text
-    Then the text shows the place of the cell "echo-permissions"
     When I go back from the structure to the page
     Then the page has 11 cells
     And the edit banner counts 1 change
@@ -41,16 +39,20 @@ Feature: The page's structure as text — what "Customize for me" opens on
     Given I open the "settings" page
     When I open the page's structure with Customize
     And I keep the structure
-    And I hide the cell "echo-demo" in the list
-    And I show the cell "echo-demo" again in the list
+    And I go back from the structure to the page
+    And I remove the cell "echo-demo"
+    And I show the hidden widget "echo-demo" again
+    And I show the page's structure again
     Then the structure is the one I kept
     And the structure marks no change
     And the edit banner counts no changes
-    When I hide the cell "echo-demo" in the list
+    When I go back from the structure to the page
+    And I remove the cell "echo-demo"
     And I save the page
     Then the page has 11 cells
-    When I open the page's structure with Customize
-    And I show the cell "echo-demo" again in the list
+    When I edit the page
+    And I show the hidden widget "echo-demo" again
+    And I show the page's structure again
     Then the structure is the one I kept
 
   Scenario: On flex rows, too, a widget shown again is in its row again
@@ -68,22 +70,26 @@ Feature: The page's structure as text — what "Customize for me" opens on
     And I enable the user overlay
     And I open the page's structure with Customize
     And I keep the structure
-    And I hide the cell "custom-2" in the list
-    And I show the cell "custom-2" again in the list
+    And I go back from the structure to the page
+    And I remove the cell "custom-2"
+    And I show the hidden widget "custom-2" again
+    And I show the page's structure again
     Then the structure is the one I kept
-    When I hide the cell "custom-2" in the list
+    When I go back from the structure to the page
+    And I remove the cell "custom-2"
     And I save the page
-    And I open the page's structure with Customize
-    And I show the cell "custom-2" again in the list
+    And I edit the page
+    And I show the hidden widget "custom-2" again
+    And I show the page's structure again
     Then the structure is the one I kept
 
   Scenario: Undo first takes back what was typed — also a text that is broken — and then the change before it
     Given I open the "settings" page
-    When I open the page's structure with Customize
-    And I hide the cell "echo-demo" in the list
+    When I edit the page
+    And I remove the cell "echo-demo"
+    And I show the page's structure again
     And I write "{ not json" as the structure
     Then the page cannot be saved
-    And the list beside the text waits: "The text cannot be used as it is"
     When I press Undo
     Then the structure marks 2 differences from the saved layout
     And the structure does not hold the cell "echo-demo"
@@ -94,18 +100,14 @@ Feature: The page's structure as text — what "Customize for me" opens on
     Then the structure marks 2 differences from the saved layout
     And the edit banner counts unsaved changes
 
-  Scenario: The text's own undo keys take back what was typed, never what the list did
+  Scenario: The text's own undo keys take back what was typed, never what was done on the page
     Given I open the "settings" page
-    When I open the page's structure with Customize
-    And I hide the cell "echo-demo" in the list
+    When I edit the page
+    And I remove the cell "echo-demo"
+    And I show the page's structure again
     And I press the undo keys in the text
     Then the structure marks 2 differences from the saved layout
     And the structure does not hold the cell "echo-demo"
-
-  Scenario: An empty page says that there is nothing to list yet
-    Given I open the "builder" page
-    When I open the page's structure with Customize
-    Then the list beside the text says "There is nothing here yet."
 
   Scenario: A change opens on the page's structure, and the page to drag in is one press away
     Given I open the "settings" page

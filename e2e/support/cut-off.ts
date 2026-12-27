@@ -1,14 +1,10 @@
 import type { Page } from "@playwright/test";
 
 /**
- * The buttons that customize the page, as far as they are on screen: the bar's and the strip's, the list's beside the
- * text, and each widget's own. What a widget shows inside itself is the widget's.
+ * The buttons that customize the page, as far as they are on screen: the bar's and the strip's, and each widget's own.
+ * What a widget shows inside itself is the widget's.
  */
-const BUTTONS = [
-  '[data-testid="layout-toolbar"] button',
-  '[data-testid="page-structure-list"] button',
-  '[data-testid="page"] .ww-cell-action',
-].join(", ");
+const BUTTONS = ['[data-testid="layout-toolbar"] button', '[data-testid="page"] .ww-cell-action'].join(", ");
 
 /**
  * The names of the buttons a person cannot see whole: past the window's side, or cut by something around them. What

@@ -164,12 +164,10 @@ labels })`. What the two texts are called is the page author's: `label` and
   `TextEditor` the words of a layout and the buttons of the strip. Its
   stylesheet begins with this one's, so its host installs and imports nothing
   more.
-- Two things only a caller with more around the text asks for, as that one
-  does; the widgets take neither. `find` shows the first place that says a
-  text, its line framed: the list of the page's widgets is beside it.
-  `undoneByCaller` says that a new `value` is a step of the caller's own Undo:
-  the text's begins again there. A widget has no such caller, so what comes from
-  the data leaves the person's steps as they are.
+- `undoneByCaller` is for a caller with an Undo of its own, as that one has: a new
+  `value` that nobody typed is a step of it, and the text's Undo begins again
+  there. The widgets do not take it: what comes from the data leaves the
+  person's steps as they are.
 - The two contracts are here and not in `@wirework/widget-contracts`: nobody
   else draws them.
 

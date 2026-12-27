@@ -46,12 +46,10 @@ import { supportOf } from "./languages";
 import {
   changeMarks,
   differencesIn,
-  foundLine,
   groupsIn,
   groupToShow,
   inTheMiddle,
   scrollsAlone,
-  showWords,
   undoKeys,
   type Differences,
 } from "./marks";
@@ -75,8 +73,6 @@ export interface CodeMirrorInput {
   testIds: TextTestIds;
   /** The page is moved to the text when it opens: where the text is what somebody opened. */
   comesIntoSight: boolean;
-  /** Show the first place that says this text: a new object each time it is asked for. */
-  find: { text: string } | undefined;
   /**
    * The caller has an Undo of its own, and a `value` that is no answer to this text is a step of it: the text's own Undo
    * begins again there, or its key would bring the old text back as something newly typed.
@@ -242,7 +238,7 @@ export const news = (now: Differences) => (was: Differences | undefined) =>
   was?.count === now.count && was.current === now.current && was.undone === now.undone ? was : now;
 
 export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
-  const { value, compareWith, name, language, invalid, describedBy, testIds, find, undoneByCaller } = input;
+  const { value, compareWith, name, language, invalid, describedBy, testIds, undoneByCaller } = input;
   const compares = compareWith !== undefined;
   const parent = useRef<HTMLDivElement>(null);
   const drawn = useRef<{ view: EditorView; said: Compartment; past: Compartment } | undefined>(undefined);
@@ -287,7 +283,6 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
         past.of(history()),
         highlightActiveLine(),
         highlightSelectionMatches(),
-        foundLine,
         undoKeys(undo, redo),
         keymap.of([...searchKeymap, ...defaultKeymap, ...historyKeymap, ...foldKeymap]),
         marked,
@@ -340,11 +335,7 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
     if (nothingYet && !steps && !touched.current) openOnTheFirst(view);
     return undefined;
   }, [value, compareWith, told, undoneByCaller]);
-  // After the value: what came with it is found in the text that has it.
-  useEffect(() => {
-    const view = drawn.current?.view;
-    if (view !== undefined && find !== undefined) showWords(view, find.text);
-  }, [find]);
+
   // Also what a new editor is first told, so the count is right before anything is typed.
   useEffect(() => {
     const current = drawn.current;
