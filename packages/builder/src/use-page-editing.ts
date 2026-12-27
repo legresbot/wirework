@@ -669,7 +669,8 @@ export function usePageEditing({
     hiddenCells: hidden,
     /**
      * Whether a widget taken out cannot be shown again once that is saved: the page has it nowhere but in the layout
-     * that is edited — always so on the shared page. Its button says "Remove" then, and not "Hide".
+     * that is edited — always so on the shared page. Its button says "Remove" then, and not "Hide". One that is out
+     * already is not gone while another version of the page has it, which can be chosen.
      */
     goesForGood,
     restoreCell,

@@ -1037,9 +1037,43 @@ describe("usePageEditing — what is hidden, and shown again", () => {
     expect(ids(after.result.current.hiddenCells)).toEqual(["two", "three"]);
 
     // A person's page is what their roles have: there the same widget comes back, and not the one the role leaves out.
-    expect(forGood(setup({ ...admin, target: "user" }))).toEqual(["two"]);
+    const userViewModels = {
+      pages: { demo: { view: "mine", templates: { mine: list(page("one"), page("two"), page("extra")) } } },
+    };
+    expect(forGood(setup({ ...admin, target: "user", trees: { ...trees, userViewModels } }))).toEqual(["two"]);
     // Everyone's page has nothing below it.
     expect(forGood(setup({ trees }))).toEqual(["one", "two", "extra"]);
+  });
+
+  it("regression: another version chosen for a role takes nothing away: the one before it has the widget still", () => {
+    const trees = treesWithThree();
+    const own = list(page("one"), page("extra"), page("more"));
+    trees.viewModels.roles = { admin: { pages: { demo: { view: "admin", templates: { admin: own } } } } };
+    const { result } = setup({ target: { role: "admin" }, roles: ["admin"], trees });
+    const forGood = () => ids(result.current.hiddenCells).filter((id) => result.current.goesForGood(id));
+    act(() => result.current.startEditing());
+    press(() => result.current.chooseView("default"));
+    expect(ids(result.current.hiddenCells)).toEqual(["extra", "more"]);
+    expect(forGood()).toEqual([]);
+    press(() => result.current.undo());
+
+    // Taken out of that version first, it is in none.
+    press(() => result.current.removeCellById("extra"));
+    expect(forGood()).toEqual(["extra"]);
+    press(() => result.current.chooseView("default"));
+    expect(ids(result.current.hiddenCells)).toEqual(["extra", "more"]);
+    expect(forGood()).toEqual(["extra"]);
+  });
+
+  it("says after which cell a hidden one stands, in the layout that has it", () => {
+    const trees = treesWithThree();
+    trees.userViewModels = { pages: { demo: { view: "my-own", templates: { "my-own": list(page("two")) } } } };
+    const { result } = setup({ target: "user", trees });
+    act(() => result.current.startEditing());
+    expect(result.current.hiddenCells.map(({ id, after }) => [id, after])).toEqual([
+      ["one", undefined],
+      ["three", "two"],
+    ]);
   });
 
   it("puts it at the end when the layout was changed since and its engine keeps no places", () => {

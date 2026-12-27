@@ -294,7 +294,9 @@ edited has — one added for a role, one of the role's own view — cannot be
 shown again once it is out and saved: its button says **Remove** as well
 (`goesForGood`), the list beside the text says why, and once it is out the
 strip names it: after Save it cannot be shown again. Until then it is among
-the hidden ones, and Undo brings it back like any other.
+the hidden ones, and Undo brings it back like any other. Another version
+chosen for a role takes nothing out of the one before it: what only that one
+has is not named.
 
 Hiding leaves the person's words and settings for the widget where they are:
 their other versions show the widget with them, and so does this one when it

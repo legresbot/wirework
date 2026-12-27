@@ -20,7 +20,7 @@ import {
 } from "@wirework/engine";
 import { templateOf, type WidgetSettings } from "./form-drafts";
 import { modelNamespaceOf, withEmptyLayouts } from "./naming";
-import { layersOf, pageOp, roleOf, type EditContext, type EditLocation, type Op } from "./page-edits";
+import { chooseViewOp, layersOf, pageOp, roleOf, type EditContext, type EditLocation, type Op } from "./page-edits";
 import type { EditableTrees } from "./use-commit";
 
 /* ---- a new widget ---- */
@@ -141,10 +141,19 @@ export function hiddenCells(where: EditLocation, states: readonly EditableTrees[
 /**
  * The cells that can be hidden and shown again later, by id: those of the page below the target. One that only the
  * target's own layout has — a widget added for a role, a prebuilt view's that the page's first view has not — is
- * nobody's to offer once it is out and saved. On the shared page there is nothing below.
+ * nobody's to offer once it is out and saved. One that is out ALREADY is not gone while another version of the page
+ * has it: with that one chosen it is there. On the shared page there is nothing below.
  */
-export const lastingCells = (where: EditLocation, source: EditableTrees): ReadonlySet<string> =>
-  new Set(where.target === "base" ? [] : layoutIn(below(where), source)?.cells.map((cell) => cell.id));
+export function lastingCells(where: EditLocation, source: EditableTrees): ReadonlySet<string> {
+  const { target, page } = where;
+  if (target === "base") return new Set();
+  const here = new Set(layoutIn(where, source)?.cells.map((cell) => cell.id));
+  const versions = Object.keys(pageTemplates(source.viewModels, layersOf(where, source), page) ?? {});
+  const elsewhere = versions
+    .flatMap((name) => layoutIn(where, chooseViewOp({ target, page }, name)(source))?.cells ?? [])
+    .filter((cell) => !here.has(cell.id));
+  return new Set([...(layoutIn(below(where), source)?.cells ?? []), ...elsewhere].map((cell) => cell.id));
+}
 
 /**
  * Where a hidden cell stood: the session's last layout that has it together with every cell shown now — in a later
