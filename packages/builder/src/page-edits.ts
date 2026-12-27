@@ -492,9 +492,18 @@ export function replaceLayoutOp(ctx: EditContext, template: PageViewModel, saved
     : (source) => broughtBack(ctx, template, saved, replace(source));
 }
 
-/** The PAGE's view an edit at a location belongs to — the plan's on the page, the page's own from inside a container. */
-const pageViewOf = (ctx: EditContext, source: EditableTrees): string | undefined =>
-  ctx.at === undefined ? ctx.view : shownView(source.viewModels, layersOf(ctx, source), ctx.page);
+/**
+ * The PAGE's view an edit at a location belongs to — the plan's on the page, the page's own from inside a container. The
+ * plan's may be one that an edit before made, in a layout inside a container, and that edit may be undone by then: the
+ * trees show the one it was made from, and this edit makes the copy.
+ */
+function pageViewOf(ctx: EditContext, source: EditableTrees): string | undefined {
+  const { at, view, page } = ctx;
+  if (at === undefined && view === undefined) return undefined;
+  const layers = layersOf(ctx, source);
+  const there = at === undefined && Object.hasOwn(pageTemplates(source.viewModels, layers, page) ?? {}, view ?? "");
+  return there ? view : shownView(source.viewModels, layers, page);
+}
 
 /**
  * Whether the target's overlay holds a layout of its own inside a container
