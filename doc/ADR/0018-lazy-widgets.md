@@ -72,9 +72,10 @@ export const monacoEditor = implementContract(codeEditorContract, {
 
 - `implementContract` takes `load` (and `placeholder: { minHeight }`) in
   place of `component`. For a renderer or a hand-made definition the
-  adapter exports `lazyComponent(load, { name, minHeight })` (`lazy.tsx`):
-  a component like any other, its loading state behind a symbol
-  (`loadingOf`).
+  adapter exports `lazyComponent(load, { name, failed, minHeight })`
+  (`lazy.tsx`): a component like any other, its loading state behind a
+  symbol (`loadingOf`). `failed` is what it says when the code does not
+  arrive, instead of the name and the reason.
 - The `import()` is written in the host's code (or the widget package's),
   so the host's bundler cuts the chunk. The page author changes nothing:
   the cell says `"widget": "acme-code-editor"` as before.
@@ -133,6 +134,20 @@ reload the application on a stale chunk does it there.
   `import type` only. One value import and the split is gone, silently —
   the bundle check is what catches it.
 
+### The builder's own code
+
+What only a change of a page needs is late in the same way, each in a module
+of its own (`lazyComponent`): the structure editor (ADR-0033) and the
+customize bar's dialogs (ADR-0026) are asked for when they are first shown.
+The forms a widget is set up in — `WidgetBuilder` and `WidgetEditor`, one
+module, `widget-forms.ts` — are asked for when an edit BEGINS
+(`lazy-widget-forms.tsx`): a widget's Edit is pressed after that, and its form
+opens at once. Forms that did not arrive are asked for again by the next edit
+as well as by "Load again", after which the keyboard is in the form. A host
+without the bar gets them with the first form it renders. The forms are 62 kB,
+which nobody who only looks at a page downloads any more. What does not arrive
+says so in a sentence, without a file's address: these are a person's to read.
+
 ### The demo and how it is tested
 
 - The text editor and the text comparison (ADR-0034) on the editor page
@@ -141,10 +156,12 @@ reload the application on a stale chunk does it there.
   the slow-server steps hold their code back, and `wirework.loaded()` lists
   the code that arrived. That list is the demo's, not the adapter's.
 - `pnpm check:bundle` (part of `pnpm check`, `scripts/check-bundle.mjs`)
-  builds the playground and fails when a mark of CodeMirror is in the entry
-  chunk or the entry is over 2,400 kB. It is the regression test: a split
+  builds the playground and fails when the mark of anything late — CodeMirror,
+  and the builder's own code above — is in the entry chunk or the
+  entry is over 2,400 kB. It is the regression test: a split
   can be lost by one import and no scenario would notice.
-- Proven by `lazy.test.tsx` and `lazy-widgets.feature`.
+- Proven by `lazy.test.tsx` and `lazy-widgets.feature`; the builder's by
+  `lazy-dialogs.test.tsx` and `lazy-widget-forms.test.tsx`.
 
 ### Not built
 

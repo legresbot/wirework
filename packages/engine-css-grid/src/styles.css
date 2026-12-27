@@ -127,6 +127,12 @@
   white-space: nowrap;
 }
 
+/* A browser gives a finger to the nearest element that answers a press: with this rule the name does, too, and what
+   touches it is not taken for the button or the edge beside it. */
+.ww-css-grid-root .ww-css-grid-handle-label:active {
+  cursor: grabbing;
+}
+
 /* An edge to pull: a strip along each side that lights up under the pointer, and the corner. */
 .ww-css-grid .ww-css-grid-resize {
   position: absolute;

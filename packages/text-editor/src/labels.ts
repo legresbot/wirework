@@ -1,7 +1,8 @@
 /**
  * The words of the text editor and of its comparison (doc/ADR/0034-text-editor-widgets.md). They speak of a text and of
- * the one it is compared with, and know nothing of what either is: whoever shows them says that — "Edit layout" that
- * the other one is the saved layout, a page's author how the two are called —, in `labels`, over these (English).
+ * the one it is compared with, and know nothing of what either is: whoever shows them says that — the editor of a page's
+ * layout that the other one is the saved layout, a page's author how the two are called —, in `labels`, over these
+ * (English).
  */
 export interface TextLabels {
   /** What differs from the other text: how many places, or the one the caret is in. */

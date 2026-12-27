@@ -10,7 +10,7 @@ import {
   settingFieldId,
 } from "@wirework/antd-builder/ids";
 import { chooseOption, dropdown, isSelect, option } from "../support/antd";
-import { AUDIENCE } from "../support/customize";
+import { audienceOf, customizeWords } from "../support/customize";
 import { cell, live } from "../support/page";
 
 const { When, Then } = createBdd();
@@ -197,9 +197,16 @@ When("I add the widget", async ({ page }) => {
   await page.getByTestId("add-widget").click();
 });
 
-/** No palette at all: this layout takes no new widgets (a demo page's own, edited for everyone). */
+/** On a page of the application the form comes when it is asked for, in the strip of the open edit. */
+When("I ask to add a widget", async ({ page }) => {
+  await page.getByTestId("page-add-widget").click();
+  await expect(page.getByTestId("widget-builder")).toBeVisible();
+});
+
+/** No palette and no way to it: this layout takes no new widgets (a demo page's own, edited for everyone). */
 Then("widgets cannot be added to the page", async ({ page }) => {
   await expect(page.getByTestId("widget-builder")).toHaveCount(0);
+  await expect(page.getByTestId("page-add-widget")).toHaveCount(0);
 });
 
 Then("the add widget button is disabled", async ({ page }) => {
@@ -218,10 +225,12 @@ Then("adding widgets waits for the page edit to end", async ({ page }) => {
   await expect(page.getByTestId("add-widget-locked")).toHaveAttribute("id", described ?? "(none)");
 });
 
-/** Customizing for "Only me": a new widget goes on the shared page — the lock says to choose "Everyone". */
+/** My own page is shown: a new widget goes on the shared one — the lock says where to choose it. */
 Then("adding widgets waits for the user overlay to be turned off", async ({ page }) => {
   await expect(page.getByTestId("add-widget")).toBeDisabled();
-  await expect(page.getByTestId("add-widget-locked")).toContainText("Choose “Everyone” under Customizing for");
+  await expect(page.getByTestId("add-widget-locked")).toContainText(
+    "Choose “Everyone” under ⋯ → See the page as to add one.",
+  );
 });
 
 /** Add cannot be pressed, and says what is still needed — in words. */
@@ -618,9 +627,10 @@ Then("the cell {string} shows the problem {string}", async ({ page }, id: string
 
 /* --------------------------- editing / target --------------------------- */
 
-/** Who the page is customized for, as the bar says it: "Only me", "Everyone", "Role: admin". */
+/** Whose page a change would be — "Only me", "Everyone", "Role: admin" —, as the button that begins one says it. */
 Then("the edit target is {string}", async ({ page }, target: string) => {
-  await expect(page.getByTestId(AUDIENCE)).toHaveText(target);
+  await expect(page.getByTestId("edit-target")).toHaveAttribute("data-audience", audienceOf(target));
+  await expect(page.getByTestId("page-edit")).toHaveText(customizeWords(target));
 });
 
 When("I edit the cell {string}", async ({ page }, id: string) => {
@@ -644,6 +654,11 @@ Then("the widget editor keeps inputs and reactions read-only", async ({ page }) 
   await expect(page.getByTestId(conditionFieldId("add"))).toBeDisabled();
 });
 
+/** What the editor says of whom a change of the widget's wiring reaches — or of where it can be made. */
+Then("the widget editor says {string}", async ({ page }, words: string) => {
+  await expect(page.getByTestId("widget-editor")).toContainText(words);
+});
+
 When("I save the widget", async ({ page }) => {
   await page.getByTestId("widget-save").click();
   await expect(page.getByTestId("widget-editor")).toHaveCount(0);
@@ -664,9 +679,10 @@ When("I select the {string} layout engine", async ({ page }, engine: string) => 
   await expect(page.getByTestId("page")).toHaveAttribute("data-engine", engine);
 });
 
+/** No choice any more: from the first widget on, the engine is a word of the page's text. */
 Then("the engine is locked as {string}", async ({ page }, engine: string) => {
+  await expect(page.getByTestId("page")).toHaveAttribute("data-engine", engine);
   await expect(page.getByTestId("engine-select")).toHaveCount(0);
-  await expect(page.getByTestId("engine")).toHaveText(engine);
 });
 
 Then("no widget has crashed", async ({ page }) => {

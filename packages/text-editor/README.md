@@ -79,8 +79,8 @@ What they say is English and a host's to replace, in part or whole:
 ## The plain components
 
 `TextEditor` and `TextComparison` of `@wirework/text-editor/components` are for a
-UI that is not a widget of a page; "Edit layout" of `@wirework/antd-builder` is
-one. This entry is all of CodeMirror, about 400 kB: import it only in a module
+UI that is not a widget of a page; the editor of a page's layout in
+`@wirework/antd-builder` is one. This entry is all of CodeMirror, about 400 kB: import it only in a module
 that is itself loaded with `import()`.
 
 ```tsx
@@ -97,7 +97,11 @@ It is controlled: what `value` is after `onChange` is what it shows. While a sec
 text is on its way, `nothingToCompare` is what it says instead of a count. It is as high as `--ww-text-height` says. A caller who has a button of its own
 for the dialog gives `comparison={{ open, onClose }}`, and one who says the
 problem elsewhere gives `describedBy`, the id of that element. `testIds` names
-the parts for a test (below), where a page has several texts.
+the parts for a test (below), where a page has several texts. `find={{ text }}`
+shows the first place that says that text, its line framed — a new object each
+time it is asked for. `undoneByCaller` is for a caller with an Undo of its own
+over what changes `value`: the text's Undo begins again there, where it otherwise
+still takes back what was typed before.
 
 ## A language more
 

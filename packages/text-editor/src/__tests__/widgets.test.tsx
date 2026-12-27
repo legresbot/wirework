@@ -112,6 +112,14 @@ describe("the text editor", () => {
     expect(textOf(viewOf())).toBe(DRAFT.replace("1", "3"));
   });
 
+  it("keeps what the person typed for Undo when the page's data brings another text", () => {
+    const { store, viewOf } = editors(1);
+    typed(viewOf(), DRAFT.indexOf("main"), "x");
+    act(() => store.set("page.draft", DRAFT.replace("main", "xmain").replace("1", "3")));
+    act(() => void undo(viewOf()));
+    expect(store.get("page.draft")).toBe(DRAFT.replace("1", "3"));
+  });
+
   it("shows in one what is typed in another of the same text, which sends it alone and can take it back alone", () => {
     const { store, changed, viewOf } = editors(2);
     typed(viewOf(0), DRAFT.indexOf("8"), "1");

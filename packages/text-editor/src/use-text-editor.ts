@@ -34,6 +34,13 @@ export interface TextEditorProps {
   comparison?: { open: boolean; onClose: () => void } | undefined;
   /** The page is moved to the text when it opens: for a text somebody asked for, not for one among others on a page. */
   comesIntoSight?: boolean | undefined;
+  /** Show the first place that says this text, its line framed: a new object each time it is asked for. */
+  find?: { text: string } | undefined;
+  /**
+   * The caller has an Undo of its own, and takes back with it what changed `value` without anybody typing here: then
+   * this text's Undo begins again with such a value. Otherwise it still takes back what was typed before it, and only that.
+   */
+  undoneByCaller?: boolean | undefined;
   /** Words of the caller's own, over the defaults (English). */
   labels?: Partial<TextLabels> | undefined;
   testIds?: TextTestIds | undefined;
@@ -50,6 +57,8 @@ export function useTextEditor({
   describedBy,
   comparison,
   comesIntoSight = false,
+  find,
+  undoneByCaller = false,
   labels: own,
   testIds = DEFAULT_TEST_IDS,
 }: TextEditorProps) {
@@ -74,6 +83,8 @@ export function useTextEditor({
     describedBy: describedBy ?? problemId,
     testIds,
     comesIntoSight,
+    find,
+    undoneByCaller,
   });
 
   const [opened, setOpened] = useState(false);

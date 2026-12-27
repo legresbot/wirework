@@ -1,6 +1,6 @@
 /**
- * What a test finds the parts by (`data-testid`). A page can hold several texts, and "Edit layout" had names of its own
- * before the editor was everybody's: so whoever shows a text can say how its ids begin.
+ * What a test finds the parts by (`data-testid`). A page can hold several texts, and the editor of a page's layout had
+ * names of its own before the editor was everybody's: so whoever shows a text can say how its ids begin.
  */
 export interface TextTestIds {
   /** The text itself. */

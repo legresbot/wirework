@@ -183,6 +183,102 @@ describe("what somebody else saves while the text is open", () => {
   });
 });
 
+describe("another text of the caller's, which nobody typed here", () => {
+  const theirs = SAVED.replace("3", "30");
+  const editor = () => viewIn(EDITOR);
+  const write = () => act(() => editor().dispatch({ changes: { from: 0, insert: " " }, userEvent: "input.type" }));
+  const undoAll = () => act(() => void (undo(editor()) && undo(editor())));
+
+  it("leaves Undo what the person typed before it, and that alone", async () => {
+    const { again } = drawn();
+    await screen.findByTestId(EDITOR);
+    write();
+    again({ value: ` ${theirs}` });
+    undoAll();
+    expect(textIn(EDITOR)).toBe(theirs);
+  });
+
+  it("regression: is where Undo begins again for a caller who takes it back itself, and what is typed after it is ours", async () => {
+    const onChange = vi.fn();
+    const { again } = drawn({ onChange, undoneByCaller: true });
+    await screen.findByTestId(EDITOR);
+    const { from, to } = editor().state.doc.line(3);
+    act(() => editor().dispatch({ changes: { from, to: to + 1 }, userEvent: "delete.line" }));
+    // The line is there again, by the caller's own Undo: one more from here would be one too many.
+    again({ value: theirs, onChange, undoneByCaller: true });
+    onChange.mockClear();
+    undoAll();
+    expect(textIn(EDITOR)).toBe(theirs);
+    act(() => void redo(editor()));
+    expect(textIn(EDITOR)).toBe(theirs);
+    expect(onChange).not.toHaveBeenCalled();
+    write();
+    undoAll();
+    expect(textIn(EDITOR)).toBe(theirs);
+  });
+
+  it("leads nobody away from where they are when it is such a caller's step: they did it themselves", async () => {
+    const { again } = drawn({ undoneByCaller: true });
+    await screen.findByTestId(EDITOR);
+    act(() => again({ value: theirs, undoneByCaller: true }));
+    expect(said()).toBe("1 difference");
+  });
+
+  it("regression: is no step of such a caller's when it is what they made of the text that was typed", async () => {
+    const longest = SAVED.length + 1;
+    function Short() {
+      const [value, setValue] = useState(SAVED);
+      const cut = (text: string) => setValue(text.slice(0, longest));
+      return <TextEditor name="The text" value={value} onChange={cut} undoneByCaller />;
+    }
+    render(<Short />);
+    write();
+    write();
+    expect(textIn(EDITOR)).toBe(`  ${SAVED}`.slice(0, longest));
+    undoAll();
+    expect(textIn(EDITOR)).toBe(SAVED);
+  });
+
+  it("is no step of such a caller's when it answers to what is typed, or somebody else has saved", async () => {
+    const { again } = drawn({ undoneByCaller: true });
+    await screen.findByTestId(EDITOR);
+    write();
+    again({ value: ` ${theirs}`, compareWith: theirs, undoneByCaller: true });
+    expect(textIn(EDITOR)).toBe(` ${theirs}`);
+    undoAll();
+    expect(textIn(EDITOR)).toBe(theirs);
+  });
+});
+
+describe("a place that is asked for beside the text", () => {
+  const framed = () => [...document.querySelectorAll(".ww-text-found")].map((line) => line.textContent.trim());
+
+  it("is shown and framed until the caret goes on, each time it is asked for, and the keyboard stays", async () => {
+    const onChange = vi.fn();
+    const { again } = drawn({ onChange });
+    const view = viewIn(EDITOR);
+    again({ onChange, find: { text: '"b"' } });
+    expect(framed()).toEqual(['"b": 2,']);
+    expect(view.state.doc.lineAt(view.state.selection.main.head).number).toBe(3);
+    expect(document.activeElement).toBe(document.body);
+    act(() => view.dispatch({ selection: { anchor: 0 } }));
+    expect(framed()).toEqual([]);
+    again({ onChange, find: { text: '"b"' } });
+    expect(framed()).toEqual(['"b": 2,']);
+    // What nobody wrote is nowhere: the text stays where it is.
+    again({ onChange, find: { text: '"nowhere"' } });
+    expect(view.state.doc.lineAt(view.state.selection.main.head).number).toBe(3);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("is looked for in the text that comes with it", async () => {
+    const { again } = drawn({ undoneByCaller: true });
+    await screen.findByTestId(EDITOR);
+    again({ value: SAVED.replace('"c"', '"new"'), undoneByCaller: true, find: { text: '"new"' } });
+    expect(framed()).toEqual(['"new": 3']);
+  });
+});
+
 describe.each([
   ["side by side", 1200],
   ["one above the other, without the room for two", 300],

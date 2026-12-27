@@ -35,6 +35,8 @@ export interface AudienceOption {
   role?: string;
   /** Why it cannot be chosen now: the overlay's lock, for `me`. */
   lock?: OverlayLock;
+  /** Why the page cannot be CHANGED for it, though it can be seen as they have it: `ownEditLock`, for `me`. */
+  editLock?: EditLock;
 }
 
 /** The audience the edit target is. */
@@ -52,8 +54,8 @@ export interface PageToolbarInput {
   /** The page shown, and — when the layout shown sits inside its containers (doc/ADR/0009-containers.md) — the chain to it. */
   page: string;
   at?: string | undefined;
-  /** Show the page itself (undefined) or the layout at a chain: following a breadcrumb. */
-  onGoTo?: ((at: string | undefined) => void) | undefined;
+  /** Show the page itself (undefined) or the layout at a chain: following a breadcrumb. It saves the edit first and may answer as `onSave` does. */
+  onGoTo?: ((at: string | undefined) => unknown) | undefined;
   /** The layout engines a builder may choose from while the page is empty. */
   engines: readonly string[];
   /** The engine of the shown template — undefined while the page does not resolve. */
@@ -62,9 +64,25 @@ export interface PageToolbarInput {
   onSelectEngine: (engine: string) => void;
   editing: boolean;
   pendingChanges: number;
+  /**
+   * What waits for Save in a ROLE's edit is partly everyone's: what a widget reads or does was changed
+   * (`usePageEditing().reachesEveryone`). The strip, Save and what is said after it then say so.
+   */
+  reachesEveryone?: boolean | undefined;
+  /** A widget is set up in the form for new ones and not on the page (`usePageEditing().unplaced`): what would leave it out asks first. */
+  unplaced?: boolean | undefined;
   editLock: EditLock | undefined;
+  /**
+   * Why the person's OWN version cannot be changed, whoever the page is seen as now: what is stored of it is not read
+   * (`personalDocumentLock`). The page can still be changed for everyone and for a role.
+   */
+  ownEditLock?: EditLock | undefined;
   onEdit: () => void;
-  onSave: () => void;
+  /**
+   * Save the edit. It may return what became of it (`usePageEditing().save`'s outcome): then the bar says "Saved" only
+   * when something was, and says it when the save was refused.
+   */
+  onSave: () => unknown;
   onCancel: () => void;
   /** The overlay as the user wants it; with a lock it is off whatever they want. */
   overlay: boolean;
@@ -97,7 +115,10 @@ export function usePageToolbar({
   onSelectEngine,
   editing,
   pendingChanges,
+  reachesEveryone = false,
+  unplaced = false,
   editLock,
+  ownEditLock,
   onEdit,
   onSave,
   onCancel,
@@ -137,7 +158,12 @@ export function usePageToolbar({
         ? known
         : [...known, chosenRole];
   const audienceOptions: AudienceOption[] = [
-    { value: "me", kind: "me", ...(overlayLock === undefined ? {} : { lock: overlayLock }) },
+    {
+      value: "me",
+      kind: "me",
+      ...(overlayLock === undefined ? {} : { lock: overlayLock }),
+      ...(ownEditLock === undefined ? {} : { editLock: ownEditLock }),
+    },
     { value: "everyone", kind: "everyone" },
     ...roleOptions.map((role): AudienceOption => ({ value: `role:${role}`, kind: "role", role })),
   ];
@@ -167,6 +193,8 @@ export function usePageToolbar({
     mode: editing ? ("editing" as const) : ("view" as const),
     editing,
     pendingChanges,
+    reachesEveryone,
+    unplaced,
     editLock,
     edit: onEdit,
     save: onSave,

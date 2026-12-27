@@ -20,6 +20,11 @@ export type ComponentLoader<P> = () => Promise<{ default: ComponentType<P> }>;
 export interface LazyOptions {
   /** What the problem names when the code does not arrive: the widget's type, the engine's name. */
   name: string;
+  /**
+   * What it says then, for something that a person knows by another name: a whole sentence ("The form could not be
+   * loaded."). Absent, it names `name` and the reason, which may hold the address of a file.
+   */
+  failed?: string | undefined;
   /** The placeholder's least height (a CSS length) where a cell sizes to its content; 4.5rem when absent. */
   minHeight?: string | undefined;
 }
@@ -93,7 +98,7 @@ export function lazyComponent<P extends object>(load: ComponentLoader<P>, option
           data-widget={options.name}
           data-problem="load-failed"
         >
-          &quot;{options.name}&quot; could not be loaded: {loaded.error.message}{" "}
+          {options.failed ?? `"${options.name}" could not be loaded: ${loaded.error.message}`}{" "}
           <button type="button" className="ww-cell-action" data-testid="widget-load-again" onClick={loading.retry}>
             Load again
           </button>

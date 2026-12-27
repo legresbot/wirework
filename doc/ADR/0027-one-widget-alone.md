@@ -50,7 +50,8 @@ later too.
 
 - **Every cell of the page** — its own cells, not those inside a
   container's layout — gets a small button at its top-right corner
-  (`cell-focus`, `data-cell`, named "Show “<id>” alone", four corners
+  (`cell-focus`, `data-cell`, named "Show “<name>” alone" — the name the
+  host gives the widget, `cellTitle`, else its id —, four corners
   outward). At rest it is out of sight AND out of the pointer's way
   (`opacity: 0`, `pointer-events: none`), so it never covers a control of
   the widget. It comes into sight while the cell is under the pointer or
@@ -73,7 +74,7 @@ later too.
 
 - **Pressed**, the page shows that widget ALONE across its whole width
   (`alone`, at least 60 % of the window's height), under a bar
-  (`alone-bar`, a region "One widget alone"): "Showing <id> alone — the
+  (`alone-bar`, a region "One widget alone"): "Showing <name> alone — the
   other widgets are hidden.", a button **Show all widgets** (`alone-exit`)
   and the key that does the same, `Esc`. The page says
   `data-alone="<id>"`. The widget's own button stays in sight there,

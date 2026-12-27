@@ -53,6 +53,7 @@
   },
   "devDependencies": {
     "@ant-design/icons": "catalog:",
+    "@codemirror/view": "catalog:",
     "@storybook/addon-vitest": "^10.6.0",
     "@storybook/react-vite": "^10.6.0",
     "@testing-library/react": "catalog:",

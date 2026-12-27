@@ -13,31 +13,28 @@
  *
  * Placing a widget writes THROUGH `commit` — the store, then the host's
  * `save` — so a host's inspector shows it instantly and the engine treats it
- * exactly like static configuration.
+ * exactly like static configuration. A host whose widgets are added while
+ * the page is being edited places them in the SESSION instead
+ * (`usePageEditing().placeWidget`): there nothing is kept before Save.
  */
 import { useCallback } from "react";
-import {
-  getPath,
-  setPath,
-  type Store,
-  type UserViewModels,
-  type ViewModels,
-  type WidgetBindings,
-} from "@wirework/schema";
+import { getPath, setPath, type Store, type ViewModels, type WidgetBindings } from "@wirework/schema";
 import {
   layoutPathAt,
-  layoutsOf,
   resolveTemplate,
+  updateWidgetTemplate,
+  widgetTemplates,
   type LayoutEngineRegistry,
   type TemplateResolution,
   type WidgetRegistry,
 } from "@wirework/engine";
 import { useStorePath } from "@wirework/react";
 import type { EngineLock } from "./locks";
-import { modelNamespaceOf, withEmptyLayouts, type BuilderNaming } from "./naming";
-import { overlayTargetOf, pageOp, type EditContext } from "./page-edits";
+import { modelNamespaceOf, type BuilderNaming } from "./naming";
+import { newWidget, placeWidgetOp } from "./page-cells";
+import type { EditContext } from "./page-edits";
 import type { Commit } from "./use-commit";
-import { templateOf, type WidgetSettings } from "./form-drafts";
+import type { WidgetSettings } from "./form-drafts";
 
 // The names live in naming.ts (the edit ops use them too); the hook keeps exporting them for its callers.
 export { DEFAULT_BUILDER_NAMING, modelNamespaceOf, numberedIds, withEmptyLayouts, type BuilderNaming } from "./naming";
@@ -127,6 +124,9 @@ export function useBuilder({
   onAdded,
   context,
 }: BuilderInput) {
+  // What is written here is the shared page, or a template everyone's widgets are made from: in an edit for oneself,
+  // nothing. A new widget would be a note in its place there, and its template would stay.
+  const mayWrite = canEdit && context?.target !== "user";
   // Rendered facts follow the store.
   const viewModels = useStorePath<ViewModels>(store, "viewModels") ?? NO_VIEW_MODELS;
   const resolved = builderPage(layoutEngines, viewModels, page, naming, at);
@@ -143,17 +143,16 @@ export function useBuilder({
 
   const setEngine = useCallback(
     (name: string) => {
-      if (!canEdit) return;
+      if (!mayWrite) return;
       const engine = layoutEngines.get(name);
       const prev = store.get<ViewModels>("viewModels");
       if (!engine || !prev) return;
       const path = builderLayoutPath(layoutEngines, prev, page, naming, at);
       const current = builderPage(layoutEngines, prev, page, naming, at);
       if (path === undefined || current.problem !== undefined || current.cells.length > 0) return;
-      cancelEditing();
-      commit({ viewModels: setPath(prev, path, engine.empty()) });
+      if (commit({ viewModels: setPath(prev, path, engine.empty()) }) !== false) cancelEditing();
     },
-    [canEdit, layoutEngines, store, page, at, naming, commit, cancelEditing],
+    [mayWrite, layoutEngines, store, page, at, naming, commit, cancelEditing],
   );
 
   /**
@@ -161,57 +160,46 @@ export function useBuilder({
    * paths + event reactions) and the settings the user typed (the widget's
    * defaults fill the rest), plus a cell appended by the page's engine
    * plugin — a TALL one for a container, whose layout needs the room, and
-   * for a widget that asks for it.
+   * for a widget that asks for it. It answers `false` when nothing was
+   * placed, as `commit` does.
    */
   const addWidget = useCallback(
-    (widgetType: string, bindings: WidgetBindings, settings: WidgetSettings) => {
-      // A user's own view takes no new widget: the page would show a note in its place, and its template would stay.
-      if (!canEdit || context?.target === "user") return;
+    // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- a host's own function of this type may answer nothing
+    (widgetType: string, bindings: WidgetBindings, settings: WidgetSettings): void | false => {
+      if (!mayWrite) return false;
       const prev = store.get<ViewModels>("viewModels");
-      if (!prev) return;
+      if (!prev) return false;
       const path = builderLayoutPath(layoutEngines, prev, page, naming, at);
       const target = builderPage(layoutEngines, prev, page, naming, at);
       // No template to append to (removed by a host's editor): write nothing
       // rather than a dangling widget template nobody references.
-      if (path === undefined || target.problem !== undefined) return;
-      const group = (prev.widgets[naming.modelGroup] as Record<string, unknown> | undefined) ?? {};
-      const id = naming.cellId([...Object.keys(group), ...target.cells.map((cell) => cell.id)]);
-      const definition = registry.get(widgetType);
-      const template = withEmptyLayouts(definition, templateOf(bindings, settings), target.engine);
-      const layouts = definition ? layoutsOf(definition, template).map((held) => held.path) : [];
-      const cell = {
-        id,
-        widget: widgetType,
-        model: `${modelNamespaceOf(naming)}.${id}`,
-        template: naming.widgetTemplate,
-      };
-      const size = layouts.length > 0 ? "tall" : (definition?.cellSize ?? "default");
-      /** The widget's template under the builder's group: everyone's, whoever the cell is placed for. */
-      const withTemplate = (viewModels: ViewModels): ViewModels => ({
-        ...viewModels,
-        widgets: {
-          ...viewModels.widgets,
-          [naming.modelGroup]: {
-            ...(viewModels.widgets[naming.modelGroup] as Record<string, unknown> | undefined),
-            [id]: { [naming.widgetTemplate]: template },
-          },
-        },
-      });
-      const overlay = context === undefined ? undefined : overlayTargetOf(context.target, context.migrations);
-      if (context !== undefined && overlay !== undefined) {
-        // For a role: the cell into the role's own view, the template shared.
-        const place = pageOp(context, (engine, shown) => engine.appendCell(shown, cell, size));
-        commit(
-          place({ viewModels: withTemplate(prev), userViewModels: store.get<UserViewModels>("userViewModels") ?? {} }),
-        );
+      if (path === undefined || target.problem !== undefined) return false;
+      const taken = Object.keys(widgetTemplates(prev, modelNamespaceOf(naming)) ?? {});
+      const placed = newWidget(
+        { registry, naming },
+        target.engine,
+        [...taken, ...target.cells.map((cell) => cell.id)],
+        widgetType,
+        bindings,
+        settings,
+      );
+      const { cell, size, template, layouts } = placed;
+      let written: unknown;
+      if (context !== undefined && context.target !== "base") {
+        // For a role: the cell into the role's own view, the template shared — and nothing of anybody's own views.
+        const place = placeWidgetOp(context, placed);
+        const { viewModels: next } = place({ viewModels: prev, userViewModels: {} });
+        written = commit({ viewModels: next });
       } else {
-        commit({
-          viewModels: withTemplate(setPath(prev, path, target.engine.appendCell(target.template, cell, size))),
+        const page = target.engine.appendCell(target.template, cell, size);
+        written = commit({
+          viewModels: updateWidgetTemplate(setPath(prev, path, page), cell.model, cell.template, () => template),
         });
       }
-      onAdded({ id, widget: widgetType, layouts });
+      if (written === false) return false;
+      onAdded({ id: cell.id, widget: widgetType, layouts });
     },
-    [canEdit, store, commit, registry, layoutEngines, page, at, naming, onAdded, context],
+    [mayWrite, store, commit, registry, layoutEngines, page, at, naming, onAdded, context],
   );
 
   return { hasCells, engineLock, setEngine, addWidget };

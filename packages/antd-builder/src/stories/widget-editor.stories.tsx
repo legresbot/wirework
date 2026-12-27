@@ -49,6 +49,8 @@ export const SavesTheChange: Story = {
       expect.objectContaining({ key: "custom-1" }),
       expect.objectContaining({ inputs: { value: "demo.count" } }),
       expect.objectContaining({ label: "Total" }),
+      // What it reads and does was left alone.
+      false,
     );
   },
 };

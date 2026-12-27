@@ -3,7 +3,8 @@
  * is given, for as long as the component stands. The text is the caller's — `value` — and what is typed goes back
  * through `onChange`; a value that is not what the editor shows (the page changed under it, another editor of the same
  * text, somebody else saved) is put in where it differs. That is no step for Undo, which takes back the person's own
- * and no other, and it is not told to `onChange`, which speaks of the person alone.
+ * and no other, and it is not told to `onChange`, which speaks of the person alone. For a caller who has an Undo of
+ * its own over that value (`undoneByCaller`) the text's begins again there.
  *
  * After every change of the person's the editor shows what `value` is then, as an input of the page does: what they typed
  * can be cut, or refused. That ANSWER is a part of their step: Undo takes back both, and leads to a text that was there.
@@ -45,10 +46,12 @@ import { supportOf } from "./languages";
 import {
   changeMarks,
   differencesIn,
+  foundLine,
   groupsIn,
   groupToShow,
   inTheMiddle,
   scrollsAlone,
+  showWords,
   undoKeys,
   type Differences,
 } from "./marks";
@@ -72,6 +75,13 @@ export interface CodeMirrorInput {
   testIds: TextTestIds;
   /** The page is moved to the text when it opens: where the text is what somebody opened. */
   comesIntoSight: boolean;
+  /** Show the first place that says this text: a new object each time it is asked for. */
+  find: { text: string } | undefined;
+  /**
+   * The caller has an Undo of its own, and a `value` that is no answer to this text is a step of it: the text's own Undo
+   * begins again there, or its key would bring the old text back as something newly typed.
+   */
+  undoneByCaller: boolean;
 }
 
 /** The editor, for a second view of its text. */
@@ -232,10 +242,10 @@ export const news = (now: Differences) => (was: Differences | undefined) =>
   was?.count === now.count && was.current === now.current && was.undone === now.undone ? was : now;
 
 export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
-  const { value, compareWith, name, language, invalid, describedBy, testIds } = input;
+  const { value, compareWith, name, language, invalid, describedBy, testIds, find, undoneByCaller } = input;
   const compares = compareWith !== undefined;
   const parent = useRef<HTMLDivElement>(null);
-  const drawn = useRef<{ view: EditorView; said: Compartment } | undefined>(undefined);
+  const drawn = useRef<{ view: EditorView; said: Compartment; past: Compartment } | undefined>(undefined);
   const follower = useRef<EditorView | undefined>(undefined);
   const [differences, setDifferences] = useState<Differences | undefined>(undefined);
   const view = useCallback(() => drawn.current?.view, []);
@@ -255,6 +265,7 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
   useEffect(() => {
     if (parent.current === null) return undefined;
     const said = new Compartment();
+    const past = new Compartment();
     const { value, compareWith: original, testIds, comesIntoSight } = latest.current;
     const marked =
       !compares || original === undefined
@@ -273,9 +284,10 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
       extensions: [
         shownText(language, () => comesIntoSight || touched.current),
         foldGutter(),
-        history(),
+        past.of(history()),
         highlightActiveLine(),
         highlightSelectionMatches(),
+        foundLine,
         undoKeys(undo, redo),
         keymap.of([...searchKeymap, ...defaultKeymap, ...historyKeymap, ...foldKeymap]),
         marked,
@@ -292,7 +304,7 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
       ],
     });
     const view = new EditorView({ parent: parent.current, ...onTheFirst(state) });
-    drawn.current = { view, said };
+    drawn.current = { view, said, past };
     return () => {
       drawn.current = undefined;
       view.destroy();
@@ -301,8 +313,8 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
 
   // At once with what is drawn: a key pressed in between would be taken for what the data does not have.
   useLayoutEffect(() => {
-    const view = drawn.current?.view;
-    if (view === undefined) return undefined;
+    if (drawn.current === undefined) return undefined;
+    const { view, past } = drawn.current;
     // In one step: a page that was saved anew under the text is not, for a moment, a change of the person's.
     const changes = changesTo(view.state.doc, value);
     const effects = compareWith === undefined ? [] : comparedAnew(view.state, compareWith);
@@ -316,15 +328,23 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
     answered.current = told;
     if (changes.length === 0 && effects.length === 0) return undefined;
     const nothingYet = groupsIn(view.state).length === 0;
+    // What came with another text to compare with is somebody else's: no step of the caller's.
+    const steps = undoneByCaller && !answer && effects.length === 0;
     // To the letter: an answer is not indented, as something typed is.
     view.dispatch({
       changes,
-      effects,
+      effects: steps ? past.reconfigure([]) : effects,
       ...(answer ? { annotations: asAnswer, filter: false } : { annotations: asData }),
     });
-    if (nothingYet && !touched.current) openOnTheFirst(view);
+    if (steps) view.dispatch({ effects: past.reconfigure(history()) });
+    if (nothingYet && !steps && !touched.current) openOnTheFirst(view);
     return undefined;
-  }, [value, compareWith, told]);
+  }, [value, compareWith, told, undoneByCaller]);
+  // After the value: what came with it is found in the text that has it.
+  useEffect(() => {
+    const view = drawn.current?.view;
+    if (view !== undefined && find !== undefined) showWords(view, find.text);
+  }, [find]);
   // Also what a new editor is first told, so the count is right before anything is typed.
   useEffect(() => {
     const current = drawn.current;

@@ -56,6 +56,7 @@ interface LayoutEngine<T extends PageViewModel, C, TRenderer> {
   cells(template: T): CellBase[]; // identity + widget binding, stable order
   appendCell(template: T, cell: CellBase, size?: CellSize): T; // "tall": twice the room
   removeCell(template: T, cellId: string): T;
+  placeCell?(template: T, cellId: string, like: T): T; // the cell put back where `like` has it
   applyChange(template: T, change: C): T; // renderer-reported change, PURE
   empty(): T; // what a builder starts from
   validate?(template: T): string[]; // e.g. "cell exceeds the grid"
@@ -72,6 +73,11 @@ interface LayoutEngine<T extends PageViewModel, C, TRenderer> {
   `cellSize: "tall"` in its contract, as a text editor does. The grid
   engines give it twice their rows; an engine whose cells size to content
   ignores it.
+- `placeCell` is OPTIONAL: a cell a person hid and shows again goes back to
+  its place and size, and what stands there now makes room (doc/ADR/0026-customization-ux.md,
+  "Hidden, not gone"). `like` is another layout of the same engine that has
+  the cell. The grid engines and flex rows have it. In an engine without it
+  the cell is appended.
 
 The React adapter narrows the renderer slot (`ReactLayoutEngine`,
 `defineLayoutEngine`) to a component receiving `LayoutRendererProps`:
@@ -80,7 +86,8 @@ The React adapter narrows the renderer slot (`ReactLayoutEngine`,
 { template: T; cells: ResolvedCell[]; cellById; editable: boolean;
   onChange?(change: C): void;
   renderCell(cell): ReactNode;            // widget in its boundary, cell-scoped emit, read-only store
-  renderChrome?(cell): ReactNode }        // edit-mode Edit/Remove actions — the engine PLACES them
+  renderChrome?(cell): ReactNode;         // edit-mode Edit/Remove actions — the engine PLACES them
+  titleOf?(cellId): string }              // what a handle or a tab calls the cell; its id when absent
 ```
 
 ### Registry and checks
@@ -98,8 +105,9 @@ The React adapter narrows the renderer slot (`ReactLayoutEngine`,
   tools stay usable.
 - `layoutEngineProblems(engine)` (`@wirework/engine`) checks what the
   operations DO: `empty()` valid and cell-less, `appendCell` keeps identity
-  and order, `removeCell` removes exactly one and ignores unknown ids, no
-  operation mutates its input. Every engine package's unit tests run it.
+  and order, `removeCell` removes exactly one and ignores unknown ids,
+  `placeCell` puts a removed cell back as it was, no operation mutates its
+  input. Every engine package's unit tests run it.
 
 ### Engines shipped
 
@@ -155,7 +163,7 @@ A new package:
 
 1. define the template schema;
 2. implement the operations (`empty`, `cells`, `appendCell`, `removeCell`,
-   `applyChange`, optional `validate`);
+   `applyChange`, optional `placeCell` and `validate`);
 3. write the renderer against `LayoutRendererProps`;
 4. scope the stylesheet under the renderer's own root class (engines share
    item class names);
@@ -184,9 +192,10 @@ No core, schema or adapter change.
 ### Choosing an engine
 
 A layout's engine is a FREE CHOICE until its first widget is placed: the
-toolbar select replaces the empty template with the chosen engine's `empty()`.
-Once a cell exists the engine is locked (a read-only badge). There is no
-conversion between engines: a different engine is a different template.
+bar's select replaces the empty template with the chosen engine's `empty()`.
+Once a cell exists the engine is locked and the select is gone: the engine is
+a word of the page's structure as text. There is no conversion between
+engines: a different engine is a different template.
 
 ### Editing: one session, replayed ops
 
@@ -196,11 +205,15 @@ every cell shows the adapter's chrome (Edit, Remove) where the engine puts it.
 
 The host runs ONE session:
 
-- "Edit page" starts it;
-- each drop or resize, widget save and removal becomes a pure op;
+- "Customize for …" starts it (doc/ADR/0026-customization-ux.md);
+- each drop or resize, widget save and removal, a widget added or shown again,
+  becomes a pure op;
 - the page renders the store's current trees with the ops replayed on top (an
   inspector edit made meanwhile shows through);
-- "Save page" commits the replayed result; "Cancel" drops the ops.
+- Undo takes back the ops of the last press, Redo gives them back
+  (`useEditHistory`: what a library reports of the change just made belongs
+  to the press that made it);
+- "Save for …" commits the replayed result; "Discard" drops the ops.
 
 Nothing is written until Save. A widget edit opens the shared widget form in a
 maskless drawer, prefilled from the cell's resolved view model.
@@ -229,7 +242,8 @@ Every op is routed by an EDIT TARGET.
 - An overlay that fails its schema is ignored as a whole, and the page says so
   (`plan.overlayProblem`) — also while a layout inside a container is edited.
   It is kept as it is: with it on, editing is locked (`EditLock`
-  `"refused-data"`, ADR-0019).
+  `"refused-data"`, ADR-0019) on every page, and every page has the way out
+  (ADR-0026, "Back to the original").
 - A user's own layout holds the page's cells and no others: one it brings is
   a problem in its place (`foreign-cell`, ADR-0019).
 
@@ -267,7 +281,8 @@ keyed by CELL id, so two cells of one widget stay independent.
 - Flex rows know no responsive variants (`md:`) — doc/ADR/0010-flex-rows.md.
 
 On the builder page "Add widget" waits for an open page edit to end (Save or
-Cancel first).
+Discard first). On an application's page a widget is added IN an edit, as a
+change of it (doc/ADR/0012-roles.md).
 
 ### How it is tested
 

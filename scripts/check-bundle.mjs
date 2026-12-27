@@ -4,8 +4,9 @@
  * Read after `pnpm --filter playground build`. The text editor and the text
  * comparison are registered with `load` (doc/ADR/0034-text-editor-widgets.md),
  * and the customize bar's editor — the same one — and its dialogs are asked
- * for when they are first shown. So CodeMirror is in a chunk that all of them
- * share, and the dialogs are in one of their own — and one careless import
+ * for when they are first shown, the forms of a widget when an edit begins.
+ * So CodeMirror is in a chunk that all of its users share, and the dialogs and
+ * the forms are in ones of their own — and one careless import
  * (the component's module from a contract file, from the registration, from
  * anything the entry reaches) puts it back into what every page downloads,
  * with no test of behaviour noticing. This is the test that notices: each
@@ -22,6 +23,8 @@ const LAZY = [
   { name: "CodeMirror", mark: "cm-lineWrapping" },
   // packages/antd-builder/src/customize-dialogs.tsx, through its page-file-dialogs.tsx
   { name: "the customize bar's dialogs", mark: "page-export-panel" },
+  // packages/antd-builder/src/widget-forms.ts, through its widget-form.tsx
+  { name: "the form of a widget", mark: "widget-conditions-always" },
 ];
 /** What every visitor downloads, at most — today's entry plus room to breathe. Lower it when the entry shrinks. */
 const ENTRY_BUDGET_KB = 2400;

@@ -19,10 +19,17 @@ const registry = registryWith(counter, box);
 const layoutEngines = enginesWith(listEngine, gridEngine);
 const known = { registry, layoutEngines };
 
-function setup(viewModels: ViewModels, canEdit = true, at?: string, context?: EditContext, registries = known) {
+function setup(
+  viewModels: ViewModels,
+  canEdit = true,
+  at?: string,
+  context?: EditContext,
+  commits?: Commit,
+  registries = known,
+) {
   const store = createStore({ viewModels, userViewModels: {} });
   const saved: EditableTrees[] = [];
-  const commit: Commit = (next) => commitTrees(store, (trees) => void saved.push(trees), next);
+  const commit: Commit = commits ?? ((next) => commitTrees(store, (trees) => void saved.push(trees), next));
   const cancelEditing = vi.fn();
   const onAdded = vi.fn();
   const hook = renderHook(
@@ -48,6 +55,31 @@ function setup(viewModels: ViewModels, canEdit = true, at?: string, context?: Ed
 const bindings = { inputs: { value: "builder.counter.value" }, on: { changed: [{ set: "builder.counter.value" }] } };
 
 describe("useBuilder", () => {
+  it("regression: a write that is refused adds no widget, chooses no engine, and ends no edit", () => {
+    const { result, cancelEditing, onAdded, page } = setup(emptyPage(), true, undefined, undefined, () => false);
+    act(() => result.current.setEngine("grid"));
+    expect(cancelEditing).not.toHaveBeenCalled();
+    let added;
+    act(() => {
+      added = result.current.addWidget("counter", bindings, {});
+    });
+    expect(added).toBe(false);
+    expect(onAdded).not.toHaveBeenCalled();
+    expect(page()).toEqual({ engine: "list", cells: [] });
+  });
+
+  /** What typecheck holds: an answer of another type, and a host that wraps the function no longer builds. */
+  it("regression: a host may wrap the adding in a function of its type that answers nothing", () => {
+    const { result, page } = setup(emptyPage());
+    const { addWidget } = result.current;
+    const wrapped: typeof addWidget = (...placed) => {
+      if (page() === undefined) return addWidget(...placed);
+      addWidget(...placed);
+    };
+    act(() => wrapped("counter", bindings, {}));
+    expect(page()?.["cells"]).toHaveLength(1);
+  });
+
   it("lets the engine be chosen while the page is empty, and locks it once a widget is placed", () => {
     const { result, page, cancelEditing, onAdded, store } = setup(emptyPage());
     expect(result.current.engineLock).toBeUndefined();
@@ -86,7 +118,7 @@ describe("useBuilder", () => {
   it("regression: gives a widget of many lines the tall cell it asks for, as a container, and every other the usual one", () => {
     const essay = { ...counter, type: "essay", cellSize: "tall" as const };
     const appendCell = vi.fn(listEngine.appendCell);
-    const { result } = setup(emptyPage(), true, undefined, undefined, {
+    const { result } = setup(emptyPage(), true, undefined, undefined, undefined, {
       registry: registryWith(counter, box, essay),
       layoutEngines: enginesWith({ ...listEngine, appendCell }),
     });
@@ -164,6 +196,26 @@ describe("useBuilder — for a role (doc/ADR/0012-roles.md)", () => {
     });
     expect(store.get("viewModels.widgets.custom.custom-2")).toEqual({ default: { ...bindings, label: "Admins too" } });
     expect(onAdded).toHaveBeenCalledWith({ id: "custom-2", widget: "counter", layouts: [] });
+  });
+
+  it("regression: writes nothing in an edit for oneself — a widget's template and the page's engine are everyone's", () => {
+    const forMe: EditContext = {
+      layoutEngines,
+      registry,
+      page: "builder",
+      at: undefined,
+      target: "user",
+      roles: ["admin"],
+      naming: DEFAULT_BUILDER_NAMING,
+      view: "default",
+    };
+    const { result, store, saved, onAdded } = setup(emptyPage(), true, undefined, forMe);
+    act(() => result.current.addWidget("counter", bindings, {}));
+    act(() => result.current.setEngine("grid"));
+    expect(store.get("viewModels")).toEqual(emptyPage());
+    expect(store.get("userViewModels")).toEqual({});
+    expect(saved).toEqual([]);
+    expect(onAdded).not.toHaveBeenCalled();
   });
 });
 

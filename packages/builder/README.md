@@ -23,8 +23,11 @@ const commit = useCommit({ store, save });
 
 `save` is required and may be async. A rejection is reported to the console
 and the page on screen keeps its change; what to tell the user is your
-decision. Read the trees back when your application boots and start the
-store from them — nothing in this package restores anything.
+decision. `commit` answers `false` when nothing was written (what is stored is
+of a newer version), and one of your own may too: the session's `save` then
+answers `"refused"` and stays open, and nobody is told "Saved". Read the trees back when your
+application boots and start the store from them — nothing in this package
+restores anything.
 
 ## What a host provides
 
@@ -53,13 +56,26 @@ engine's lock (`EngineLock`: `"widgets-placed"`, `"no-template"`,
 (`AddLock`: `"permission"`, `"editing"`, `"user-view"`) and `usePageToolbar`
 why the page cannot be edited (`EditLock`: `"permission"`, `"loading"`,
 `"newer-data"`, `"refused-data"`) or the overlay cannot be turned on
-(`OverlayLock`: `"no-widgets"`), and `usePageViews` why no view can be chosen (`ViewsLock`: `"overlay-off"`,
-`"no-page"`) and why a view could not be made (`ViewProblem`: an empty,
-dotted or taken name, not a view file, another page's, a template the
-engine refuses, a file that holds more than layouts, layouts inside
-containers that a view made for everyone cannot keep). The UI says them in
-its own words; `@wirework/antd-builder`
-ships English defaults a host can replace.
+(`OverlayLock`: `"no-widgets"`), and `usePageViews` why no view can be chosen
+(`ViewsLock`: `"overlay-off"`, `"no-page"`, `"look-only"` — a role's page that
+is only looked at, or a person's own while what they saved is not read).
+`usePageViews` also says why a view could not be made, renamed or
+imported, by the `kind` of a `ViewProblem`:
+
+- the name is empty (`"empty-name"`), has a dot (`"dotted-name"`), is taken
+  (`"name-taken"`) or is one the page uses itself (`"reserved-name"`);
+- the file is no view (`"not-a-view"`), another page's (`"other-page"`), one
+  the engine refuses (`"invalid-template"`), holds more than layouts
+  (`"not-a-layout"`), a cell the page does not give those it is for
+  (`"foreign-cell"`), or layouts inside containers that a view made for
+  everyone cannot keep (`"inner-layouts"`);
+- the person may not (`"permission"`), the shown view is changed and not
+  saved, so it keeps its name (`"unsaved-changes"`), the write path refused
+  the write (`"refused"`), or no view is shown (`"no-view"`).
+
+Why the page cannot take its structure as text is a `StructureProblem`
+(doc/ADR/0033-page-structure-as-text.md). The UI says all of them in its own
+words; `@wirework/antd-builder` ships English defaults a host can replace.
 
 ## Page views
 
@@ -99,8 +115,12 @@ the role sees it: the host resolves with the application's roles up to it and no
 user overlay. `usePageToolbar` offers the roles the host lists
 (`knownRoles`, `roleChoice`); `usePageViews` lists a held role's templates
 as the role's (`PageViewChoice` of kind `"role"`, with the role's name)
-and, editing for a role, chooses, saves, renames and deletes the role's
-own, writing through the same `overlayTargetOf`. Add is locked for a role
+and, editing for a role, saves, renames and deletes the role's
+own, writing through the same `overlayTargetOf`. Which view the role sees is
+chosen in an edit for the role and waits for Save: give `usePageViews` the
+session's `chooseView` as `chooseForRole` and its `beganWith`; without
+`chooseForRole`, or without the permission, the choice is locked
+(`"look-only"`). Add is locked for a role
 (`AddLock` `"role-view"`): a role's layout places the widgets the shared
 page has. The editing hook's `templateChoice` offers the editing cell's
 widget templates as the role's choice (`TemplateChoice`).
@@ -109,7 +129,16 @@ A user's document the page refuses (the engine's `checkOverlay`) offers no
 view and takes no edit: with the target `"user"` `usePageEditing` and
 `usePageViews` lock themselves, and nothing is written over it.
 `personalDocumentLock(userViewModels, migrations)` gives the reason for your
-toolbar's `editLock` while the overlay is on.
+toolbar's `editLock` while the overlay is on, and for its `ownEditLock`
+whoever the page is seen as. The one way out is the person's own act, on
+every page: `usePageViews`' `backToOriginal` drops what is stored for the pages
+that are refused, all of them, unread, and leaves the rest as it is
+(`withoutRefusedPages`). `customized.refused` says so beforehand: `pages` names
+them — also one your application no longer has —, and `here` whether this page
+is one of them; if not, nothing of this page goes, and `done.kind` is
+`"released"`. Ask first, since named views go too; `canGoBack` says whether it is
+open. It is not offered where it would not help: a document of a newer format,
+a fault outside the pages.
 
 Breaking since 26 December 2026: `setCellView` with the target `"user"` stores
 the choice as before, and the page follows it only to a template it shows
@@ -198,18 +227,53 @@ are kept.
 - `useWidgetEditor` — the form prefilled from a placed widget.
 - `usePageEditing` — the edit session: layout changes, widget edits and
   removals as pure ops replayed over the live trees, committed on Save;
-  `wrapCell(cellId, widget)` puts a cell into a new container. The ops
+  `wrapCell(cellId, widget)` puts a cell into a new container. `undo` and
+  `redo` (`canUndo`, `canRedo`) take back and give back ONE PRESS — what a
+  layout library reports of the change just made belongs to the press that
+  made it. `hiddenCells` are the cells the page gives this person and their
+  layout leaves out, `restoreCell(id)` puts one back where it was
+  (`placeCell` of the engine, appended without it), `goesForGood(id)` says
+  that one cannot be shown again once it is out and saved — of one that is out
+  already, that no version of the page has it —, `placeWidget` adds a
+  widget as a change of the session. An id it gave that somebody else saved
+  a widget under meanwhile stays theirs: the added widget is saved under a
+  free one (`page-ids.ts`; `savedId(cellId)` says which — give it to
+  `useLayoutNavigation`). `chooseEngine` is an empty layout's,
+  and `arrived` names the cell a change brought (`PageView`'s prop). `save`
+  answers `"committed"`, `"unchanged"`, `"refused"` or `"invalid"` (a widget's
+  form is not finished) — after the last two the session is
+  still open, with everything in it. What is typed in the open widget's form
+  is one of the session's changes: the `editingCell` carries `typed`, which
+  `useWidgetEditor` tells, `taken`, what of it the session has already because
+  another change followed, and `asked`, new each time something waits for a
+  form that is not finished. `leaveCell()` closes the editor and takes it
+  along (`false`: it stays), `clearCell()`, the form's own Cancel, lets go
+  what was typed since it was opened, also what is `taken`. A form that adds a
+  widget and goes with the session tells `setUnplaced` (`useWidgetBuilder`'s
+  `onSetUp`); give `unplaced` to `usePageToolbar`. An open session keeps the
+  `target` and the `roles` it was begun with, whatever the input says
+  meanwhile: give your toolbar and views those of the `context` this hook
+  RETURNS. It does not know WHO is signed in: Save writes into the
+  `userViewModels` of the trees as they are then. When another person signs
+  in, mount the page anew (a `key`) or end the edit (`cancel()`), or their
+  document gets the changes of the one before. The ops
   themselves are `page-edits.ts`, pure functions of an `EditContext` (the
   location, the widgets, the naming, the shown view) and plain trees —
   `changeLayoutOp`, `removeCellOp`, `wrapCellOp`, `saveWidgetOp`,
-  `setCellViewOp`, and `plannedInput` for the shown layout's plan — so the
+  `setCellViewOp`, those that bring a cell (`page-cells.ts`:
+  `placeWidgetOp`, `restoreCellOp`), and `plannedInput` for the shown layout's plan — so the
   routing by target and location is tested without a hook. With `rewires`
-  (optional, for a host's administrators) a widget edit made from an
-  overlay's session writes the form's wiring into the SHARED template and
-  its settings to the target; without it an overlay's session saves
-  settings only. `changesBeside` counts what is not the layout's own — a
-  widget's settings; a layout that is the saved one again leaves only those
-  unsaved. With `at`
+  (optional, for a host's administrators) a widget edit made for a ROLE
+  writes the form's wiring into the SHARED template and its settings to the
+  role; without it a role's session saves settings only. A session for the
+  USER writes the user's own tree and never the shared one, whatever is asked
+  of it. The `editingCell` says which it is, and an editor goes by it: its
+  `wiring` is `"locked"` where none is written, `"everyones"` where a role's
+  edit changes it for everyone. `reachesEveryone` says that such a change
+  waits for Save — give it to `usePageToolbar`, whose UI says whom Save is
+  for. `changesBeside` counts what is not the layout's own — a widget's
+  settings; a layout that is the saved one again leaves only those unsaved.
+  With `at`
   (doc/ADR/0009-containers.md — a chain of containers, `card-1`,
   `tabs-1/tabs.0.content`) the session edits the layout INSIDE a container's
   template, shown as the page under its nested name (`layoutPage`); every
@@ -226,32 +290,52 @@ are kept.
   `differs` says whether `text` is another than `savedText`, and `compare` /
   `stopComparing` open and close the two side by side (`comparing`). A text
   the page cannot take has a `problem` (a `StructureProblem` code) and
-  `save` answers `"invalid"`. With the target `"user"` that is also a cell
-  the page does not give the person there, or not in that template
-  (`foreign-cell`): the rule a view file is imported by. `formLost` is the
-  cell whose open settings (`editingCell`) `goBack` closes, since the text
-  leaves it out or makes another of it: ask before. Use its `save`,
-  `pendingChanges` and `shownTrees` in place of the session's, and `edit`
-  for Edit layout.
+  `save` answers `"invalid"` — as it does where a widget's open form is not
+  finished; the page is shown then, with the form. With the target `"user"` a
+  problem is also a cell the page does not give the person there, or not in
+  that template (`foreign-cell`): the rule a view file is imported by, and the
+  one `hiddenCells` and `restoreCell` go by. `formLost` is the cell
+  whose unfinished form `goBack` and `save` would close, since the text leaves
+  it out or makes another of it: ask before. `undo` takes the typed text back
+  first, `redo` gives it back. Use its `save`, `pendingChanges`, `shownTrees`,
+  `undo` and `redo` in place of the session's, and `edit` for the button that
+  begins an edit.
 - `useBuilder` — the layout being built (the page, or the one `at` a chain),
-  its engine choice while it is empty, and placing a widget — a container's
-  layouts started empty on the same engine, its cell appended tall, and
-  `onAdded` told the id and those layouts so a host can open it at once.
+  its engine choice while it is empty, and placing a widget AT ONCE, with no
+  edit open — a container's layouts started empty on the same engine, its
+  cell appended tall, and `onAdded` told the id and those layouts so a host
+  can open it at once. In an open edit use the session's `placeWidget` and
+  `chooseEngine`: they wait for Save.
 - `useLayoutNavigation` — moving between the page and the layouts INSIDE its
   containers: given the host's `at` state and its Save page, it returns
   `goTo` (a breadcrumb's step), `editLayout` (for `PageView`'s
   `onEditLayout`: "Edit content" opens the layout inside in edit mode),
   `onAdded` (for `useBuilder`: a container just placed opens at once),
   `adding` (whether to offer the palette here) and `addAt` (`useBuilder`'s
-  `at`). Every move saves the open session first; widgets are added inside
-  a container on the shared page only.
+  `at`). Every move saves the open session first, and `goTo` and
+  `editLayout` answer what the save did, and move nowhere when it was
+  refused or invalid — ask before them while changes are unsaved (antd-builder's
+  `useSaveGuard`); widgets are added inside a
+  container on the shared page only.
 - `usePageToolbar` — what the toolbar above a page offers: the breadcrumb
   from the page down to the layout shown (`crumbs`, `goTo`), the engine
   choice, Edit / Save / Cancel with the pending count, the overlay switch and
-  where edits go, each lock as a reason.
+  where edits go, each lock as a reason. `ownEditLock` is why the person's own
+  version cannot be changed while the page still can for others (the page does
+  not read what they saved: `personalDocumentLock`).
 - `usePageViews` — the page's views: the list with each one's kind, the
   shown one, choosing another, Save as / Rename / Delete / Share / Import and
-  the panel they open.
+  the panel they open; `customized` — what is the person's own on this page:
+  views nobody named, named ones, settings, or `refused` — and
+  `backToOriginal` (`canGoBack`), which drops all but the named ones, and of a
+  refused document everything it has for the refused pages. A name an edit gives (`my-own`) is refused
+  where a person types one (`reserved-name`); a file that carries one is
+  imported under a free one. A UI with words of its own for such views submits
+  with `submitUnless(isTitle)`: those are refused too. `chosen` says that
+  `shown` was chosen for the role in the open edit, `rolesApart` which roles
+  have another page than the shared one. A write that is refused ends no edit: the panel
+  says so (`refused`), and `select`, `remove` and `backToOriginal` answer
+  `"refused"`.
 - `usePageExport` — the whole shared page as a file to download and hand to
   a developer: `canExport`, the panel with the text, `download`.
 - `usePageImport` — a page file pasted or picked, checked as a file from

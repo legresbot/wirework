@@ -21,7 +21,7 @@
  * NOTE: registries are treated as immutable after mount — register all
  * widgets and engines BEFORE rendering.
  */
-import { useId, type ComponentType, type ErrorInfo } from "react";
+import { useId, useRef, type ComponentType, type ErrorInfo } from "react";
 import type { EventBus, Store, UserViewModels, ViewModels } from "@wirework/schema";
 import type {
   ActionRegistry,
@@ -34,12 +34,13 @@ import type {
   WidgetRegistry,
 } from "@wirework/engine";
 import { useCellFocus } from "./useCellFocus";
+import { useArrival, useRemovalFocus, type ArrivedCell } from "./useCellPlace";
 import type { LayoutRendererProps } from "./layout";
 import { PageContext } from "./PageContext";
 import { PageReloadContext } from "./useAnnounce";
 import { usePageLoad } from "./usePageLoad";
 import { usePagePlan } from "./usePagePlan";
-import { usePageRenderers } from "./usePageRenderers";
+import { usePageRenderers, type RemoveLabel } from "./usePageRenderers";
 import { usePreload } from "./usePreload";
 import { useReactions } from "./useReactions";
 import { LayoutErrorBoundary } from "./WidgetErrorBoundary";
@@ -95,6 +96,18 @@ export interface PageViewProps {
   /** "Reset to original" on a container that holds a layout of the viewer's own — the host names the button and resets. */
   resetLayout?: ResetLayout | undefined;
   /**
+   * What the button of `onRemoveCell` says ("Remove" when absent): "Hide" where the cell only leaves one's own view. A
+   * function says it for each cell by its id; keep it stable.
+   */
+  removeLabel?: RemoveLabel | undefined;
+  /**
+   * A cell's name as a person reads it, for its handle, its tab and its buttons in edit mode, and where it is shown
+   * alone; its id when absent. Keep it stable.
+   */
+  cellTitle?: ((cell: ResolvedCell) => string) | undefined;
+  /** The cell the last edit BROUGHT (added, shown again): scrolled into view, marked, and given the keyboard's focus. */
+  arrived?: ArrivedCell | undefined;
+  /**
    * Change it to LOAD THE PAGE AGAIN — for a host that changed the page
    * while it is open (an editor after Add or Save): every widget that asks
    * for its data when it appears (a table's `load`) asks again, then the
@@ -136,6 +149,9 @@ export function PageView({
   onEditLayout,
   wrapCell,
   resetLayout,
+  removeLabel,
+  cellTitle,
+  arrived,
   reloadKey,
   onError,
   focusable = false,
@@ -151,8 +167,13 @@ export function PageView({
   // The page's own `load` event: what `viewModels.on.<page>.load` declares runs once per opening.
   usePageLoad(bus, store, page, reloadKey);
   const exitId = useId();
-  const focus = useCellFocus(plan.problem === undefined ? plan.cells : NO_CELLS, focusable && !editable, exitId);
-  const { cells, cellById, renderCell, renderChrome, scope } = usePageRenderers({
+  const planned = plan.problem === undefined ? plan.cells : NO_CELLS;
+  const focus = useCellFocus(planned, focusable && !editable, exitId);
+  // The keyboard's place while cells come and go in edit mode.
+  const root = useRef<HTMLDivElement>(null);
+  const removeCell = useRemovalFocus(root, planned, onRemoveCell);
+  useArrival(root, editable ? arrived : undefined);
+  const { cells, cellById, titleOf, renderCell, renderChrome, scope } = usePageRenderers({
     plan,
     viewModels,
     registry,
@@ -164,18 +185,25 @@ export function PageView({
     appearances,
     editable,
     onEditCell,
-    onRemoveCell,
+    onRemoveCell: removeCell,
     onEditLayout,
     wrapCell,
     resetLayout,
+    removeLabel,
+    cellTitle,
     onError,
     focus,
   });
   const alone = focus?.focused;
 
   const overlayNote = plan.overlayProblem ? (
-    <div role="status" className="ww-page-note" data-testid="overlay-ignored">
-      Your personal view could not be applied, so the shared page is shown: {plan.overlayProblem}
+    <div className="ww-page-note" data-testid="overlay-ignored">
+      <span role="status">Your own version could not be used, so the shared page is shown.</span>
+      {/* A path in what is stored: a developer's to read, one press away from the sentence that is everybody's. */}
+      <details>
+        <summary>Details</summary>
+        {plan.overlayProblem}
+      </details>
     </div>
   ) : null;
 
@@ -203,7 +231,10 @@ export function PageView({
 
   return (
     <div
+      ref={root}
       className="ww-page"
+      // The last cell taken off the page hands the keyboard to the page itself.
+      tabIndex={editable ? -1 : undefined}
       data-testid="page"
       data-page={plan.page}
       data-view={plan.view}
@@ -215,7 +246,7 @@ export function PageView({
       {alone !== undefined && focus !== undefined ? (
         <div role="region" aria-label="One widget alone" className="ww-alone-bar" data-testid="alone-bar">
           <span className="ww-alone-text">
-            Showing <strong>{alone.key}</strong> alone — the other widgets are hidden.
+            Showing <strong>{titleOf(alone.key) ?? alone.key}</strong> alone — the other widgets are hidden.
           </span>
           <button
             type="button"
@@ -258,6 +289,7 @@ export function PageView({
                 onChange={onLayoutChange}
                 renderCell={renderCell}
                 renderChrome={renderChrome}
+                titleOf={titleOf}
               />
             ) : (
               // The one widget across the page, out of the layout: the others are not drawn at all — their data

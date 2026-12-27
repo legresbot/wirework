@@ -27,6 +27,10 @@ export const option = (page: Page, label: string, match: "exact" | "prefix" = "e
     match === "exact" ? `.ant-select-item-option[title="${label}"]` : `.ant-select-item-option[title^="${label}"]`,
   );
 
+/** The caption of the group an option stands under: antd puts both in one list, the caption before its options. */
+export const optionGroup = (of: Locator) =>
+  of.locator('xpath=preceding-sibling::*[contains(concat(" ", @class, " "), " ant-select-item-group ")][1]');
+
 /** A Select's arrow (what opens and closes its list) and its clear button, the Select found inside `within`. */
 export const selectArrow = (within: Locator) => within.locator(".ant-select .ant-select-suffix");
 export const selectClear = (within: Locator) => within.locator(".ant-select .ant-select-clear");

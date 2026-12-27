@@ -37,6 +37,42 @@ describe("useLayoutNavigation", () => {
     expect(order).toEqual(["save", "at:card-1", "edit"]);
   });
 
+  it("opens the container under the id it is saved with, when that is another than the one it had in the edit", () => {
+    const { layout, onAt } = navigation({ at: "tabs-1", savedId: (id) => (id === "card-1" ? "card-2" : id) });
+    layout.editLayout("card-1", "content");
+    expect(onAt).toHaveBeenCalledWith("tabs-1/card-2");
+  });
+
+  it("passes on what became of the save it made on the way, for a host that says it", () => {
+    const { layout } = navigation({ save: () => "committed" });
+    expect(layout.goTo(undefined)).toBe("committed");
+    expect(layout.editLayout("card-1", "content")).toBe("committed");
+  });
+
+  it.each(["refused", "invalid"])(
+    "regression: stays where it is when the save is %s — the edit is open there, with its changes",
+    (outcome) => {
+      const { layout, order } = navigation({ at: "card-1", save: () => outcome });
+      expect(layout.goTo(undefined)).toBe(outcome);
+      expect(layout.editLayout("card-2", "content")).toBe(outcome);
+      expect(order).toEqual([]);
+    },
+  );
+
+  it("regression: a move made after a question saves the page as it is by then, not as it was when it was asked", () => {
+    const [asked, answered] = [vi.fn(), vi.fn(() => "committed")];
+    const input = { at: undefined, onAt: () => undefined, startEditing: () => undefined, addsToPage: false };
+    const { result, rerender } = renderHook(
+      ({ save }: { save: () => unknown }) => useLayoutNavigation({ ...input, target: "user", save }),
+      { initialProps: { save: asked } },
+    );
+    const { goTo, editLayout } = result.current;
+    rerender({ save: answered });
+    expect(goTo(undefined)).toBe("committed");
+    expect(editLayout("card-1", "content")).toBe("committed");
+    expect(asked).not.toHaveBeenCalled();
+  });
+
   it("chains one level further down from the layout shown, naming a layout that is not the one content", () => {
     const { layout, onAt } = navigation({ at: "card-1" });
     layout.editLayout("tabs-1", "tabs.0.content");

@@ -36,6 +36,13 @@ export interface LayoutEngine<T extends PageViewModel = PageViewModel, C = unkno
   appendCell(template: T, cell: CellBase, size?: CellSize): T;
   removeCell(template: T, cellId: string): T;
   /**
+   * The cell that `like` — another layout of this engine — has, put into
+   * the template as `like` has it: its place, its size, what it says of
+   * itself; what stands there now makes room. For a cell a person took out
+   * and wants back where it was. Pure. Absent: it is appended.
+   */
+  placeCell?(template: T, cellId: string, like: T): T;
+  /**
    * Validator for the CHANGE payload. The core parses every reported change
    * with it before `applyChange` sees it, so a payload nobody checked can
    * never be spread into a template — a renderer's bug, or a host's, stops

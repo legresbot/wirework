@@ -10,7 +10,7 @@ two texts READ side by side shows the **text comparison**. Both are bound to
 texts in the page's data. Given a second text, the editor marks what differs
 from it, undoes one change alone, and opens the two side by side in a dialog.
 They are a package of their own, `@wirework/text-editor`, loaded by the pages
-that show one, and "Edit layout" uses the same editor.
+that show one, and "Customize" uses the same editor for a page's layout.
 
 ## 2. Problem
 
@@ -22,14 +22,14 @@ other.
 
 **Context.** A page had an input of one line and a text area. For a
 configuration of fifty lines people copied the text into another program,
-changed it there, compared it there, and pasted it back. "Edit layout"
+changed it there, compared it there, and pasted it back. "Customize"
 (ADR-0033) has an editor that does all of this, for one text only: the page's
 own layout. A team that needed the same for its data had to build it again.
 
 **Scope.**
 
 - In: a text to write in; what differs from a second text; two texts to read;
-  plain text and JSON; the same editor for "Edit layout".
+  plain text and JSON; the same editor for a page's layout.
 - Not in: other languages; completion and help while typing; several files;
   merging three texts; reading or saving a file.
 
@@ -44,7 +44,7 @@ own layout. A team that needed the same for its data had to build it again.
   alone.
 - The comparison marks the same, and nothing in it changes a text.
 - Both can be used with the keyboard alone, by touch, and in a narrow cell.
-- "Edit layout" looks and works as ADR-0033 says.
+- The editor of a page's layout looks and works as ADR-0033 says.
 - A page without them downloads nothing of the editor.
 
 ## 3. Details
@@ -161,9 +161,15 @@ labels })`. What the two texts are called is the page author's: `label` and
   with the new one, words, and names for the tests. `/components` is imported in
   a module that is itself loaded on demand, and nowhere else.
 - `@wirework/antd-builder` depends on the package: `structure-editor.tsx` gives
-  `TextEditor` the words of a layout and the buttons of the banner. Its
-  stylesheet begins with this one's, so a host of "Edit layout" installs and
-  imports nothing more.
+  `TextEditor` the words of a layout and the buttons of the strip. Its
+  stylesheet begins with this one's, so its host installs and imports nothing
+  more.
+- Two things only a caller with more around the text asks for, as that one
+  does; the widgets take neither. `find` shows the first place that says a
+  text, its line framed: the list of the page's widgets is beside it.
+  `undoneByCaller` says that a new `value` is a step of the caller's own Undo:
+  the text's begins again there. A widget has no such caller, so what comes from
+  the data leaves the person's steps as they are.
 - The two contracts are here and not in `@wirework/widget-contracts`: nobody
   else draws them.
 
@@ -193,7 +199,7 @@ Tested by `packages/text-editor/src/__tests__`, the stories of
 | ------------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | One widget or two                           | One that does both; two                                             | Two. An author chooses by what the page is for, writing or reading, and finds each in the list by that.                                       |
 | Where the code lives                        | In `@wirework/antd-builder`; in `@wirework/antd-widgets`; a package | A package, as for AG Grid (ADR-0024): a page with an editor needs no builder, and an application without either installs no CodeMirror.       |
-| "Edit layout"                               | An editor of its own; the same                                      | The same: what is put right in one is right in both.                                                                                          |
+| The editor of a page's layout               | An editor of its own; the same                                      | The same: what is put right in one is right in both.                                                                                          |
 | When the data has the text                  | At every key; on leaving the field; with a button                   | At every key, as with every input: what else shows the text shows it as it is.                                                                |
 | The data changes under a person             | Keep theirs and say so; show the data's                             | The data's: the page has one truth, and other widgets show it already. It comes in where it differs, so little of the person's place is lost. |
 | A text that is not valid                    | Not stored; stored, with `valid`                                    | Stored. A half-written JSON is wrong most of the time, and nobody wants to lose it.                                                           |

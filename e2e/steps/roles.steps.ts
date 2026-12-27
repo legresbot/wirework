@@ -1,14 +1,14 @@
 /**
  * Roles (doc/ADR/0012-roles.md): "Sign in as" another of the demo's people,
- * what the fake servers were asked for, and editing FOR a role in the
- * builder — the role choice in the toolbar and a cell's template chosen for
+ * what the fake servers were asked for, and editing FOR a role — the page
+ * seen as the role has it, a role added, and a cell's template chosen for
  * the role.
  */
 import { expect, type Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { samplePeople, type DemoRole } from "@wirework/view-data-models-examples";
-import { chooseOption, dropdown } from "../support/antd";
-import { AUDIENCE, chooseAudience } from "../support/customize";
+import { chooseOption } from "../support/antd";
+import { chooseAudience, openAudiences } from "../support/customize";
 import { requests } from "../support/console";
 import { editStateJson } from "../support/state";
 
@@ -54,40 +54,44 @@ Given("the shared runs table is made to ask for the admin's view", async ({ page
 
 /* ------------------------------ the builder ------------------------------ */
 
-/** "Customizing for" a role: edits go to the role's configuration, and the page shows as the role sees it. */
+/** The page shown as a role has it ("⋯ → See the page as"): what is changed then goes to the role's configuration. */
 When("I edit for the role {string}", async ({ page }, role: string) => {
   await chooseAudience(page, `Role: ${role}`);
-  await expect(page.getByTestId("edit-target")).toHaveAttribute("data-audience", `role:${role}`);
 });
 
 When("I edit for everyone", async ({ page }) => {
   await chooseAudience(page, "Everyone");
-  await expect(page.getByTestId("edit-target")).toHaveAttribute("data-audience", "everyone");
 });
 
-/** "Add a role…" at the foot of the "Customizing for" list: the name typed, Enter adds it (app.lists.roles). */
+/** "Add a role…" at the foot of the menu behind the button's arrow: its name asked for in a dialog, Enter adds it. */
+async function nameRole(page: Page, role: string): Promise<void> {
+  await openAudiences(page);
+  await page
+    .getByRole("menuitem")
+    .filter({ has: page.getByTestId("add-role-open") })
+    .click();
+  await page.getByTestId("add-role").fill(role);
+  await page.getByTestId("add-role").press("Enter");
+}
+
+/** Taken: the dialog closes, and a toast says the role is in the list (app.lists.roles). */
 When("I add the role {string}", async ({ page }, role: string) => {
-  await page.getByTestId(AUDIENCE).click();
-  const field = page.getByTestId("add-role");
-  await field.fill(role);
-  await field.press("Enter");
-  // Taken, the field is emptied for the next one and the list is closed; refused, it stays open to say why.
-  if ((await field.inputValue()) === "") await closeAudienceList(page);
+  await nameRole(page, role);
+  await expect(page.getByTestId("add-role")).toHaveCount(0);
+  await expect(page.locator(".ant-message").getByText(`The role “${role}” is in the list now`)).toBeVisible();
+});
+
+When("I try to add the role {string}", async ({ page }, role: string) => {
+  await nameRole(page, role);
 });
 
 /** A name that is not a role name, or a role already there: the field says so — in words — and nothing is added. */
 Then("the new role name is refused", async ({ page }) => {
   await expect(page.getByTestId("add-role")).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByTestId("add-role-problem")).not.toBeEmpty();
-  await page.getByTestId("add-role").fill("");
-  await closeAudienceList(page);
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByTestId("add-role")).toHaveCount(0);
 });
-
-/** The list closed by a press on its own box, as a person closes it after typing in it. */
-async function closeAudienceList(page: Page): Promise<void> {
-  await page.getByTestId(AUDIENCE).click();
-  await expect(dropdown(page)).toHaveCount(0);
-}
 
 /** In the widget editor of a role's cell: the widget's templates on offer, one chosen as the role's view for the cell. */
 When("I choose the template {string} for the cell", async ({ page }, name: string) => {

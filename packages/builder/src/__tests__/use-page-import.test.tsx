@@ -68,6 +68,21 @@ describe("usePageImport", () => {
     expect(commit).not.toHaveBeenCalled();
   });
 
+  it("regression: replaced nothing when the write path refused it — the file stays, and nobody is told it went in", () => {
+    const { result, commit, cancelEditing, onImported } = setup();
+    commit.mockReturnValue(false);
+    act(() => result.current.open());
+    act(() => result.current.setText(exported()));
+    let outcome;
+    act(() => {
+      outcome = result.current.apply();
+    });
+    expect(outcome).toBe("refused");
+    expect(result.current.panel?.text).toBe(exported());
+    expect(cancelEditing).not.toHaveBeenCalled();
+    expect(onImported).not.toHaveBeenCalled();
+  });
+
   it("does nothing without the permission", () => {
     const { result, commit } = setup("permission");
     expect(result.current.canImport).toBe(false);

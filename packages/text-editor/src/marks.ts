@@ -12,10 +12,10 @@ import {
   RangeSet,
   RangeSetBuilder,
   EditorState,
+  StateEffect,
   StateField,
   Transaction,
   type Extension,
-  type StateEffect,
   type Text,
   type TransactionSpec,
 } from "@codemirror/state";
@@ -96,6 +96,30 @@ export const scrollsAlone = (movesPage: () => boolean): Extension =>
     text.scrollTop += Math.min((top + bottom - seen.from - seen.to) / 2, top - seen.from);
     return true;
   });
+
+/* ---- a place that is asked for beside the text ---- */
+
+const markFound = StateEffect.define<number>();
+const FOUND = Decoration.line({ class: "ww-text-found" });
+
+/** The line somebody asked for, marked until the caret goes on or the text changes. */
+export const foundLine: Extension = StateField.define<RangeSet<Decoration>>({
+  create: () => RangeSet.empty,
+  update: (marked, { effects, docChanged, selection }) => {
+    const asked = effects.find((effect) => effect.is(markFound));
+    if (asked !== undefined) return RangeSet.of([FOUND.range(asked.value)]);
+    return docChanged || selection !== undefined ? RangeSet.empty : marked;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
+
+/** The caret at the first place that says `words`, and its line marked. The keyboard stays where the person asked from. */
+export function showWords(view: EditorView, words: string): void {
+  const at = view.state.doc.toString().indexOf(words);
+  if (at < 0) return;
+  const line = view.state.doc.lineAt(at).from;
+  view.dispatch({ selection: { anchor: at }, effects: [inTheMiddle(at), markFound.of(line)] });
+}
 
 /** The caret in the next group — from the last on to the first — or in the one before. The keyboard stays where it is. */
 export function showGroup(view: EditorView, which: "previous" | "next"): void {
