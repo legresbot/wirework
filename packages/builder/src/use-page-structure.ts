@@ -21,6 +21,7 @@ export type StructureSession = Pick<
   | "changesBeside"
   | "startEditing"
   | "save"
+  | "editingCell"
   | "clearCell"
   | "shownTrees"
   | "layoutText"
@@ -48,6 +49,7 @@ export function usePageStructure({
   changesBeside,
   startEditing,
   save: saveSession,
+  editingCell,
   clearCell,
   shownTrees,
   layoutText,
@@ -85,17 +87,19 @@ export function usePageStructure({
   }, [open, draft, restored, layoutText, readLayout]);
   const problem = restored ? undefined : reading?.problem;
   const op = reading === undefined || reading.problem !== undefined || reading.same ? undefined : reading.op;
+  /** The widget whose settings stand open on the page, when the text takes it from them: with it goes what was typed there. */
+  const formLost =
+    editingCell !== undefined && (restored || op !== undefined) && meaning?.parted.includes(editingCell.key) === true
+      ? editingCell.key
+      : undefined;
 
   /** "Edit layout": the session opens on the text. */
   const edit = useCallback(() => {
     startEditing();
     setWanted(true);
   }, [startEditing]);
-  /** From the page back to its text, within the session. */
-  const show = useCallback(() => {
-    clearCell();
-    setWanted(true);
-  }, [clearCell]);
+  /** From the page back to its text, within the session. A widget's settings that stand open there stay open, unseen. */
+  const show = useCallback(() => setWanted(true), []);
   const change = useCallback(
     (text: string) =>
       setDraft((current) => {
@@ -104,13 +108,17 @@ export function usePageStructure({
       }),
     [session, layoutText],
   );
-  /** To the page itself: what the text changed is a change of the session. A text with a problem is dropped — ask first. */
+  /**
+   * To the page itself: what the text changed is a change of the session. A text with a problem is dropped, and so are
+   * the open settings of a widget that is gone (`formLost`) — ask first.
+   */
   const goBack = useCallback(() => {
+    if (formLost !== undefined) clearCell();
     if (restored) changeWhole(undefined);
     else if (op !== undefined) changeWhole(op);
     setDraft(undefined);
     setWanted(false);
-  }, [op, restored, changeWhole]);
+  }, [op, restored, formLost, clearCell, changeWhole]);
   const compare = useCallback(() => setCompared(true), []);
   const stopComparing = useCallback(() => setCompared(false), []);
   const save = useCallback((): StructureSaveOutcome => {
@@ -135,6 +143,7 @@ export function usePageStructure({
     stopComparing,
     /** Why the page cannot take the text as it is. */
     problem,
+    formLost,
     /** The id of the element that says it: the bar's words, the editor's description. */
     problemId,
     /** The session's unsaved changes, the text's among them: none of the layout's once the text is the saved one again. */

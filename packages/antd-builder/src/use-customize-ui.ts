@@ -93,7 +93,7 @@ export interface CustomizeUi {
    * asking first only when it cannot: the page's structure as text has a problem, so the edit would end without it.
    */
   keepingEdit: (action: () => void) => void;
-  /** From the page's structure as text to the page — asking first when the text has a problem and is dropped. */
+  /** From the page's structure as text to the page — asking first when the text has a problem and is dropped, or drops the settings that stand open there. */
   leaveStructure: () => void;
   /** Delete the shown view, once the person has confirmed it — told, too, of the unsaved changes it ends. */
   confirmDelete: () => void;
@@ -163,6 +163,7 @@ export function useCustomizeUi(
   );
 
   const problem = structure?.problem;
+  const formLost = structure?.formLost;
   const goBack = structure?.goBack;
   const keepingEdit = useCallback(
     (action: () => void) => (problem === undefined ? action() : endingEdit(action)),
@@ -170,19 +171,29 @@ export function useCustomizeUi(
   );
   const leaveStructure = useCallback(() => {
     if (goBack === undefined) return;
-    if (problem === undefined) {
-      goBack();
-      return;
-    }
-    void modal.confirm({
-      title: labels.dropTextTitle,
-      content: structureProblemText(problem, texts),
-      okText: labels.dropTextOk,
-      okButtonProps: { danger: true },
-      cancelText: labels.keepEditing,
-      onOk: goBack,
-    });
-  }, [goBack, problem, modal, labels, texts]);
+    const lost =
+      problem !== undefined
+        ? {
+            title: labels.dropTextTitle,
+            content: structureProblemText(problem, texts),
+            okText: labels.dropTextOk,
+          }
+        : formLost !== undefined
+          ? {
+              title: filled(labels.dropFormTitle, { cell: formLost }),
+              content: labels.dropFormText,
+              okText: labels.dropFormOk,
+            }
+          : undefined;
+    if (lost === undefined) goBack();
+    else
+      void modal.confirm({
+        ...lost,
+        okButtonProps: { danger: true },
+        cancelText: labels.keepEditing,
+        onOk: goBack,
+      });
+  }, [goBack, problem, formLost, modal, labels, texts]);
 
   const unsaved = toolbar.editing ? toolbar.pendingChanges : 0;
   const name = views?.shown?.name;

@@ -269,6 +269,33 @@ Feature: The page's structure as text — what Edit layout opens on
     Then the structure's problem says "is not one of this page's"
     And the page cannot be saved
 
+  Scenario: What I typed in a widget's settings is still there after the structure was shown, whatever I changed in it
+    Given I open the "settings" page
+    When I edit the page
+    And I edit the cell "label-main"
+    And I set the setting "text" to "Half typed"
+    And I show the page's structure again
+    And I take the cell "echo-counter" out of the structure
+    And I go back from the structure to the page
+    Then the page has 11 cells
+    And the setting "text" holds "Half typed"
+
+  Scenario: A text that takes away the widget whose settings are open asks before they close
+    Given I open the "settings" page
+    When I edit the page
+    And I edit the cell "label-main"
+    And I set the setting "text" to "Half typed"
+    And I show the page's structure again
+    And I take the cell "label-main" out of the structure
+    And I go back from the structure to the page
+    Then I am asked to close the settings of the cell "label-main"
+    When I keep the settings
+    Then the page's structure is shown in the page's place
+    When I go back from the structure to the page
+    And I close the settings
+    Then the page has 11 cells
+    And the widget editor is closed
+
   Scenario: A widget being set up is still there after the structure was shown
     Given I open the "builder" page
     When I choose the "antd-label" widget

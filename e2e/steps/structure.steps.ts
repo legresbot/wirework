@@ -282,6 +282,20 @@ Then("I am asked to discard what I changed in the text", async ({ page }) => {
   await expect(page.getByRole("dialog")).toContainText("Discard what you changed in the text?");
 });
 
+Then("I am asked to close the settings of the cell {string}", async ({ page }, id: string) => {
+  await expect(page.getByRole("dialog")).toContainText(`Close the settings of “${id}”?`);
+});
+
+When("I keep the settings", async ({ page }) => {
+  await page.getByRole("dialog").getByRole("button", { name: "Keep editing" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+When("I close the settings", async ({ page }) => {
+  await page.getByRole("dialog").getByRole("button", { name: "Close the settings" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 When("I discard the text", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Discard the text" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);

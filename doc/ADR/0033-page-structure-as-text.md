@@ -253,7 +253,10 @@ shared page are not held to it: whoever edits those may place widgets.
 - The page stays mounted under the text, unseen and inert, as wide as it
   was: its widgets ask for nothing again on the way back, and a form half
   filled in is kept. So what a host shows beside the page — the form that
-  adds a widget, the widget editor — goes into `PageStructure` with it.
+  adds a widget, the widget editor — goes into `PageStructure` with it. A
+  widget's open settings close only when the text leaves that widget out or
+  makes another of it, and Visual editor asks before: "Close the settings of
+  “label-main”?".
 - "Edit content" of a container and the edit that goes on after a widget is
   added open on the page, not on the text: the person is at work in it.
 

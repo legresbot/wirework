@@ -109,18 +109,26 @@ const problemsOf = (plan: ResolvedPage, { registry }: EditContext): { cell: stri
 export interface StructureMeaning {
   /** The layout it says, in the writing of `structureText`: one for all the texts that mean the same. */
   text: string;
+  /** The cells of the shown layout that it leaves out, or makes another widget or template of. */
+  parted: readonly string[];
 }
 
 /** Undefined for a text that is no layout, or that has a word the layout would lose. */
 export function structureMeaning(
   text: string,
   layoutEngines: EditContext["layoutEngines"],
+  plan: ResolvedPage,
 ): StructureMeaning | undefined {
   const parsed = parse(text);
   if ("problem" in parsed) return undefined;
   const read = resolveTemplate(layoutEngines, parsed.value);
   if (read.problem !== undefined || droppedKey(parsed.value, read.template) !== undefined) return undefined;
-  return { text: structureText(read.template) };
+  const said = new Set(read.cells.map(identity));
+  const shown = plan.problem === undefined ? (resolveTemplate(layoutEngines, plan.template).cells ?? []) : [];
+  return {
+    text: structureText(read.template),
+    parted: shown.filter((cell) => !said.has(identity(cell))).map(({ id }) => id),
+  };
 }
 
 /**

@@ -268,13 +268,80 @@ describe("usePageStructure — Save, back to the page, Discard", () => {
     expect(hook.result.current.structure.problem).toBeUndefined();
   });
 
-  it("closes the widget editor when the text is shown", () => {
-    const { result } = setup();
-    act(() => result.current.editing.startEditing());
-    act(() => result.current.editing.selectCell("custom-1"));
-    expect(result.current.editing.editingCell).toBeDefined();
-    act(() => result.current.structure.show());
-    expect(result.current.editing.editingCell).toBeUndefined();
+  describe("with a widget's settings open on the page", () => {
+    /** Three widgets, the first one's settings open, and the text shown over them. */
+    const withForm = (value?: unknown) => {
+      const names = ["custom-1", "custom-2", "custom-3"];
+      const template = { default: { on: { changed: [] } }, other: { on: { changed: [] } } };
+      const hook = setup({
+        trees: {
+          viewModels: {
+            pages: { demo: { default: listOf(...names.map(at)) } },
+            widgets: { custom: Object.fromEntries(names.map((name) => [name, template])) },
+          },
+          userViewModels: {},
+        },
+      });
+      act(() => hook.result.current.editing.startEditing());
+      act(() => hook.result.current.editing.selectCell("custom-1"));
+      act(() => hook.result.current.structure.show());
+      if (value !== undefined) act(() => hook.result.current.structure.change(JSON.stringify(value, null, 2)));
+      return hook;
+    };
+    const at = (id: string) => cell({ id, model: `widgets.custom.${id}` });
+    const openOn = ({ result }: Hook) => result.current.editing.editingCell?.key;
+
+    it("regression: keeps them, unseen, whatever the text did to the rest of the page", () => {
+      const hook = withForm();
+      expect(openOn(hook)).toBe("custom-1");
+      act(() => hook.result.current.structure.goBack());
+      expect(openOn(hook)).toBe("custom-1");
+
+      const moved = withForm(listOf(at("custom-2"), at("custom-1")));
+      expect(moved.result.current.structure.formLost).toBeUndefined();
+      act(() => moved.result.current.structure.goBack());
+      expect(moved.result.current.editing.cells.map(({ key }) => key)).toEqual(["custom-2", "custom-1"]);
+      expect(openOn(moved)).toBe("custom-1");
+    });
+
+    it("keeps them when a text the page cannot take is dropped", () => {
+      const hook = withForm();
+      act(() => hook.result.current.structure.change("{ not json"));
+      expect(hook.result.current.structure.formLost).toBeUndefined();
+      act(() => hook.result.current.structure.goBack());
+      expect(openOn(hook)).toBe("custom-1");
+    });
+
+    it.each<[string, unknown]>([
+      ["leaves the widget out", listOf(at("custom-2"), at("custom-3"))],
+      ["gives it another template", listOf({ ...at("custom-1"), template: "other" }, at("custom-2"), at("custom-3"))],
+    ])("closes them when the text %s, and says so before", (_what, value) => {
+      const hook = withForm(value);
+      expect(hook.result.current.structure.problem).toBeUndefined();
+      expect(hook.result.current.structure.formLost).toBe("custom-1");
+      act(() => hook.result.current.structure.goBack());
+      expect(openOn(hook)).toBeUndefined();
+      // The widget is back, and nobody asked for its settings again.
+      act(() => hook.result.current.structure.show());
+      act(() => hook.result.current.structure.change(hook.result.current.structure.savedText));
+      act(() => hook.result.current.structure.goBack());
+      expect(hook.result.current.editing.cells.map(({ key }) => key)).toContain("custom-1");
+      expect(openOn(hook)).toBeUndefined();
+    });
+
+    it("closes them when the saved layout is back and never had the widget: a card this edit put around another", () => {
+      const hook = setup();
+      act(() => hook.result.current.editing.startEditing());
+      act(() => hook.result.current.editing.wrapCell("custom-1", "box"));
+      const card = hook.result.current.editing.cells[0]?.key ?? "";
+      act(() => hook.result.current.editing.selectCell(card));
+      expect(openOn(hook)).toBe(card);
+      act(() => hook.result.current.structure.show());
+      act(() => hook.result.current.structure.change(hook.result.current.structure.savedText));
+      expect(hook.result.current.structure.formLost).toBe(card);
+      act(() => hook.result.current.structure.goBack());
+      expect(openOn(hook)).toBeUndefined();
+    });
   });
 
   it("takes the builder's own templates along with a cell the text leaves out", () => {

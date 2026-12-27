@@ -301,13 +301,12 @@ export function usePageEditing({
     [ctx, shown, saved, plan, actions, predicates, appearances, migrations],
   );
   const readMeaning = useCallback(
-    (text: string): StructureMeaning | undefined => structureMeaning(text, layoutEngines),
-    [layoutEngines],
+    (text: string): StructureMeaning | undefined => structureMeaning(text, layoutEngines, plan),
+    [layoutEngines, plan],
   );
   const changeWhole = useCallback(
     (op: Op | undefined) => {
       if (!mayEdit) return;
-      setSelected(null);
       if (op === undefined) setOps(left);
       else push(op, ctx);
     },

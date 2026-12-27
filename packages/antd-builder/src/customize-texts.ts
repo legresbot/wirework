@@ -76,12 +76,15 @@ export interface CustomizeTexts {
     editingLayout: string;
     seenBy: string;
     makesCopy: string;
-    /** The page's structure as text: its name, the banner's ways to it (`showStructure`) and from it to the page itself (`goBack`), and the question before a text with a problem is dropped. */
+    /** The page's structure as text: its name, the banner's ways to it (`showStructure`) and from it to the page itself (`goBack`), and the questions before a text with a problem is dropped, or the settings of a widget the text takes away, which stand open on the page. */
     structure: string;
     showStructure: string;
     goBack: string;
     dropTextTitle: string;
     dropTextOk: string;
+    dropFormTitle: string;
+    dropFormText: string;
+    dropFormOk: string;
     /** The banner's button for the comparison side by side; the editor's own words are loaded with it (structure-texts.ts). */
     compare: string;
     noChanges: string;
@@ -245,6 +248,10 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     goBack: "Visual editor",
     dropTextTitle: "Discard what you changed in the text?",
     dropTextOk: "Discard the text",
+    dropFormTitle: "Close the settings of “{cell}”?",
+    dropFormText:
+      "The text removes this widget or makes another of it. What you typed in its settings and did not save is lost.",
+    dropFormOk: "Close the settings",
     compare: "Compare side by side",
     noChanges: "No changes yet",
     samePage: "The text differs, the page does not",
