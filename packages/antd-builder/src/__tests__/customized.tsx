@@ -17,13 +17,18 @@ import {
   type EditTarget,
   type SaveOutcome,
 } from "@wirework/builder";
+import { createStore } from "@wirework/store";
 import { CustomizeBar, type CustomizeBarProps } from "../customize-bar";
 import { PageStructure } from "../page-structure";
-import { actions, counter, layoutEngines, registryWith } from "./fixtures";
+import { WidgetBuilder } from "../widget-builder";
+import { WidgetEditor } from "../widget-editor";
+import { actions, contracts, counter, layoutEngines, registryWith } from "./fixtures";
 
 const registry = registryWith(counter);
 const engines = layoutEngines();
 const noActions = actions();
+const noContracts = contracts();
+const store = createStore({ demo: { count: 1 } });
 
 const placed = (id: string) => ({ id, widget: "counter", model: `widgets.${id}`, template: "default" });
 const saying = (label: string) => ({
@@ -53,6 +58,8 @@ export interface CustomizedProps {
   answers?: SaveOutcome | undefined;
   /** An administrator's: each widget has a button that changes what it reads. */
   rewires?: boolean | undefined;
+  /** With the forms of a page: Edit on each widget opens its own, and one adds a new widget. */
+  forms?: boolean | undefined;
   /** The write path writes nothing, and says so. */
   refuses?: boolean | undefined;
   onCommit?: ((change: unknown) => void) | undefined;
@@ -69,6 +76,7 @@ export function Customized({
   tellsSession = true,
   answers,
   rewires = false,
+  forms = false,
   refuses = false,
   onCommit,
   bar,
@@ -116,6 +124,7 @@ export function Customized({
     editing: editing.editing,
     pendingChanges: text ? structure.pendingChanges : editing.pendingChanges,
     reachesEveryone: editing.reachesEveryone,
+    unplaced: editing.unplaced,
     editLock,
     ownEditLock,
     onEdit: text ? structure.edit : editing.startEditing,
@@ -146,13 +155,42 @@ export function Customized({
     chooseForRole: editing.chooseView,
     cancelEditing: editing.cancel,
   });
-  const page = (
+  const { editingCell } = editing;
+  const formOfWidget =
+    editingCell === undefined ? null : (
+      <WidgetEditor
+        key={editingCell.key}
+        cell={editingCell}
+        store={store}
+        actions={noActions}
+        onSave={editing.saveWidget}
+        onCancel={editing.clearCell}
+      />
+    );
+  const formForNew =
+    editing.editing && target !== "user" ? (
+      <WidgetBuilder
+        registry={registry}
+        contracts={noContracts}
+        store={store}
+        actions={noActions}
+        page="demo"
+        onAdd={editing.placeWidget}
+        onSetUp={editing.setUnplaced}
+      />
+    ) : null;
+  const widgets = (
     <ul data-testid="shown-cells">
       {editing.cells.map((cell) => (
         <li key={cell.key}>
           <button type="button" onClick={() => editing.removeCellById(cell.key)}>
             Take off {cell.key}
           </button>
+          {forms ? (
+            <button type="button" onClick={() => editing.selectCell(cell.key)}>
+              Edit {cell.key}
+            </button>
+          ) : null}
           {rewires && cell.definition !== undefined ? (
             <button
               type="button"
@@ -170,6 +208,13 @@ export function Customized({
         </li>
       ))}
     </ul>
+  );
+  const page = (
+    <>
+      {forms ? formForNew : null}
+      {forms ? formOfWidget : null}
+      {widgets}
+    </>
   );
   return (
     <>

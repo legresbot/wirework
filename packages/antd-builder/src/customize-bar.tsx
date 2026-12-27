@@ -134,7 +134,7 @@ export function CustomizeBar({
   const { labels } = words;
   // The text knows what was typed in it; without a text the session's changes are all there is.
   const history = structure ?? session;
-  const ui = useCustomizeUi(toolbar, views, words, structure, history);
+  const ui = useCustomizeUi(toolbar, views, words, structure, history, session);
   const dialogs = useDialogsAsked([views, exporting, importing, instructing]);
   const { engineChoice, hasPage, editing } = toolbar;
   const audience = audienceShown(toolbar);

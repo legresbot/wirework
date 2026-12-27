@@ -3,7 +3,7 @@
  * the shared widget form, prefilled from the cell's RESOLVED view model.
  * Mount it with `key={cell.key}` so a different cell starts a fresh form.
  */
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Store, WidgetBindings } from "@wirework/schema";
 import type { ActionRegistry, AppearanceRegistry, PredicateRegistry, ResolvedCell } from "@wirework/engine";
 import { valuesFromViewModel, type WidgetSettings } from "./form-drafts";
@@ -18,7 +18,14 @@ export type EditableCell = ResolvedCell & {
    * (`"everyones"`). Absent: it is changed with the rest.
    */
   wiring?: "locked" | "everyones";
+  /** Told what is typed in the editor and not saved in it: the session takes it along, whatever closes the editor. */
+  typed?: (typed: TypedWidget | undefined) => void;
+  /** A new object each time something waits for the form to be finished: the editor shows itself. */
+  asked?: object;
 };
+
+/** What an open form holds: as it would be saved — or that it is not finished, and cannot be. */
+export type TypedWidget = { bindings: WidgetBindings; settings: WidgetSettings; rewired: boolean } | "unfinished";
 
 export interface WidgetEditorInput {
   cell: EditableCell;
@@ -39,14 +46,20 @@ export function useWidgetEditor({ cell, store, actions, predicates, appearances,
   const initial = useMemo(() => valuesFromViewModel(cell.definition, cell.viewModel, predicates), [cell, predicates]);
   const form = useWidgetForm({ definition: cell.definition, store, actions, predicates, appearances, initial });
   const { collect, valid } = form;
-  // The wiring as the form says it before anybody touched it: a template may say the same in other words.
-  const [opened] = useState(() => collect().bindings);
+  // The form before anybody touched it: a template may say the same in other words.
+  const [opened] = useState(() => ({ ...collect(), valid }));
+  const content = useMemo(() => {
+    const now = collect();
+    return { ...now, rewired: !sameContent(now.bindings, opened.bindings) };
+  }, [collect, opened]);
 
   const save = useCallback(() => {
-    if (!valid) return;
-    const { bindings, settings } = collect();
-    onSave(cell, bindings, settings, !sameContent(bindings, opened));
-  }, [cell, valid, collect, onSave, opened]);
+    if (valid) onSave(cell, content.bindings, content.settings, content.rewired);
+  }, [cell, valid, content, onSave]);
+
+  const { typed } = cell;
+  const touched = content.rewired || !sameContent(content.settings, opened.settings) || valid !== opened.valid;
+  useEffect(() => typed?.(!touched ? undefined : valid ? content : "unfinished"), [typed, touched, valid, content]);
 
   return { form, canSave: valid, save };
 }

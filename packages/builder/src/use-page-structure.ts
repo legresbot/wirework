@@ -20,7 +20,7 @@ export type StructureSession = Pick<
   | "pendingChanges"
   | "startEditing"
   | "save"
-  | "clearCell"
+  | "leaveCell"
   | "wouldSave"
   | "layoutText"
   | "readLayout"
@@ -34,8 +34,8 @@ export type StructureSession = Pick<
   | "forgetUndone"
 >;
 
-/** What Save did — or `invalid`: the text has a problem, nothing was written and the session is still open. */
-export type StructureSaveOutcome = SaveOutcome | "invalid";
+/** What Save did: the session's outcome — `invalid` also where the text has a problem. */
+export type StructureSaveOutcome = SaveOutcome;
 
 /** A text somebody changed: in which session, and what the page's own text was when they began. */
 interface Draft {
@@ -50,7 +50,7 @@ export function usePageStructure({
   pendingChanges,
   startEditing,
   save: saveSession,
-  clearCell,
+  leaveCell,
   wouldSave,
   layoutText,
   readLayout,
@@ -93,11 +93,10 @@ export function usePageStructure({
     startEditing();
     setWanted(true);
   }, [startEditing]);
-  /** From the page back to its text, within the session. */
+  /** From the page back to its text, within the session, with what is typed in a widget's form. Not finished, that comes first. */
   const show = useCallback(() => {
-    clearCell();
-    setWanted(true);
-  }, [clearCell]);
+    if (leaveCell()) setWanted(true);
+  }, [leaveCell]);
   const change = useCallback(
     (text: string) => {
       const from = draft === undefined ? layoutText : draft.from;
@@ -115,8 +114,8 @@ export function usePageStructure({
     setWanted(false);
   }, [op, changeWhole]);
   const save = useCallback((): StructureSaveOutcome => {
-    if (problem !== undefined) return "invalid";
-    return op === undefined ? saveSession() : saveWith(op);
+    const last = problem === undefined ? op : "invalid";
+    return last === undefined ? saveSession() : saveWith(last);
   }, [problem, op, saveSession, saveWith]);
 
   /**

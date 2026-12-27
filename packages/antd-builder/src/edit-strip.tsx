@@ -31,11 +31,12 @@ import type { CustomizeUi, EditHistory } from "./use-customize-ui";
 import { saveWords } from "./use-save-guard";
 import type { CellTitle } from "./widget-words";
 
-/** What the open edit takes back, and what it hides and shows again: what `usePageEditing` returns. */
+/** What the open edit takes back, hides and shows again, and takes along from an open form: what `usePageEditing` returns. */
 export type CustomizeSession = Pick<
   ReturnType<typeof usePageEditing>,
   "undo" | "redo" | "canUndo" | "canRedo" | "hiddenCells" | "restoreCell"
->;
+> &
+  Partial<Pick<ReturnType<typeof usePageEditing>, "leaveCell">>;
 
 export interface EditStripProps {
   toolbar: PageToolbarState;

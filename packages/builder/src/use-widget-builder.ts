@@ -4,7 +4,7 @@
  * collected bindings and settings to the host, which writes them into the
  * view models (doc/ADR/0001-widget-io.md, doc/ADR/0002-widget-events.md).
  */
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AnyWidgetDefinition, Store, WidgetBindings } from "@wirework/schema";
 import {
   boundPaths,
@@ -42,6 +42,8 @@ export interface WidgetBuilderInput {
   onAdd: (widgetType: string, bindings: WidgetBindings, settings: WidgetSettings) => unknown;
   /** Why the HOST is not accepting a widget right now; undefined when it is. */
   addLock?: AddLock | undefined;
+  /** Told whether a widget is chosen and not added yet — false once the form goes (`usePageEditing().setUnplaced`). */
+  onSetUp?: ((settingUp: boolean) => void) | undefined;
   /** A widget's name as a person reads it — the UI's words; the search matches it too. The type by default. */
   titleOf?: TitleOf | undefined;
 }
@@ -56,9 +58,14 @@ export function useWidgetBuilder({
   page,
   onAdd,
   addLock,
+  onSetUp,
   titleOf,
 }: WidgetBuilderInput) {
   const [widgetType, setWidgetType] = useState<string>("");
+  useEffect(() => {
+    onSetUp?.(widgetType !== "");
+    return () => onSetUp?.(false);
+  }, [onSetUp, widgetType]);
   /** Registered widgets grouped by the contract kind they implement. */
   const widgetGroups = useMemo<WidgetGroup[]>(() => {
     const byKind = new Map<string, WidgetGroup["widgets"]>();

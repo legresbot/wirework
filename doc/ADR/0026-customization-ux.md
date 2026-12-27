@@ -385,6 +385,15 @@ package exports: the playground asks before "Sign in as" and holds its
 router's navigation away (`useBlocker`) until the person answers; a reload
 or a closed tab gets the browser's own question (`beforeunload`).
 
+What is TYPED in a widget's form counts as a change before "Save widget" is
+pressed: the strip says so, and Save takes it along, as do the text, another
+widget and Save as (`use-open-editor.ts`). The button above the form was the one
+in sight, and pressing it lost the words. A form that is not finished cannot be
+taken along: then nothing closes it, and the line that says what it still needs
+gets the focus. Only its own Cancel, Undo and Discard let the words go. A widget
+set up in the form for new ones and not added yet counts too, and Save asks
+"Leave the new widget out?" first (`unplaced`).
+
 A question may stand for a while, and the page may change under it. The answer
 acts on the page as it is by then, and Delete on the view the question named.
 
@@ -485,7 +494,8 @@ The logic stays in `@wirework/builder`:
 - `usePageEditing` returns `undo`, `redo`, `canUndo`, `canRedo`,
   `hiddenCells`, `restoreCell`, `placeWidget`, `chooseEngine` and `arrived`,
   and `save` answers what became of it: `committed`, `unchanged`, or
-  `refused`, which leaves the session open.
+  `refused` and `invalid` (a form or a text that is not finished), which leave
+  the session open.
 
 What is the screen's — toasts, the questions, the clipboard, reading a
 dropped file, the keyboard's place — is `useCustomizeUi` in the antd

@@ -49,12 +49,15 @@ describe("useLayoutNavigation", () => {
     expect(layout.editLayout("card-1", "content")).toBe("committed");
   });
 
-  it("regression: stays where it is when the save is refused — the edit is open there, with its changes", () => {
-    const { layout, order } = navigation({ at: "card-1", save: () => "refused" });
-    expect(layout.goTo(undefined)).toBe("refused");
-    expect(layout.editLayout("card-2", "content")).toBe("refused");
-    expect(order).toEqual([]);
-  });
+  it.each(["refused", "invalid"])(
+    "regression: stays where it is when the save is %s — the edit is open there, with its changes",
+    (outcome) => {
+      const { layout, order } = navigation({ at: "card-1", save: () => outcome });
+      expect(layout.goTo(undefined)).toBe(outcome);
+      expect(layout.editLayout("card-2", "content")).toBe(outcome);
+      expect(order).toEqual([]);
+    },
+  );
 
   it("regression: a move made after a question saves the page as it is by then, not as it was when it was asked", () => {
     const [asked, answered] = [vi.fn(), vi.fn(() => "committed")];

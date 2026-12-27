@@ -156,6 +156,10 @@ export interface CustomizeTexts {
     /** The question before a step that saves: to the layout inside a widget, or back up. */
     saveFirstTitle: string;
     saveFirstText: string;
+    /** The question before a widget that is set up and not on the page yet is left out. */
+    unplacedTitle: string;
+    unplacedText: string;
+    unplacedOk: string;
     /** The questions asked before anything is lost. */
     discardTitle: string;
     discardTitleMany: string;
@@ -390,6 +394,9 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     showAgain: "Show again",
     saveFirstTitle: "Save what you changed before you go on?",
     saveFirstText: "Each layout is saved by itself, and you are about to leave this one.",
+    unplacedTitle: "Leave the new widget out?",
+    unplacedText: "The widget you set up is not on the page yet: “Add to page” puts it there.",
+    unplacedOk: "Leave it out",
     discardTitle: "Discard {count} unsaved change?",
     discardTitleMany: "Discard {count} unsaved changes?",
     discardText: "You are changing this page. Save first to keep what you changed.",

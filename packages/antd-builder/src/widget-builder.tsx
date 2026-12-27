@@ -48,6 +48,8 @@ export interface WidgetBuilderProps {
   lockTexts?: Partial<Record<AddLock, string>> | undefined;
   /** Takes the widget; answering `false`, it did not go in, and the form stays. */
   onAdd: (widgetType: string, bindings: WidgetBindings, settings: WidgetSettings) => unknown;
+  /** Told whether a widget is chosen and not on the page yet: `usePageEditing().setUnplaced`, where the form goes with the edit. */
+  onSetUp?: ((settingUp: boolean) => void) | undefined;
   /**
    * Given while the card is there because somebody ASKED for it — "Add a widget" in the strip of an open edit —, a new
    * object each time: its catalog opens, it takes the keyboard's focus, and what it adds is said to wait for Save.
@@ -75,6 +77,7 @@ export function WidgetBuilder({
   addLock,
   lockTexts,
   onAdd,
+  onSetUp,
   asked,
 }: WidgetBuilderProps) {
   const { widgetType, selectWidget, form, search, addDisabled, add } = useWidgetBuilder({
@@ -87,6 +90,7 @@ export function WidgetBuilder({
     page,
     onAdd,
     addLock,
+    onSetUp,
     titleOf: widgetTitle,
   });
   const [toast, toastHolder] = message.useMessage();

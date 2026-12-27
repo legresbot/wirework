@@ -19,6 +19,7 @@ import { actions, contracts, counter, dial, registryWith } from "./fixtures";
 function setup(addLock?: AddLock, widgets: AnyWidgetDefinition[] = [counter]) {
   const store = createStore({ viewModels: { pages: {}, widgets: {} } });
   const onAdd = vi.fn();
+  const onSetUp = vi.fn();
   const registered = actions();
   registered.register({
     name: "levels/apply",
@@ -36,10 +37,11 @@ function setup(addLock?: AddLock, widgets: AnyWidgetDefinition[] = [counter]) {
         page: "builder",
         onAdd,
         addLock,
+        onSetUp,
       }),
     { initialProps: { addLock } },
   );
-  return { onAdd, ...hook };
+  return { onAdd, onSetUp, ...hook };
 }
 
 describe("useWidgetSearch — a widget's title", () => {
@@ -129,6 +131,18 @@ describe("useWidgetBuilder", () => {
     });
     expect(added).toBe(false);
     expect(result.current.widgetType).toBe("dial");
+  });
+
+  it("regression: tells whether a widget is set up and not added yet — no more once it is added, or the form is gone", () => {
+    const { result, onSetUp, unmount } = setup(undefined, [dial]);
+    expect(onSetUp).toHaveBeenLastCalledWith(false);
+    act(() => result.current.selectWidget("dial"));
+    expect(onSetUp).toHaveBeenLastCalledWith(true);
+    act(() => void result.current.add());
+    expect(onSetUp).toHaveBeenLastCalledWith(false);
+    act(() => result.current.selectWidget("dial"));
+    unmount();
+    expect(onSetUp).toHaveBeenLastCalledWith(false);
   });
 
   it("a widget that writes back by default is complete at once; the default follows the port and is never saved", () => {

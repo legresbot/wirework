@@ -8,10 +8,11 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { ConfigProvider } from "antd";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { getPath } from "@wirework/schema";
-import { usePageToolbar } from "@wirework/builder";
+import { usePageToolbar, type EditTarget } from "@wirework/builder";
 import { CustomizeBar } from "../customize-bar";
 import { DEFAULT_CUSTOMIZE_TEXTS } from "../customize-texts";
 import { useSaveGuard } from "../use-save-guard";
+import { reactionFieldId, settingFieldId } from "../widget-form";
 import { cellTitle } from "../widget-words";
 import { Customized, twoCounters } from "./customized";
 
@@ -21,6 +22,11 @@ const cells = () => within(screen.getByTestId("shown-cells")).queryAllByRole("bu
 const said = async (text: string) => {
   await waitFor(() => expect(screen.getByText(text)).toBeTruthy());
 };
+
+/** Without motions: jsdom never says that one has ended, and a question is gone only then. */
+const unmoved = ({ children }: { children: ReactNode }) => (
+  <ConfigProvider theme={{ token: { motion: false } }}>{children}</ConfigProvider>
+);
 
 /** The page with a version of one's own that is shown, "mine": the counter "Visits" alone. */
 const withMine = () => {
@@ -358,6 +364,68 @@ describe("saving under a name", () => {
   });
 });
 
+describe("what is typed in a form and not in the edit yet", () => {
+  const label = () => screen.getByTestId<HTMLInputElement>(settingFieldId("label"));
+  const waits = () => screen.getByTestId("pending-changes").textContent;
+  const editWidget = (target: EditTarget, begin: RegExp, onCommit?: (change: unknown) => void) => {
+    render(<Customized forms target={target} onCommit={onCommit} />);
+    press(begin);
+    press("Edit visits");
+    fireEvent.change(label(), { target: { value: "Guests" } });
+  };
+
+  it("regression: is saved by the strip's button above the form, which says that there is something to save", async () => {
+    const onCommit = vi.fn();
+    editWidget("user", /Customize for me/, onCommit);
+    expect(waits()).toBe("1 change, not saved yet.");
+    press("Save for me");
+    await said("Saved. Only you see the page like this.");
+    expect(getPath(onCommit.mock.calls[0]?.[0], "userViewModels.pages.demo.cells.visits.settings.default.label")).toBe(
+      "Guests",
+    );
+  });
+
+  it("regression: not finished, it is what Save, and a copy under a name, wait for", async () => {
+    editWidget("base", /Customize for everyone/);
+    fireEvent.change(screen.getByTestId(reactionFieldId("changed", "set")), { target: { value: "" } });
+    const needed = screen.getByTestId("widget-save-missing");
+    press("Save for everyone");
+    expect(document.activeElement).toBe(needed);
+    expect(label().value).toBe("Guests");
+    expect(screen.queryByText(/^Saved/)).toBeNull();
+    needed.blur();
+    press("More actions");
+    fireEvent.click(await screen.findByText("Save as a new view…"));
+    await waitFor(() => expect(document.activeElement).toBe(needed));
+    expect(screen.queryByTestId("view-name")).toBeNull();
+  });
+
+  it("regression: a widget set up and not added yet is asked about before Save, or a copy under a name, leaves it out", async () => {
+    render(<Customized forms target={{ role: "qa" }} />, { wrapper: unmoved });
+    press(/Customize for the qa role/);
+    press("Show widgets");
+    fireEvent.click(screen.getByTestId("widget-card"));
+    expect(waits()).toBe("1 change, not saved yet.");
+    const answer = async (name: string) => {
+      const question = await screen.findByRole("dialog");
+      expect(question.textContent).toContain("Leave the new widget out?");
+      fireEvent.click(within(question).getByRole("button", { name }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    };
+    press("Save for the qa role");
+    await answer("Keep editing");
+    expect(screen.getByTestId("widget-selected")).toBeTruthy();
+    press("More actions");
+    fireEvent.click(await screen.findByText("Save as a new view…"));
+    await answer("Keep editing");
+    expect(screen.queryByTestId("view-name")).toBeNull();
+    press("Save for the qa role");
+    await answer("Leave it out");
+    await said("Nothing to save: the page is as it was.");
+    expect(screen.queryByTestId("edit-banner")).toBeNull();
+  });
+});
+
 describe("a write that is refused", () => {
   const REFUSED = "Nothing was changed: this page cannot be changed now";
 
@@ -402,12 +470,8 @@ describe("a question that stands for a while", () => {
     const onCommit = vi.fn();
     const mine = { engine: "list", cells: [] };
     const own = { view: "my-own", templates: { "my-own": mine } };
-    // Without motions: jsdom never says that one has ended, and a question is gone only then.
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <ConfigProvider theme={{ token: { motion: false } }}>{children}</ConfigProvider>
-    );
     const { rerender } = render(<Customized trees={twoCounters({ pages: { demo: own } })} onCommit={onCommit} />, {
-      wrapper,
+      wrapper: unmoved,
     });
     button(/Back to the original/).focus();
     press(/Back to the original/);
@@ -460,9 +524,10 @@ describe("a step that saves on its way", () => {
     changes: number;
     goTo: (at: string | undefined) => unknown;
     lock?: "permission";
+    unplaced?: boolean;
     onCancel?: () => void;
   }
-  function Inside({ changes, goTo, lock, onCancel = () => undefined }: InsideProps) {
+  function Inside({ changes, goTo, lock, unplaced, onCancel = () => undefined }: InsideProps) {
     const toolbar = usePageToolbar({
       page: "demo",
       at: "card-1",
@@ -473,6 +538,7 @@ describe("a step that saves on its way", () => {
       onSelectEngine: () => undefined,
       editing: true,
       pendingChanges: changes,
+      unplaced,
       editLock: lock,
       onEdit: () => undefined,
       onSave: () => undefined,
@@ -494,10 +560,12 @@ describe("a step that saves on its way", () => {
 
   it("asks before a breadcrumb saves what was changed, and goes nowhere when the person stays", async () => {
     const goTo = vi.fn();
-    render(<Inside changes={2} goTo={goTo} />);
+    render(<Inside changes={2} goTo={goTo} unplaced />);
     press("demo");
     const question = await screen.findByRole("dialog");
     expect(question.textContent).toContain("Save what you changed before you go on?");
+    // … and tells of a widget that would be left out of it.
+    expect(question.textContent).toContain("The widget you set up is not on the page yet");
     fireEvent.click(within(question).getByRole("button", { name: "Keep editing" }));
     expect(goTo).not.toHaveBeenCalled();
   });

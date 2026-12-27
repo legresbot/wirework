@@ -528,6 +528,156 @@ describe("usePageEditing — Undo and Redo", () => {
   });
 });
 
+/**
+ * The editor's form is the UI's; what it holds it tells the session (`editingCell.typed`), as `useWidgetEditor` does:
+ * here a new label, typed and not saved in the form.
+ */
+describe("usePageEditing — what is typed in an open widget's form", () => {
+  type Hook = ReturnType<typeof setup>;
+  const wired = { inputs: { value: "demo.count" }, on: { changed: [{ set: "demo.count" }] } };
+  const type = ({ result }: Hook, label: string) =>
+    act(() => result.current.editingCell?.typed?.({ bindings: wired, settings: { label }, rewired: false }));
+  const typedIn = (id: string, label: string, props: Partial<Props> = {}) => {
+    const hook = setup({ target: "user", trees: treesWithThree(), ...props });
+    act(() => hook.result.current.startEditing());
+    press(() => hook.result.current.selectCell(id));
+    type(hook, label);
+    return hook;
+  };
+  const labelOf = ({ result }: Hook, id: string) =>
+    result.current.cells.find((shown) => shown.key === id)?.viewModel?.["label"];
+  const saved = ({ result }: Hook) => {
+    let outcome;
+    act(() => {
+      outcome = result.current.save();
+    });
+    return outcome;
+  };
+
+  it("regression: is saved with the page, and waits as a change until then", () => {
+    const hook = typedIn("one", "Typed");
+    expect(hook.result.current.pendingChanges).toBe(1);
+    expect(hook.result.current.canUndo).toBe(true);
+    // A copy of the shown view takes it along, too.
+    expect(hook.result.current.shownTrees.userViewModels.pages?.["demo"]?.cells).toMatchObject({
+      one: { settings: { default: { label: "Typed" } } },
+    });
+    expect(saved(hook)).toBe("committed");
+    expect(hook.commit.mock.calls[0]?.[0]).toMatchObject({
+      userViewModels: { pages: { demo: { cells: { one: { settings: { default: { label: "Typed" } } } } } } },
+    });
+  });
+
+  it("is no change any more once it is typed back", () => {
+    const hook = typedIn("one", "Typed");
+    act(() => hook.result.current.editingCell?.typed?.(undefined));
+    expect(hook.result.current.pendingChanges).toBe(0);
+    expect(saved(hook)).toBe("unchanged");
+  });
+
+  it("regression: becomes a change when another widget is edited, or this one is hidden — and is let go by the form's own Cancel", () => {
+    const hook = typedIn("one", "Typed");
+    press(() => hook.result.current.selectCell("two"));
+    expect(hook.result.current.editingCell?.key).toBe("two");
+    expect(labelOf(hook, "one")).toBe("Typed");
+    type(hook, "Two");
+    press(() => hook.result.current.removeCellById("two"));
+    press(() => hook.result.current.restoreCell("two"));
+    expect(labelOf(hook, "two")).toBe("Two");
+    press(() => hook.result.current.selectCell("three"));
+    type(hook, "Three");
+    press(() => hook.result.current.clearCell());
+    expect(labelOf(hook, "three")).toBe("Count");
+  });
+
+  it("stays in the form when the widget it is open on is chosen again", () => {
+    const hook = typedIn("one", "Typed");
+    press(() => hook.result.current.selectCell("one"));
+    expect(labelOf(hook, "one")).toBe("Count");
+    expect(hook.result.current.pendingChanges).toBe(1);
+  });
+
+  it("regression: is what Undo takes back first, and Redo brings", () => {
+    const hook = typedIn("one", "Typed");
+    press(() => hook.result.current.undo());
+    expect(hook.result.current.pendingChanges).toBe(0);
+    expect(hook.result.current.editingCell).toBeUndefined();
+    press(() => hook.result.current.redo());
+    expect(labelOf(hook, "one")).toBe("Typed");
+  });
+
+  it("regression: not finished, the form stays and is pointed at: Save, and another widget, wait for it", () => {
+    const hook = setup({ target: "base", trees: treesWithThree() });
+    act(() => hook.result.current.startEditing());
+    press(() => hook.result.current.selectCell("one"));
+    act(() => hook.result.current.editingCell?.typed?.("unfinished"));
+    expect(hook.result.current.pendingChanges).toBe(1);
+    expect(hook.result.current.editingCell?.asked).toBeUndefined();
+    expect(saved(hook)).toBe("invalid");
+    expect(hook.commit).not.toHaveBeenCalled();
+    const { asked } = hook.result.current.editingCell ?? {};
+    expect(asked).toBeDefined();
+    press(() => hook.result.current.selectCell("two"));
+    press(() => hook.result.current.wrapCell("one", "box"));
+    expect(hook.result.current.editingCell?.key).toBe("one");
+    expect(hook.result.current.editingCell?.asked).not.toBe(asked);
+    expect(keys(hook.result.current)).toEqual(["one", "two", "three"]);
+    // A widget added beside it is no reason to close it.
+    press(() => void hook.result.current.placeWidget("counter", wired, {}));
+    expect(hook.result.current.editingCell?.key).toBe("one");
+    expect(hook.result.current.cells).toHaveLength(4);
+    // Taken back it is let go, and the page is as it was before: the widget added stays for the next Undo.
+    press(() => hook.result.current.undo());
+    expect(hook.result.current.editingCell).toBeUndefined();
+    expect(hook.result.current.cells).toHaveLength(4);
+  });
+
+  it("regression: says it reaches everyone when a role's form changes what the widget reads", () => {
+    const trees = treesWithThree();
+    const hook = renderHook(() =>
+      usePageEditing({
+        commit: vi.fn<Commit>(),
+        registry: registryWith(counter, box),
+        layoutEngines: enginesWith(listEngine),
+        actions: actions(),
+        page: "demo",
+        naming: DEFAULT_BUILDER_NAMING,
+        canEdit: true,
+        target: { role: "admin" },
+        roles: ["admin"],
+        trees,
+        rewires: true,
+      }),
+    );
+    act(() => hook.result.current.startEditing());
+    act(() => hook.result.current.selectCell("one"));
+    const other = { ...wired, inputs: { value: "demo.other" } };
+    act(() => hook.result.current.editingCell?.typed?.({ bindings: other, settings: {}, rewired: true }));
+    expect(hook.result.current.reachesEveryone).toBe(true);
+  });
+
+  it("regression: stays with the template it was typed for when a role's editor chooses another", () => {
+    const trees = treesWithThree();
+    trees.viewModels.widgets["page"] = { one: { default: wired, loud: { ...wired, label: "LOUD" } } };
+    const hook = typedIn("one", "Typed", { target: { role: "admin" }, roles: ["admin"], trees });
+    press(() => hook.result.current.templateChoice?.choose("loud"));
+    expect(hook.result.current.editingCell?.template).toBe("loud");
+    expect(hook.result.current.shownViewModels.roles?.["admin"]?.pages?.["demo"]?.cells).toEqual({
+      one: { view: "loud", settings: { default: { label: "Typed" } } },
+    });
+  });
+
+  it("regression: a widget set up in the form for new ones is a change that waits, while an edit is open", () => {
+    const { result } = setup();
+    act(() => result.current.setUnplaced(true));
+    expect([result.current.unplaced, result.current.pendingChanges]).toEqual([false, 0]);
+    act(() => result.current.startEditing());
+    expect([result.current.unplaced, result.current.pendingChanges]).toEqual([true, 1]);
+    act(() => result.current.setUnplaced(false));
+    expect(result.current.pendingChanges).toBe(0);
+  });
+});
+
 describe("usePageEditing — what is hidden, and shown again", () => {
   it("lists what the page has and the view leaves out — hidden now or saved long ago — with what each widget says", () => {
     const trees = treesWithThree();

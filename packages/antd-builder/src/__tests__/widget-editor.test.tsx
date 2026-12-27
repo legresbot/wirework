@@ -88,6 +88,38 @@ describe("WidgetEditor", () => {
     expect(reads().disabled).toBe(true);
   });
 
+  it("regression: tells the edit what is typed and not saved in it, and shows what is still needed when something waits for it", () => {
+    const typed = vi.fn();
+    const editor = (asked?: object) => (
+      <WidgetEditor
+        cell={{ ...placedCounter(), typed, ...(asked === undefined ? {} : { asked }) }}
+        store={createStore({})}
+        actions={actions()}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+    const { rerender } = render(editor());
+    expect(typed).toHaveBeenLastCalledWith(undefined);
+    const label = screen.getByTestId(settingFieldId("label"));
+    fireEvent.change(label, { target: { value: "Total" } });
+    expect(typed).toHaveBeenLastCalledWith({
+      bindings: { inputs: { value: "demo.count" }, on: { changed: [{ set: "demo.count" }] } },
+      settings: { label: "Total" },
+      rewired: false,
+    });
+    fireEvent.change(label, { target: { value: "Count" } });
+    expect(typed).toHaveBeenLastCalledWith(undefined);
+    // What happens on “changed” is required: without it the form cannot be taken.
+    fireEvent.change(screen.getByTestId(reactionFieldId("changed", "set")), { target: { value: "" } });
+    expect(typed).toHaveBeenLastCalledWith("unfinished");
+    const needed = screen.getByTestId("widget-save-missing");
+    expect(document.activeElement).not.toBe(needed);
+    rerender(editor({}));
+    expect(document.activeElement).toBe(needed);
+    expect(needed.textContent).toContain("what happens on “changed”");
+  });
+
   it("offers the cell's templates when the editing hook gives them (a role's view for the cell)", () => {
     renderEditor(true, { names: ["default", "admin"], chosen: "default", choose: vi.fn() });
     expect(screen.getByTestId("cell-template")).toBeTruthy();

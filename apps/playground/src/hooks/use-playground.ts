@@ -450,6 +450,7 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     editing: editing.editing,
     pendingChanges: structure.pendingChanges,
     reachesEveryone: editing.reachesEveryone,
+    unplaced: editing.unplaced,
     editLock,
     // Also while the page is seen as somebody else has it: the way back to one's own version leads to no edit that cannot be saved.
     ownEditLock: unreadViews === undefined ? undefined : "newer-data",
@@ -585,6 +586,8 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     asked,
     addLock,
     addWidget,
+    /** There the form goes with the edit, so a widget set up in it is one of the edit's changes; the builder's page keeps it. */
+    onSetUp: inApplication ? editing.setUnplaced : undefined,
     openLayout,
     saveQuestion,
     wrapInCard,

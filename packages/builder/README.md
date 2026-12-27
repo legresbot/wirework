@@ -197,8 +197,15 @@ are kept.
   free one (`page-ids.ts`; `savedId(cellId)` says which — give it to
   `useLayoutNavigation`). `chooseEngine` is an empty layout's,
   and `arrived` names the cell a change brought (`PageView`'s prop). `save`
-  answers `"committed"`, `"unchanged"` or `"refused"` — then the session is
-  still open, with everything in it. An open session stays for whom it was begun, whatever `target` and `roles` the input says
+  answers `"committed"`, `"unchanged"`, `"refused"` or `"invalid"` (a widget's
+  form is not finished) — after the last two the session is
+  still open, with everything in it. What is typed in the open widget's form
+  is one of the session's changes: the `editingCell` carries `typed`, which
+  `useWidgetEditor` tells, and `asked`, new each time something waits for a
+  form that is not finished. `leaveCell()` closes the editor and takes it
+  along (`false`: it stays), `clearCell()` lets it go. A form that adds a
+  widget and goes with the session tells `setUnplaced` (`useWidgetBuilder`'s
+  `onSetUp`); give `unplaced` to `usePageToolbar`. An open session stays for whom it was begun, whatever `target` and `roles` the input says
   meanwhile: give your toolbar and views the `target` and `roles` of the
   `context` this hook RETURNS. The ops
   themselves are `page-edits.ts`, pure functions of an `EditContext` (the
@@ -245,7 +252,7 @@ are kept.
   `adding` (whether to offer the palette here) and `addAt` (`useBuilder`'s
   `at`). Every move saves the open session first, and `goTo` and
   `editLayout` answer what the save did, and move nowhere when it was
-  refused — ask before them while changes are unsaved (antd-builder's
+  refused or invalid — ask before them while changes are unsaved (antd-builder's
   `useSaveGuard`); widgets are added inside a
   container on the shared page only.
 - `usePageToolbar` — what the toolbar above a page offers: the breadcrumb

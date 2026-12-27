@@ -69,6 +69,8 @@ export interface PageToolbarInput {
    * (`usePageEditing().reachesEveryone`). The strip, Save and what is said after it then say so.
    */
   reachesEveryone?: boolean | undefined;
+  /** A widget is set up in the form for new ones and not on the page (`usePageEditing().unplaced`): what would leave it out asks first. */
+  unplaced?: boolean | undefined;
   editLock: EditLock | undefined;
   /**
    * Why the person's OWN version cannot be changed, whoever the page is seen as now: their saved views are of a newer
@@ -114,6 +116,7 @@ export function usePageToolbar({
   editing,
   pendingChanges,
   reachesEveryone = false,
+  unplaced = false,
   editLock,
   ownEditLock,
   onEdit,
@@ -191,6 +194,7 @@ export function usePageToolbar({
     editing,
     pendingChanges,
     reachesEveryone,
+    unplaced,
     editLock,
     edit: onEdit,
     save: onSave,

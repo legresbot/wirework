@@ -13,6 +13,7 @@ import { Button, Card, Flex, Form, Select, Typography } from "antd";
 import type { Store, WidgetBindings } from "@wirework/schema";
 import type { ActionRegistry, AppearanceRegistry, PredicateRegistry } from "@wirework/engine";
 import { useWidgetEditor, type EditableCell, type TemplateChoice, type WidgetSettings } from "@wirework/builder";
+import { useAskedFocus } from "./use-pick-focus";
 import { WidgetForm } from "./widget-form";
 import { stillNeeded, widgetTitle } from "./widget-words";
 
@@ -51,6 +52,8 @@ export function WidgetEditor({
   const { form, canSave, save } = useWidgetEditor({ cell, store, actions, predicates, appearances, onSave });
   const neededId = useId();
   const needed = stillNeeded(form.missing);
+  // Something was pressed that takes along what is typed here, and it is not finished: the line that says why comes into sight.
+  const neededRef = useAskedFocus<HTMLSpanElement>(cell.asked);
 
   return (
     <Card
@@ -87,7 +90,14 @@ export function WidgetEditor({
           />
           {/* What is still needed — always there, so a change of it is announced, and Save's description. */}
           <Flex gap="small" justify="end" align="center" wrap className="ww-add-footer">
-            <span id={neededId} className="ww-add-quiet" data-testid="widget-save-missing" aria-live="polite">
+            <span
+              ref={neededRef}
+              tabIndex={-1}
+              id={neededId}
+              className={cell.asked === undefined ? "ww-add-quiet" : "ww-add-needed"}
+              data-testid="widget-save-missing"
+              aria-live="polite"
+            >
               {needed ?? ""}
             </span>
             <Button data-testid="widget-cancel" onClick={onCancel}>

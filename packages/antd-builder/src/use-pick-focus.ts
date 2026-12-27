@@ -23,16 +23,19 @@ export function usePickFocus(select: (type: string) => void) {
   return { chosenRef, pick };
 }
 
-/** The card takes the focus each time it is `asked` for, and opens its catalog — unless a widget is chosen already. */
-export function useAskedFocus(asked: object | undefined, browse: (() => void) | undefined) {
-  const cardRef = useRef<HTMLDivElement>(null);
+/**
+ * What is `asked` for takes the focus each time and comes into sight: the card that adds a widget, which opens its
+ * catalog — unless a widget is chosen already —, or what an open form still needs.
+ */
+export function useAskedFocus<T extends HTMLElement = HTMLDivElement>(asked: object | undefined, browse?: () => void) {
+  const ref = useRef<T>(null);
   const show = useEffectEvent(() => {
     browse?.();
-    cardRef.current?.focus({ preventScroll: true });
-    cardRef.current?.scrollIntoView({ block: "nearest" });
+    ref.current?.focus({ preventScroll: true });
+    ref.current?.scrollIntoView({ block: "nearest" });
   });
   useEffect(() => {
     if (asked !== undefined) show();
   }, [asked]);
-  return cardRef;
+  return ref;
 }

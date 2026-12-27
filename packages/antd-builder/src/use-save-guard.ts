@@ -68,8 +68,8 @@ export function newViewWords(
 
 /**
  * What became of the changes that were to be saved, said once: that they are, and who sees them — or, from a host that
- * tells (`usePageEditing().save`'s outcome), that they were refused, or came to nothing. A text with a problem
- * (`invalid`) says so itself, where it stands. A host that says nothing is taken to have saved.
+ * tells (`usePageEditing().save`'s outcome), that they were refused, or came to nothing. A text with a problem and a
+ * form that is not finished (`invalid`) say so themselves, where they stand. A host that says nothing is taken to have saved.
  */
 export function sayOutcome(toast: MessageInstance, outcome: unknown, saved: string, { labels }: CustomizeTexts): void {
   if (outcome === "refused") void toast.error({ content: labels.notSaved, className: TOAST });
@@ -91,13 +91,13 @@ export interface SaveGuard {
 
 export function useSaveGuard(
   toolbar: Pick<PageToolbarState, "editing" | "pendingChanges"> &
-    Partial<Pick<PageToolbarState, "editLock" | "cancel">> &
+    Partial<Pick<PageToolbarState, "editLock" | "cancel" | "unplaced">> &
     Saving,
   texts: CustomizeTexts,
 ): SaveGuard {
   const [modal, modalHolder] = Modal.useModal();
   const [toast, toastHolder] = message.useMessage();
-  const { editLock, cancel } = toolbar;
+  const { editLock, cancel, unplaced } = toolbar;
   const unsaved = toolbar.editing ? toolbar.pendingChanges : 0;
   // The words and not the audience, which is another object at every render: a host gives `guarded` to its page.
   const { save, saved } = saveWords(toolbar, texts);
@@ -115,15 +115,17 @@ export function useSaveGuard(
         void modal.confirm({ ...discardQuestion(unsaved, texts), onOk: discard });
         return;
       }
+      const { saveFirstTitle, saveFirstText, unplacedText, keepEditing } = texts.labels;
       void modal.confirm({
-        title: texts.labels.saveFirstTitle,
-        content: texts.labels.saveFirstText,
+        title: saveFirstTitle,
+        // A widget set up and not on the page is not among what is saved.
+        content: unplaced === true ? `${saveFirstText} ${unplacedText}` : saveFirstText,
         okText: save,
-        cancelText: texts.labels.keepEditing,
+        cancelText: keepEditing,
         onOk: () => sayOutcome(toast, action(), saved, texts),
       });
     },
-    [unsaved, editLock, cancel, save, saved, texts, modal, toast],
+    [unsaved, unplaced, editLock, cancel, save, saved, texts, modal, toast],
   );
   return { holder: createElement(Fragment, null, modalHolder, toastHolder), guarded };
 }

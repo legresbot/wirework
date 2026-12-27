@@ -46,6 +46,7 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
     asked,
     addLock,
     addWidget,
+    onSetUp,
     openLayout,
     saveQuestion,
     wrapInCard,
@@ -176,6 +177,7 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
               page={page}
               addLock={addLock}
               onAdd={addWidget}
+              onSetUp={onSetUp}
               asked={asked}
             />
           ) : null}

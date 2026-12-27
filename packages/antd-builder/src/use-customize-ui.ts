@@ -20,6 +20,7 @@ import {
   viewTitle,
   type CustomizeTexts,
 } from "./customize-texts";
+import type { CustomizeSession } from "./edit-strip";
 import {
   discardQuestion,
   newViewWords,
@@ -183,6 +184,7 @@ export function useCustomizeUi(
   texts: CustomizeTexts,
   structure?: PageStructureState,
   history?: EditHistory,
+  session?: Pick<CustomizeSession, "leaveCell">,
 ): CustomizeUi {
   const [toast, toastHolder] = message.useMessage();
   const [modal, modalHolder] = Modal.useModal();
@@ -272,9 +274,28 @@ export function useCustomizeUi(
 
   const problem = structure?.problem;
   const goBack = structure?.goBack;
+  const { unplaced } = toolbar;
+  const leavingOut = useCallback(
+    (action: () => void) => {
+      if (!unplaced) return action();
+      void modal.confirm({
+        title: labels.unplacedTitle,
+        content: labels.unplacedText,
+        okText: labels.unplacedOk,
+        cancelText: labels.keepEditing,
+        onOk: action,
+      });
+    },
+    [unplaced, modal, labels],
+  );
+  const leaveCell = session?.leaveCell;
   const keepingEdit = useCallback(
-    (action: () => void) => (problem === undefined ? action() : endingEdit(action)),
-    [problem, endingEdit],
+    (action: () => void) => {
+      if (problem !== undefined) return endingEdit(action);
+      // What is typed in a widget's form comes along; not finished, it comes first.
+      if (leaveCell?.() !== false) leavingOut(action);
+    },
+    [problem, endingEdit, leaveCell, leavingOut],
   );
   const { guarded: savingFirst } = saveGuard;
   // A text the page cannot take cannot be saved: the question is whether to let it go, as the guard's own is where the
@@ -306,10 +327,18 @@ export function useCustomizeUi(
   const unsaved = toolbar.editing ? toolbar.pendingChanges : 0;
   const { save: commitEdit } = toolbar;
   const { saved } = saveWords(toolbar, texts);
-  const save = useCallback(() => {
-    const outcome = commitEdit();
-    if (unsaved > 0) sayOutcome(toast, outcome, saved, texts);
-  }, [commitEdit, unsaved, saved, texts, toast]);
+  const latestSave = useRef(commitEdit);
+  useEffect(() => {
+    latestSave.current = commitEdit;
+  }, [commitEdit]);
+  const save = useCallback(
+    () =>
+      leavingOut(() => {
+        const outcome = latestSave.current();
+        if (unsaved > 0) sayOutcome(toast, outcome, saved, texts);
+      }),
+    [leavingOut, unsaved, saved, texts, toast],
+  );
 
   const name = views?.shown === undefined ? undefined : viewTitle(views.shown, texts);
   const openSaveAs = views?.openSaveAs;

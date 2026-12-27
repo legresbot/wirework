@@ -384,6 +384,11 @@
   color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
 }
 
+/* What a form still needs, once something waits for it: the red of a text the page cannot take. */
+.ww-add-needed {
+  color: var(--ant-red-7, #cf1322);
+}
+
 /* The foot of the card: what is still needed, then Add. A line above it says the form is over. */
 .ww-add-footer {
   padding-top: 0.75rem;

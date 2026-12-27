@@ -73,7 +73,9 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   predicates a condition may pick (optional: the standard ones alone), the
   page name, `addLock` (why adding is not offered right now, or
   `undefined`), `lockTexts` (its words, `DEFAULT_ADD_LOCK_TEXTS` unless you
-  say otherwise) and `onAdd`. One card, "Add a widget": **1 · Choose a
+  say otherwise), `onAdd` and, where it goes with an edit, `onSetUp`
+  (`usePageEditing`'s `setUnplaced`: Save then asks before it leaves a widget
+  out that is set up and not added). One card, "Add a widget": **1 · Choose a
   widget** (the catalog, each widget named in plain words; a pick closes it
   at once and the chosen widget's card takes the focus), **2 · Set it
   up** (the chosen widget as a card with Change, the form in sections), and

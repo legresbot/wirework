@@ -280,6 +280,22 @@ describe("usePageStructure — Save, back to the page, Discard", () => {
     expect(result.current.editing.editingCell).toBeUndefined();
   });
 
+  it("regression: takes along what is typed in the widget editor when the text is shown — and waits for a form that is not finished", () => {
+    const { result } = setup({ target: "user" });
+    const typed = { bindings: { inputs: {}, on: {} }, settings: { label: "Typed" }, rewired: false };
+    act(() => result.current.structure.edit());
+    act(() => result.current.structure.goBack());
+    act(() => result.current.editing.selectCell("custom-1"));
+    act(() => result.current.editing.editingCell?.typed?.("unfinished"));
+    act(() => result.current.structure.show());
+    expect(result.current.structure.open).toBe(false);
+    expect(result.current.editing.editingCell?.asked).toBeDefined();
+    act(() => result.current.editing.editingCell?.typed?.(typed));
+    act(() => result.current.structure.show());
+    expect(result.current.structure.open).toBe(true);
+    expect(result.current.editing.cells[0]?.viewModel?.["label"]).toBe("Typed");
+  });
+
   it("takes the builder's own templates along with a cell the text leaves out", () => {
     const hook = setup();
     editAs(hook, EMPTY);

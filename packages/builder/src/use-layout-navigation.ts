@@ -37,7 +37,8 @@ export interface LayoutNavigationInput {
    * it would lock Add on every layout until someone found Save or Cancel.
    * What it answers (`usePageEditing().save`'s outcome) is passed on by
    * `goTo` and `editLayout`, for a host that says what became of it; while
-   * it is `"refused"` nothing moves: the edit is still open, with its changes.
+   * it is `"refused"` or `"invalid"` nothing moves: the edit is still open,
+   * with its changes.
    */
   save: () => unknown;
   /** The id a cell of the page shown has once it is saved (`usePageEditing().savedId`); its own when absent. */
@@ -69,6 +70,9 @@ export interface LayoutNavigation {
   addAt: string | undefined;
 }
 
+/** A save that left the edit open: what was changed is in it, and nowhere else. */
+const keepsOpen = (outcome: unknown) => outcome === "refused" || outcome === "invalid";
+
 export function useLayoutNavigation({
   at,
   onAt,
@@ -88,7 +92,7 @@ export function useLayoutNavigation({
   const goTo = useCallback(
     (next: string | undefined) => {
       const outcome = latest.current.save();
-      if (outcome !== "refused") onAt(next);
+      if (!keepsOpen(outcome)) onAt(next);
       return outcome;
     },
     [onAt],
@@ -102,7 +106,7 @@ export function useLayoutNavigation({
     (cellId: string, layoutPath: string) => {
       const saved = latest.current.savedId?.(cellId) ?? cellId;
       const outcome = goTo(layoutIn(saved, layoutPath));
-      if (outcome !== "refused") startEditing();
+      if (!keepsOpen(outcome)) startEditing();
       return outcome;
     },
     [goTo, layoutIn, startEditing],
