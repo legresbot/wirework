@@ -3504,7 +3504,7 @@
     {
       "type": "antd-text-comparison",
       "kind": "text-comparison",
-      "description": "Two texts to read side by side, with what differs between them marked",
+      "description": "Two texts, code or JSON, to compare: read side by side, with what differs between them marked",
       "contains": [],
       "inputs": [
         {
@@ -3550,7 +3550,7 @@
           "kind": "number",
           "required": false,
           "description": "Lines in view; a longer text scrolls",
-          "defaultValue": 10
+          "defaultValue": 5
         }
       ],
       "example": {
@@ -3566,7 +3566,7 @@
     {
       "type": "antd-text-editor",
       "kind": "text-editor",
-      "description": "A text to write in, with line numbers and undo; marks what differs from a second text when one is bound",
+      "description": "A textarea for a longer text, code or JSON, with line numbers and undo; with a second text to compare with it marks what differs",
       "contains": [],
       "inputs": [
         {
@@ -3625,7 +3625,7 @@
           "kind": "number",
           "required": false,
           "description": "Lines in view; a longer text scrolls",
-          "defaultValue": 10
+          "defaultValue": 5
         }
       ],
       "example": {

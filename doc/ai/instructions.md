@@ -1677,7 +1677,7 @@ Short status text in a semantic tone (a badge or chip)
 
 ### `antd-text-comparison` — kind `text-comparison`
 
-Two texts to read side by side, with what differs between them marked
+Two texts, code or JSON, to compare: read side by side, with what differs between them marked
 
 **Inputs** (under `inputs`, each a store path):
 
@@ -1689,7 +1689,7 @@ Two texts to read side by side, with what differs between them marked
 - `label` — text, default "Text" — What the text is called
 - `compareWithLabel` — text, default "Compared with" — What the text it is compared with is called
 - `language` — one of "text" | "json", default "text" — The language the text is in: its colours and its check
-- `rows` — number, default 10 — Lines in view; a longer text scrolls
+- `rows` — number, default 5 — Lines in view; a longer text scrolls
 
 **A template that works:**
 
@@ -1707,7 +1707,7 @@ Two texts to read side by side, with what differs between them marked
 
 ### `antd-text-editor` — kind `text-editor`
 
-A text to write in, with line numbers and undo; marks what differs from a second text when one is bound
+A textarea for a longer text, code or JSON, with line numbers and undo; with a second text to compare with it marks what differs
 
 **Inputs** (under `inputs`, each a store path):
 
@@ -1723,7 +1723,7 @@ A text to write in, with line numbers and undo; marks what differs from a second
 - `label` — text, default "Text" — What the text is called
 - `compareWithLabel` — text, default "Compared with" — What the text it is compared with is called
 - `language` — one of "text" | "json", default "text" — The language the text is in: its colours and its check
-- `rows` — number, default 10 — Lines in view; a longer text scrolls
+- `rows` — number, default 5 — Lines in view; a longer text scrolls
 
 **A template that works:**
 

@@ -59,10 +59,9 @@ own layout. A team that needed the same for its data had to build it again.
 | `label`             | what the text is called                                       | the same                                   |
 | `compareWithLabel`  | what the other text is called                                 | the same                                   |
 | `language`          | `text` (the default) or `json`                                | the same                                   |
-| `rows`              | the lines in view, 3 to 60, ten by default                    | the same                                   |
+| `rows`              | the lines in view, 3 to 60, five by default                   | the same                                   |
 
-The inputs and settings are the same, so a page goes from one to the other by
-the widget's name.
+Both have the same inputs and settings.
 
 - The editor alone has line numbers, folding, search, undo and its language's
   colours. A text that is not valid in its language says so under it.
@@ -74,7 +73,12 @@ the widget's name.
   each other, one text above the other with less than 560 pixels, the same
   marks, and the two buttons that lead from one difference to the next.
 - A text opens at its first difference. Neither widget moves the PAGE to it: a
-  page with an editor half way down opens at its top.
+  page with an editor half way down opens at its top. The page moves when
+  somebody goes to a difference that is out of sight, or comes back from the
+  dialog.
+- Both ask the builder for a tall cell (`cellSize` in the contract, ADR-0003): in
+  a usual one of the grid engines the name and the buttons would take all the
+  room, and there would be no line to write in.
 
 ### What is typed, and what comes from the data
 
@@ -82,7 +86,9 @@ The editor is controlled, as every input is (ADR-0004): the text lives in the
 page's data, every change a person makes emits `changed`, and the default
 reaction stores it. `valid` and `message` go with it for a second reaction: a
 Save that is off while the text is wrong. A text that is not valid is stored all
-the same.
+the same. A reaction that stores something else, or nothing — a text cut to so
+many characters, a change refused — is seen at once: after every change the
+editor shows what the data has.
 
 What comes from the data — a server's answer, another widget, a colleague's
 change — is shown and is nobody's typing:
@@ -96,14 +102,28 @@ takes back what was typed in it. A second text that comes later, or changes, is
 compared from then on; the caret goes to the first difference only if nobody has
 begun to write.
 
-`compareWith` bound to a place where there is no text yet: nothing differs, and
-the buttons have their room already, so the page does not jump when it comes. The
-builder suggests a place for it, as for every input; an author who wants an
-editor alone clears it. The comparison keeps its room empty until both texts are
-there.
+### When a text is not there, or is no text
+
+- Nothing at `value` is an empty text, and the editor is ready to write in.
+- `compareWith` bound to a place where there is no text yet: the editor says
+  "Nothing to compare yet" where it counts the differences. The buttons have
+  their room already, so the page does not jump when the text comes. When it goes
+  away while the dialog is open, the dialog closes. The builder suggests a place
+  for it, as for every input; an author who wants an editor alone clears it.
+- The comparison has its buttons, the two names and the room for the texts from
+  the start, and says the same in that room until both are there.
+- Something else in a text's place — a number, a list, an object where a server
+  sent its JSON as it is — is said by its name: “Draft” is not a text in the
+  page's data. The editor then has nothing to write in, so no key writes over it.
+  A second text that is none is said where the differences are counted, and
+  does not stop the writing.
+
+### Line ends
 
 How a text's lines end is the data's: a text from Windows (CR LF) is given back
-with its own ends, and two texts that differ in nothing else do not differ.
+with its own ends, also when all of it is selected and typed anew, and two texts
+that differ in nothing else do not differ. A text of mixed ends stays as it is
+until somebody writes in it; from then on all of its lines end as Windows' do.
 
 ### Languages
 
@@ -135,8 +155,9 @@ labels })`. What the two texts are called is the page author's: `label` and
   with the new one, words, and names for the tests. `/components` is imported in
   a module that is itself loaded on demand, and nowhere else.
 - `@wirework/antd-builder` depends on the package: `structure-editor.tsx` gives
-  `TextEditor` the words of a layout and the buttons of the banner. A host of
-  "Edit layout" imports this package's stylesheet with the other.
+  `TextEditor` the words of a layout and the buttons of the banner. Its
+  stylesheet begins with this one's, so a host of "Edit layout" installs and
+  imports nothing more.
 - The two contracts are here and not in `@wirework/widget-contracts`: nobody
   else draws them.
 
@@ -150,7 +171,8 @@ the entry, by whichever way it came.
 ### Not built
 
 - A cell of a fixed height, as the grid engines have, scrolls when it is lower
-  than `rows` says. The editor does not fill the cell by itself.
+  than `rows` says. The editor does not fill the cell by itself: an author who
+  makes the cell higher gives it more `rows` as well.
 - The builder shows a live preview of each widget, so opening its list loads the
   editor (ADR-0018, phase 2).
 
@@ -160,13 +182,14 @@ Tested by `packages/text-editor/src/__tests__`, the stories of
 
 ## 4. Options weighed
 
-| Question                               | Options                                                             | Chosen, and why                                                                                                                               |
-| -------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| One widget or two                      | One that does both; two                                             | Two. An author chooses by what the page is for, writing or reading, and finds each in the list by that.                                       |
-| Where the code lives                   | In `@wirework/antd-builder`; in `@wirework/antd-widgets`; a package | A package, as for AG Grid (ADR-0024): a page with an editor needs no builder, and an application without either installs no CodeMirror.       |
-| "Edit layout"                          | An editor of its own; the same                                      | The same: what is put right in one is right in both.                                                                                          |
-| When the data has the text             | At every key; on leaving the field; with a button                   | At every key, as with every input: what else shows the text shows it as it is.                                                                |
-| The data changes under a person        | Keep theirs and say so; show the data's                             | The data's: the page has one truth, and other widgets show it already. It comes in where it differs, so little of the person's place is lost. |
-| A text that is not valid               | Not stored; stored, with `valid`                                    | Stored. A half-written JSON is wrong most of the time, and nobody wants to lose it.                                                           |
-| The language                           | Found out from the text; a setting                                  | A setting: `[1]` is a text as well.                                                                                                           |
-| The demo's stand-in for a heavy editor | Keep it; the real one                                               | The real one: it does what the stand-in did, and it is heavy.                                                                                 |
+| Question                                    | Options                                                             | Chosen, and why                                                                                                                               |
+| ------------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| One widget or two                           | One that does both; two                                             | Two. An author chooses by what the page is for, writing or reading, and finds each in the list by that.                                       |
+| Where the code lives                        | In `@wirework/antd-builder`; in `@wirework/antd-widgets`; a package | A package, as for AG Grid (ADR-0024): a page with an editor needs no builder, and an application without either installs no CodeMirror.       |
+| "Edit layout"                               | An editor of its own; the same                                      | The same: what is put right in one is right in both.                                                                                          |
+| When the data has the text                  | At every key; on leaving the field; with a button                   | At every key, as with every input: what else shows the text shows it as it is.                                                                |
+| The data changes under a person             | Keep theirs and say so; show the data's                             | The data's: the page has one truth, and other widgets show it already. It comes in where it differs, so little of the person's place is lost. |
+| A text that is not valid                    | Not stored; stored, with `valid`                                    | Stored. A half-written JSON is wrong most of the time, and nobody wants to lose it.                                                           |
+| Something in a text's place that is no text | Shown as a text; taken for an empty one; said                       | Said. Whoever writes in it would turn an object into a text, or lose it, with one key.                                                        |
+| The language                                | Found out from the text; a setting                                  | A setting: `[1]` is a text as well.                                                                                                           |
+| The demo's stand-in for a heavy editor      | Keep it; the real one                                               | The real one: it does what the stand-in did, and it is heavy.                                                                                 |
