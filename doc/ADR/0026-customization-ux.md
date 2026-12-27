@@ -139,7 +139,9 @@ Its rules:
   the reason. **Add a role…** is a field at the foot of the list.
 - **Layout engine**: a choice while the layout is empty ("Layout"), then a
   quiet fact (`engine`).
-- **Edit layout** (`page-edit`), primary; locked, its reason is IN SIGHT
+- **Edit layout** (`page-edit`), primary — with a host that gives the bar
+  `structure`, it opens on the page's structure as text, the visual editor —
+  the page itself — one press away (ADR-0033); locked, its reason is IN SIGHT
   beside it (`edit-lock-reason`, the button's `aria-describedby`).
 - A bar given no views has no view menu: the page's file is then a **⋯** of
   the bar's own (`page-actions`), each action with its reason when locked.
@@ -150,16 +152,25 @@ Its rules:
 
 `edit-banner`, a region named "Editing the layout": "**Editing “default”**
 `Shared` · seen by Only me", then "No changes yet" or "3 unsaved changes"
-(`pending-changes`, polite live region), then **Discard** (`page-cancel`)
+(`pending-changes`, polite live region; without a number while the page is
+shown as text, ADR-0033), then **Discard** (`page-cancel`)
 and **Done** / **Save changes** (`page-save`) — Done while nothing changed —
 and, when the view is not the audience's own, a line of its own: "Saving
-keeps your changes as a new view of its own" (`edit-banner-note`).
+keeps your changes as a new view of its own" (`edit-banner-note`). Before
+Discard stand the ways between the page and its structure as text: **Copy**,
+**Compare side by side** and **Visual editor** while the text is shown,
+**Text editor** while the page is (ADR-0033).
 
 ### The dialogs
 
 antd `Modal`s: focus moves in, Escape and Cancel close, Enter submits the
 name. A refusal is said under the field (`view-problem`) and the field is
-marked invalid; the dialog stays for another try.
+marked invalid; the dialog stays for another try. Their code is a chunk of
+its own, asked for when the first of them opens (`customize-dialogs.tsx`, with
+`lazyComponent` as in ADR-0018); `pnpm check:bundle` fails when it gets into
+the entry. While it is on the way, a dialog asked for takes the place of the one
+before it. When it does not arrive, the bar says so, with **Load again** and
+**Close** (`dialogs-dismiss`); the next dialog asks for it again.
 
 - **Save as a new view** — the name offered is the shown view's with
   `-copy`, focused; under it "Saved for: Only me" (`view-audience`): where
@@ -205,7 +216,7 @@ a role sees it.
 An action that ends an edit — another view, another audience, Discard,
 Import a view, Import a page file — asks first when changes are unsaved:
 "Discard 3 unsaved changes?" — **Keep editing** / **Discard changes**
-(danger). Delete view says in its own question that the open edit's changes
+(danger); of a text, "Discard unsaved changes?". Delete view says in its own question that the open edit's changes
 go with it. With no changes nothing is asked. What ends an edit from
 OUTSIDE the bar asks the same question through `useDiscardGuard`, which the
 package exports: the playground asks before "Sign in as" and holds its
@@ -291,7 +302,9 @@ What is the screen's — toasts, the questions, the clipboard, reading a
 dropped file, the keyboard's place — is `useCustomizeUi` in the antd
 package; its `useDiscardGuard` is exported. Every word is in
 `customize-texts.ts` (`DEFAULT_CUSTOMIZE_TEXTS`), which a host overrides
-through `texts` — the `labels` one by one.
+through `texts` — the `labels` one by one. The words of the text editor alone
+are in `structure-texts.ts`, loaded with it, and given through the same
+`labels`.
 
 ### How it is proven
 

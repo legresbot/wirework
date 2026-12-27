@@ -51,9 +51,9 @@ as text — this package has no user-facing words. `useBuilder` reports the
 engine's lock (`EngineLock`: `"widgets-placed"`, `"no-template"`,
 `"configured"`), the host tells `useWidgetBuilder` why Add is locked
 (`AddLock`: `"permission"`, `"editing"`, `"user-view"`) and `usePageToolbar`
-why the page cannot be edited (`EditLock`: `"permission"`, `"loading"`) or
-the overlay cannot be turned on (`OverlayLock`: `"no-widgets"`), and
-`usePageViews` why no view can be chosen (`ViewsLock`: `"overlay-off"`,
+why the page cannot be edited (`EditLock`: `"permission"`, `"loading"`,
+`"newer-data"`, `"refused-data"`) or the overlay cannot be turned on
+(`OverlayLock`: `"no-widgets"`), and `usePageViews` why no view can be chosen (`ViewsLock`: `"overlay-off"`,
 `"no-page"`) and why a view could not be made (`ViewProblem`: an empty,
 dotted or taken name, not a view file, another page's, a template the
 engine refuses, a file that holds more than layouts, layouts inside
@@ -66,8 +66,8 @@ ships English defaults a host can replace.
 A page's VIEWS (doc/ADR/0006-page-views.md) are its templates as the user sees
 them: the prebuilt ones under `viewModels.pages.<page>` and the user's own
 under `userViewModels.pages.<page>.templates`; the kind is where a view
-lives, nothing is stored. `pageViews(trees, page)` lists them; `usePageViews`
-chooses one (a preference — no permission), and makes, renames, deletes,
+lives, nothing is stored. `pageViews(trees, page, roles, migrations)` lists
+them; `usePageViews` chooses one (a preference — no permission), and makes, renames, deletes,
 shares and imports them (gated by the edit lock). Save as and Import write
 where the edit target says: the user's own with the overlay on, a prebuilt
 view with it off. A view travels as a JSON file — `pageViewFile`,
@@ -78,7 +78,10 @@ the container's key) — so users share layouts and your application decides
 where the files go. A file is somebody else's: on Import its `cells` are
 narrowed by the engine's `viewLayoutCells` to the layouts inside the view's
 containers, and a file that holds anything beside them — a widget template
-chosen, another setting, a layout its engine refuses — is refused. A view
+chosen, another setting, a layout its engine refuses — is refused, and so is
+one with a cell the page does not have there or not in that template, or with
+a layout for a template its container is not shown in, for the people it is
+imported for (`foreign-cell`, naming the cell; doc/ADR/0019-security.md). A view
 made for everyone (the shared page) keeps no layouts of its own inside
 containers, so such a file is imported for a user or a role only.
 
@@ -101,6 +104,22 @@ own, writing through the same `overlayTargetOf`. Add is locked for a role
 (`AddLock` `"role-view"`): a role's layout places the widgets the shared
 page has. The editing hook's `templateChoice` offers the editing cell's
 widget templates as the role's choice (`TemplateChoice`).
+
+A user's document the page refuses (the engine's `checkOverlay`) offers no
+view and takes no edit: with the target `"user"` `usePageEditing` and
+`usePageViews` lock themselves, and nothing is written over it.
+`personalDocumentLock(userViewModels, migrations)` gives the reason for your
+toolbar's `editLock` while the overlay is on.
+
+Breaking since 26 December 2026: `setCellView` with the target `"user"` stores
+the choice as before, and the page follows it only to a template it shows
+that person the cell in — when the page's authors replace a cell's template,
+a user's copy of the view shows the new one, without the settings they made
+for the old, and a view file from before is refused; `EditLock` has the code
+`"refused-data"` — a UI with words of its own needs one for it; `usePageViews`
+reads the user's document in the formats of its `door`, so give it one when
+your application has `migrations`; `useBuilder` places no new widget with the
+target `"user"` — a personal view holds the page's widgets only.
 
 Breaking since 6 November 2026: `PageViewsInput.withUserOverlay` and
 `PageEditingInput.withUserOverlay` are gone (the target says it);
@@ -188,13 +207,32 @@ are kept.
   (optional, for a host's administrators) a widget edit made from an
   overlay's session writes the form's wiring into the SHARED template and
   its settings to the target; without it an overlay's session saves
-  settings only. With `at`
+  settings only. `changesBeside` counts what is not the layout's own — a
+  widget's settings; a layout that is the saved one again leaves only those
+  unsaved. With `at`
   (doc/ADR/0009-containers.md — a chain of containers, `card-1`,
   `tabs-1/tabs.0.content`) the session edits the layout INSIDE a container's
   template, shown as the page under its nested name (`layoutPage`); every
   op remembers where it was made, and a host saves or cancels the session
   before it changes `at` (a session is one layout's); a location inside a
   container is the shared page's (keep `at` clear while the overlay is on).
+- `usePageStructure` — the shown layout as text (doc/ADR/0033-page-structure-as-text.md):
+  given what `usePageEditing` returns, `edit` opens the session on the
+  layout's JSON (`open`, `text`; `savedText` is the same layout as it is
+  saved, to compare it with), `change` takes what was typed, `goBack`
+  shows the page with the change among the session's, `show` leads to the
+  text again. A text that says the same as `savedText`, in whatever spacing,
+  is no unsaved change, nor is what was done to the layout before it.
+  `differs` says whether `text` is another than `savedText`, and `compare` /
+  `stopComparing` open and close the two side by side (`comparing`). A text
+  the page cannot take has a `problem` (a `StructureProblem` code) and
+  `save` answers `"invalid"`. With the target `"user"` that is also a cell
+  the page does not give the person there, or not in that template
+  (`foreign-cell`): the rule a view file is imported by. `formLost` is the
+  cell whose open settings (`editingCell`) `goBack` closes, since the text
+  leaves it out or makes another of it: ask before. Use its `save`,
+  `pendingChanges` and `shownTrees` in place of the session's, and `edit`
+  for Edit layout.
 - `useBuilder` — the layout being built (the page, or the one `at` a chain),
   its engine choice while it is empty, and placing a widget — a container's
   layouts started empty on the same engine, its cell appended tall, and

@@ -43,6 +43,10 @@ When("I scroll the page down {int} pixels", async ({ page }, by: number) => {
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 });
 
+When("I scroll back to the top of the page", async ({ page }) => {
+  await page.evaluate(() => window.scrollTo(0, 0));
+});
+
 Then("the {string} page is shown", async ({ page }, name: string) => {
   await expect(page.getByTestId("page")).toHaveAttribute("data-page", name);
 });
@@ -194,6 +198,16 @@ Then("the state editor {string} contains {string}", async ({ page }, key: string
 
 Then("the state editor {string} does not contain {string}", async ({ page }, key: string, fragment: string) => {
   await expect.poll(() => stateEditor(page, key).inputValue()).not.toContain(fragment);
+});
+
+/** Who is signed in, not what roles there are: the section lists the application's roles too. */
+Then("the roles of the session are {string}", async ({ page }, roles: string) => {
+  const held = async () => {
+    // The boundary: the inspector's text is the session's part of the store, as boot.ts makes it.
+    const session = JSON.parse(await stateEditor(page, "session").inputValue()) as { user?: { roles?: string[] } };
+    return session.user?.roles?.join(", ");
+  };
+  await expect.poll(held).toBe(roles);
 });
 
 Then("the state panel has {int} editor(s)", async ({ page }, count: number) => {

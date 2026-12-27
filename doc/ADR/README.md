@@ -32,7 +32,7 @@ gets a new record that says which it supersedes.
 | [0016](0016-table-filters-and-cards.md)        | In-table filters and rows as cards   | Accepted — partly built (the filter row; the cards not)             |
 | [0017](0017-versioning-and-upgrades.md)        | Versions and upgrades                | Accepted — the data format built; the release tooling not           |
 | [0018](0018-lazy-widgets.md)                   | Lazy widgets                         | Accepted — phase 1 built                                            |
-| [0019](0019-security.md)                       | Security                             | Proposed — a review of 0001–0018; nothing fixed                     |
+| [0019](0019-security.md)                       | Security                             | Proposed — a review of 0001–0018; finding 1 fixed, the rest open    |
 | [0020](0020-row-actions.md)                    | Row actions                          | Accepted — built                                                    |
 | [0021](0021-table-height.md)                   | Table height                         | Accepted — built for the infinite table (the plain table not)       |
 | [0022](0022-filters-menu.md)                   | The table's filters behind a button  | Proposed — not built                                                |
@@ -46,6 +46,7 @@ gets a new record that says which it supersedes.
 | [0030](0030-mcp-server.md)                     | An MCP server for Wirework           | Accepted — partly built (the server and five read tools)            |
 | [0031](0031-row-selection-and-bulk-actions.md) | Row selection and bulk actions       | Accepted — built                                                    |
 | [0032](0032-ai-instructions.md)                | Instructions for an AI agent         | Accepted — built                                                    |
+| [0033](0033-page-structure-as-text.md)         | The page's structure as text         | Proposed — built, waiting for the owner's review                    |
 
 ## Status
 

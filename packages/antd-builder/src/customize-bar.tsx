@@ -12,10 +12,14 @@
  */
 import { useId, useMemo } from "react";
 import {
+  CodeOutlined,
+  CopyOutlined,
+  DiffOutlined,
   EditOutlined,
   EllipsisOutlined,
   ExportOutlined,
   ImportOutlined,
+  LayoutOutlined,
   LockOutlined,
   PlusOutlined,
   RobotOutlined,
@@ -33,11 +37,13 @@ import {
   Typography,
   type MenuProps,
 } from "antd";
+import { lazyComponent } from "@wirework/react";
 import type {
   AudienceOption,
   PageExportState,
   PageImportState,
   PageInstructionsState,
+  PageStructureState,
   PageToolbarState,
   PageViewsState,
 } from "@wirework/builder";
@@ -47,14 +53,17 @@ import {
   counted,
   filled,
   kindText,
+  structureProblemText,
   textsOf,
   type CustomizeTexts,
   type CustomizeTextsInput,
 } from "./customize-texts";
-import { ExportDialog, ImportDialog, InstructionsDialog } from "./page-file-dialogs";
 import { useCustomizeUi, type CustomizeUi } from "./use-customize-ui";
-import { ViewDialog } from "./view-dialog";
+import { useLazyDialogs } from "./use-lazy-dialogs";
 import { ActionLabel, ViewSwitcher } from "./view-switcher";
+
+/** In place of the dialogs until their code is there — and, when it does not arrive, a problem with "Load again". */
+const CustomizeDialogs = lazyComponent(() => import("./customize-dialogs"), { name: "dialogs", minHeight: "0" });
 
 export interface CustomizeBarProps {
   toolbar: PageToolbarState;
@@ -65,6 +74,12 @@ export interface CustomizeBarProps {
   importing?: PageImportState | undefined;
   /** The instructions for an AI agent that is to change the page — offered beside the page's file when given. */
   instructing?: PageInstructionsState | undefined;
+  /**
+   * The page's structure as text (doc/ADR/0033-page-structure-as-text.md): the banner's Copy, "Compare side by
+   * side" and "Visual editor" while the edit shows it, "Text editor" while it shows the page. The text itself, and
+   * the comparison, are `PageStructure`'s, around the page.
+   */
+  structure?: PageStructureState | undefined;
   /** The words, over the defaults (English) — the labels one by one. */
   texts?: CustomizeTextsInput | undefined;
 }
@@ -149,6 +164,18 @@ function AudienceSelect({ toolbar, texts, ui }: { toolbar: PageToolbarState; tex
   );
 }
 
+/** What the banner says of the unsaved changes. While the page is text, what differs is counted there: here is said what is not in it. */
+function changesText(
+  pending: number,
+  structure: PageStructureState | undefined,
+  labels: CustomizeTexts["labels"],
+): string {
+  if (structure?.open !== true)
+    return pending === 0 ? labels.noChanges : counted(pending, labels.unsaved, labels.unsavedMany);
+  if (pending === 0) return structure.differs ? labels.samePage : labels.noChanges;
+  return structure.differs ? counted(undefined, labels.unsaved, labels.unsavedMany) : labels.unsavedBeside;
+}
+
 /**
  * While the layout is edited: what, who sees it, how many changes are unsaved — and Save and Discard, always in
  * view. When the view shown is not the audience's own, it says that Save makes one: the copy is no surprise.
@@ -156,17 +183,20 @@ function AudienceSelect({ toolbar, texts, ui }: { toolbar: PageToolbarState; tex
 function EditBanner({
   toolbar,
   views,
+  structure,
   texts,
   ui,
 }: {
   toolbar: PageToolbarState;
   views: PageViewsState | undefined;
+  structure: PageStructureState | undefined;
   texts: CustomizeTexts;
   ui: CustomizeUi;
 }) {
   const { labels } = texts;
   const { pendingChanges } = toolbar;
   const shown = views?.shown;
+  const problem = structure?.problem;
   const makesCopy = shown !== undefined && views?.canRename === false && toolbar.audience.value !== "everyone";
   return (
     <div
@@ -184,16 +214,65 @@ function EditBanner({
         <span>· {filled(labels.seenBy, { audience: audienceWords(toolbar, texts) })}</span>
       </span>
       <span className="ww-customize-banner-count" data-testid="pending-changes" aria-live="polite">
-        {pendingChanges === 0 ? labels.noChanges : counted(pendingChanges, labels.unsaved, labels.unsavedMany)}
+        {changesText(pendingChanges, structure, labels)}
       </span>
       <span className="ww-customize-banner-actions">
+        {structure === undefined ? null : structure.open ? (
+          <>
+            <Button icon={<CopyOutlined />} data-testid="page-structure-copy" onClick={() => ui.copy(structure.text)}>
+              {labels.copy}
+            </Button>
+            {/* Without a difference it stays in its place, disabled: the buttons do not move while somebody types. */}
+            <Button
+              icon={<DiffOutlined />}
+              data-testid="page-structure-compare"
+              disabled={!structure.differs}
+              onClick={structure.compare}
+            >
+              {labels.compare}
+            </Button>
+            {/* Outlined in the accent: seen before Copy and Discard, while Save stays the one filled button. */}
+            <Button
+              color="primary"
+              variant="outlined"
+              icon={<LayoutOutlined />}
+              data-testid="page-structure-back"
+              onClick={ui.leaveStructure}
+            >
+              {labels.goBack}
+            </Button>
+          </>
+        ) : (
+          <Button icon={<CodeOutlined />} data-testid="page-structure-show" onClick={structure.show}>
+            {labels.showStructure}
+          </Button>
+        )}
         <Button data-testid="page-cancel" onClick={() => ui.guarded(toolbar.cancel)}>
           {labels.discard}
         </Button>
-        <Button type="primary" data-testid="page-save" onClick={toolbar.save}>
-          {pendingChanges === 0 ? labels.done : labels.saveChanges}
+        <Button
+          type="primary"
+          data-testid="page-save"
+          disabled={problem !== undefined}
+          {...(problem === undefined ? {} : { "aria-describedby": structure?.problemId })}
+          onClick={toolbar.save}
+        >
+          <span className="ww-customize-save" data-other={pendingChanges === 0 ? labels.saveChanges : labels.done}>
+            {pendingChanges === 0 ? labels.done : labels.saveChanges}
+          </span>
         </Button>
       </span>
+      {/* Always there while the text is: a line that comes and goes is not announced when it comes. */}
+      {structure?.open === true ? (
+        <span
+          id={structure.problemId}
+          className="ww-structure-problem"
+          data-testid="page-structure-problem"
+          role="status"
+        >
+          {problem === undefined ? null : structureProblemText(problem, texts)}
+        </span>
+      ) : null}
       {makesCopy ? (
         <span className="ww-customize-banner-note" data-testid="edit-banner-note">
           {labels.makesCopy}
@@ -203,11 +282,24 @@ function EditBanner({
   );
 }
 
-export function CustomizeBar({ toolbar, views, exporting, importing, instructing, texts }: CustomizeBarProps) {
+export function CustomizeBar({
+  toolbar,
+  views,
+  exporting,
+  importing,
+  instructing,
+  structure,
+  texts,
+}: CustomizeBarProps) {
   // The same words object while the host's are the same: what the hooks build from it keeps its identity.
   const words = useMemo(() => textsOf(texts), [texts]);
   const { labels } = words;
-  const ui = useCustomizeUi(toolbar, views, words);
+  const ui = useCustomizeUi(toolbar, views, words, structure);
+  const dialogs = useLazyDialogs(
+    CustomizeDialogs,
+    [views, exporting, importing, instructing],
+    toolbar.editing ? ui.bannerId : ui.editId,
+  );
   const engineId = useId();
   const lockId = useId();
   const { crumbs, engineChoice, engine, hasPage, editing, editLock } = toolbar;
@@ -286,7 +378,7 @@ export function CustomizeBar({ toolbar, views, exporting, importing, instructing
                   size="small"
                   data-testid="layout-crumb"
                   className="ww-customize-crumb"
-                  onClick={() => toolbar.goTo?.(crumb.at)}
+                  onClick={() => ui.keepingEdit(() => toolbar.goTo?.(crumb.at))}
                 >
                   {crumb.label}
                 </Button>
@@ -310,7 +402,7 @@ export function CustomizeBar({ toolbar, views, exporting, importing, instructing
               className="ww-customize-engine-select"
               placeholder={labels.chooseLayout}
               {...(engineChoice.chosen === undefined ? {} : { value: engineChoice.chosen })}
-              onChange={toolbar.selectEngine}
+              onChange={(name: string) => ui.guarded(() => toolbar.selectEngine(name))}
               options={engineChoice.engines.map((name) => ({ value: name, label: name }))}
             />
           </span>
@@ -349,13 +441,23 @@ export function CustomizeBar({ toolbar, views, exporting, importing, instructing
           </Dropdown>
         )}
       </Flex>
-      {editing ? <EditBanner toolbar={toolbar} views={views} texts={words} ui={ui} /> : null}
-      {views === undefined ? null : (
-        <ViewDialog views={views} audience={audienceWords(toolbar, words)} texts={words} ui={ui} />
-      )}
-      {exporting === undefined ? null : <ExportDialog state={exporting} texts={words} ui={ui} />}
-      {importing === undefined ? null : <ImportDialog state={importing} texts={words} ui={ui} />}
-      {instructing === undefined ? null : <InstructionsDialog state={instructing} texts={words} ui={ui} />}
+      {editing ? <EditBanner toolbar={toolbar} views={views} structure={structure} texts={words} ui={ui} /> : null}
+      {dialogs.shown ? (
+        <CustomizeDialogs
+          views={views}
+          exporting={exporting}
+          importing={importing}
+          instructing={instructing}
+          audience={audienceWords(toolbar, words)}
+          texts={words}
+          ui={ui}
+        />
+      ) : null}
+      {dialogs.failed ? (
+        <Button size="small" className="ww-customize-dismiss" data-testid="dialogs-dismiss" onClick={dialogs.dismiss}>
+          {labels.close}
+        </Button>
+      ) : null}
     </section>
   );
 }

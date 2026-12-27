@@ -10,9 +10,11 @@ import type {
   PageViewChoice,
   PageViewDone,
   PageViewKind,
+  StructureProblem,
   ViewProblem,
   ViewsLock,
 } from "@wirework/builder";
+import type { StructureLabels } from "./structure-texts";
 
 export interface CustomizeTexts {
   /** A view's kind, as its chip and its group in the list say it; `{role}` is filled in. */
@@ -27,8 +29,10 @@ export interface CustomizeTexts {
   editLocks: Record<EditLock, string>;
   overlayLocks: Record<OverlayLock, string>;
   viewsLocks: Record<ViewsLock, string>;
-  /** Why a submit was refused; `{name}`, `{page}`, `{detail}` and `{containers}` are filled in. */
+  /** Why a submit was refused; `{name}`, `{page}`, `{detail}`, `{cell}` and `{containers}` are filled in. */
   problems: Record<ViewProblem["kind"], string>;
+  /** Why the page cannot take its structure as the text says it; `{detail}`, `{engine}` and `{cell}` are filled in. */
+  structureProblems: Record<StructureProblem["kind"], string>;
   /** Why the shown view cannot be renamed or deleted though the user may edit: it is not the audience's own. */
   notOwnView: string;
   /** What was just done, said for a moment; `{name}` is filled in. */
@@ -72,7 +76,22 @@ export interface CustomizeTexts {
     editingLayout: string;
     seenBy: string;
     makesCopy: string;
+    /** The page's structure as text: its name, the banner's ways to it (`showStructure`) and from it to the page itself (`goBack`), and the questions before a text with a problem is dropped, or the settings of a widget the text takes away, which stand open on the page. */
+    structure: string;
+    showStructure: string;
+    goBack: string;
+    dropTextTitle: string;
+    dropTextOk: string;
+    dropFormTitle: string;
+    dropFormText: string;
+    dropFormOk: string;
+    /** The banner's button for the comparison side by side; the editor's own words are loaded with it (structure-texts.ts). */
+    compare: string;
     noChanges: string;
+    /** … and of a text that is written differently and means the same: other spaces, another order. */
+    samePage: string;
+    /** … and of one that is the saved layout, while a widget was changed: that is not in the text. */
+    unsavedBeside: string;
     unsaved: string;
     unsavedMany: string;
     discard: string;
@@ -146,6 +165,8 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     permission: "Your permissions do not include editing pages",
     loading: "Whether you may edit pages is not known yet",
     "newer-data": "Saved by a newer version of the application — it is kept as it is and cannot be changed here",
+    "refused-data":
+      "Your own view could not be applied — it is kept as it is and cannot be changed here. The page shows without it.",
   },
   overlayLocks: { "no-widgets": "Add a widget first — there is nothing to personalize yet" },
   viewsLocks: {
@@ -161,10 +182,24 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     "other-page": 'This view is for the page "{page}"',
     "invalid-template": "The layout cannot be used here: {detail}",
     "not-a-layout": "This file holds more than a layout, so it is not imported: {detail}",
+    "foreign-cell":
+      'This page does not have the widget "{cell}" there for you, or not in this form. A view arranges the widgets of the page and brings none of its own, so it is not imported.',
     "inner-layouts":
       "This view has its own layouts inside {containers}, and a view made for everyone cannot keep them. Choose “Only me” or a role under Customizing for, then import it.",
     permission: "Your permissions do not include editing pages",
     "no-view": "There is no view on screen to use",
+  },
+  structureProblems: {
+    "not-json": "The text is not valid JSON: {detail}",
+    "invalid-layout": "The layout cannot be used here: {detail}",
+    "unknown-key":
+      "This layout has no place for “{key}”, so it would be lost. Check how it is written, or take it out.",
+    "page-changed":
+      "The page was changed since you began this text, and saving it would undo that. Copy what you need, then switch to the visual editor and back to the text.",
+    "other-engine": "The page's layout engine cannot be changed here: keep “engine” as {engine}",
+    "broken-cell": "The cell “{cell}” would not work: {detail}",
+    "foreign-cell":
+      "The page does not have the cell “{cell}” here for you, or not in this form. Your own view can move, resize and leave out what the page has, and brings nothing of its own.",
   },
   notOwnView: "Only views made for this audience can be renamed or deleted — save a copy to change this one",
   done: {
@@ -214,7 +249,19 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     editingLayout: "Editing the layout",
     seenBy: "seen by {audience}",
     makesCopy: "Saving keeps your changes as a new view of its own",
+    structure: "The page's structure",
+    showStructure: "Text editor",
+    goBack: "Visual editor",
+    dropTextTitle: "Discard what you changed in the text?",
+    dropTextOk: "Discard the text",
+    dropFormTitle: "Close the settings of “{cell}”?",
+    dropFormText:
+      "The text removes this widget or makes another of it. What you typed in its settings and did not save is lost.",
+    dropFormOk: "Close the settings",
+    compare: "Compare side by side",
     noChanges: "No changes yet",
+    samePage: "The text differs, the page does not",
+    unsavedBeside: "Unsaved settings of a widget",
     unsaved: "{count} unsaved change",
     unsavedMany: "{count} unsaved changes",
     discard: "Discard",
@@ -265,9 +312,9 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
   },
 };
 
-/** What a host may give: any of the texts, and any of the labels one by one. */
+/** What a host may give: any of the texts, and any of the labels one by one — the text editor's among them. */
 export type CustomizeTextsInput = Partial<Omit<CustomizeTexts, "labels">> & {
-  labels?: Partial<CustomizeTexts["labels"]>;
+  labels?: Partial<CustomizeTexts["labels"] & StructureLabels>;
 };
 
 /** The texts, with a host's own laid over the defaults — the labels one by one. */
@@ -277,9 +324,15 @@ export const textsOf = (own: CustomizeTextsInput | undefined): CustomizeTexts =>
   labels: { ...DEFAULT_CUSTOMIZE_TEXTS.labels, ...own?.labels },
 });
 
-/** A count's words: "1 unsaved change", "3 unsaved changes". */
-export const counted = (count: number, one: string, many: string): string =>
-  filled(count === 1 ? one : many, { count: String(count) });
+/**
+ * A count's words: "1 unsaved change", "3 unsaved changes" — and "Unsaved changes" for some, how many not said: while
+ * the page is shown as text, what differs there is counted, and a second number beside that one would contradict it.
+ */
+export const counted = (count: number | undefined, one: string, many: string): string => {
+  if (count !== undefined) return filled(count === 1 ? one : many, { count: String(count) });
+  const some = many.replace(/\{count\}\s*/, "");
+  return some.charAt(0).toUpperCase() + some.slice(1);
+};
 
 /** The words for a view's kind: "Role: admin" for a role's. */
 export const kindText = (view: PageViewChoice, texts: CustomizeTexts): string =>
@@ -300,13 +353,21 @@ export const filled = (text: string, facts: Record<string, string>): string =>
 const factText = (fact: unknown): string | undefined =>
   typeof fact === "string" ? fact : Array.isArray(fact) ? fact.join(", ") : undefined;
 
-/** The words for a refusal, with the problem's own facts filled in. */
-export function viewProblemText(problem: ViewProblem, texts: CustomizeTexts): string {
+/** A problem's own facts filled into its words. */
+function problemWords(words: string, problem: ViewProblem | StructureProblem): string {
   const facts: Record<string, string> = Object.fromEntries(
     Object.entries(problem).flatMap(([name, fact]: [string, unknown]) => {
       const text = name === "kind" ? undefined : factText(fact);
       return text === undefined ? [] : [[name, text]];
     }),
   );
-  return filled(texts.problems[problem.kind], facts);
+  return filled(words, facts);
 }
+
+/** The words for a refusal. */
+export const viewProblemText = (problem: ViewProblem, texts: CustomizeTexts): string =>
+  problemWords(texts.problems[problem.kind], problem);
+
+/** The words for a structure the page cannot take. */
+export const structureProblemText = (problem: StructureProblem, texts: CustomizeTexts): string =>
+  problemWords(texts.structureProblems[problem.kind], problem);

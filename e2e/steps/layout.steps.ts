@@ -287,8 +287,21 @@ Then(
   },
 );
 
+/** On its name: beside it stand, while the layout is edited, the widget's buttons. */
 When("I select the tab {string}", async ({ page }, name: string) => {
-  await page.locator(".flexlayout__tab_button", { hasText: name }).click();
+  await page.locator(".flexlayout__tab_button").getByText(name, { exact: true }).click();
+});
+
+/** In several steps, as a hand moves it: the panes follow each one, and all of them are one change. */
+When("I pull the line between the panes {int} pixels to the right", async ({ page }, right: number) => {
+  const line = page.locator(".flexlayout__splitter.flexlayout__splitter_horz").first();
+  await line.hover();
+  const box = await line.boundingBox();
+  if (box === null) throw new Error("no line between the panes");
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.down();
+  await page.mouse.move(x + right, y, { steps: 8 });
+  await page.mouse.up();
 });
 
 /* ---------------------------- edit session ---------------------------- */
@@ -309,11 +322,16 @@ Then("there are no drag handles", async ({ page }) => {
   await expect(page.getByTestId("grid-handle")).toHaveCount(0);
 });
 
-/** "Edit layout": the banner under the bar says what is edited, and Save and Discard are in it. */
+/**
+ * "Edit layout", and on to the page itself: the banner under the bar says what is edited, and Save and Discard are in
+ * it. The edit opens on the page's structure as text (structure.steps.ts); "Visual editor" shows the page.
+ */
 When("I edit the page", async ({ page }) => {
   await page.getByTestId("page-edit").click();
   await expect(page.getByTestId("layout-toolbar")).toHaveAttribute("data-mode", "editing");
   await expect(page.getByTestId("edit-banner")).toBeVisible();
+  await page.getByTestId("page-structure-back").click();
+  await expect(page.getByTestId("page-structure")).toHaveCount(0);
 });
 
 When("I save the page", async ({ page }) => {

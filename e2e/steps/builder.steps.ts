@@ -281,6 +281,11 @@ When("I set the setting {string} to {string}", async ({ page }, name: string, va
   }
 });
 
+Then("the setting {string} holds {string}", async ({ page }, name: string, value: string) => {
+  await expect(page.getByTestId(settingFieldId(name))).toBeVisible();
+  await expect(page.getByTestId(settingFieldId(name))).toHaveValue(value);
+});
+
 Then("the builder shows a setting {string}", async ({ page }, name: string) => {
   await expect(page.getByTestId(settingFieldId(name))).toBeVisible();
 });

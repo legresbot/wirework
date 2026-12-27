@@ -11,9 +11,10 @@ export type AddLock = "permission" | "editing" | "user-view";
 /**
  * Why the page cannot be edited: the user may not, whether they may is not
  * known yet, or what is stored was saved by a version this one cannot read
- * — and must not write over (doc/ADR/0017-versioning-and-upgrades.md).
+ * — and must not write over (doc/ADR/0017-versioning-and-upgrades.md) — or
+ * is refused by the page for what is in it (`personalDocumentLock`).
  */
-export type EditLock = "permission" | "loading" | "newer-data";
+export type EditLock = "permission" | "loading" | "newer-data" | "refused-data";
 
 /**
  * Why the layout engine can no longer be chosen: widgets are placed (there
@@ -47,8 +48,30 @@ export type ViewProblem =
   | { kind: "invalid-template"; detail: string }
   /** The file's `cells` hold more than a view does: a widget template chosen, or a setting that is no layout inside a container — the first, at its place. */
   | { kind: "not-a-layout"; detail: string }
+  /** The file places a cell the page does not have there for whom the view is made: a view arranges the page's cells, it brings none (doc/ADR/0019-security.md). The first, by its key (`label`, `card-1/button`). */
+  | { kind: "foreign-cell"; cell: string }
   /** The file holds layouts inside these containers, and a view of the SHARED page holds none of its own: they would be lost. */
   | { kind: "inner-layouts"; containers: string[] }
   | { kind: "permission" }
   /** Nothing is shown to copy or share (the page did not resolve). */
   | { kind: "no-view" };
+
+/**
+ * Why a layout edited AS TEXT cannot be taken (doc/ADR/0033-page-structure-as-text.md) — a code the UI says in
+ * words; while there is one, nothing of the text is saved.
+ */
+export type StructureProblem =
+  /** The text is no JSON; the parser's own words say where. */
+  | { kind: "not-json"; detail: string }
+  /** The layout engine refuses it, or finds fault with it that it did not find with the page as it is. */
+  | { kind: "invalid-layout"; detail: string }
+  /** It says something the layout has no place for — a word misspelled: saved, it would be lost. */
+  | { kind: "unknown-key"; key: string }
+  /** The page is another one than the text was begun on: saved, it would undo what was changed there meanwhile. */
+  | { kind: "page-changed" }
+  /** It names another layout engine: there is no conversion between engines. */
+  | { kind: "other-engine"; engine: string }
+  /** A cell would show a problem in place of its widget — and did not before. */
+  | { kind: "broken-cell"; cell: string; detail: string }
+  /** In a user's OWN view: a cell the page does not give them there, or not in the template it names (doc/ADR/0019-security.md) — what refuses a view file. */
+  | { kind: "foreign-cell"; cell: string };

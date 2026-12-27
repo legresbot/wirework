@@ -23,11 +23,12 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { UserViewModels, ViewModels } from "@wirework/schema";
-import { stampProblem, validateViewModels } from "@wirework/engine";
+import { validateViewModels } from "@wirework/engine";
 import { useStorePath } from "@wirework/react";
 import {
   DEFAULT_BUILDER_NAMING,
   builderPage,
+  personalDocumentLock,
   roleOf,
   useBuilder,
   useCommit,
@@ -36,6 +37,7 @@ import {
   usePageExport,
   usePageImport,
   usePageInstructions,
+  usePageStructure,
   usePageToolbar,
   usePageViews,
   type AddLock,
@@ -88,20 +90,13 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
 
   /**
    * The user's views as stored may be of a data format this version cannot
-   * read — saved by a newer one (doc/ADR/0017-versioning-and-upgrades.md).
-   * They stay in the store exactly as they are and are never written over
-   * (`useCommit` refuses); the page shows without them and says so (the plan
-   * checks the overlay it is given), and a layout inside a container, which
-   * is read through the overlay directly, is shown as if there were none.
+   * read (doc/ADR/0017-versioning-and-upgrades.md), or hold what the page
+   * refuses (doc/ADR/0019-security.md). They stay in the store exactly as
+   * they are and are not written over; the page, and every layout inside
+   * it, shows without them and says so.
    */
-  const unreadViews = useMemo(() => stampProblem(userViewModels.versions, migrations), [userViewModels, migrations]);
-  const trees = useMemo(
-    () => ({
-      viewModels,
-      userViewModels: unreadViews !== undefined && at !== undefined ? NO_USER_VIEW_MODELS : userViewModels,
-    }),
-    [viewModels, userViewModels, unreadViews, at],
-  );
+  const documentLock = useMemo(() => personalDocumentLock(userViewModels, migrations), [userViewModels, migrations]);
+  const trees = useMemo(() => ({ viewModels, userViewModels }), [viewModels, userViewModels]);
 
   /**
    * The user overlay. Every page has one, and a visit starts with it on or
@@ -163,9 +158,8 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
   const editPages = useStorePath<boolean>(store, "app.permissions.editPages");
   const permissionLock: EditLock | undefined =
     page === BUILDER_PAGE || editPages === true ? undefined : editPages === undefined ? "loading" : "permission";
-  // With the overlay on, an edit is the user's own view — and views this version cannot read are not written over.
-  const editLock: EditLock | undefined =
-    permissionLock ?? (withUserOverlay && unreadViews !== undefined ? "newer-data" : undefined);
+  // With the overlay on, an edit is the user's own view — and views the page does not read are not written over.
+  const editLock: EditLock | undefined = permissionLock ?? (withUserOverlay ? documentLock : undefined);
   const canEditPages = editLock === undefined;
 
   /**
@@ -243,9 +237,17 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     rewires: isAdmin,
   });
 
+  /**
+   * "Edit layout" opens on the page's STRUCTURE as text (doc/ADR/0033-page-structure-as-text.md): the shown layout's
+   * JSON to read, copy and change, with the page itself one press away. The text is part of the edit session, so
+   * Save, the count of unsaved changes and what asks before they are lost go through it.
+   */
+  const structure = usePageStructure(editing);
+
   // The session's stable functions: the callbacks below depend on what they
   // use, not on the session object rebuilt every render.
-  const { cancel: cancelEditing, save: saveSession, startEditing, wrapCell } = editing;
+  const { cancel: cancelEditing, startEditing, wrapCell } = editing;
+  const { save: saveSession } = structure;
 
   const wrapInCard = useCallback((cellId: string) => wrapCell(cellId, CARD_WIDGET), [wrapCell]);
 
@@ -410,9 +412,9 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     engineLock: takesWidgets ? engineLock : "configured",
     onSelectEngine: setEngine,
     editing: editing.editing,
-    pendingChanges: editing.pendingChanges,
+    pendingChanges: structure.pendingChanges,
     editLock,
-    onEdit: startEditing,
+    onEdit: structure.edit,
     onSave: savePage,
     onCancel: cancelEditing,
     overlay: withUserOverlay,
@@ -438,7 +440,7 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     layoutEngines,
     page,
     trees,
-    shownTrees: editing.shownTrees,
+    shownTrees: structure.shownTrees,
     target,
     roles: viewerRoles,
     shown: editing.pageView,
@@ -543,6 +545,7 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     /** The editor's wiring fields are locked in an overlay's session — a user's own view, a role's — except for an admin. */
     bindingsLocked: target !== "base" && !isAdmin,
     ...editing,
+    structure,
     reloadKey,
   };
 }

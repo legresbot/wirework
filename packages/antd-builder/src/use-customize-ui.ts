@@ -7,10 +7,10 @@
  * `useDiscardGuard` is exported on its own: what ends an edit from OUTSIDE the bar — the host's "Sign in as", its
  * router leaving the page — asks the same question with it.
  */
-import { useCallback, useEffect, useId, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { message, Modal } from "antd";
-import type { PageToolbarState, PageViewsState } from "@wirework/builder";
-import { counted, filled, type CustomizeTexts } from "./customize-texts";
+import type { PageStructureState, PageToolbarState, PageViewsState } from "@wirework/builder";
+import { counted, filled, structureProblemText, type CustomizeTexts } from "./customize-texts";
 import { TOAST } from "./widget-words";
 
 /** The text onto the clipboard; false where the browser refuses (a page not served over https, a denied permission). */
@@ -34,11 +34,13 @@ export interface DiscardGuard {
 
 /**
  * The question asked before unsaved changes are lost — and, while there are any, the browser's own question before
- * the page is left or reloaded.
+ * the page is left or reloaded. `asText`: the edit shows the page's structure as text, so the question names no number
+ * (see `counted`).
  */
 export function useDiscardGuard(
   toolbar: Pick<PageToolbarState, "editing" | "pendingChanges">,
   texts: CustomizeTexts,
+  asText = false,
 ): DiscardGuard {
   const [modal, holder] = Modal.useModal();
   const { editing, pendingChanges } = toolbar;
@@ -59,7 +61,7 @@ export function useDiscardGuard(
         return;
       }
       void modal.confirm({
-        title: counted(unsaved, labels.discardTitle, labels.discardTitleMany),
+        title: counted(asText ? undefined : unsaved, labels.discardTitle, labels.discardTitleMany),
         content: labels.discardText,
         okText: labels.discardOk,
         okButtonProps: { danger: true },
@@ -68,7 +70,7 @@ export function useDiscardGuard(
         ...(keep === undefined ? {} : { onCancel: keep }),
       });
     },
-    [unsaved, modal, labels],
+    [unsaved, asText, modal, labels],
   );
   const guarded = useCallback((action: () => void) => ask(action), [ask]);
   return { holder, guarded, ask };
@@ -86,6 +88,13 @@ export interface CustomizeUi {
    * and ending the edit when the person answers "Discard changes", so the answer is true at once.
    */
   endingEdit: (action: () => void) => void;
+  /**
+   * Run an action that KEEPS what was changed (a copy of the shown view, a step up the breadcrumb, which saves) —
+   * asking first only when it cannot: the page's structure as text has a problem, so the edit would end without it.
+   */
+  keepingEdit: (action: () => void) => void;
+  /** From the page's structure as text to the page — asking first when the text has a problem and is dropped, or drops the settings that stand open there. */
+  leaveStructure: () => void;
   /** Delete the shown view, once the person has confirmed it — told, too, of the unsaved changes it ends. */
   confirmDelete: () => void;
   copy: (text: string) => void;
@@ -96,14 +105,27 @@ export interface CustomizeUi {
   editId: string;
 }
 
+/**
+ * Whether one of the bar's dialogs was opened yet: from then on they are all rendered, so that a dialog closes the
+ * way it opened — and until then their code is not asked for (doc/ADR/0018-lazy-widgets.md).
+ */
+export function useDialogsAsked(states: readonly ({ panel: unknown } | undefined)[]): boolean {
+  const opened = states.some((state) => state?.panel !== undefined);
+  const [asked, setAsked] = useState(opened);
+  if (opened && !asked) setAsked(true);
+  return asked || opened;
+}
+
 export function useCustomizeUi(
   toolbar: PageToolbarState,
   views: PageViewsState | undefined,
   texts: CustomizeTexts,
+  structure?: PageStructureState,
 ): CustomizeUi {
   const [toast, toastHolder] = message.useMessage();
   const [modal, modalHolder] = Modal.useModal();
-  const guard = useDiscardGuard(toolbar, texts);
+  const asText = structure?.open === true;
+  const guard = useDiscardGuard(toolbar, texts, asText);
   const { labels } = texts;
 
   // What succeeded is said once, when it happens — not again on a later render.
@@ -116,16 +138,18 @@ export function useCustomizeUi(
   }, [done, toast, texts]);
 
   // The keyboard's place: Edit layout goes away when pressed and comes back when the edit ends — the focus goes to
-  // the banner that replaced it, and back to Edit layout after Save or Discard, never to the page's top.
+  // the banner that replaced it, and back to Edit layout after Save or Discard, never to the page's top. Within an
+  // edit, "Text editor" and "Visual editor" take each other's place: the focus stays with their banner.
   const bannerId = useId();
   const editId = useId();
   const { editing } = toolbar;
-  const wasEditing = useRef(editing);
+  const mode = editing ? (asText ? "structure" : "page") : "view";
+  const wasMode = useRef(mode);
   useEffect(() => {
-    if (editing === wasEditing.current) return;
-    wasEditing.current = editing;
-    document.getElementById(editing ? bannerId : editId)?.focus();
-  }, [editing, bannerId, editId]);
+    if (mode === wasMode.current) return;
+    wasMode.current = mode;
+    document.getElementById(mode === "view" ? editId : bannerId)?.focus();
+  }, [mode, bannerId, editId]);
 
   const { cancel } = toolbar;
   const { guarded } = guard;
@@ -138,6 +162,39 @@ export function useCustomizeUi(
     [guarded, editing, cancel],
   );
 
+  const problem = structure?.problem;
+  const formLost = structure?.formLost;
+  const goBack = structure?.goBack;
+  const keepingEdit = useCallback(
+    (action: () => void) => (problem === undefined ? action() : endingEdit(action)),
+    [problem, endingEdit],
+  );
+  const leaveStructure = useCallback(() => {
+    if (goBack === undefined) return;
+    const lost =
+      problem !== undefined
+        ? {
+            title: labels.dropTextTitle,
+            content: structureProblemText(problem, texts),
+            okText: labels.dropTextOk,
+          }
+        : formLost !== undefined
+          ? {
+              title: filled(labels.dropFormTitle, { cell: formLost }),
+              content: labels.dropFormText,
+              okText: labels.dropFormOk,
+            }
+          : undefined;
+    if (lost === undefined) goBack();
+    else
+      void modal.confirm({
+        ...lost,
+        okButtonProps: { danger: true },
+        cancelText: labels.keepEditing,
+        onOk: goBack,
+      });
+  }, [goBack, problem, formLost, modal, labels, texts]);
+
   const unsaved = toolbar.editing ? toolbar.pendingChanges : 0;
   const name = views?.shown?.name;
   const remove = views?.remove;
@@ -146,13 +203,15 @@ export function useCustomizeUi(
     void modal.confirm({
       title: filled(labels.deleteTitle, { name }),
       content:
-        unsaved === 0 ? labels.deleteText : counted(unsaved, labels.deleteTextUnsaved, labels.deleteTextUnsavedMany),
+        unsaved === 0
+          ? labels.deleteText
+          : counted(asText ? undefined : unsaved, labels.deleteTextUnsaved, labels.deleteTextUnsavedMany),
       okText: labels.deleteOk,
       okButtonProps: { danger: true },
       cancelText: labels.keepIt,
       onOk: remove,
     });
-  }, [remove, name, modal, labels, unsaved]);
+  }, [remove, name, modal, labels, unsaved, asText]);
 
   const copy = useCallback(
     (text: string) => {
@@ -179,6 +238,8 @@ export function useCustomizeUi(
     guardHolder: guard.holder,
     guarded,
     endingEdit,
+    keepingEdit,
+    leaveStructure,
     confirmDelete,
     copy,
     readFile,

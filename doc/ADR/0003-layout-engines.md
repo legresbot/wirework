@@ -134,7 +134,16 @@ The React adapter narrows the renderer slot (`ReactLayoutEngine`,
   with no core, schema or adapter change.
 - **FlexLayout.** A TREE layout (docking tabsets), every cell a tab whose id
   is the cell id. No coordinates. `cells()` is the cell list kept beside the
-  model; the chrome goes into each tab header through `onRenderTab`.
+  model; the chrome goes into each tab header through `onRenderTab`. The
+  library writes its document its own way — with ids it makes up, the
+  renderer's settings and the tabset pressed last, without what is a default —,
+  so `asWritten` (`tree.ts`) puts only what the user changed into the document
+  as it was written: the text of the page (doc/ADR/0033-page-structure-as-text.md)
+  shows nothing else as a difference. Pressing the tab that is in front is no
+  change; opening another is, for the document says which is in front. A
+  splitter is one change, reported when it is let go. A pane left alone in its
+  row takes the row's place and size, so a weight written for it in there goes
+  with the next change: what is saved is what was seen.
 
 Each engine package ships its own stylesheet; a host imports the adapter's
 plus one per engine. `@wirework/react` depends on no layout library.
@@ -157,9 +166,9 @@ No core, schema or adapter change.
 ### Renderer gotchas
 
 - Rebuild a library's own model object only when the template CONTENT changes
-  (compare the document, not the reference). The library's own change
-  round-trips to the same JSON; rebuilding on every change replaces DOM under
-  a press in flight, and the click on a chrome button is lost.
+  (compare the document, not the reference), and not for the change the library
+  itself reported: rebuilding on every change replaces DOM under a press in
+  flight, and the click on a chrome button is lost.
 - The adapter's chrome buttons stop `pointerdown` / `mousedown` propagation,
   so a library never starts a drag or a pointer capture from a press on them.
   Grid libraries also get a `cancel` selector.
@@ -217,7 +226,11 @@ Every op is routed by an EDIT TARGET.
 - The base view models never change. Turning the overlay off shows the
   original page and ends any session.
 - An overlay that fails its schema is ignored as a whole, and the page says so
-  (`plan.overlayProblem`).
+  (`plan.overlayProblem`) — also while a layout inside a container is edited.
+  It is kept as it is: with it on, editing is locked (`EditLock`
+  `"refused-data"`, ADR-0019).
+- A user's own layout holds the page's cells and no others: one it brings is
+  a problem in its place (`foreign-cell`, ADR-0019).
 
 **base** — the overlay is off.
 
@@ -235,7 +248,8 @@ On the builder page:
 - ADDING a widget always changes the shared page, so Add waits while the
   overlay is on — the overlay carries settings, view and layout only;
 - a user's view is a COPY of the layout, so a widget added to the shared page
-  afterwards does not show in it.
+  afterwards does not show in it, and one removed from the shared page leaves
+  a note in its place there.
 
 `pageTemplates(viewModels, userViewModels, page)` layers user templates over
 base ones (same name → user wins). Resolve and boot validation both use it, so

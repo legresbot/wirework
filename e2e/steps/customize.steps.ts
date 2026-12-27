@@ -30,14 +30,17 @@ Then("the edit banner counts no changes", async ({ page }) => {
   await expect(page.getByTestId("pending-changes")).toHaveText("No changes yet");
 });
 
-/** Some changes unsaved — how many a removal or a move makes is the engine's business, not the banner's. */
-Then("the edit banner counts unsaved changes", async ({ page }) => {
-  await expect(page.getByTestId("pending-changes")).toHaveText(/^\d+ unsaved changes?$/);
+Then("the edit banner reads {string}", async ({ page }, words: string) => {
+  await expect(page.getByTestId("pending-changes")).toHaveText(words);
 });
 
-/** How many the banner says are unsaved — what a question about losing them must say too. */
-const unsavedCount = async (page: Page): Promise<number> =>
-  Number.parseInt((await page.getByTestId("pending-changes").textContent()) ?? "", 10);
+/**
+ * Some changes unsaved — how many a removal or a move makes is the engine's business, not the banner's. While the
+ * page is shown as text it says no number: what differs in the text is counted there.
+ */
+Then("the edit banner counts unsaved changes", async ({ page }) => {
+  await expect(page.getByTestId("pending-changes")).toHaveText(/^(\d+ unsaved changes?|Unsaved changes)$/);
+});
 
 Then("the save button reads {string}", async ({ page }, label: string) => {
   await expect(page.getByTestId("page-save")).toHaveText(label);
@@ -56,11 +59,11 @@ When("I press Discard in the edit banner", async ({ page }) => {
 
 const discardQuestion = (page: Page) => page.getByRole("dialog").filter({ hasText: "unsaved change" });
 
-/** Asked, with the number the banner counts: "Discard 2 unsaved changes?". */
+/** Asked, in the banner's words: "Discard 2 unsaved changes?" — of a text, "Discard unsaved changes?". */
 Then("I am asked to discard the unsaved changes", async ({ page }) => {
-  const count = await unsavedCount(page);
-  expect(count).toBeGreaterThan(0);
-  await expect(discardQuestion(page)).toContainText(`Discard ${count} unsaved change${count === 1 ? "" : "s"}?`);
+  const said = (await page.getByTestId("pending-changes").textContent()) ?? "";
+  expect(said).toMatch(/unsaved change/i);
+  await expect(discardQuestion(page)).toContainText(`Discard ${said.replace(/^Unsaved/, "unsaved")}?`);
 });
 
 /** The view chosen in the list, with no answer given to whatever is asked. */

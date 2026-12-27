@@ -3,7 +3,23 @@
  * it is, a list with commas between.
  */
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CUSTOMIZE_TEXTS, viewProblemText } from "../customize-texts";
+import { counted, DEFAULT_CUSTOMIZE_TEXTS, viewProblemText } from "../customize-texts";
+
+describe("counted", () => {
+  const { unsaved, unsavedMany, discardTitle, discardTitleMany, deleteTextUnsaved, deleteTextUnsavedMany } =
+    DEFAULT_CUSTOMIZE_TEXTS.labels;
+
+  it("says one, and says more than one", () => {
+    expect(counted(1, unsaved, unsavedMany)).toBe("1 unsaved change");
+    expect(counted(3, discardTitle, discardTitleMany)).toBe("Discard 3 unsaved changes?");
+  });
+
+  it("says no number where another one is said beside it", () => {
+    expect(counted(undefined, unsaved, unsavedMany)).toBe("Unsaved changes");
+    expect(counted(undefined, discardTitle, discardTitleMany)).toBe("Discard unsaved changes?");
+    expect(counted(undefined, deleteTextUnsaved, deleteTextUnsavedMany)).toContain("and the unsaved changes of your");
+  });
+});
 
 describe("viewProblemText", () => {
   it("fills a problem's facts into its words", () => {

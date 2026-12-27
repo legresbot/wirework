@@ -11,14 +11,14 @@ import {
   innerCellKey,
   innerOverlay,
   innerOverlays,
-  innerOverlaysAt,
   layoutPathAt,
   layoutsOf,
   locateLayoutAt,
   MAX_LAYOUT_DEPTH,
+  overlaysNamed,
   updateUserLayoutAt,
 } from "../nesting";
-import { foldViewCells, viewLayers } from "../layers";
+import { foldViewCells, ownLayer, viewLayers, type Overlays } from "../layers";
 import { holdsUserCellSettings, resetUserCellSettings } from "../trees";
 import { cell, counter, enginesWith, listEngine, plain, registryWith } from "./fixtures";
 
@@ -107,9 +107,10 @@ describe("the layout at a chain — located, as the user sees it, and the user's
   it("finds the base layout's path and the container's setting that holds it, for a setting and for an item of a list", () => {
     expect(locateLayoutAt(engines, viewModels, [], "demo", "box-1")).toEqual({
       path: ["widgets", "box-1", "default", "content"],
-      container: { key: "box-1", template: "default" },
+      container: { key: "box-1", widget: "box", model: "widgets.box-1", template: "default" },
       holder: { setting: "content", value: inner, within: [] },
       template: inner,
+      overlays: [],
     });
     expect(locateLayoutAt(engines, viewModels, [], "demo", "box-1/tabs.0.content")).toMatchObject({
       path: ["widgets", "box-1", "default", "tabs", "0", "content"],
@@ -197,7 +198,9 @@ describe("the layout at a chain — located, as the user sees it, and the user's
   });
 
   it("narrows every overlay to the cells of the layout at a chain, keyed under the nested page name", () => {
-    expect(innerOverlaysAt([overlay], "demo", "box-1", "demo/box-1")).toEqual([
+    const seen = (overlays: Overlays, at: string): Overlays =>
+      overlaysNamed(locateLayoutAt(engines, viewModels, overlays, "demo", at)?.overlays ?? [], "demo", `demo/${at}`);
+    expect(seen([overlay], "box-1")).toEqual([
       {
         pages: {
           "demo/box-1": {
@@ -210,21 +213,41 @@ describe("the layout at a chain — located, as the user sees it, and the user's
         },
       },
     ]);
-    expect(innerOverlaysAt([overlay], "demo", "box-1/inner", "demo/box-1/inner")).toEqual([
+    const deep = { pages: { demo: { cells: { "box-1/inner/deep": { view: "deep" } } } } };
+    expect(seen([deep], "box-1/inner")).toEqual([
       { pages: { "demo/box-1/inner": { cells: { deep: { view: "deep" } } } } },
     ]);
     // A layer with nothing for the cells inside is left out, so the list keeps the order of the ones that have.
     const role = { pages: { demo: { cells: { "box-1/mine": { view: "role" } } } } };
-    expect(innerOverlaysAt([role, {}, overlay], "demo", "box-1", "demo/box-1").map((o) => o.pages)).toEqual([
+    expect(seen([role, {}, overlay], "box-1").map((layer) => layer.pages)).toEqual([
       { "demo/box-1": { cells: { mine: { view: "role" } } } },
       expect.objectContaining({ "demo/box-1": expect.objectContaining({ cells: expect.anything() }) }),
     ]);
-    expect(innerOverlaysAt([overlay], "demo", "nobody", "demo/nobody")).toEqual([]);
-    expect(innerOverlaysAt([], "demo", "box-1", "demo/box-1")).toEqual([]);
-    expect(innerOverlays([role, overlay], "demo", "box-1", "content")).toEqual([
+    expect(seen([overlay], "nobody")).toEqual([]);
+    expect(seen([], "box-1")).toEqual([]);
+    const container = { key: "box-1", widget: "box", model: "widgets.box-1", template: "default" };
+    expect(innerOverlays([role, overlay], "demo", container, "content")).toEqual([
       { pages: { demo: { cells: { mine: { view: "role" } } } } },
       innerOverlay(overlay, "demo", "box-1", "content"),
     ]);
+  });
+
+  it("keeps the person's own layer whatever it says of the cells inside, with where they are", () => {
+    const own = ownLayer({ pages: { demo: { view: "x" } } }, ["qa"]);
+    const box = { widget: "box", model: "widgets.box-1", template: "a" };
+    const inner1 = innerOverlays([own], "demo", { key: "box-1", ...box }, "tabs.0.content");
+    const place = { page: "demo", key: "box-1", ...box, layoutPath: "tabs.0.content" };
+    expect(inner1).toEqual([{ pages: {}, own: { roles: ["qa"], inside: place } }]);
+    // One level deeper the page's name an adapter gives is the nested one; the place keeps the page's own.
+    const container = { key: "inner", widget: "box", model: "widgets.inner", template: "default" };
+    expect(innerOverlays(inner1, "demo/box-1", container, "content")[0]?.own?.inside).toEqual({
+      page: "demo",
+      key: "box-1/tabs.0.content/inner",
+      widget: "box",
+      model: "widgets.inner",
+      template: "default",
+      layoutPath: "content",
+    });
   });
 });
 
