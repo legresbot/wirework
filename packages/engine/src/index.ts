@@ -76,6 +76,8 @@ export {
   parsePageFile,
 } from "./pages-file";
 export type { MergedPages, PageFileInput, PageVersion } from "./pages-file";
+export { pageFileFindings } from "./page-check";
+export type { FileCheckInput, FileFault, FileFinding, FilePath, FileWord } from "./page-check";
 export { importPageFile } from "./page-import";
 export type { PageImport, PageImportInput } from "./page-import";
 export {
