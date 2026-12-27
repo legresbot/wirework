@@ -41,7 +41,11 @@ import { ViewSwitcher } from "./view-switcher";
 import { cellTitle as titleOfCell, type CellTitle } from "./widget-words";
 
 /** In place of the dialogs until their code is there — and, when it does not arrive, a problem with "Load again". */
-const CustomizeDialogs = lazyComponent(() => import("./customize-dialogs"), { name: "dialogs", minHeight: "0" });
+const CustomizeDialogs = lazyComponent(() => import("./customize-dialogs"), {
+  name: "dialogs",
+  failed: "This could not be loaded.",
+  minHeight: "0",
+});
 
 export interface CustomizeBarProps {
   toolbar: PageToolbarState;

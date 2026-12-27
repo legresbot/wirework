@@ -19,6 +19,7 @@ import { cellTitle as titleOfCell, type CellTitle } from "./widget-words";
 
 const StructureEditor = lazyComponent(() => import("./structure-editor"), {
   name: "structure editor",
+  failed: "The text editor could not be loaded.",
   minHeight: "24rem",
 });
 

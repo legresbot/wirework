@@ -93,7 +93,9 @@ export const codeEditor = implementContract(codeEditorContract, {
   problem (`data-problem="load-failed"`) with "Load again", reported to
   `PageView`'s `onError`.
 - `lazyComponent(load, { name })` is the same thing as a plain component —
-  for `defineWidget`, or a layout engine's `renderer`.
+  for `defineWidget`, or a layout engine's `renderer`. `failed` is a sentence
+  of your own for when the code does not arrive; without it the name and the
+  reason are said.
 - `preloadPage({ page, viewModels, registry, layoutEngines, … })` starts a
   page's code before it opens — on a menu item's hover, say.
 - The contract's module must not import the component's module, not even

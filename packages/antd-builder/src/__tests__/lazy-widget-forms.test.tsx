@@ -1,9 +1,9 @@
 /**
  * The forms a widget is set up in, whose code is a chunk of its own (doc/ADR/0018-lazy-widgets.md): the bar asks for it
  * when an edit begins, so nobody waits for it at a widget's Edit; a form that comes late takes the keyboard's place as
- * one that was there, and one that does not come stops nothing.
+ * one that was there, and one that does not come stops nothing and is asked for again.
  */
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "@wirework/store";
 import { actions, contracts, counter, placedCounter, registryWith } from "./fixtures";
@@ -70,9 +70,57 @@ describe("the forms of a widget", () => {
     network.answer = () => Promise.reject(new Error("the network is down"));
     const { WidgetEditor } = await start();
     render(<WidgetEditor {...given} cell={placedCounter()} onSave={nothing} onCancel={nothing} />);
-    expect((await screen.findByRole("alert")).textContent).toContain('"widget form" could not be loaded');
+    // A sentence, without the name of a module or the address of its file.
+    expect((await screen.findByRole("alert")).textContent).toBe("The form could not be loaded. Load again");
     network.answer = () => Promise.resolve();
     fireEvent.click(screen.getByRole("button", { name: "Load again" }));
     expect((await screen.findByTestId("widget-editor")).getAttribute("data-cell")).toBe("custom-1");
+  });
+
+  it("regression: have the keyboard once Load again brought them, and give it back to the button they opened from", async () => {
+    network.answer = () => Promise.reject(new Error("the network is down"));
+    const { WidgetEditor } = await start();
+    const page = (form: boolean) => (
+      <>
+        <button type="button">Edit: Visits</button>
+        {form ? <WidgetEditor {...given} cell={placedCounter()} onSave={nothing} onCancel={nothing} /> : null}
+      </>
+    );
+    const { rerender } = render(page(false));
+    screen.getByRole("button", { name: "Edit: Visits" }).focus();
+    rerender(page(true));
+    const again = await screen.findByRole("button", { name: "Load again" });
+    // Nobody pressed it yet: the keyboard is where it was.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit: Visits" }));
+    network.answer = () => Promise.resolve();
+    again.focus();
+    fireEvent.click(again);
+    const form = await screen.findByTestId("widget-editor");
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.contains(form)).toBe(true);
+    // From then on a press in it is the form's own affair.
+    const [field] = within(form).getAllByRole("textbox");
+    field?.focus();
+    fireEvent.click(field ?? form);
+    expect(document.activeElement).toBe(field);
+    rerender(page(false));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit: Visits" }));
+  });
+
+  it("regression: are asked for again by the next edit, when they did not arrive with the one before", async () => {
+    network.answer = () => Promise.reject(new Error("the network is down"));
+    const { Customized, WidgetEditor } = await start();
+    const { rerender } = render(<Customized />);
+    fireEvent.click(screen.getByTestId("page-edit"));
+    await waitFor(() => expect(network.asked).toBeGreaterThan(0));
+    await settled();
+    fireEvent.click(screen.getByTestId("page-cancel"));
+    const before = network.asked;
+    network.answer = () => Promise.resolve();
+    fireEvent.click(screen.getByTestId("page-edit"));
+    await waitFor(() => expect(network.asked).toBeGreaterThan(before));
+    await settled();
+    rerender(<WidgetEditor {...given} cell={placedCounter()} onSave={nothing} onCancel={nothing} />);
+    expect(screen.getByTestId("widget-editor")).toBeDefined();
   });
 });

@@ -72,9 +72,10 @@ export const monacoEditor = implementContract(codeEditorContract, {
 
 - `implementContract` takes `load` (and `placeholder: { minHeight }`) in
   place of `component`. For a renderer or a hand-made definition the
-  adapter exports `lazyComponent(load, { name, minHeight })` (`lazy.tsx`):
-  a component like any other, its loading state behind a symbol
-  (`loadingOf`).
+  adapter exports `lazyComponent(load, { name, failed, minHeight })`
+  (`lazy.tsx`): a component like any other, its loading state behind a
+  symbol (`loadingOf`). `failed` is what it says when the code does not
+  arrive, instead of the name and the reason.
 - The `import()` is written in the host's code (or the widget package's),
   so the host's bundler cuts the chunk. The page author changes nothing:
   the cell says `"widget": "acme-code-editor"` as before.
@@ -140,10 +141,12 @@ of its own (`lazyComponent`): the structure editor (ADR-0033) and the
 customize bar's dialogs (ADR-0026) are asked for when they are first shown.
 The forms a widget is set up in — `WidgetBuilder` and `WidgetEditor`, one
 module, `widget-forms.ts` — are asked for when an edit BEGINS
-(`lazy-widget-forms.ts`): a widget's Edit is pressed after that, and its form
-opens at once. A host without the bar gets them with the first form it
-renders. The forms are 62 kB, which nobody who only looks at a page downloads
-any more.
+(`lazy-widget-forms.tsx`): a widget's Edit is pressed after that, and its form
+opens at once. Forms that did not arrive are asked for again by the next edit
+as well as by "Load again", after which the keyboard is in the form. A host
+without the bar gets them with the first form it renders. The forms are 62 kB,
+which nobody who only looks at a page downloads any more. What does not arrive
+says so in a sentence, without a file's address: these are a person's to read.
 
 ### The demo and how it is tested
 
