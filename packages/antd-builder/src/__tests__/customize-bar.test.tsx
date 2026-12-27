@@ -353,6 +353,45 @@ describe("the arrow beside Save", () => {
     expect((await screen.findByTestId("view-audience")).textContent).toBe(whose);
   });
 
+  const REASON = "What is inside a card is the same in every version for everyone. Use Save.";
+  const WAYS = [
+    ["Other ways to save", "save-as-new"],
+    ["More actions", "view-save-as"],
+  ] as const;
+
+  it("makes no new version of what is inside a card for everyone, which is every version's, and says why — nor do the three dots", async () => {
+    render(<Customized target="base" goUp={() => undefined} />);
+    press(/Customize for everyone/);
+    press("Take off visits");
+    // Save is there for it, and so is the arrow: behind it stands the reason.
+    expect(button("Save for everyone").disabled).toBe(false);
+    for (const [behind, testId] of WAYS) {
+      press(behind);
+      const words = await screen.findByTestId(testId);
+      expect(words.textContent).toBe(`Save as a new version…${REASON}`);
+      expect(words.closest("[role=menuitem]")?.getAttribute("aria-disabled")).toBe("true");
+      fireEvent.click(words);
+      expect(screen.queryByTestId("view-name")).toBeNull();
+      press(behind);
+    }
+  });
+
+  it.each([
+    ["a role", { role: "qa" }, /Customize for the qa role/],
+    ["me", "user", /Customize for me/],
+  ] as const)("makes a new version of what is inside a card for %s: the old one keeps its own", async (...given) => {
+    const [, target, begin] = given;
+    render(<Customized target={target} goUp={() => undefined} />);
+    press(begin);
+    press("Take off visits");
+    for (const [behind, testId] of WAYS) {
+      press(behind);
+      fireEvent.click(await screen.findByTestId(testId));
+      expect(screen.queryByText(REASON)).toBeNull();
+      fireEvent.click(await screen.findByTestId("view-cancel"));
+    }
+  });
+
   it("is there from the start and locked with nothing to save, so no button comes with the first change", () => {
     render(<Customized />);
     expect(arrow()).toBeNull();

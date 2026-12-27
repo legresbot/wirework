@@ -59,6 +59,8 @@ export interface CustomizeTexts {
   structureProblems: Record<StructureProblem["kind"], string>;
   /** Why the shown view cannot be renamed or deleted though the user may edit: it is not the audience's own. */
   notOwnView: string;
+  /** Why an edit for everyone of what is INSIDE a widget is not saved as a new version: there is one such layout, for every version. */
+  sharedContent: string;
   /** What was just done, said for a moment; `{name}` is filled in. */
   done: Record<PageViewDone["kind"], string>;
   copied: string;
@@ -330,6 +332,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
       "The page does not have the cell “{cell}” here for you, or not in this form. Your own version can move, resize and leave out what the page has, and brings nothing of its own.",
   },
   notOwnView: "Only versions made for this audience can be renamed or deleted — save a copy to change this one",
+  sharedContent: "What is inside a card is the same in every version for everyone. Use Save.",
   done: {
     "save-as": "Saved the version “{name}”",
     rename: "Renamed the version to “{name}”",

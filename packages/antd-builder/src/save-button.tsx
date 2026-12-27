@@ -33,7 +33,7 @@ export function SaveButton({ toolbar, views, blockedBy, texts, ui }: SaveButtonP
     views === undefined || shown === undefined
       ? []
       : [
-          saveAsItem(views, texts, ui, {
+          saveAsItem(toolbar, views, texts, ui, {
             testId: "save-as-new",
             hint: filled(labels.saveAsHint, { name: viewTitle(shown, texts) }),
           }),
