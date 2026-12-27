@@ -42,6 +42,8 @@ export interface TextPlaces {
   foldedAs?: ((names: readonly PlaceName[]) => string | undefined) | undefined;
   /** Where the text opens; without it at its first difference, or at the top. */
   opensAt?: TextPath | undefined;
+  /** Where Find looks before it looks at the rest of the text. */
+  findsFirstIn?: TextPath | undefined;
   /** Where the editor's `problem` is, to be said there: a place, or wherever the text stops being JSON. */
   problemAt?: TextPath | "syntax-error" | undefined;
   /** The caret is in another place — put there by the person, or with the text. */

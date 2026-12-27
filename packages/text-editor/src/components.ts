@@ -6,7 +6,7 @@
  * (doc/ADR/0018-lazy-widgets.md). What every page may have — the contracts, the widgets' definitions — is the package's
  * main entry.
  */
-export { TextEditor, type TextEditorProps } from "./text-editor";
+export { TextEditor, type TextEditorControls, type TextEditorProps } from "./text-editor";
 export { TextComparison, type TextComparisonProps } from "./text-comparison";
 export { textProblem } from "./languages";
 export { DEFAULT_TEXT_LABELS } from "./labels";

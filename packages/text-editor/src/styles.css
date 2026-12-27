@@ -558,6 +558,84 @@
   text-indent: 0;
 }
 
+/* Find, over the text: the library's panel with the letters, the fields and the buttons of the page around it. */
+.ww-text-code .cm-panels {
+  border: 0;
+  background: var(--ant-color-bg-container, #ffffff);
+  color: inherit;
+}
+
+.ww-text-code .cm-panel.ww-text-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 2.5rem 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  font-family: var(--ant-font-family, system-ui, sans-serif);
+  font-size: 0.8125rem;
+}
+
+.ww-text-find :is(input, button, label) {
+  margin: 0;
+  font: inherit;
+}
+
+.ww-text-find .cm-textfield {
+  width: 13rem;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.ww-text-find :is(.cm-textfield, .cm-button) {
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--ant-color-border, #d9d9d9);
+  border-radius: 0.25rem;
+  background: var(--ant-color-bg-container, #ffffff);
+  color: inherit;
+}
+
+.ww-text-find .cm-button:hover {
+  border-color: var(--ant-color-primary, #1677ff);
+}
+
+.ww-text-find :is(input, button):focus-visible {
+  outline: 2px solid var(--ant-color-primary, #1677ff);
+  outline-offset: -1px;
+}
+
+.ww-text-find label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* As wide as "12 of 345": the buttons beside it stay while somebody types. */
+.ww-text-find-count {
+  min-width: 6.5rem;
+}
+
+.ww-text-find-nothing {
+  /* The palette's darker red, as every problem here. */
+  color: var(--ant-red-7, #cf1322);
+}
+
+.ww-text-find .cm-button[name="close"] {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.75rem;
+  border-color: transparent;
+}
+
+/* A name that is found, as the library marks a text that is, and the one that was gone to. */
+.ww-text-code .ww-text-found .ww-text-name {
+  background: #ffff0054;
+}
+
+.ww-text-code .ww-text-found-this .ww-text-name {
+  background: #ff6a0054;
+}
+
 /* Why the text cannot be taken as it is, under it; empty, it stays (a live region) and takes no line. */
 .ww-text-problem {
   flex: none;

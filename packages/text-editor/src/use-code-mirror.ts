@@ -26,7 +26,7 @@ import {
   syntaxHighlighting,
 } from "@codemirror/language";
 import { getOriginalDoc, originalDocChangeEffect } from "@codemirror/merge";
-import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
+import { highlightSelectionMatches, openSearchPanel } from "@codemirror/search";
 import {
   Annotation,
   ChangeSet,
@@ -42,6 +42,7 @@ import { EditorView, highlightActiveLine, keymap, lineNumbers, scrollPastEnd, Vi
 import { compareTexts } from "./compare-texts";
 import type { TextLanguage } from "./contracts";
 import type { TextLabels } from "./labels";
+import { find } from "./find";
 import { supportOf } from "./languages";
 import {
   changeMarks,
@@ -91,6 +92,8 @@ export interface EditorHandle {
   view: () => EditorView | undefined;
   /** Whatever is done in the text is done in `other` as well, until the function this returns is called. */
   follow: (other: EditorView) => () => void;
+  /** Find is opened, with the keyboard in its field. */
+  find: () => void;
   /** The other view is closed: the text shows where the caret went to meanwhile, and has the keyboard when nothing else has. */
   resume: () => void;
 }
@@ -305,7 +308,8 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
         highlightActiveLine(),
         highlightSelectionMatches(),
         undoKeys(undo, redo),
-        keymap.of([...searchKeymap, ...defaultKeymap, ...historyKeymap, ...foldKeymap]),
+        find({ labels: () => latest.current.labels, places: () => latest.current.places, parts: testIds.parts }),
+        keymap.of([...defaultKeymap, ...historyKeymap, ...foldKeymap]),
         marked,
         language === "json" ? textPlaces(() => latest.current.places, testIds.parts) : [],
         said.of(attributes({ testId: testIds.text, ...latest.current })),
@@ -389,6 +393,9 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
         return () => {
           follower.current = undefined;
         };
+      },
+      find: () => {
+        if (drawn.current !== undefined) openSearchPanel(drawn.current.view);
       },
       resume: () => {
         const current = drawn.current?.view;

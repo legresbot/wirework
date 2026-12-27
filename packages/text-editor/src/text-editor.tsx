@@ -11,7 +11,7 @@ import { CompareDialog } from "./compare-dialog";
 import { DifferencesBar } from "./differences-bar";
 import { useTextEditor, type TextEditorProps } from "./use-text-editor";
 
-export type { TextEditorProps } from "./use-text-editor";
+export type { TextEditorControls, TextEditorProps } from "./use-text-editor";
 
 export function TextEditor(props: TextEditorProps) {
   const { parent, differences, nothing, actions, bringBackButton, editor, compares, compare, dialog, ...said } =
