@@ -505,13 +505,25 @@
   }
 }
 
-/* The widgets scroll under the list's words: why the list waits stays in sight. (The margin gives a focus ring its room.) */
+/*
+ * The widgets scroll under the list's words: why the list waits stays in sight. (The margin gives a focus ring its room.)
+ * Where there are more of them a shadow lies at that edge — a scrollbar is not seen on a phone. At the first and at the
+ * last one a cover that scrolls with the rows lies over it.
+ */
 .ww-structure-list ul {
+  --ww-ground: var(--ant-color-bg-container, #ffffff);
+  --ww-shade: var(--ant-color-fill, rgba(0, 0, 0, 0.15));
+
   flex: 1 1 auto;
   min-height: 0;
   margin: 0 -0.25rem;
   padding: 0 0.25rem;
   overflow: auto;
+  background:
+    linear-gradient(var(--ww-ground) 50%, transparent) top / 100% 2rem no-repeat local,
+    linear-gradient(transparent, var(--ww-ground) 50%) bottom / 100% 2rem no-repeat local,
+    linear-gradient(var(--ww-shade), transparent) top / 100% 1rem no-repeat scroll,
+    linear-gradient(transparent, var(--ww-shade)) bottom / 100% 1rem no-repeat scroll;
   list-style: none;
 }
 

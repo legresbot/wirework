@@ -24,6 +24,8 @@ const unmoved = ({ children }: { children: ReactNode }) => (
 
 const pending = () => screen.getByTestId("pending-changes").textContent;
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
+/** The strip's Undo: a difference in the text has one of its own, once it is drawn. */
+const undo = () => fireEvent.click(screen.getByTestId("page-undo"));
 const rows = () =>
   screen
     .queryAllByTestId("list-row")
@@ -99,18 +101,40 @@ describe("the list beside the text", () => {
     };
     const strip = () => screen.getByTestId("edit-banner").textContent;
     await open({ trees, target: { role: "admin" } });
-    expect(rows()).toEqual(["VisitsHide", "ExtraRemove", "OrdersShow again (hidden)"]);
+    expect(rows()).toEqual(["VisitsHide", "OrdersShow again (hidden)", "ExtraRemove"]);
     expect(screen.getByTestId("page-structure-list-hint").textContent).toContain("it cannot be shown again");
     expect(strip()).not.toContain("cannot be shown again");
 
     fireEvent.click(button("Hide: Visits"));
     expect(strip()).not.toContain("cannot be shown again");
     fireEvent.click(button("Remove: Extra"));
-    expect(rows()).toEqual(["VisitsShow again (hidden)", "ExtraShow again (hidden)", "OrdersShow again (hidden)"]);
+    expect(rows()).toEqual(["VisitsShow again (hidden)", "OrdersShow again (hidden)", "ExtraShow again (hidden)"]);
     expect(strip()).toContain("Nothing is kept until you save. After that, this cannot be shown again: Extra.");
-    fireEvent.click(button(/Undo/));
-    expect(rows()).toEqual(["VisitsShow again (hidden)", "ExtraRemove", "OrdersShow again (hidden)"]);
+    undo();
+    expect(rows()).toEqual(["VisitsShow again (hidden)", "OrdersShow again (hidden)", "ExtraRemove"]);
     expect(strip()).not.toContain("cannot be shown again");
+  });
+
+  it("regression: lists a widget that was hidden before the text was opened where it stands, not at the end", async () => {
+    await open();
+    fireEvent.click(button(/Visual editor/));
+    fireEvent.click(button("Take off visits"));
+    fireEvent.click(button(/Text editor/));
+    await screen.findByTestId("page-structure-list");
+    expect(rows()).toEqual(["VisitsShow again (hidden)", "OrdersHide"]);
+    undo();
+    expect(rows()).toEqual(["VisitsHide", "OrdersHide"]);
+  });
+
+  it("regression: calls a widget by the words just typed in its form, which stands open under the text", async () => {
+    await open({ forms: true });
+    fireEvent.click(button(/Visual editor/));
+    fireEvent.click(button("Edit visits"));
+    fireEvent.change(screen.getByTestId(settingFieldId("label")), { target: { value: "Guests" } });
+    fireEvent.click(button(/Text editor/));
+    await screen.findByTestId("page-structure-list");
+    expect(rows()).toEqual(["GuestsHide", "OrdersHide"]);
+    expect(pending()).toBe("Settings of a widget, not saved yet.");
   });
 
   it("regression: says that there is nothing on an empty page", async () => {
@@ -133,7 +157,7 @@ describe("the list beside the text", () => {
     type("x");
     expect(pending()).toBe("Changes, not saved yet.");
     expect(screen.getByTestId("page-structure-list-hint").textContent).toContain("cannot be used as it is");
-    fireEvent.click(button(/Undo/));
+    undo();
     expect(text()).toBe(before);
     expect(pending()).toBe("No changes yet.");
     expect(button("Hide: Visits").disabled).toBe(false);
@@ -163,7 +187,7 @@ describe("two histories, the session's and the editor's", () => {
     expect(text()).toBe(before);
 
     type("y");
-    fireEvent.click(button(/Undo/));
+    undo();
     undoKey();
     expect(text()).toBe(before);
     expect(pending()).toBe("No changes yet.");
@@ -180,7 +204,7 @@ describe("two histories, the session's and the editor's", () => {
     const { type, text } = await open();
     const before = text();
     type("x");
-    fireEvent.click(button(/Undo/));
+    undo();
     expect(text()).toBe(before);
     expect(button(/Redo/).disabled).toBe(false);
     fireEvent.click(button(/Redo/));

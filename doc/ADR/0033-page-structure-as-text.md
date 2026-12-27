@@ -135,8 +135,9 @@ css-grid's `areas` — wants the cell taken out of both, and says so.
 
 `structure-list.tsx`, with the bar's `session` (ADR-0026): "On this page",
 every widget of the layout by the words it shows (`cellTitle`), in the
-layout's order. Beside the text where there is room for both, above it and
-short where there is not; its rows scroll inside it.
+layout's order, a hidden one after the widget it follows on the page. Beside
+the text where there is room for both, above it and short where there is not;
+its rows scroll inside it, and a shadow lies at the edge where there are more.
 
 - A name is a button: its place in the text is brought in sight, and its line
   has a frame until the caret goes on. The frame is not one of the marks of

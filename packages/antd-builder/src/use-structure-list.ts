@@ -41,6 +41,23 @@ export function useFind() {
   return { find, onFind };
 }
 
+/**
+ * The rows' order: the layout's, and a hidden widget after the one it follows where it stands. A row that is there
+ * keeps its place, whatever becomes of its widget: the next one must not slide under the same press.
+ */
+function withNewRows(order: readonly string[], { cells, hiddenCells }: StructureListSession): readonly string[] {
+  const shown = cells.map((cell) => cell.key).filter((id) => !order.includes(id));
+  const hidden = hiddenCells.filter(({ id }) => !order.includes(id));
+  if (shown.length + hidden.length === 0) return order;
+  return hidden.reduce(
+    (rows, { id, after }) => {
+      const place = after === undefined ? 0 : rows.indexOf(after) + 1;
+      return [...rows.slice(0, place), id, ...rows.slice(place)];
+    },
+    [...order, ...shown],
+  );
+}
+
 export function useStructureList({ session, structure, cellTitle, onFind }: StructureListInput) {
   const { cells, hiddenCells, removeCellById, restoreCell, context } = session;
   const shared = context.target === "base";
@@ -49,10 +66,9 @@ export function useStructureList({ session, structure, cellTitle, onFind }: Stru
     ...cells.map((cell) => ({ id: cell.key, name: cellTitle(cell.key, cell), hidden: false })),
     ...hiddenCells.map((cell) => ({ id: cell.id, name: cellTitle(cell.id, cell), hidden: true })),
   ].map((row) => ({ ...row, forGood: goesForGood(row.id) }));
-  // A row stays where it was when its widget is hidden: the next one must not slide under the same press.
-  const [order, setOrder] = useState<readonly string[]>([]);
-  const added = listed.map(({ id }) => id).filter((id) => !order.includes(id));
-  if (added.length > 0) setOrder([...order, ...added]);
+  const [before, setOrder] = useState<readonly string[]>([]);
+  const order = withNewRows(before, session);
+  if (order !== before) setOrder(order);
   const rows = [...listed].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 
   /** The row whose widget was just taken off: removed from the shared page it is gone, and its button with it. */
