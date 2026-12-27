@@ -17,8 +17,9 @@ import type { Validator } from "./widget";
 
 /**
  * How much room an appended cell gets: the engine's usual, or "tall" —
- * twice that — for a cell that holds a layout of its own (a card). A hint:
- * an engine whose cells size to their content may ignore it.
+ * twice that — for a cell that holds a layout of its own (a card), or whose
+ * widget asks for it (`WidgetDefinition.cellSize`). A hint: an engine whose
+ * cells size to their content may ignore it.
  */
 export type CellSize = "default" | "tall";
 

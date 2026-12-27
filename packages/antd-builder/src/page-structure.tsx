@@ -1,6 +1,6 @@
 /**
  * The page's STRUCTURE as text, in the page's place — render-only (doc/ADR/0033-page-structure-as-text.md): while
- * the open edit shows the text (`usePageStructure`'s `open`) a CodeMirror editor stands where the page is; its
+ * the open edit shows the text (`usePageStructure`'s `open`) the text editor stands where the page is; its
  * buttons — Copy, Compare side by side, Visual editor (the page itself), and the edit's own Undo, Discard and Save —
  * are in the bar's strip above it. The editor is a chunk of its own (structure-editor.tsx).
  *
@@ -38,14 +38,13 @@ export function PageStructure({ structure, texts, children }: PageStructureProps
         <section className="ww-structure" aria-label={labels.structure} data-testid="page-structure">
           <StructureEditor
             value={text}
-            saved={savedText}
+            compareWith={savedText}
             onChange={change}
             name={labels.structure}
             labels={texts?.labels}
             problem={problem === undefined ? undefined : structureProblemText(problem, words)}
             describedBy={problemId}
-            comparing={comparing}
-            onStopComparing={stopComparing}
+            comparison={{ open: comparing, onClose: stopComparing }}
           />
         </section>
       ) : null}

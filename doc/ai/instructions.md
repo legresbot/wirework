@@ -1675,6 +1675,74 @@ Short status text in a semantic tone (a badge or chip)
 }
 ```
 
+### `antd-text-comparison` — kind `text-comparison`
+
+Two texts, code or JSON, to compare: read side by side, with what differs between them marked
+
+It needs height: in a layout whose cells have an `h`, give its cell twice the `h` of that layout engine's example.
+
+**Inputs** (under `inputs`, each a store path):
+
+- `value` — REQUIRED — Store path holding the text
+- `compareWith` — REQUIRED — Store path of the text it is compared with
+
+**Settings** (the template's other keys):
+
+- `label` — text, default "Text" — What the text is called
+- `compareWithLabel` — text, default "Compared with" — What the text it is compared with is called
+- `language` — one of "text" | "json", default "text" — The language the text is in: its colours and its check
+- `rows` — number, default 5 — Lines in view; a longer text scrolls
+
+**A template that works:**
+
+```json
+{
+  "inputs": {
+    "value": "preview.text",
+    "compareWith": "preview.original"
+  },
+  "label": "Settings",
+  "language": "json",
+  "rows": 5
+}
+```
+
+### `antd-text-editor` — kind `text-editor`
+
+A textarea for a longer text, code or JSON, with line numbers and undo; with a second text to compare with it marks what differs
+
+It needs height: in a layout whose cells have an `h`, give its cell twice the `h` of that layout engine's example.
+
+**Inputs** (under `inputs`, each a store path):
+
+- `value` — REQUIRED — Store path holding the text
+- `compareWith` — Store path of a text to compare with: what differs from it is marked and can be undone
+
+**Events** (under `on`, each a list of reactions):
+
+- `changed` — payload { value, valid, message }; main field `value`; written back to the input `value` by itself when that is bound — Fired on every change a person makes, with the text and whether it is valid in its language
+
+**Settings** (the template's other keys):
+
+- `label` — text, default "Text" — What the text is called
+- `compareWithLabel` — text, default "Compared with" — What the text it is compared with is called
+- `language` — one of "text" | "json", default "text" — The language the text is in: its colours and its check
+- `rows` — number, default 5 — Lines in view; a longer text scrolls
+
+**A template that works:**
+
+```json
+{
+  "inputs": {
+    "value": "preview.text",
+    "compareWith": "preview.original"
+  },
+  "label": "Settings",
+  "language": "json",
+  "rows": 5
+}
+```
+
 ### `antd-timeline` — kind `timeline`
 
 A history: entries in order, each a text with a time and a tone
@@ -1696,36 +1764,6 @@ A history: entries in order, each a text with a time and a tone
   "inputs": {
     "items": "preview.history"
   }
-}
-```
-
-### `demo-code-editor` — kind `code-editor`
-
-A code editor with line numbers; emits every change with the text (for the page "editor")
-
-**Inputs** (under `inputs`, each a store path):
-
-- `value` — REQUIRED — Store path holding the code
-
-**Events** (under `on`, each a list of reactions):
-
-- `changed` — payload { value }; main field `value`; written back to the input `value` by itself when that is bound — Fired on every change with the code
-
-**Settings** (the template's other keys):
-
-- `label` — text, default "Code" — What the editor is named
-- `language` — one of "json" | "javascript" | "text", default "json" — The language the code is in
-- `rows` — number, default 10 — Lines in view
-
-**A template that works:**
-
-```json
-{
-  "inputs": {
-    "value": "preview.code"
-  },
-  "label": "Code",
-  "rows": 3
 }
 ```
 

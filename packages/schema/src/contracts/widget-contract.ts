@@ -18,6 +18,7 @@ import type { WidgetEvents } from "./events";
 import type { WidgetIO } from "./io";
 import { widgetBindingsSchema } from "./reactions";
 import { RESERVED_VIEW_MODEL_KEYS } from "./settings";
+import type { CellSize } from "./layout-engine";
 import type { WidgetPreviewSpec, WidgetProps } from "./widget";
 
 /** The settings object, plain or with a rule of its own on top (`.refine()`, `.superRefine()`). */
@@ -36,6 +37,8 @@ export interface WidgetContractInput<IO extends WidgetIO, E extends WidgetEvents
   preview?: WidgetPreviewSpec;
   /** The settings that hold a layout shown inside the widget (`WidgetDefinition.contains`). */
   contains?: readonly string[];
+  /** The room a builder gives a new cell with it (`WidgetDefinition.cellSize`). */
+  cellSize?: CellSize;
 }
 
 /**

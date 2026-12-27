@@ -31,7 +31,7 @@ import {
 import { useStorePath } from "@wirework/react";
 import type { EngineLock } from "./locks";
 import { modelNamespaceOf, type BuilderNaming } from "./naming";
-import { newWidget, placeWidgetOp, sizeOf } from "./page-cells";
+import { newWidget, placeWidgetOp } from "./page-cells";
 import type { EditContext } from "./page-edits";
 import type { Commit } from "./use-commit";
 import type { WidgetSettings } from "./form-drafts";
@@ -159,8 +159,9 @@ export function useBuilder({
    * Place a widget: a fresh BASE widget template holding the bindings (input
    * paths + event reactions) and the settings the user typed (the widget's
    * defaults fill the rest), plus a cell appended by the page's engine
-   * plugin — a TALL one for a container, whose layout needs the room. It
-   * answers `false` when nothing was placed, as `commit` does.
+   * plugin — a TALL one for a container, whose layout needs the room, and
+   * for a widget that asks for it. It answers `false` when nothing was
+   * placed, as `commit` does.
    */
   const addWidget = useCallback(
     // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- a host's own function of this type may answer nothing
@@ -182,7 +183,7 @@ export function useBuilder({
         bindings,
         settings,
       );
-      const { cell, template, layouts } = placed;
+      const { cell, size, template, layouts } = placed;
       let written: unknown;
       if (context !== undefined && context.target !== "base") {
         // For a role: the cell into the role's own view, the template shared — and nothing of anybody's own views.
@@ -190,7 +191,7 @@ export function useBuilder({
         const { viewModels: next } = place({ viewModels: prev, userViewModels: {} });
         written = commit({ viewModels: next });
       } else {
-        const page = target.engine.appendCell(target.template, cell, sizeOf(layouts.length > 0));
+        const page = target.engine.appendCell(target.template, cell, size);
         written = commit({
           viewModels: updateWidgetTemplate(setPath(prev, path, page), cell.model, cell.template, () => template),
         });

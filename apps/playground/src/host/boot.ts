@@ -8,7 +8,7 @@
  *
  * REGISTRATION (doc/ADR/0029-client-pages-in-pieces.md, "The common
  * registration"): this file registers what is the LIBRARY's — the standard
- * contracts, the antd widgets, the grid table, the layout engines, the
+ * contracts, the antd widgets, the grid table, the text editor, the layout engines, the
  * table-view actions — and reads the application's PIECES from its lists:
  * everybody's (`common/pieces.ts`) and every page's
  * (`pages/<page>/pieces.ts`, found by a glob). A new page, piece or
@@ -81,6 +81,7 @@ import { createServices, type Navigator, type Services } from "../services";
 import { builderPage, sessionState } from "./app-state";
 import { gridTable } from "./grid-table";
 import { createSessionLoader } from "./session-loader";
+import { textContracts, textWidgets } from "./text-widgets";
 
 /** The roots of the demo application's store that outlive a page visit. */
 export const APP_ROOTS = ["app", "viewModels", "userViewModels"] as const;
@@ -184,9 +185,10 @@ export function boot({ navigator }: { navigator: Navigator }) {
 
   // 2 · The LIBRARY's own. A widget's factory takes the pieces and reads the points it accepts: the tables their
   //     cells, toolbar items and row actions, the grid table its menu filters too.
-  for (const contract of [...standardContracts, gridTableContract]) contracts.register(contract);
+  for (const contract of [...standardContracts, gridTableContract, ...textContracts]) contracts.register(contract);
   for (const widget of createAntdWidgets({ pieces })) registry.register(widget);
   registry.register(gridTable(pieces));
+  for (const widget of textWidgets) registry.register(widget);
   // Layout engines are plugins too: a page template names one.
   for (const engine of [reactGridLayoutEngine, flexRowsEngine, cssGridEngine, gridstackEngine, flexLayoutEngine]) {
     layoutEngines.register(engine);
