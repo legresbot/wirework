@@ -193,9 +193,9 @@ same page twice.
   import nothing of the demo.
 - `route.menu` would leave `page.json`. The menu would be a file of the
   host. Import page ignores the field already.
-- New names for `reset-counter`, `log-event` and `clear-selected-run`
-  would be a new data format of the demo (ADR-0017), because stored
-  pages name them.
+- New names for `reset-counter` and `log-event`, and removing
+  `clear-selected-run`, would be a new data format of the demo
+  (ADR-0017), because a stored page may name them.
 
 ### Phases
 
