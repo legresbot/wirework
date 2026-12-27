@@ -5,12 +5,11 @@
 
 ## 1. Decision
 
-Proposed, not built. A table's own filters that the bar has no room for go
-behind a "Filters" button beside "Columns", which stays as it is. Each
-filter gains `place: "bar" | "menu"` (default `bar`). The button shows how
-many of the menu's filters have a choice. Same controls, same ports, same
-`filter-changed`. Chips for what is chosen are a second phase. Four points
-wait for the owner.
+Proposed, not built. A table's own filters that find no room in its bar
+go behind a button "Filters". It stands beside "Columns", which stays as
+it is. Each filter says where it belongs: `place: "bar"` or `"menu"`.
+The button shows how many of its filters are in use. Labels that show
+what is chosen would be a second step. Four points wait for the owner.
 
 ## 2. Problem
 
@@ -45,103 +44,90 @@ rows — the very thing the user came to see.
 
 What the decision rests on:
 
-- **The bar has three parts:** the title at the left; at the right the
-  table's own filters, each a label and a control about 10 rem wide (a
-  period is two date-time fields, about twice that); then the tools and the
-  "Columns" button. When they do not fit, the filters WRAP onto a second
-  line: the bar grows taller, nothing is hidden.
-- **"Columns" is the user's VIEW of the table:** a popover with a checkbox
-  per column, a drag to reorder, pinning and Reset, kept in local storage
-  (or a port).
-- **A filter's choice is DATA of the page:** it lives in the store
-  (`filterIn` / `filterLike` / `filterBetween`), is sent to the server and
-  is cleared by the toolbar's "Reset Filters". The bar's filters, the header
-  dropdowns and the filter row are views of that one choice.
-- **Nothing says what is filtered by** once a control is out of view. An
-  enabled "Reset Filters" is the only table-wide sign.
-- **A control inside a popover works:** the header dropdowns hold a Select
-  and date pickers in one.
+- The bar holds the title at the left, and at the right the table's
+  filters, its tools and "Columns". A filter is about 10 rem wide, a
+  period twice that. When they do not fit, the filters wrap and the bar
+  grows.
+- "Columns" is how a user wants to see the table. It is kept in the
+  browser, or at a port.
+- What a filter says is data of the page. It is in the store, goes to
+  the server, and "Reset Filters" clears it. The bar, the headers and
+  the filter row show the same choice.
+- When a filter is out of view, only "Reset Filters" shows that
+  something is filtered at all.
 
 ## 3. Details
 
-A "Filters" button with a place per filter (options A and C below);
-"Columns" is left as it is.
+The table on AG Grid already has a filters menu of its own (ADR-0024).
+This record is about the antd tables.
 
 ### The rule
 
-- A filter gains `place: "bar" | "menu"`. The default is `bar`, so the
-  change is additive and needs no migration.
-- Filters placed in the menu stand in a popover opened by a "Filters" button
-  between the bar's own filters and the tools.
-- The button reads "Filters", or "Filters · 2" with the count of the menu's
-  filters that have a choice. It is in the bar only while a filter is placed
-  in the menu.
-- In the popover: a label over each control, the same control the bar and
-  the filter row use (`FilterControl`), applying as they do — values and
-  periods at once, a text on Enter or on leaving the field.
-- "Reset" at the popover's foot clears the MENU's filters only. The
-  toolbar's "Reset Filters" still clears everything.
-- The menu's filters stay one choice with everything else: the same three
-  ports, the same `filter-changed`. A page's reactions do not change.
+- A filter gets `place`, `bar` by default. So no stored page changes and
+  none needs a migration.
+- The filters with `menu` stand in a box that the button opens. The
+  button is there only when a filter belongs in it. It is no setting of
+  its own.
+- The button says "Filters", or "Filters · 2" when two of them are in
+  use.
+- In the box each filter has its label above it. It is the same control
+  as in the bar and applies in the same way: values and periods at once,
+  a text on Enter or when the field is left.
+- "Reset" in the box clears the filters in the box. "Reset Filters" in
+  the bar still clears all.
+- It is one choice with all other filters: the same ports, the same
+  event `filter-changed`. A page's reactions do not change.
 
-### The build
+### How it would be tested
 
-- **Contract** (`table`, shared by both table kinds): `place` on
-  `tableFilterSchema`. The menu is not a setting of its own — it exists when
-  a filter is placed in it.
-- **antd:** `useToolbarFilters` returns the bar's entries and the menu's; a
-  render-only `FiltersMenu` (a Popover, as `ColumnMenu` is) in
-  `table-toolbar.tsx`. The count is derived from the entries, not kept.
-- **Facts for tests:** the button `table-filters-menu` with `data-count`;
-  each control in the popover `table-menu-filter` with the attributes a bar
-  filter has (`data-column`, `data-property`, `data-kind`, `data-values`).
-- **Proof:** a `FiltersMenu` story (two filters in the bar, two in the menu:
-  a pick writes the port and raises the count; the menu's Reset leaves the
-  bar's choice alone; the toolbar's reset clears both) and scenarios on the
-  demo table that has the bar filters, with "Reference" kept in the bar and
-  "Started" — the widest control — behind the button.
+By a story with two filters in the bar and two in the menu, and by
+scenarios on a table of the demo. The first thing to try is a period:
+its calendar opens from inside the box. The filters in the headers do
+the same, so it should work.
 
 ### Phases
 
-1. `place`, the "Filters" button with its count, the popover, the story, the
-   scenarios, the demo page.
-2. Chips for what is chosen (option E), for every filter of the table.
+1. `place`, the button with its number, the box.
+2. Labels for what is chosen, for every filter of the table.
 
 ### Fallback
 
-If one button is wanted for reasons of room: a "Columns" popover with a
-second TAB, not a renamed button with stacked sections. The two halves keep
-their own Reset and their own height.
+If there may be only one button: a box with two tabs, one for filters
+and one for columns. Not one long box with both. Each keeps its own
+Reset and its own height.
 
 ### For the owner to decide
 
-1. Two buttons — "Filters" and "Columns" (proposed) — or one with two tabs
-   (the fallback).
-2. A place per filter (proposed), or one switch for the whole list —
+1. Two buttons, "Filters" and "Columns" (proposed), or one with two
+   tabs.
+2. A place for each filter (proposed), or one switch for all. That is
    simpler, but then the filter used every time is behind a click too.
-3. The menu's filters apply at once, as in the bar (proposed), or wait for
-   an "Apply" button in the popover — fewer requests while several are set,
-   one more click, and a second way to apply a filter.
-4. Whether the chips (phase 2) are wanted, and whether before or after.
+3. The filters in the box apply at once, as in the bar (proposed), or
+   after an "Apply" button. That means fewer requests when several are
+   set, one more click, and a second way to apply a filter.
+4. Are the labels of phase 2 wanted, and before or after phase 1?
 
 ## 4. Options weighed
 
-| Option                                                 | Verdict                                                                                                                                                                                                                                   |
-| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A. A "Filters" button beside "Columns"                 | Proposed. One more button, and the two jobs stay apart: what rows I see, and how the table looks. A filter behind a button costs a click, so the count is needed — without it a list is short for no visible reason.                      |
-| B. One "Menu" button with sections Filters and Columns | Not proposed. Filters are used often, reach the server and are the page's data; columns are set rarely and stay in the browser; each Reset means something else. A drag list and a form in one popover is tall, and "Menu" names neither. |
-| C. A place per filter                                  | Proposed, with A. The page author keeps the one or two filters people use every time in view and puts the rest away — what ProTable's light filter does with its "more" group.                                                            |
-| D. Overflow by width                                   | Refused. Nothing to configure, but a filter is in a different place on every screen — hard to teach, document and test — and the bar must be measured on every resize.                                                                    |
-| E. Chips for what is chosen                            | Phase 2, a decision of its own. Answers "why is the list short" for every filter, the headers' too; adds a line to the table's height only while something is chosen.                                                                     |
-| F. A drawer at the side                                | Waits for a page with more filters than a popover holds. Heavy for one or two filters, and it covers the table it filters.                                                                                                                |
+- A button "Filters" beside "Columns". Proposed. Two jobs stay apart:
+  which rows I see, and how the table looks. A filter behind a button is
+  out of sight, so the number is needed. Without it a list is short for
+  no visible reason.
+- One button "Menu" for both. Not proposed. Filters are used often,
+  reach the server and belong to the page. Columns are set rarely and
+  stay in the browser. Their Resets mean different things, and "Menu"
+  names neither.
+- A place for each filter. Proposed, with the first. The author keeps
+  the one or two that people use every time in view.
+- What does not fit goes behind the button by itself. Dropped. There is
+  nothing to configure, but a filter is in another place on every
+  screen. That is hard to teach, to document and to test, and the bar
+  must be measured again and again.
+- Labels for what is chosen. Phase 2. They answer "why is the list so
+  short?" for every filter, those in the headers too. They cost a line
+  of height while something is chosen.
+- A drawer at the side. Waits for a page with more filters than a box
+  can hold. It is much for one or two, and it covers the table.
 
-Trade-offs accepted:
-
-- A filter behind the button is out of sight. The count is the only sign
-  until the chips exist; a page author should keep the filter people use
-  every time in the bar.
-- Two Resets on one table mean different things. The menu's is labelled for
-  what it clears.
-- A period in a popover opens a calendar from inside a popover. The header
-  dropdowns do the same, so it is known to work; it is the first thing to
-  try in the story.
+Accepted with it: two Resets on one table mean different things. The one
+in the box says what it clears.
