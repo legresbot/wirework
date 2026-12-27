@@ -181,3 +181,59 @@ export const MyVersionOfAnotherPageIsRefused: Story = {
     await expect(canvas.getByRole("button", { name: /Customize for me/ })).toBeEnabled();
   },
 };
+
+/**
+ * Inside a card: where one is, and the way back, on a line at the top of the window however far the page is scrolled —
+ * the names as antd's Breadcrumb draws them. While the strip is scrolled away it says how many changes wait.
+ */
+export const InsideAWidget: Story = {
+  args: { cards: true },
+  decorators: [
+    (Story) => (
+      <div style={{ minHeight: "200vh" }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for me/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Edit content of team" }));
+    const way = canvas.getByTestId("layout-way");
+    await expect(way).toHaveFocus();
+    await expect(within(way).getByTestId("layout-crumbs")).toHaveTextContent("The page/Team");
+    await userEvent.click(canvas.getByRole("button", { name: "Take off orders" }));
+    await expect(canvas.queryByTestId("layout-way-changes")).toBeNull();
+    window.scrollTo(0, 500);
+    await waitFor(() => expect(canvas.getByTestId("layout-way-changes")).toHaveTextContent("1 change, not saved yet."));
+    await expect(Math.round(way.getBoundingClientRect().top)).toBe(0);
+    // The keyboard goes from the line to the way back at once.
+    way.focus();
+    await userEvent.tab();
+    await expect(canvas.getByRole("button", { name: "Back to The page" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await expect(canvas.queryByTestId("layout-way")).toBeNull();
+    await expect(canvas.getByTestId("pending-changes")).toHaveTextContent("1 change, not saved yet.");
+    window.scrollTo(0, 0);
+  },
+};
+
+/** Four levels down the middle of the way is behind three dots; the keyboard opens them. */
+export const DeepInsideWidgets: Story = {
+  args: { cards: true, target: "base" },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
+    for (const card of ["team", "numbers", "details"])
+      await userEvent.click(canvas.getByRole("button", { name: `Edit content of ${card}` }));
+    await expect(canvas.getAllByTestId("layout-crumb").map((name) => name.textContent)).toEqual([
+      "The page",
+      "Numbers",
+      "Details",
+    ]);
+    canvas.getByRole("button", { name: "The levels between" }).focus();
+    await userEvent.keyboard("{Enter}");
+    const between = await page().findByTestId("layout-crumb-between");
+    await waitFor(() => expect(between).toBeVisible());
+    await userEvent.click(between);
+    await expect(canvas.getByRole("button", { name: "Back to The page" })).toBeVisible();
+  },
+};

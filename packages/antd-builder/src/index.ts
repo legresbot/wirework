@@ -38,7 +38,7 @@ export type { StructureLabels } from "./structure-texts";
 // The question before unsaved changes are lost — for what ends an edit from outside the bar (a host's sign-in, its router).
 export { useDiscardGuard } from "./use-customize-ui";
 export type { DiscardGuard } from "./use-customize-ui";
-// The question before a step that saves on its way — for "Edit content" on the host's page (doc/ADR/0009-containers.md).
+// The question before a step that saves on its way — for a host whose layouts are each an edit of their own (doc/ADR/0009-containers.md).
 export { useSaveGuard } from "./use-save-guard";
 export type { SaveGuard } from "./use-save-guard";
 
@@ -49,8 +49,8 @@ export { WidgetForm } from "./widget-form";
 export type { WidgetFormProps } from "./widget-form";
 export { conditionFieldId, paramFieldId, portFieldId, reactionFieldId, settingFieldId } from "./ids";
 
-// A widget's name in plain words — a kind of widget's, a placed one's —, what a form still needs, why Add is locked.
-export { cellTitle, DEFAULT_ADD_LOCK_TEXTS, gapText, stillNeeded, widgetTitle } from "./widget-words";
+// A widget's name in plain words — a kind of widget's, a placed one's, its inside's —, what a form still needs, why Add is locked.
+export { cellTitle, DEFAULT_ADD_LOCK_TEXTS, gapText, levelTitle, stillNeeded, widgetTitle } from "./widget-words";
 export type { CellTitle, NamedCell } from "./widget-words";
 
 export { PathCombobox } from "./path-combobox";

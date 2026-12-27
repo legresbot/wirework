@@ -13,8 +13,9 @@ import { CustomizeBar, type CustomizeBarProps } from "../customize-bar";
 import { DEFAULT_CUSTOMIZE_TEXTS } from "../customize-texts";
 import { useSaveGuard } from "../use-save-guard";
 import { reactionFieldId, settingFieldId } from "../widget-form";
-import { cellTitle } from "../widget-words";
+import { cellTitle, levelTitle } from "../widget-words";
 import { Customized, twoCounters } from "./customized";
+import { counter } from "./fixtures";
 
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
@@ -981,14 +982,14 @@ describe("a step that saves on its way", () => {
   it("goes up a breadcrumb at once with nothing changed", () => {
     const goTo = vi.fn();
     render(<Inside changes={0} goTo={goTo} />);
-    press("demo");
+    press("Back to demo");
     expect(goTo).toHaveBeenCalledWith(undefined);
   });
 
   it("asks before a breadcrumb saves what was changed, and goes nowhere when the person stays", async () => {
     const goTo = vi.fn();
     render(<Inside changes={2} goTo={goTo} unplaced />);
-    press("demo");
+    press("Back to demo");
     const question = await screen.findByRole("dialog");
     expect(question.textContent).toContain("Save what you changed before you go on?");
     // … and tells of a widget that would be left out of it.
@@ -1001,7 +1002,7 @@ describe("a step that saves on its way", () => {
     const done: string[] = [];
     const goTo = () => void done.push("up");
     render(<Inside changes={2} goTo={goTo} lock="permission" onCancel={() => void done.push("discarded")} />);
-    press("demo");
+    press("Back to demo");
     const question = await screen.findByRole("dialog");
     expect(question.textContent).toContain("Discard 2 unsaved changes?");
     fireEvent.click(within(question).getByRole("button", { name: "Discard changes" }));
@@ -1102,5 +1103,26 @@ describe("cellTitle — a placed widget's name", () => {
   it("is the id in words when it says nothing — and the kind of widget when the builder made the id", () => {
     expect(cellTitle("runs-table", { widget: "antd-table", viewModel: {} })).toBe("Runs table");
     expect(cellTitle("custom-2", { widget: "antd-infinite-table", viewModel: undefined })).toBe("Infinite table 2");
+  });
+});
+
+describe("levelTitle — what the inside of a widget is called", () => {
+  const cell = (key: string, widget: string, viewModel: object) => ({
+    key,
+    widget,
+    viewModel,
+    model: `widgets.${key}`,
+    template: "default",
+    definition: counter,
+  });
+
+  it("is the widget's name, and which of its tabs or panels it is, where it has several", () => {
+    expect(levelTitle({ at: undefined })).toBeUndefined();
+    const tabs = cell("runs-tabs", "antd-tabs", {});
+    expect(levelTitle({ at: "a", cell: cell("a", "antd-card", { title: "Preferences" }) })).toBe("Preferences");
+    expect(levelTitle({ at: "a/tabs.0.content", cell: tabs, part: { number: 1, label: "Late" } })).toBe(
+      "Runs tabs: Late",
+    );
+    expect(levelTitle({ at: "a/tabs.1.content", cell: tabs, part: { number: 2 } })).toBe("Runs tabs: 2");
   });
 });
