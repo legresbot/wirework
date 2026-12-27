@@ -4,13 +4,14 @@
  * captions where the options name them. To a screen reader it is a combobox
  * named by the crumb ("Application, Billing"), and its options a listbox.
  *
- * antd's Dropdown places and closes the list; what is in it is our own: the
- * menu antd puts there is a menu of commands, with nothing chosen in it, no
- * search and no word for "still loading". Render-only: logic in useCrumbChoice.
+ * antd's Dropdown places and closes the list; what is in it is our own, drawn
+ * as the menu antd puts there (styles.css): that one is a menu of commands,
+ * with no search and no word for "still loading". Render-only: logic in
+ * useCrumbChoice.
  */
 import { useEffect, type ComponentType, type ReactNode } from "react";
-import { CheckOutlined, DownOutlined, SearchOutlined } from "@ant-design/icons";
-import { Button, Dropdown, Input, Spin } from "antd";
+import { DownOutlined, SearchOutlined } from "@ant-design/icons";
+import { Dropdown, Input, Spin } from "antd";
 import type { Crumb, OfferedOption } from "@wirework/widget-contracts";
 import { useCrumbChoice, type CrumbChoiceView } from "../hooks/use-crumb-choice";
 import type { MenuIcons } from "./antd-menu";
@@ -46,7 +47,6 @@ function Option({ option, view, icons }: { option: OfferedOption; view: ListView
     <>
       <CrumbIcon icons={icons} name={option.icon} />
       <span className="ww-crumb-list__text">{option.text}</span>
-      {chosen ? <CheckOutlined className="ww-crumb-list__check" aria-hidden /> : null}
     </>
   );
   // A real link where it leads somewhere — opened in another tab as any link is —, reached by the list's own keys.
@@ -95,7 +95,6 @@ function ChoiceList({
         <div className="ww-crumb-list__search">
           <Input
             ref={holdBox}
-            variant="borderless"
             prefix={<SearchOutlined aria-hidden />}
             placeholder="Search"
             role="combobox"
@@ -118,6 +117,7 @@ function ChoiceList({
         aria-busy={waiting}
         tabIndex={-1}
         className="ww-crumb-list__options"
+        data-moved={view.moved}
         {...keyboard}
       >
         {view.groups.map((group) => {
@@ -171,11 +171,10 @@ export function CrumbChoice({ crumb, current, loading, icons, onChoose }: CrumbC
       destroyOnHidden
       popupRender={() => <ChoiceList crumb={crumb} view={view} icons={icons} loading={loading} />}
     >
-      <Button
+      <button
         ref={holdButton}
-        type="text"
-        size="small"
-        className={beside ? "ww-crumb__arrow-button" : "ww-crumb__button"}
+        type="button"
+        className={`ww-crumb__opener ww-crumb__opener--${beside ? "beside" : "choice"}`}
         role="combobox"
         aria-label={choice.name}
         aria-haspopup="listbox"
@@ -192,13 +191,13 @@ export function CrumbChoice({ crumb, current, loading, icons, onChoose }: CrumbC
         ) : (
           <>
             <CrumbIcon icons={icons} name={crumb.icon} />
-            <span className="ww-crumb__text" data-crumb-text data-chosen={choice.value !== ""} title={crumb.text}>
+            <span className="ww-crumb__text" data-crumb-text title={crumb.text}>
               {crumb.text}
             </span>
           </>
         )}
         <DownOutlined className="ww-crumb__arrow" aria-hidden />
-      </Button>
+      </button>
     </Dropdown>
   );
 }

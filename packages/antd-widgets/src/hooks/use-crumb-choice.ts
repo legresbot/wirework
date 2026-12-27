@@ -66,6 +66,8 @@ export function useCrumbChoice(crumb: Crumb, onChoose: (option: OfferedOption) =
   const [query, setQuery] = useState("");
   /** The option the keyboard is at, by its value. */
   const [at, setAt] = useState<string | undefined>(undefined);
+  /** The keyboard or the pointer has been at an option since the list opened: until then the chosen one is only shown as chosen. */
+  const [moved, setMoved] = useState(false);
   const button = useRef<HTMLButtonElement | null>(null);
   const box = useRef<InputRef | null>(null);
   const list = useRef<HTMLDivElement | null>(null);
@@ -103,9 +105,14 @@ export function useCrumbChoice(crumb: Crumb, onChoose: (option: OfferedOption) =
       setOpening((before) => before + 1);
       setQuery("");
       setAt(chosen);
+      setMoved(false);
     },
     [chosen],
   );
+  const moveTo = useCallback((value: string | undefined) => {
+    setAt(value);
+    setMoved(true);
+  }, []);
   /** Close, with the keyboard back on the crumb. */
   const leave = useCallback(() => {
     button.current?.focus({ preventScroll: true });
@@ -125,13 +132,13 @@ export function useCrumbChoice(crumb: Crumb, onChoose: (option: OfferedOption) =
     (event: KeyboardEvent) => {
       const step = (by: number) => {
         const from = active === undefined ? -1 : usable.indexOf(active);
-        setAt(usable[(from + by + usable.length) % Math.max(1, usable.length)]?.value);
+        moveTo(usable[(from + by + usable.length) % Math.max(1, usable.length)]?.value);
       };
       const typing = event.target instanceof HTMLInputElement;
       if (event.key === "ArrowDown") step(1);
       else if (event.key === "ArrowUp") step(-1);
-      else if (event.key === "Home" && !typing) setAt(usable[0]?.value);
-      else if (event.key === "End" && !typing) setAt(usable.at(-1)?.value);
+      else if (event.key === "Home" && !typing) moveTo(usable[0]?.value);
+      else if (event.key === "End" && !typing) moveTo(usable.at(-1)?.value);
       else if (event.key === "Enter" || (event.key === " " && !typing)) {
         // A key that ends a word being composed (Japanese, Chinese) picks nothing.
         if (event.nativeEvent.isComposing) return;
@@ -149,13 +156,13 @@ export function useCrumbChoice(crumb: Crumb, onChoose: (option: OfferedOption) =
         const next = [...usable.slice(from), ...usable.slice(0, from)].find((option) =>
           plain(option.text).startsWith(plain(event.key)),
         );
-        if (next !== undefined) setAt(next.value);
+        if (next !== undefined) moveTo(next.value);
       }
       event.preventDefault();
       // The dropdown around the list listens for Escape and Tab too, and would answer them a second time.
       event.stopPropagation();
     },
-    [active, usable, choose, leave],
+    [active, usable, choose, leave, moveTo],
   );
 
   const onOptionClick = useCallback(
@@ -218,7 +225,8 @@ export function useCrumbChoice(crumb: Crumb, onChoose: (option: OfferedOption) =
     holdButton,
     holdBox,
     holdList,
-    setAt,
+    moved,
+    setAt: moveTo,
     onKeyDown,
     onOptionClick,
     onButtonKeyDown,

@@ -10,7 +10,8 @@
  * A factory, like the menu: `createAntdBreadcrumbs({ icons })` for a host's
  * own icons by name — the same ones its menu has.
  */
-import { Breadcrumb, Button, Dropdown } from "antd";
+import { EllipsisOutlined } from "@ant-design/icons";
+import { Breadcrumb, Dropdown } from "antd";
 import type { ContractProps } from "@wirework/schema";
 import { implementContract } from "@wirework/react";
 import { breadcrumbsContract, type Crumb } from "@wirework/widget-contracts";
@@ -41,16 +42,15 @@ function FoldedCrumbs({ crumbs, follow }: { crumbs: readonly Crumb[]; follow: (c
         },
       }}
     >
-      <Button
-        type="text"
-        size="small"
-        className="ww-crumb__fold"
+      <button
+        type="button"
+        className="ww-crumb__opener ww-crumb__opener--fold"
         aria-label={`Show ${crumbs.map((crumb) => crumb.text).join(", ")}`}
         aria-haspopup="menu"
         data-testid="breadcrumb-fold"
       >
-        …
-      </Button>
+        <EllipsisOutlined aria-hidden />
+      </button>
     </Dropdown>
   );
 }
@@ -126,7 +126,6 @@ export function createAntdBreadcrumbs({ icons: own }: AntdMenuOptions = {}) {
         data-testid="antd-breadcrumbs"
         data-tight={view.tight}
         aria-label={viewModel.label}
-        separator="›"
         items={view.places.map((place) => ({
           key: place.kind === "fold" ? place.key : place.crumb.key,
           title: titleOf(place),

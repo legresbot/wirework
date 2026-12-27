@@ -779,14 +779,15 @@
 }
 
 /*
- * BREADCRUMBS. antd's Breadcrumb, kept on ONE line: a crumb is as wide as its words, the ones that stay — where one
- * is, and a choice — are cut when nothing is left to fold. The variables are antd's own: the line follows the theme.
+ * BREADCRUMBS. antd's Breadcrumb as antd draws it, kept on ONE line: a crumb is as wide as its words, the ones that stay
+ * — where one is, and a choice — are cut when nothing is left to fold. Colours, sizes and separator are antd's, through
+ * its own variables: what an application sets for Breadcrumb in its theme shows here too.
  */
 .ww-breadcrumbs.ant-breadcrumb {
   min-width: 0;
-  /* The ground of the first crumb and of the last one reach 4 px past their words. */
-  margin-inline: -4px;
-  padding-inline: 4px;
+  /* The ground of the first crumb reaches 4 px past its words, and the frame of the keyboard 4 more. */
+  margin-inline: -8px;
+  padding-inline: 8px;
   /* What is folded lies over the line's start, out of sight: it must not make the page wider. */
   overflow-x: clip;
 }
@@ -811,16 +812,19 @@
   min-width: 0;
 }
 
+/* antd's colour of a crumb, and of the last one — here of the one where one is: a choice still to be made may follow it. */
 .ww-crumb {
   display: flex;
   align-items: center;
   min-width: 0;
   max-width: 16rem;
+  color: var(--ant-breadcrumb-item-color, rgba(0, 0, 0, 0.45));
 }
 
 /* The line's last crumb takes what is left. */
 .ww-crumb[data-current="true"] {
   max-width: none;
+  color: var(--ant-breadcrumb-last-item-color, rgba(0, 0, 0, 0.88));
 }
 
 /* The last crumb gives way first — to LAST_WIDTH in use-breadcrumbs.ts —, a choice only when nothing else has room to give. */
@@ -832,10 +836,6 @@
 .ww-breadcrumbs[data-tight="true"] .ant-breadcrumb-item:has(.ww-crumb[data-choice="true"]) {
   flex-shrink: 1;
   min-width: 2.5rem;
-}
-
-.ww-breadcrumbs .ant-breadcrumb-item [aria-current="page"] {
-  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
 }
 
 /* Folded: out of the line, but as wide as it is — it is measured to know when there is room for it again. */
@@ -856,62 +856,89 @@
   white-space: nowrap;
 }
 
-/* antd's grey for a crumb is a description's, too light to be read as something to press. */
-.ww-breadcrumbs .ant-breadcrumb-item a.ww-crumb__text:not(:hover) {
-  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
-}
-
 .ww-crumb__icon {
-  margin-inline-end: 6px;
+  margin-inline-end: 4px;
 }
 
 .ww-crumb__icon .anticon {
   font-size: 1em;
 }
 
-/* A choice is told from a link before it is pressed: its words in the text's colour, an arrow, and a ground under the pointer. */
-.ww-crumb__button.ant-btn {
-  min-width: 0;
-  max-width: calc(100% + 8px);
-  gap: 4px;
-  /* As far from its neighbours as a link is: antd gives a link's ground these 4 px on each side. */
-  padding-inline: 4px;
-  margin-inline: -4px;
-  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
-}
-
-/* antd puts what a button holds in a box of its own: it gives way with the button, and the words in it are cut. */
-.ww-crumb__button.ant-btn > span:has(> .ww-crumb__text) {
+/*
+ * What opens a list — a choice, the arrow beside a link, the folded crumbs — is a button for the keyboard, and looks as
+ * antd draws a crumb with a menu: the line's own colour and height, an arrow, and under the pointer the ground a link
+ * has. Open it keeps that ground, also where no pointer lies over it: on a phone.
+ */
+.ww-crumb__opener {
+  position: relative;
   display: flex;
+  align-items: center;
+  box-sizing: border-box;
   min-width: 0;
+  height: var(--ant-font-height, 22px);
+  padding: 0 4px;
+  margin: 0 -4px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0 solid transparent;
+  border-radius: var(--ant-border-radius-sm, 4px);
+  cursor: pointer;
+  transition: color 0.2s;
 }
 
-/* Open, also where no pointer lies over it: on a phone. */
-.ww-crumb__button.ant-btn[aria-expanded="true"],
-.ww-crumb__arrow-button.ant-btn[aria-expanded="true"] {
-  background: var(--ant-control-item-bg-hover, rgba(0, 0, 0, 0.04));
+.ww-crumb__opener:is(:hover, [aria-expanded="true"]),
+.ww-breadcrumbs .ww-crumb:has(> a + .ww-crumb__opener):is(:hover, :has([aria-expanded="true"])) > * {
+  color: var(--ant-breadcrumb-link-hover-color, rgba(0, 0, 0, 0.88));
+  background-color: var(--ant-color-bg-text-hover, rgba(0, 0, 0, 0.06));
 }
 
-.ww-crumb__button.ant-btn .ww-crumb__icon {
-  margin-inline-end: 2px;
+.ww-crumb__opener:focus-visible {
+  outline: var(--ant-line-width-focus, 3px) solid var(--ant-color-primary-border, #91caff);
+  outline-offset: 1px;
 }
 
-.ww-crumb__text[data-chosen="false"] {
-  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+.ww-crumb__opener--choice {
+  max-width: calc(100% + 8px);
 }
 
-.ww-crumb__arrow.anticon {
+.ww-crumb .ww-crumb__arrow.anticon {
   flex: none;
-  font-size: 10px;
-  color: var(--ant-color-text-description, rgba(0, 0, 0, 0.45));
+  margin-inline-start: 4px;
+  font-size: var(--ant-font-size-icon, 12px);
 }
 
-/* The arrow beside a link: a target of its own, as large as a finger-tip's least (24 px). */
-.ww-crumb__arrow-button.ant-btn {
+/* The arrow beside a link: a target of its own, with the link under one ground, as antd has the two. */
+.ww-breadcrumbs .ant-breadcrumb-item a.ww-crumb__text:has(+ .ww-crumb__opener) {
+  margin-inline-end: 0;
+}
+
+.ww-crumb__opener--beside {
   flex: none;
-  width: 24px;
-  margin-inline: 2px -6px;
-  padding: 0;
+  padding-inline-start: 0;
+  margin-inline-start: 0;
+}
+
+.ww-breadcrumbs .ww-crumb:is(:hover, :has([aria-expanded="true"])) > a:has(+ .ww-crumb__opener) {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.ww-breadcrumbs .ww-crumb:is(:hover, :has([aria-expanded="true"])) > a + .ww-crumb__opener {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.ww-crumb .ww-crumb__opener--beside .ww-crumb__arrow.anticon {
+  margin-inline-start: 0;
+}
+
+/* It is pressed up to the separator too: 24 px each way, the least a pointer is owed. */
+.ww-crumb__opener--beside::after {
+  content: "";
+  position: absolute;
+  inset-block: -1px;
+  inset-inline: 0 -8px;
 }
 
 /* What the arrow's combobox has as its value: said, not seen — the link beside it shows it. */
@@ -925,19 +952,22 @@
 }
 
 /* It takes the 16 px of the line that FOLD_WIDTH in use-breadcrumbs.ts counts, its ground 4 more on each side, as a link's. */
-.ww-crumb__fold.ant-btn {
-  display: flex;
+.ww-crumb__opener--fold {
+  justify-content: center;
   width: 24px;
-  margin-inline: -4px;
   padding: 0;
-  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
 }
 
-/* The list a choice opens. */
+/*
+ * The list a choice opens: antd's Dropdown menu — the one antd's own Breadcrumb opens — in its distances, captions, icons
+ * and grounds. On top of it is the search, as antd has it over the filters of a table.
+ */
 .ww-crumb-list {
   box-sizing: border-box;
-  width: 18rem;
-  max-width: calc(100vw - 2rem);
+  /* As wide as its longest option, as antd's; with a search never so narrow that it jumps while one types. */
+  width: max-content;
+  min-width: 10rem;
+  max-width: min(20rem, calc(100vw - 2rem));
   /* Moved aside at the edge of a phone it still stands clear of it; crumb-choice.tsx takes these 8 px back. */
   margin-inline: 8px;
   overflow: hidden;
@@ -946,34 +976,35 @@
   box-shadow: var(--ant-box-shadow-secondary, 0 6px 16px 0 rgba(0, 0, 0, 0.08));
 }
 
+.ww-crumb-list:has(.ww-crumb-list__search) {
+  min-width: 16rem;
+}
+
 .ww-crumb-list__search {
-  padding: 4px 0;
+  padding: 8px;
   border-bottom: 1px solid var(--ant-color-split, rgba(5, 5, 5, 0.06));
 }
 
-/* The box is in focus as long as the list is open: the line under it says so, not a frame inside the list's own. */
-.ww-crumb-list__search .ant-input-affix-wrapper.ant-input-borderless:focus-within {
-  outline: none;
-}
-
-.ww-crumb-list__search:focus-within {
-  border-bottom-color: var(--ant-color-primary, #1677ff);
+.ww-crumb-list__search .ant-input-prefix {
+  color: var(--ant-color-text-disabled, rgba(0, 0, 0, 0.25));
 }
 
 .ww-crumb-list__options {
   position: relative;
-  max-height: 18rem;
+  /* antd's Dropdown leaves 100 px of the window; the search takes 49 more. A long list stops at 13 lines. */
+  max-height: min(26.5rem, calc(100vh - 150px));
   padding: 4px;
   overflow-y: auto;
   overscroll-behavior: contain;
   outline: none;
-  /* A shade at the edge behind which there is more; the first two layers scroll along and cover it at either end. */
+  /* A shade at the edge behind which there is more, antd's own of a table; the first two layers scroll along and cover it at either end. */
   --ww-crumb-ground: var(--ant-color-bg-elevated, #fff);
+  --ww-crumb-shade: var(--ant-color-split, rgba(5, 5, 5, 0.06));
   background:
     linear-gradient(var(--ww-crumb-ground) 40%, transparent) top / 100% 24px no-repeat local,
     linear-gradient(transparent, var(--ww-crumb-ground) 60%) bottom / 100% 24px no-repeat local,
-    linear-gradient(rgba(0, 0, 0, 0.12), transparent) top / 100% 8px no-repeat scroll,
-    linear-gradient(transparent, rgba(0, 0, 0, 0.12)) bottom / 100% 8px no-repeat scroll;
+    linear-gradient(var(--ww-crumb-shade), transparent) top / 100% 10px no-repeat scroll,
+    linear-gradient(transparent, var(--ww-crumb-shade)) bottom / 100% 10px no-repeat scroll;
 }
 
 .ww-crumb-list__options:empty {
@@ -981,8 +1012,7 @@
 }
 
 .ww-crumb-list__group {
-  padding: 8px 8px 2px;
-  font-size: 0.75rem;
+  padding: 5px 12px;
   color: var(--ant-color-text-description, rgba(0, 0, 0, 0.45));
 }
 
@@ -990,11 +1020,23 @@
   display: flex;
   align-items: center;
   min-height: 32px;
-  padding: 0 8px;
+  padding: 0 12px;
   color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
   text-decoration: none;
   border-radius: var(--ant-border-radius-sm, 4px);
   cursor: pointer;
+}
+
+.ww-crumb-list__group ~ .ww-crumb-list__option {
+  margin-inline: 8px;
+}
+
+.ww-crumb-list__option .ww-crumb__icon {
+  display: flex;
+  flex: none;
+  min-width: 14px;
+  margin-inline-end: 8px;
+  font-size: 0.75rem;
 }
 
 .ww-crumb-list__option:hover {
@@ -1006,7 +1048,13 @@
 }
 
 .ww-crumb-list__option[aria-selected="true"] {
-  font-weight: 600;
+  color: var(--ant-color-primary, #1677ff);
+  background: var(--ant-control-item-bg-active, #e6f4ff);
+}
+
+/* Not as the list opens, though the keyboard is there: antd's blue on this ground is hard to read (3 : 1). */
+.ww-crumb-list__options[data-moved="true"] .ww-crumb-list__option[aria-selected="true"][data-active="true"] {
+  background: var(--ant-control-item-bg-active-hover, #bae0ff);
 }
 
 .ww-crumb-list__option[aria-disabled="true"] {
@@ -1022,37 +1070,41 @@
   white-space: nowrap;
 }
 
-.ww-crumb-list__check.anticon {
-  flex: none;
-  margin-inline-start: 8px;
-  color: var(--ant-color-primary, #1677ff);
-}
-
 .ww-crumb-list__note:not(:empty) {
-  padding: 12px;
+  padding: 8px 16px;
   color: var(--ant-color-text-description, rgba(0, 0, 0, 0.45));
 }
 
-/* A finger: every crumb and every option is tall enough to be met, the line's look unchanged. */
+/*
+ * A finger: every crumb and every option is tall enough to be met, the line's look unchanged — what is added above and
+ * below is a border one does not see, and the ground stays as tall as antd's.
+ */
 @media (pointer: coarse) {
   .ww-breadcrumbs.ant-breadcrumb > ol {
     min-height: 44px;
   }
 
-  .ww-breadcrumbs .ant-breadcrumb-item .ant-btn,
+  .ww-crumb__opener,
   .ww-breadcrumbs .ant-breadcrumb-item a.ww-crumb__text {
-    min-height: 40px;
-    line-height: 40px;
+    height: 40px;
+    border-block: 9px solid transparent;
+    border-radius: var(--ant-border-radius-sm, 4px) / calc(var(--ant-border-radius-sm, 4px) + 9px);
+    background-clip: padding-box;
   }
 
-  .ww-crumb__arrow-button.ant-btn {
-    width: 40px;
+  .ww-crumb__opener--beside::after {
+    inset-block: -9px;
+    inset-inline: -8px -16px;
   }
 
-  .ww-crumb__fold.ant-btn::after {
+  .ww-crumb__opener--fold::after {
     content: "";
     position: absolute;
-    inset: 0 -8px;
+    inset: -9px -8px;
+  }
+
+  .ww-crumb-list__options {
+    max-height: 18rem;
   }
 
   .ww-crumb-list__option {
