@@ -56,6 +56,8 @@ import { useDifferences } from "./use-differences";
 
 export interface SideBySideInput extends Pick<CodeMirrorInput, "value" | "language" | "labels"> {
   compareWith: string;
+  /** One of the two is not there: nothing is drawn, and the room for both is kept. */
+  missing: boolean;
   /** The editor whose text this is, to change it here as well; without one the text is only shown. */
   editor: EditorHandle | undefined;
   /** The text cannot be taken as it is; `describedBy` is where it says why. */
@@ -281,7 +283,7 @@ function aboveEachOther(input: DrawnFor): Drawn {
 const LEAST_FOR_TWO = 560;
 
 export function useSideBySide(input: SideBySideInput) {
-  const { editor, value, compareWith, language, labels, invalid, describedBy, testIds } = input;
+  const { editor, value, compareWith, missing, language, labels, invalid, describedBy, testIds } = input;
   const parent = useRef<HTMLDivElement>(null);
   const drawn = useRef<(Drawn & { said: Compartment }) | undefined>(undefined);
   /** Room for one text only; undefined until it is measured. */
@@ -313,7 +315,8 @@ export function useSideBySide(input: SideBySideInput) {
   useEffect(() => {
     const main = editor?.view();
     const sides = parent.current;
-    if (sides === null || narrow === undefined || (editor !== undefined && main === undefined)) return undefined;
+    if (sides === null || missing || narrow === undefined || (editor !== undefined && main === undefined))
+      return undefined;
     const said = new Compartment();
     const { value, compareWith } = latest.current;
     const counts = EditorView.updateListener.of(({ state, transactions }) => {
@@ -352,7 +355,7 @@ export function useSideBySide(input: SideBySideInput) {
       drawn.current = undefined;
       comparison.destroy();
     };
-  }, [editor, narrow, language, focusBringBack]);
+  }, [editor, missing, narrow, language, focusBringBack]);
 
   useEffect(() => {
     const view = drawn.current?.now;

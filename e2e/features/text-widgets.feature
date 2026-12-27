@@ -68,5 +68,61 @@ Feature: The text editor and the text comparison
     And I add the widget
     And I write "a note" in the text of the cell "custom-1"
     Then the state JSON contains '"value": "a note"'
-    # The suggested second text is not there: with nothing to compare with, nothing differs.
-    And the cell "custom-1" says "No differences"
+    # The suggested second text is not there yet.
+    And the cell "custom-1" says "Nothing to compare yet"
+
+  Scenario: A new text editor has lines of its text in sight, before there is a second text and after
+    Given I open the "builder" page
+    When I choose the "antd-text-editor" widget
+    And I add the widget
+    And the store holds at "builder.textEditor.value":
+      """
+      "one\ntwo\nthree\nfour\nfive\nsix\nseven"
+      """
+    Then the cell "custom-1" shows at least 4 lines of its text
+    When the store holds at "builder.textEditor.compareWith":
+      """
+      "one\n2\nthree\nfour\nfive\nsix\nseven"
+      """
+    Then the cell "custom-1" says "Difference 1 of 1"
+    And the cell "custom-1" shows at least 3 lines of its text
+
+  Scenario: A new text editor that compares with nothing is an editor and no more
+    Given I open the "builder" page
+    When I choose the "antd-text-editor" widget
+    And I clear the "input" port "compareWith"
+    And I add the widget
+    And the store holds at "builder.textEditor.value":
+      """
+      "one\ntwo\nthree\nfour\nfive\nsix\nseven"
+      """
+    Then the cell "custom-1" shows at least 5 lines of its text
+    And the text of the cell "custom-1" is not compared with anything
+
+  Scenario: A new text comparison says that its texts are not there yet, and has lines in sight when they are
+    Given I open the "builder" page
+    When I choose the "antd-text-comparison" widget
+    And I add the widget
+    Then the cell "custom-1" says "Nothing to compare yet"
+    When the store holds at "builder.textComparison":
+      """
+      { "value": "one\ntwo\nthree\nfour\nfive\nsix", "compareWith": "one\n2\nthree\nfour\nfive\nsix" }
+      """
+    Then the comparison in the cell "custom-1" shows "two" beside "2"
+    And the cell "custom-1" shows at least 5 lines of its text
+
+  Scenario: What is no text in the page's data is not written over
+    Given I open the "editor" page
+    When the store holds at "editor.draft":
+      """
+      { "retries": 1 }
+      """
+    Then the cell "editor-main" says "“Draft” is not a text in the page's data"
+    And the cell "editor-main" has no text to write in
+    And the cell "comparison-main" says "“Draft” is not a text in the page's data"
+    When the store holds at "editor.draft":
+      """
+      "[1]"
+      """
+    And I write "[2]" in the text of the cell "editor-main"
+    Then the state JSON contains '"draft": "[2]"'

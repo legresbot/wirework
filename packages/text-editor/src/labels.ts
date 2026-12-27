@@ -9,6 +9,8 @@ export interface TextLabels {
   differences: string;
   differenceAt: string;
   noDifferences: string;
+  /** … and in their place while there is no text to compare with, or one of two is missing. */
+  nothingToCompare: string;
   /** The way to the one before and after, and back again what was undone last. */
   previousDifference: string;
   nextDifference: string;
@@ -32,6 +34,8 @@ export interface TextLabels {
   readOnly: string;
   /** What is wrong with a text; `{language}` and `{detail}` are filled in. */
   notValid: string;
+  /** What the page's data has in the place of the text `{name}` is something else: a number, a list, an object. */
+  notText: string;
 }
 
 export const DEFAULT_TEXT_LABELS: TextLabels = {
@@ -39,6 +43,7 @@ export const DEFAULT_TEXT_LABELS: TextLabels = {
   differences: "{count} differences",
   differenceAt: "Difference {current} of {count}",
   noDifferences: "No differences",
+  nothingToCompare: "Nothing to compare yet",
   previousDifference: "Previous difference",
   nextDifference: "Next difference",
   bringBack: "Bring back",
@@ -56,6 +61,7 @@ export const DEFAULT_TEXT_LABELS: TextLabels = {
   resize: "Resize: drag, or press the arrow keys",
   readOnly: "{name} — read only",
   notValid: "The text is not valid {language}: {detail}",
+  notText: "“{name}” is not a text in the page's data, so it cannot be shown.",
 };
 
 /** A text with its `{fact}` slots filled from the facts given. */

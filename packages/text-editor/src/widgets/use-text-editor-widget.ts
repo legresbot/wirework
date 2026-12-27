@@ -1,24 +1,30 @@
 /** ALL logic of the text editor on a page (guidelines: render-only components): its two texts, and what it emits. */
 import { useCallback, useMemo } from "react";
 import type { ContractViewModel, Emit, ReadableStore } from "@wirework/schema";
-import { usePort } from "@wirework/react";
 import { textEditorContract } from "../contracts";
 import type { TextWidgetOptions } from "../options";
 import { DEFAULT_TEXT_LABELS, filled } from "../labels";
 import { textProblem } from "../languages";
 import type { TextEditorProps } from "../use-text-editor";
+import { usePageText } from "./use-page-text";
 
 type Contract = typeof textEditorContract;
-const { value: VALUE, compareWith: COMPARE_WITH } = textEditorContract.io.inputs;
+
+export interface TextEditorWidgetState {
+  /** What is said in the editor's place: the page's data has no text there, and nothing here writes over it. */
+  notText: string | undefined;
+  editor: Pick<TextEditorProps, "value" | "compareWith" | "nothingToCompare" | "problem" | "onChange" | "labels">;
+}
 
 export function useTextEditorWidget(
   store: ReadableStore,
   emit: Emit<Contract["events"]>,
   { inputs, label, compareWithLabel, language }: ContractViewModel<Contract>,
   { labels: own }: TextWidgetOptions,
-): Pick<TextEditorProps, "value" | "compareWith" | "problem" | "onChange" | "labels"> {
-  const value = usePort(store, inputs.value, VALUE) ?? "";
-  const other = usePort(store, inputs.compareWith, COMPARE_WITH);
+): TextEditorWidgetState {
+  const { text, notText } = usePageText(store, inputs.value);
+  const other = usePageText(store, inputs.compareWith);
+  const value = text ?? textEditorContract.io.inputs.value.default;
   const words = useMemo(() => ({ ...DEFAULT_TEXT_LABELS, ...own }), [own]);
   const labels = useMemo(
     () => ({ ...words, comparedSide: filled(words.readOnly, { name: compareWithLabel }), nowSide: label }),
@@ -33,12 +39,18 @@ export function useTextEditorWidget(
     },
     [emit, language, words],
   );
+  const problem = useMemo(() => textProblem(value, language, words), [value, language, words]);
+  // Bound, and no text there: the buttons have their place, and say so.
+  const nothingToCompare = other.notText ? filled(words.notText, { name: compareWithLabel }) : words.nothingToCompare;
   return {
-    value,
-    // Bound, and not there yet: nothing to compare with, so nothing differs. The buttons have their place already.
-    compareWith: inputs.compareWith === undefined ? undefined : (other ?? value),
-    problem: useMemo(() => textProblem(value, language, words), [value, language, words]),
-    onChange,
-    labels,
+    notText: notText ? filled(words.notText, { name: label }) : undefined,
+    editor: {
+      value,
+      compareWith: other.text,
+      nothingToCompare: inputs.compareWith === undefined ? undefined : nothingToCompare,
+      problem,
+      onChange,
+      labels,
+    },
   };
 }

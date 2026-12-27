@@ -14,7 +14,7 @@ import { useTextEditor, type TextEditorProps } from "./use-text-editor";
 export type { TextEditorProps } from "./use-text-editor";
 
 export function TextEditor(props: TextEditorProps) {
-  const { parent, differences, actions, bringBackButton, editor, compares, compare, dialog, ...said } =
+  const { parent, differences, nothing, actions, bringBackButton, editor, compares, compare, dialog, ...said } =
     useTextEditor(props);
   const { labels, problem, ownProblem, testIds } = said;
   const { parts } = testIds;
@@ -25,6 +25,7 @@ export function TextEditor(props: TextEditorProps) {
           <DifferencesBar
             testIds={{ count: `${parts}-differences`, parts }}
             differences={differences}
+            nothing={nothing}
             labels={labels}
             actions={actions}
             bringBackButton={bringBackButton}

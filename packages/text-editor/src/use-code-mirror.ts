@@ -3,7 +3,8 @@
  * is given, for as long as the component stands. The text is the caller's — `value` — and what is typed goes back
  * through `onChange`; a value that is not what the editor shows (the page changed under it, another editor of the same
  * text, somebody else saved) is put in where it differs. That is no step for Undo, which takes back the person's own
- * and no other, and it is not told to `onChange`, which speaks of the person alone.
+ * and no other, and it is not told to `onChange`, which speaks of the person alone. So it is when what the person typed is
+ * refused, or cut: after every change the editor shows what `value` is then, as an input of the page does.
  *
  * What differs from `compareWith` is marked where it is (marks.ts), for as long as it differs, and the text opens on the
  * first of it: that is what somebody looks for. The same text can stand in a second view, the comparison side by side:
@@ -11,7 +12,7 @@
  *
  * Tab is not taken: the keyboard leaves the editor as it leaves any field (doc/ADR/0026-customization-ux.md).
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type RefObject } from "react";
 import { defaultKeymap, history, historyKeymap, isolateHistory, redo, undo } from "@codemirror/commands";
 import {
   bracketMatching,
@@ -234,6 +235,8 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
   const { actions, bringBackButton, focusBringBack } = useDifferences(view, view);
   /** The person did something in the text since it was opened: from then on it stays where they are. */
   const touched = useRef(false);
+  /** How often the person changed the text: each time it is looked at what `value` has become, also when it is what it was. */
+  const [told, tell] = useReducer((times: number) => times + 1, 0);
   // What the editor starts with and whom it tells, read when they are needed: a new function is no new editor.
   const latest = useRef(input);
   useEffect(() => {
@@ -273,7 +276,9 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
           setDifferences(news(differencesIn(state)));
           const persons = transactions.filter(isPersons);
           if (persons.length > 0) touched.current = true;
-          if (persons.some((done) => done.docChanged)) latest.current.onChange(state.doc.toString());
+          if (!persons.some((done) => done.docChanged)) return;
+          latest.current.onChange(state.doc.toString());
+          tell();
         }),
       ],
     });
@@ -285,7 +290,8 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
     };
   }, [compares, language, focusBringBack]);
 
-  useEffect(() => {
+  // At once with what is drawn: a key pressed in between would be taken for what the data does not have.
+  useLayoutEffect(() => {
     const view = drawn.current?.view;
     if (view === undefined) return;
     // In one step: a page that was saved anew under the text is not, for a moment, a change of the person's.
@@ -295,7 +301,7 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
     const nothingYet = groupsIn(view.state).length === 0;
     view.dispatch({ changes, effects, annotations: asData });
     if (nothingYet && !touched.current) openOnTheFirst(view);
-  }, [value, compareWith]);
+  }, [value, compareWith, told]);
   // Also what a new editor is first told, so the count is right before anything is typed.
   useEffect(() => {
     const current = drawn.current;

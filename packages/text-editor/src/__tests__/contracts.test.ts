@@ -1,6 +1,6 @@
 /**
- * The two widgets as they are declared (doc/ADR/0034-text-editor-widgets.md): one to write in, one to read, with the same
- * inputs and settings, so a page goes from one to the other by the widget's name.
+ * The two widgets as they are declared (doc/ADR/0034-text-editor-widgets.md): one to write in, one to read. Both have the
+ * same inputs and settings.
  */
 import { describe, expect, it } from "vitest";
 import {
@@ -13,11 +13,11 @@ import {
 const bound = { inputs: { value: "page.draft", compareWith: "page.published" } };
 
 describe("the text editor's contract", () => {
-  it("needs the text alone, and is plain text of ten lines when nothing else is said", () => {
+  it("needs the text alone, and is plain text of five lines when nothing else is said", () => {
     expect(textEditorContract.viewModel.parse({ inputs: { value: "page.draft" } })).toMatchObject({
       label: "Text",
       language: "text",
-      rows: 10,
+      rows: 5,
     });
     expect(textEditorContract.viewModel.safeParse({ inputs: {} }).success).toBe(false);
   });
@@ -45,11 +45,24 @@ describe("the text comparison's contract", () => {
     expect(textComparisonContract.events).toEqual({});
   });
 
-  it("reads what the editor reads, so that a page can change one for the other", () => {
+  it("has the same inputs and settings as the editor", () => {
     const settings = { label: "Draft", compareWithLabel: "Published", language: "json", rows: 20 };
     const template = { ...bound, ...settings };
     expect(textComparisonContract.viewModel.parse(template)).toMatchObject(template);
     expect(textEditorContract.viewModel.parse(template)).toMatchObject(template);
+  });
+});
+
+describe("what somebody finds the two by", () => {
+  // The builder's search and an AI look for a widget by the words of its description.
+  it.each(["compare", "JSON", "code"])("both say %s", (word) => {
+    expect(textEditorContract.description).toContain(word);
+    expect(textComparisonContract.description).toContain(word);
+  });
+
+  it("the one to write in says that it is a textarea, the other does not", () => {
+    expect(textEditorContract.description).toMatch(/textarea/i);
+    expect(textComparisonContract.description).not.toMatch(/textarea/i);
   });
 });
 
@@ -60,5 +73,9 @@ describe("the definitions", () => {
     expect([comparison.type, comparison.kind]).toEqual(["antd-text-comparison", "text-comparison"]);
     expect(editor.viewModel).toBe(textEditorContract.viewModel);
     expect(comparison.viewModel).toBe(textComparisonContract.viewModel);
+  });
+
+  it("ask a builder for a tall cell: in a usual one there is no line to be seen", () => {
+    expect([createTextEditorWidget().cellSize, createTextComparisonWidget().cellSize]).toEqual(["tall", "tall"]);
   });
 });

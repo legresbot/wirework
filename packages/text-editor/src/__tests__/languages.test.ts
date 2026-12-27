@@ -1,7 +1,7 @@
 /** What is wrong with a text in its language, and how its lines end. */
 import { describe, expect, it } from "vitest";
 import { textProblem } from "../languages";
-import { endsOf, plainEnds } from "../line-ends";
+import { endedWith, lineEndOf, plainEnds } from "../line-ends";
 
 describe("textProblem", () => {
   it("says what the language's own reader says of the text", () => {
@@ -23,7 +23,16 @@ describe("textProblem", () => {
 describe("a text's line ends", () => {
   it("are one and the same in the editor, and in the data what they were", () => {
     expect(plainEnds("a\r\nb\rc\nd")).toBe("a\nb\nc\nd");
-    expect(endsOf("a\nb\nc", "a\r\nb")).toBe("a\r\nb\r\nc");
-    expect(endsOf("a\nb\nc", "a\nb")).toBe("a\nb\nc");
+    expect(endedWith("a\nb\nc", "\r\n")).toBe("a\r\nb\r\nc");
+    expect(endedWith("a\nb\nc", "\n")).toBe("a\nb\nc");
+  });
+
+  it.each([
+    ["Windows'", "a\r\nb", "\r\n"],
+    ["everybody else's", "a\nb", "\n"],
+    ["Windows' of a text that has both", "a\nb\r\nc", "\r\n"],
+    ["not known of one line", "a", undefined],
+  ] as const)("are %s", (_, text, end) => {
+    expect(lineEndOf(text)).toBe(end);
   });
 });

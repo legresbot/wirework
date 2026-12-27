@@ -46,15 +46,15 @@
     "@codemirror/merge": "catalog:",
     "@codemirror/search": "catalog:",
     "@codemirror/state": "catalog:",
-    "@codemirror/view": "catalog:"
+    "@codemirror/view": "catalog:",
+    "zod": "catalog:"
   },
   "peerDependencies": {
     "@ant-design/icons": "catalog:",
     "@wirework/react": "workspace:*",
     "@wirework/schema": "workspace:*",
     "antd": "catalog:",
-    "react": "catalog:",
-    "zod": "catalog:"
+    "react": "catalog:"
   },
   "devDependencies": {
     "@ant-design/icons": "catalog:",
@@ -79,7 +79,6 @@
     "storybook": "^10.6.0",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:",
-    "zod": "catalog:"
+    "vitest": "catalog:"
   }
 }

@@ -9,6 +9,8 @@ export interface TextComparisonProps {
   value: string | undefined;
   /** What it is compared with, on the left. Undefined until it is there. */
   compareWith: string | undefined;
+  /** What is said while one of them is not there; the words of `labels` when absent. */
+  nothingToCompare?: string | undefined;
   /** What the comparison is of, for a screen reader. */
   name: string;
   /** Plain text when absent. */
@@ -17,11 +19,23 @@ export interface TextComparisonProps {
   labels?: Partial<TextLabels> | undefined;
 }
 
-export function useTextComparison({ value, compareWith, name, language = "text", labels: own }: TextComparisonProps) {
+export function useTextComparison({
+  value,
+  compareWith,
+  nothingToCompare,
+  name,
+  language = "text",
+  labels: own,
+}: TextComparisonProps) {
   const labels = useMemo(() => ({ ...DEFAULT_TEXT_LABELS, ...own }), [own]);
-  const texts =
-    value === undefined || compareWith === undefined
-      ? undefined
-      : { value: plainEnds(value), compareWith: plainEnds(compareWith) };
-  return { texts, language, labels, name };
+  return {
+    value: plainEnds(value ?? ""),
+    compareWith: plainEnds(compareWith ?? ""),
+    /** Undefined when both are there. */
+    nothing:
+      value === undefined || compareWith === undefined ? (nothingToCompare ?? labels.nothingToCompare) : undefined,
+    language,
+    labels,
+    name,
+  };
 }

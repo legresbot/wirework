@@ -18,15 +18,23 @@ const DRAFT = PUBLISHED.replace("4", "8");
 
 interface Page {
   data?: Record<string, unknown>;
+  /** What the page's reaction makes of the text: as it is, unless a test says otherwise; undefined writes nothing. */
+  reaction?: (text: string) => string | undefined;
   settings?: Record<string, unknown>;
   options?: TextWidgetOptions;
 }
 const inputs = { value: "page.draft", compareWith: "page.published" };
 
 /** An editor on a page: its default reaction writes what it emits back, as the engine has it. */
-function editors(count: number, { data = { draft: DRAFT }, settings = {}, options = {} }: Page = {}) {
+function editors(
+  count: number,
+  { data = { draft: DRAFT }, reaction = (text) => text, settings = {}, options = {} }: Page = {},
+) {
   const store = createStore({ page: data });
-  const changed = vi.fn((payload: { value: string }) => store.set("page.draft", payload.value));
+  const changed = vi.fn(({ value }: { value: string }) => {
+    const next = reaction(value);
+    if (next !== undefined) store.set("page.draft", next);
+  });
   const Editor = createTextEditor(options);
   const viewModel = textEditorContract.viewModel.parse({ inputs, language: "json", ...settings });
   render(
@@ -52,6 +60,18 @@ const typed = (view: EditorView, at: number, text: string) =>
 const lineOf = (view: EditorView) => view.state.doc.lineAt(view.state.selection.main.head).text;
 const textOf = (view: EditorView) => view.state.doc.toString();
 const count = () => screen.getByTestId("text-editor-differences").textContent;
+/** What somebody does who writes the text anew: everything selected, and typed over. */
+const writtenAnew = (view: EditorView, text: string) =>
+  act(() => {
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, userEvent: "input.paste" });
+  });
+/** The page's data has these in a text's place, and none of them is a text. */
+const NO_TEXTS: [string, unknown][] = [
+  ["an object", { retries: 1 }],
+  ["a list", ["a"]],
+  ["a number", 0],
+  ["a yes or no", false],
+];
 
 describe("the text editor", () => {
   it("sends what is typed, with whether it is valid, and says what is wrong", () => {
@@ -116,10 +136,99 @@ describe("the text editor", () => {
 
   it("opens at the first difference also when the second text comes later", () => {
     const { store, viewOf } = editors(1);
-    expect(count()).toBe("No differences");
     act(() => store.set("page.published", PUBLISHED));
     expect(count()).toBe("Difference 1 of 1");
     expect(lineOf(viewOf())).toContain('"parallel"');
+  });
+
+  it("regression: does not say that nothing differs while there is nothing to compare with", () => {
+    const { store, viewOf } = editors(1);
+    expect(count()).toBe("Nothing to compare yet");
+    typed(viewOf(), DRAFT.length, " ");
+    expect(count()).toBe("Nothing to compare yet");
+    expect(document.querySelector(".ww-text-changed")).toBeNull();
+    act(() => store.set("page.published", `${DRAFT} `));
+    expect(count()).toBe("No differences");
+    act(() => store.set("page.published", null));
+    expect(count()).toBe("Nothing to compare yet");
+  });
+
+  it("regression: closes the dialog when the second text goes away, and leaves it closed when one is there again", async () => {
+    const { store } = editors(1, { data: { draft: DRAFT, published: PUBLISHED } });
+    fireEvent.click(screen.getByRole("button", { name: "Compare side by side" }));
+    await within(await screen.findByRole("dialog")).findByRole("textbox", { name: "Text" });
+    act(() => store.set("page.published", undefined));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(count()).toBe("Nothing to compare yet");
+    act(() => store.set("page.published", PUBLISHED));
+    expect(count()).toBe("Difference 1 of 1");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Compare side by side" }));
+    expect(await screen.findByRole("dialog")).toBeDefined();
+  });
+
+  it.each(NO_TEXTS)("regression: says that %s is no text, and offers nothing that would write over it", (_, draft) => {
+    const { store, changed, viewOf } = editors(1, { data: { draft, published: PUBLISHED } });
+    expect(screen.getByRole("status").textContent).toBe(
+      "“Text” is not a text in the page's data, so it cannot be shown.",
+    );
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(changed).not.toHaveBeenCalled();
+    expect(store.get("page.draft")).toEqual(draft);
+    // A text comes: here is the editor of it.
+    act(() => store.set("page.draft", DRAFT));
+    expect(textOf(viewOf())).toBe(DRAFT);
+    expect(screen.queryByTestId("text-editor-nothing")).toBeNull();
+  });
+
+  it.each([
+    ["null", { draft: null }],
+    ["not there", {}],
+    ["an empty text", { draft: "" }],
+  ])("is an empty editor where the text is %s", (_, data) => {
+    const { store, viewOf } = editors(1, { data });
+    expect(textOf(viewOf())).toBe("");
+    typed(viewOf(), 0, "a");
+    expect(store.get("page.draft")).toBe("a");
+  });
+
+  it.each(NO_TEXTS)("says so where the second text is %s, and is an editor all the same", (_, published) => {
+    const { store, viewOf } = editors(1, { data: { draft: DRAFT, published } });
+    expect(count()).toBe("“Compared with” is not a text in the page's data, so it cannot be shown.");
+    typed(viewOf(), DRAFT.length, " ");
+    expect(store.get("page")).toEqual({ draft: `${DRAFT} `, published });
+  });
+
+  it("regression: shows the text as the page's data has it when a reaction refuses what was typed", async () => {
+    const { store, changed, viewOf } = editors(1, {
+      data: { draft: DRAFT, published: PUBLISHED },
+      reaction: () => undefined,
+    });
+    typed(viewOf(), DRAFT.indexOf("main"), "x");
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(textOf(viewOf())).toBe(DRAFT);
+    // Again the same key, and again nothing: also in the comparison side by side.
+    typed(viewOf(), DRAFT.indexOf("main"), "x");
+    expect(changed).toHaveBeenCalledTimes(2);
+    expect(textOf(viewOf())).toBe(DRAFT);
+    fireEvent.click(screen.getByRole("button", { name: "Compare side by side" }));
+    const inDialog = await within(await screen.findByRole("dialog")).findByRole("textbox", { name: "Text" });
+    const beside = EditorView.findFromDOM(inDialog);
+    if (beside === null) throw new Error("there is no text in the dialog");
+    typed(beside, DRAFT.indexOf("main"), "x");
+    expect([textOf(beside), textOf(viewOf())]).toEqual([DRAFT, DRAFT]);
+    expect(store.get("page.draft")).toBe(DRAFT);
+  });
+
+  it("regression: shows what a reaction made of the text: cut to so many characters", () => {
+    const { store, viewOf } = editors(1, { data: { draft: "abc" }, reaction: (text) => text.slice(0, 4) });
+    typed(viewOf(), 3, "d");
+    typed(viewOf(), 4, "e");
+    expect([textOf(viewOf()), store.get("page.draft")]).toEqual(["abcd", "abcd"]);
+    // What was cut is no step of the person's: Undo takes back the "d".
+    act(() => void undo(viewOf()));
+    expect([textOf(viewOf()), store.get("page.draft")]).toEqual(["abc", "abc"]);
   });
 
   it("leaves the caret to who writes when the second text comes", () => {
@@ -139,6 +248,27 @@ describe("the text editor", () => {
     expect(count()).toBe("No differences");
     typed(viewOf(), PUBLISHED.indexOf("1"), "1");
     expect(store.get("page.draft")).toBe(draft.replace("1", "11"));
+  });
+
+  it("regression: keeps Windows' line ends when everything is selected and the text is written anew", () => {
+    const { store, viewOf } = editors(1, { data: { draft: "one\r\ntwo" }, settings: { language: "text" } });
+    writtenAnew(viewOf(), "a");
+    expect(store.get("page.draft")).toBe("a");
+    typed(viewOf(), 1, "\nb");
+    expect(store.get("page.draft")).toBe("a\r\nb");
+    writtenAnew(viewOf(), "");
+    typed(viewOf(), 0, "c\nd");
+    expect(store.get("page.draft")).toBe("c\r\nd");
+    act(() => void undo(viewOf()));
+    act(() => void undo(viewOf()));
+    expect(store.get("page.draft")).toBe("a\r\nb");
+  });
+
+  it("leaves a text of mixed line ends as it is until somebody writes in it, and then gives it one kind: Windows'", () => {
+    const { store, viewOf } = editors(1, { data: { draft: "a\r\nb\nc" }, settings: { language: "text" } });
+    expect([textOf(viewOf()), store.get("page.draft")]).toEqual(["a\nb\nc", "a\r\nb\nc"]);
+    typed(viewOf(), 5, "d");
+    expect(store.get("page.draft")).toBe("a\r\nb\r\ncd");
   });
 
   it("says the host's words", () => {
@@ -204,9 +334,13 @@ describe.each([
     expect(emit).not.toHaveBeenCalled();
   });
 
-  it("shows nothing until both texts are there, and then what the data says", async () => {
+  it("has its bar, its names and a few words until both texts are there, and then what the data says", async () => {
     const { store } = comparison({ draft: DRAFT });
     expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByTestId("text-comparison-nothing").textContent).toBe("Nothing to compare yet");
+    expect(counted()).toBe("");
+    expect(screen.getAllByRole("button")).toHaveLength(2);
+    for (const name of ["Published", "Draft"]) expect(screen.getByText(name)).toBeDefined();
     act(() => store.set("page.published", PUBLISHED));
     await waitFor(() => expect(counted()).toBe("Difference 1 of 1"));
     act(() => store.set("page.draft", DRAFT.replace("main", "next")));
@@ -214,5 +348,21 @@ describe.each([
     await waitFor(() => expect(counted()).toBe("Difference 1 of 2"));
     act(() => store.set("page.published", DRAFT.replace("main", "next")));
     await waitFor(() => expect(counted()).toBe("No differences"));
+    act(() => store.set("page.published", undefined));
+    await waitFor(() => expect(counted()).toBe(""));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByTestId("text-comparison-nothing").textContent).toBe("Nothing to compare yet");
+  });
+
+  const said = (name: string) => `“${name}” is not a text in the page's data, so it cannot be shown.`;
+  it.each([
+    ["its text", { draft: { a: 1 }, published: PUBLISHED }, said("Draft")],
+    ["the other one", { draft: DRAFT, published: 5 }, said("Published")],
+    ["either", { draft: [], published: true }, `${said("Published")} ${said("Draft")}`],
+  ])("regression: says when %s is no text, and shows neither", (_, data, words) => {
+    const { store } = comparison(data);
+    expect(screen.getByTestId("text-comparison-nothing").textContent).toBe(words);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(store.get("page")).toEqual(data);
   });
 });

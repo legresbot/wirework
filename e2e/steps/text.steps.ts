@@ -45,6 +45,33 @@ When("I take my last step in the text of the cell {string} back", async ({ page 
   await page.keyboard.press("ControlOrMeta+z");
 });
 
+/** Lines nobody has to scroll to: neither the text's own box nor the cell, or anything over them, hides one of their edges. */
+Then("the cell {string} shows at least {int} lines of its text", async ({ page }, id: string, least: number) => {
+  const text = cell(page, id).getByTestId(/^text-(editor-text|comparison-now)$/);
+  // The cell, and not the text: that would scroll the text into a cell too low for it.
+  await cell(page, id).scrollIntoViewIfNeeded();
+  const inSight = () =>
+    text.locator(".cm-line").evaluateAll(
+      (lines) =>
+        lines.filter((line) => {
+          const { left, top, bottom } = line.getBoundingClientRect();
+          return [top + 2, bottom - 2].every((y) => line.contains(document.elementFromPoint(left + 60, y)));
+        }).length,
+    );
+  await expect.poll(inSight).toBeGreaterThanOrEqual(least);
+});
+
+Then("the cell {string} has no text to write in", async ({ page }, id: string) => {
+  await expect(cell(page, id).getByRole("textbox")).toHaveCount(0);
+});
+
+/** No count above it, and none of the buttons that stand beside the count. */
+Then("the text of the cell {string} is not compared with anything", async ({ page }, id: string) => {
+  await expect(textOf(page, id)).toBeVisible();
+  await expect(cell(page, id).getByTestId("text-editor-differences")).toHaveCount(0);
+  await expect(cell(page, id).getByRole("button", { name: /difference|compare/i })).toHaveCount(0);
+});
+
 /** Above the text (how many differences) or under it (what is wrong): said to whoever does not see it, too. */
 Then("the cell {string} says {string}", async ({ page }, id: string, words: string) => {
   await expect(cell(page, id).getByRole("status").filter({ hasText: words })).toHaveCount(1);

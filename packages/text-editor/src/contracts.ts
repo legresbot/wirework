@@ -1,6 +1,6 @@
 /**
  * The two widgets' CONTRACTS (doc/ADR/0034-text-editor-widgets.md): one text to write in, and two texts to read side by
- * side. Both read the same inputs and have the same settings, so a page goes from one to the other by the widget's name.
+ * side. Both have the same inputs and settings.
  *
  * They are data and stay in the application's bundle. Nothing here may import CodeMirror, not even by way of a component
  * of this package: one import and the editor is in everybody's download (scripts/check-bundle.mjs).
@@ -20,7 +20,7 @@ const settings = z.object({
   label: z.string().default("Text").describe("What the text is called"),
   compareWithLabel: z.string().default("Compared with").describe("What the text it is compared with is called"),
   language: z.enum(TEXT_LANGUAGES).default("text").describe("The language the text is in: its colours and its check"),
-  rows: z.number().int().min(3).max(60).default(10).describe("Lines in view; a longer text scrolls"),
+  rows: z.number().int().min(3).max(60).default(5).describe("Lines in view; a longer text scrolls"),
 });
 
 const ORIGINAL = '{\n  "name": "nightly",\n  "retries": 1,\n  "notify": "team"\n}';
@@ -43,7 +43,7 @@ const preview = {
 export const textEditorContract = defineContract({
   kind: TEXT_EDITOR_KIND,
   description:
-    "A text to write in, with line numbers and undo; marks what differs from a second text when one is bound",
+    "A textarea for a longer text, code or JSON, with line numbers and undo; with a second text to compare with it marks what differs",
   io: {
     inputs: {
       value: { description: "Store path holding the text", value: z.string(), default: "" },
@@ -68,12 +68,13 @@ export const textEditorContract = defineContract({
   },
   settings,
   preview,
+  cellSize: "tall",
 });
 
 /** Two texts to READ side by side: what differs is marked, and two buttons lead from one difference to the next. */
 export const textComparisonContract = defineContract({
   kind: TEXT_COMPARISON_KIND,
-  description: "Two texts to read side by side, with what differs between them marked",
+  description: "Two texts, code or JSON, to compare: read side by side, with what differs between them marked",
   io: {
     inputs: {
       value: { description: "Store path holding the text", value: z.string() },
@@ -83,4 +84,5 @@ export const textComparisonContract = defineContract({
   events: NO_EVENTS,
   settings,
   preview,
+  cellSize: "tall",
 });

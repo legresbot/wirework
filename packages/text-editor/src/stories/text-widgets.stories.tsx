@@ -33,7 +33,7 @@ const inputs = { value: "page.draft", compareWith: "page.published" };
 const names = { label: "Draft", compareWithLabel: "Published" };
 
 interface Args {
-  page: { draft: string; published?: string };
+  page: { draft?: unknown; published?: unknown };
   settings: Record<string, unknown>;
   cellWidth?: number;
   /** So much of the page stands above the widget, in pixels. */
@@ -218,6 +218,61 @@ export const TheComparisonInANarrowPlace: Story = {
     await expect(canvasElement.querySelector(".ww-text-undo")).toBeNull();
     await expect(text).toHaveAttribute("aria-readonly", "true");
     await expect(boxOf(text).right).toBeLessThanOrEqual(boxOf(canvasElement.querySelector(".ww-cell")).right + 1);
+  },
+};
+
+const heightsOf = (root: HTMLElement) =>
+  [...root.querySelectorAll(".ww-text-field")].map((field) => Math.round(boxOf(field).height));
+
+/** Until both texts are there: the buttons, the names and a few words, in the room the texts will have. */
+export const TheComparisonWaitsForItsTexts: Story = {
+  render: ({ page, settings }) => (
+    <>
+      {[undefined, 340].flatMap((width) =>
+        [{}, page].map((texts, at) => (
+          <WidgetStory
+            key={`${String(width)}-${at}`}
+            definition={textComparison}
+            seed={{ page: texts }}
+            viewModel={settings}
+            cellWidth={width}
+            showStore={false}
+          />
+        )),
+      )}
+    </>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const words = await canvas.findAllByText("Nothing to compare yet");
+    await expect(words).toHaveLength(2);
+    await waitFor(() => expect(canvas.getAllByRole("textbox")).toHaveLength(3));
+    // The page under it does not jump when they come.
+    const [waits, compares, narrowWaits, narrowCompares] = heightsOf(canvasElement);
+    await expect(waits).toBeGreaterThan(100);
+    await expect([compares, narrowCompares]).toEqual([waits, narrowWaits]);
+    for (const said of words) {
+      const room = boxOf(said.parentElement);
+      const { top, bottom } = boxOf(said);
+      await expect(top).toBeGreaterThanOrEqual(room.top);
+      await expect(bottom).toBeLessThanOrEqual(room.bottom);
+    }
+  },
+};
+
+/** The page's data has something else in a text's place: both widgets say so, and neither has a key that writes over it. */
+export const WhatIsNoText: Story = {
+  args: { page: { draft: { retries: 1 }, published: 5 } },
+  render: (args) => (
+    <>
+      {editorStory(args)}
+      {comparisonStory(args)}
+    </>
+  ),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findAllByText(/“Draft” is not a text in the page's data/)).toHaveLength(2);
+    await expect(canvas.getByText(/“Published” is not a text in the page's data/)).toBeVisible();
+    await expect(canvas.queryByRole("textbox")).toBeNull();
+    for (const store of canvas.getAllByTestId("story-store")) await expect(store).toHaveTextContent('"retries": 1');
   },
 };
 

@@ -7,6 +7,7 @@
 import { useId, useMemo } from "react";
 import { DifferencesBar } from "./differences-bar";
 import type { Differences } from "./marks";
+import { NoText } from "./no-text";
 import { useSideBySide, type SideBySideInput } from "./use-side-by-side";
 
 export interface SideBySideProps extends Pick<
@@ -17,16 +18,19 @@ export interface SideBySideProps extends Pick<
   differences: Differences | undefined;
   /** Why the text cannot be taken as it is, in words. */
   problem: string | undefined;
+  /** What is said where the two would stand, while one of them is not there. */
+  nothing?: string | undefined;
   /** How the ids of what is in here begin, those of the buttons, and the id of the other text. */
   testIds: { panel: string; parts: string; compared: string };
 }
 
-export function SideBySide({ differences, problem, testIds, ...input }: SideBySideProps) {
+export function SideBySide({ differences, problem, nothing, testIds, ...input }: SideBySideProps) {
   const { panel, parts, compared } = testIds;
   const problemId = useId();
   const sides = useMemo(() => ({ now: `${panel}-now`, compared, undo: `${parts}-undo` }), [panel, parts, compared]);
   const { parent, narrow, actions, bringBackButton, ...own } = useSideBySide({
     ...input,
+    missing: nothing !== undefined,
     invalid: problem !== undefined,
     describedBy: problemId,
     testIds: sides,
@@ -36,7 +40,7 @@ export function SideBySide({ differences, problem, testIds, ...input }: SideBySi
     <div className="ww-compare-panel" data-testid={panel}>
       <DifferencesBar
         testIds={{ count: `${panel}-differences`, parts }}
-        differences={differences ?? own.differences}
+        differences={nothing === undefined ? (differences ?? own.differences) : undefined}
         labels={labels}
         actions={actions}
         bringBackButton={bringBackButton}
@@ -46,7 +50,9 @@ export function SideBySide({ differences, problem, testIds, ...input }: SideBySi
         <span>{labels.comparedSide}</span>
         <span>{labels.nowSide}</span>
       </div>
-      <div ref={parent} className="ww-compare-sides ww-changes" />
+      <div ref={parent} className="ww-compare-sides ww-changes">
+        {nothing === undefined ? null : <NoText testId={`${panel}-nothing`}>{nothing}</NoText>}
+      </div>
       {/* Always there where something can be wrong: a line that comes and goes is not announced when it comes. */}
       {editor === undefined ? null : (
         <p id={problemId} className="ww-text-problem" role="status" data-testid={`${panel}-problem`}>

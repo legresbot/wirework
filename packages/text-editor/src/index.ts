@@ -42,8 +42,8 @@ export const loadTextComparison =
   () =>
     import("./widgets/text-comparison-widget").then((module) => ({ default: module.createTextComparison(options) }));
 
-/** About ten lines, as both have by default: the page does not jump much when the code arrives. */
-export const TEXT_PLACEHOLDER = { minHeight: "15rem" };
+/** About as high as both are by default: the page does not jump much when the code arrives. */
+export const TEXT_PLACEHOLDER = { minHeight: "10rem" };
 
 /** The text editor's definition, its component behind `load`. */
 export const createTextEditorWidget = (options: TextWidgetOptions = {}) =>

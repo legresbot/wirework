@@ -4,6 +4,7 @@
  * a text —, what the dialog does with Undo and Redo, and that nothing of it is left behind. How it looks, and what a
  * person does with it, is in the stories.
  */
+import { useState } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { redo, undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
@@ -17,6 +18,17 @@ const SAVED = ["{", '  "a": 1,', '  "b": 2,', '  "c": 3', "}"].join("\n");
 const CLOSED = { open: false, onClose: vi.fn() };
 const COMPARING = { comparison: { open: true, onClose: vi.fn() } };
 
+/** Gives back what it is told, as whoever shows an editor does — until the test hands in another text. */
+function Caller({ value: given, onChange, ...input }: TextEditorProps) {
+  const [held, hold] = useState({ given, value: given });
+  if (held.given !== given) hold({ given, value: given });
+  const change = (value: string) => {
+    onChange(value);
+    hold({ given, value });
+  };
+  return <TextEditor {...input} value={held.value} onChange={change} />;
+}
+
 function drawn(props: Partial<TextEditorProps> = {}) {
   const input: TextEditorProps = {
     value: SAVED,
@@ -27,9 +39,9 @@ function drawn(props: Partial<TextEditorProps> = {}) {
     comparison: CLOSED,
     ...props,
   };
-  const { rerender, unmount } = render(<TextEditor {...input} />);
+  const { rerender, unmount } = render(<Caller {...input} />);
   return {
-    again: (next: Partial<TextEditorProps>) => rerender(<TextEditor {...input} {...next} />),
+    again: (next: Partial<TextEditorProps>) => rerender(<Caller {...input} {...next} />),
     unmount,
   };
 }

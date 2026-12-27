@@ -5,16 +5,23 @@
 import type { ContractProps } from "@wirework/schema";
 import type { textEditorContract } from "../contracts";
 import type { TextWidgetOptions } from "../options";
+import { NoText } from "../no-text";
 import { TextEditor } from "../text-editor";
 import { TextField } from "./text-field";
 import { useTextEditorWidget } from "./use-text-editor-widget";
 
 export function createTextEditor(options: TextWidgetOptions) {
   return function TextEditorWidget({ viewModel, store, emit }: ContractProps<typeof textEditorContract>) {
-    const editor = useTextEditorWidget(store, emit, viewModel, options);
+    const { notText, editor } = useTextEditorWidget(store, emit, viewModel, options);
     return (
       <TextField label={viewModel.label} rows={viewModel.rows}>
-        <TextEditor name={viewModel.label} language={viewModel.language} {...editor} />
+        {notText === undefined ? (
+          <TextEditor name={viewModel.label} language={viewModel.language} {...editor} />
+        ) : (
+          <div className="ww-text-editor">
+            <NoText testId="text-editor-nothing">{notText}</NoText>
+          </div>
+        )}
       </TextField>
     );
   };

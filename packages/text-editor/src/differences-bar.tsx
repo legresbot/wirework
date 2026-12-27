@@ -15,6 +15,8 @@ export interface DifferencesBarProps extends Pick<DifferencesState, "actions" | 
   testIds: { count: string; parts: string };
   /** Undefined until there is something to count. */
   differences: Differences | undefined;
+  /** What is said in the place of the count, where there is nothing to compare. */
+  nothing?: string | undefined;
   labels: TextLabels;
   /** Opens the comparison side by side; without it there is no button for it here. */
   onCompare?: (() => void) | undefined;
@@ -61,12 +63,14 @@ const Action = ({ testId, icon, label, hint, off, onClick, ref, arrow = false }:
 
 export function DifferencesBar({
   testIds: { count: countId, parts },
-  differences,
+  differences: counted,
+  nothing,
   labels,
   actions,
   bringBackButton,
   onCompare,
 }: DifferencesBarProps) {
+  const differences = nothing === undefined ? counted : undefined;
   const { count, undone } = differences ?? NONE_YET;
   return (
     <div className="ww-text-differences" onKeyDown={actions.onKeyDown}>
@@ -98,7 +102,7 @@ export function DifferencesBar({
         />
       )}
       <span role="status" data-testid={countId}>
-        {differences === undefined ? null : saidOf(differences, labels)}
+        {differences === undefined ? nothing : saidOf(differences, labels)}
       </span>
       {onCompare === undefined ? null : (
         <Action
