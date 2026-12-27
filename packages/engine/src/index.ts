@@ -68,13 +68,14 @@ export {
   exportPageFile,
   mergePageFiles,
   pageFile,
+  pageFileInPlace,
   pageFileModels,
   pageFileName,
   pageFolder,
   pageFromFolder,
   parsePageFile,
 } from "./pages-file";
-export type { MergedPages, PageFileInput } from "./pages-file";
+export type { MergedPages, PageFileInput, PageVersion } from "./pages-file";
 export { importPageFile } from "./page-import";
 export type { PageImport, PageImportInput } from "./page-import";
 export {
