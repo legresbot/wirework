@@ -61,6 +61,8 @@ export type CrumbChoiceView = ReturnType<typeof useCrumbChoice>;
 export function useCrumbChoice(crumb: Crumb, onChoose: (option: OfferedOption) => void) {
   const id = useId();
   const [open, setOpen] = useState(false);
+  /** Which opening this is: a list opened again while it still fades away is the same element, not a new one. */
+  const [opening, setOpening] = useState(0);
   const [query, setQuery] = useState("");
   /** The option the keyboard is at, by its value. */
   const [at, setAt] = useState<string | undefined>(undefined);
@@ -98,6 +100,7 @@ export function useCrumbChoice(crumb: Crumb, onChoose: (option: OfferedOption) =
     (next: boolean) => {
       setOpen(next);
       if (!next) return;
+      setOpening((before) => before + 1);
       setQuery("");
       setAt(chosen);
     },
@@ -201,6 +204,7 @@ export function useCrumbChoice(crumb: Crumb, onChoose: (option: OfferedOption) =
 
   return {
     open,
+    opening,
     change,
     query,
     search: setQuery,

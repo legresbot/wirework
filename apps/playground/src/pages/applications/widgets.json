@@ -47,7 +47,7 @@
     "default": {
       "inputs": { "text": "applications.shown" },
       "text": "",
-      "tone": "accent"
+      "tone": "muted"
     }
   }
 }

@@ -886,6 +886,12 @@
   min-width: 0;
 }
 
+/* Open, also where no pointer lies over it: on a phone. */
+.ww-crumb__button.ant-btn[aria-expanded="true"],
+.ww-crumb__arrow-button.ant-btn[aria-expanded="true"] {
+  background: var(--ant-control-item-bg-hover, rgba(0, 0, 0, 0.04));
+}
+
 .ww-crumb__button.ant-btn .ww-crumb__icon {
   margin-inline-end: 2px;
 }
@@ -961,6 +967,13 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   outline: none;
+  /* A shade at the edge behind which there is more; the first two layers scroll along and cover it at either end. */
+  --ww-crumb-ground: var(--ant-color-bg-elevated, #fff);
+  background:
+    linear-gradient(var(--ww-crumb-ground) 40%, transparent) top / 100% 24px no-repeat local,
+    linear-gradient(transparent, var(--ww-crumb-ground) 60%) bottom / 100% 24px no-repeat local,
+    linear-gradient(rgba(0, 0, 0, 0.12), transparent) top / 100% 8px no-repeat scroll,
+    linear-gradient(transparent, rgba(0, 0, 0, 0.12)) bottom / 100% 8px no-repeat scroll;
 }
 
 .ww-crumb-list__options:empty {

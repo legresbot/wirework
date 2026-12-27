@@ -72,9 +72,8 @@ function ChoiceList({
   icons: MenuIcons;
   loading: boolean;
 }) {
-  const { onShown, holdBox, holdList } = view;
-  // It is in the document only while it is open: there is one opening per mount.
-  useEffect(() => onShown(), [onShown]);
+  const { opening, onShown, holdBox, holdList } = view;
+  useEffect(() => onShown(), [opening, onShown]);
   const name = crumb.choice?.name ?? crumb.text;
   const waiting = crumb.choice?.options === undefined && loading;
   const keyboard = {

@@ -192,7 +192,8 @@ export function crumbsOf(
       return {
         value: option.value,
         text: option.label ?? option.value,
-        disabled: option.disabled === true,
+        // Also one that is to lead somewhere and has no address the application would go to: a press would do nothing.
+        disabled: option.disabled === true || (pattern !== undefined && leads === undefined),
         ...(option.icon === undefined ? {} : { icon: option.icon }),
         ...(option.group === undefined ? {} : { group: option.group }),
         ...(leads === undefined ? {} : { href: leads }),

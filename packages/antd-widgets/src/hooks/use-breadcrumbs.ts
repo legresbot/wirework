@@ -49,7 +49,7 @@ export function useBreadcrumbs(
   const { holdLine, folded, tight } = useCrumbFold(crumbs, current);
   const places = useMemo(() => placesOf(crumbs, folded, current), [crumbs, folded, current]);
 
-  /** A crumb's link was pressed; true when the widget answers it, false when the browser does. */
+  /** A crumb's link was pressed: the page is told — unless the browser answers it, by opening another tab. */
   const follow = useCallback(
     (crumb: Crumb, event?: MouseEvent) => {
       if (crumb.href === undefined || (event !== undefined && forTheBrowser(event))) return;
