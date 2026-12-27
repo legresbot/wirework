@@ -50,7 +50,8 @@ gets a new record that says which it supersedes.
 
 ## Status
 
-- **Proposed** — designed, waiting for the owner's decision; nothing built.
+- **Proposed** — designed, waiting for the owner's decision; the words after
+  it say what is built already.
 - **Accepted** — decided; the words after it say how much is built.
 - **Superseded by ADR-NNNN** — replaced; kept for its reasons.
 
@@ -122,11 +123,13 @@ Rules for every record:
   declined it.
 - Keep a topic heading's words when you can — other files cite records by
   them (`ADR-0007 "The column menu"`).
-- Short sentences, one thought each, in common words. No capitals for
-  emphasis. Bold only for a term where it is defined, and for the labels
-  of the Problem. Explain a word of this project where it first appears.
-- A table only when every cell is a few words. Otherwise a list: records
-  are read on phones.
+- Short sentences, one thought each, in common words. Explain a word of this
+  project where it first appears.
+- No capitals for emphasis. Bold only for a term where it is defined, for the
+  labels of the Problem, and for the first words of a list item or paragraph
+  that name what it is about.
+- A table only when its cells are a few words; one column may be longer.
+  Otherwise a list: records are read on phones.
 - Before you finish, read the record as a stranger and take out every
   sentence nobody would miss. A decision, its reason and its limits stay.
 
