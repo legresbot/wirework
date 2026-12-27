@@ -136,8 +136,15 @@ createAntdWidgets({ tableCells, tableToolbar, tableRowActions });
   named "Row actions" for screen readers. The owner chose the row's start.
 - **Not a data column.** It has no `property`: it is not in the column
   menu, not a selectable cell, not in Copy, not in the CSV export, and has
-  no cell tip. It does count in the table's least width: 28 px an action
-  plus the cell's padding.
+  no cell tip. It does count in the table's least width: 28 px an action.
+- **As narrow as its controls.** The cell has no padding at its sides: the
+  column is 28 px for each action (and for the row's checkbox, ADR-0031),
+  each in the middle of its 28, and it stays that wide in a table wider than
+  its columns need — the data columns alone share what is left. A standard
+  action is 24 px wide, the least a target should be. The room is 28
+  because a host's action may be that wide: an icon. A wider one — words —
+  is cut at the column's edge. (Until 27 December 2026 the column had 16 px
+  more and stretched with the table, so a short word could fit by chance.)
 - **Hover is CSS, never state.** Each action in `.ww-table__row-actions`
   has opacity 0 until its row is hovered (`tr:hover`) or holds the
   KEYBOARD's focus (`:focus-visible`). Opacity, not `display`: the row's
@@ -216,7 +223,9 @@ row in `infinite-list.data`. The server's rows carry `favorite`, which no
 column shows, so a mark survives its rows being dropped and fetched again.
 
 Proven by the stories `RowActions` and `CustomRowActions` (table),
-`RowActions` (infinite table) and by `row-actions.feature`.
+`RowActions` (infinite table), `StarColumn` and `RowControlsColumn` (all
+three tables: the widths and the middles, measured) and by
+`row-actions.feature`.
 
 ### For the owner to decide
 

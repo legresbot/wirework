@@ -34,7 +34,7 @@ import { useTableToolbar, type TableToolbarItems, type ToolbarEntry } from "./us
 import { useColumnState, type ColumnEvents, type ColumnMenuView, type ColumnStateView } from "./use-column-state";
 import { useHeaderDrag, type HeaderDragView } from "./use-header-drag";
 import type { TableCellRenderers } from "./use-table-cell";
-import { useRowActions, type RowActionsView, type TableRowActions } from "./use-row-actions";
+import { rowControlsStyle, useRowActions, type RowActionsView, type TableRowActions } from "./use-row-actions";
 import { useTableHeaders, type TableHeadersView } from "./use-table-headers";
 import { useToolbarFilters, type ToolbarFilterEntry } from "./use-toolbar-filters";
 import {
@@ -67,6 +67,8 @@ export interface TableView {
   columnMenu: ColumnMenuView | undefined;
   /** antd's `scroll`: the least width the table needs (the sum of its columns' widths) — narrower, it scrolls sideways. */
   scroll: { x: number };
+  /** What the antd Table's own box carries while the row actions have a column (useColumnsWithActions). */
+  box: TableColumnsView["box"];
   /** The toolbar's items, as the `toolbar` setting lists them. */
   toolbar: ToolbarEntry[];
   /** The table's own filters, in the bar above it (the `filters` setting or port). */
@@ -154,22 +156,49 @@ export function useMenuColumns(
 export const useMenuHeaderDrag = ({ columns, pinned, reorder, menu }: ColumnStateView): HeaderDragView =>
   useHeaderDrag(columns, pinned, reorder, menu !== undefined);
 
+/** What the antd Table is given for its columns: what they are, the least width they need, and the box they share. */
+export type TableColumnsView = Pick<TableHeadersView, "columns" | "scroll"> & {
+  /** What the antd Table's own box carries while the row actions have a column: see useColumnsWithActions. */
+  box: Pick<TableProps<RenderedRow>, "className" | "style">;
+};
+
+const NO_BOX: TableColumnsView["box"] = {};
+
 /**
  * The table's columns with the row actions' column before them
  * (use-row-actions.ts), and the least width the table then needs — what
  * both table kinds do with their row actions.
+ *
+ * In a box wider than that THE DATA COLUMNS ALONE share what is left. The
+ * browser would stretch every column alike, and the star would stand in a
+ * column twice as wide as it needs. So a data column says its part of the
+ * box less the actions' column — never less than its own width, where the
+ * table scrolls sideways. `cqw` is a hundredth of the box: styles.css makes
+ * the table a container (`ww-table__shared`), so a resize is the browser's
+ * alone and renders nothing.
  */
 export function useColumnsWithActions(
   { columns, scroll }: Pick<TableHeadersView, "columns" | "scroll">,
-  actions: RowActionsView,
-): Pick<TableHeadersView, "columns" | "scroll"> {
-  return useMemo(
-    () =>
-      actions.column === undefined
-        ? { columns, scroll }
-        : { columns: [actions.column, ...columns], scroll: { x: scroll.x + actions.width } },
-    [columns, scroll, actions],
-  );
+  { column, controls, width }: RowActionsView,
+): TableColumnsView {
+  return useMemo(() => {
+    if (column === undefined) return { columns, scroll, box: NO_BOX };
+    const least = scroll.x + width;
+    const shared = columns.map((data) =>
+      typeof data.width === "number"
+        ? { ...data, width: `max(${data.width}px, (100cqw - ${width}px) * ${data.width / scroll.x})` }
+        : data,
+    );
+    return {
+      columns: [column, ...shared],
+      scroll: { x: least },
+      box: {
+        className: "ww-table__shared",
+        // A container's width is not its content's: around a table that is as wide as it needs, this is what it needs.
+        style: { ...rowControlsStyle(controls), containIntrinsicInlineSize: `${least}px` },
+      },
+    };
+  }, [columns, scroll, column, controls, width]);
 }
 
 /** When the table shows that it is loading (use-loading-indicator.ts) — what both table kinds ask with their paths. */
@@ -251,6 +280,7 @@ export function useTable(
   return {
     selection: rowSelection,
     scroll: withActions.scroll,
+    box: withActions.box,
     toolbar,
     filters,
     columns: withActions.columns,

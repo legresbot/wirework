@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
-import { antdInfiniteTable } from "../widgets/antd-infinite-table";
+import { antdInfiniteTable, createAntdInfiniteTable } from "../widgets/antd-infinite-table";
 import { tableConformance } from "./conformance";
 import { WidgetStory } from "./harness";
 import { playground } from "./playground";
+import { tableRowControls } from "./row-controls";
 
 /** A dropdown opens in a portal outside the story's canvas. */
 const page = () => within(document.body);
@@ -762,6 +763,11 @@ export const RowActions: Story = {
     await expect(canvas.getByTestId("story-store")).toHaveTextContent('"name": "favorite"');
   },
 };
+
+/** Where the star and the other controls of a row stand, and how wide their column is (row-controls.tsx). */
+const rowControls = tableRowControls((own) => createAntdInfiniteTable({ rowActions: own }));
+export const StarColumn: Story = rowControls.StarColumn;
+export const RowControlsColumn: Story = rowControls.RowControlsColumn;
 
 /**
  * ROW SELECTION, as the table has it (doc/ADR/0031-row-selection-and-bulk-actions.md):

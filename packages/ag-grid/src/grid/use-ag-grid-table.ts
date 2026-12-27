@@ -27,6 +27,7 @@ import {
   clickedOn,
   emptyTextOf,
   rowClicked,
+  rowControlsStyle,
   rowEntered,
   statusOf,
   useCellSelection,
@@ -106,6 +107,8 @@ export interface AgGridTableView {
   boxStyle: BoxStyle;
   /** The least width the columns need: narrower, the grid scrolls sideways. */
   minWidth: number;
+  /** How many controls stand at the start of a row, for the style sheet. */
+  controls: ReturnType<typeof rowControlsStyle>;
   held: number;
   offset: number;
   total: number | undefined;
@@ -329,6 +332,7 @@ export function useAgGridTable(
   const filled = useFillHeight(boxRef, heightMode === "fill", height, settings.bottomGap);
   // The least width the columns need: narrower, the grid scrolls sideways.
   const minWidth = tableWidth(menu.columns, rowKey) + actions.width;
+  const controls = useMemo(() => rowControlsStyle(actions.controls), [actions.controls]);
   const scroll = useGridScroll(
     store,
     emit,
@@ -401,6 +405,7 @@ export function useAgGridTable(
     boxRef,
     boxStyle,
     minWidth,
+    controls,
     held: rows.length,
     offset,
     total,

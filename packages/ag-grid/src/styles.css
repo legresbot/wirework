@@ -80,9 +80,32 @@
   white-space: nowrap;
 }
 
-.ww-ag-grid__cell--actions {
+/*
+ * The cell of the row actions: as wide as the controls in it, without a padding (the tables' styles.css, "ROW
+ * ACTIONS"). The grid's own lines at the cell's sides — a pixel each — take nothing from them: the box lies over both.
+ */
+.ww-ag-grid .ag-cell.ww-ag-grid__actions {
+  overflow: visible;
+}
+
+.ww-ag-grid .ww-ag-grid__actions .ww-ag-grid__cell.ww-ag-grid__cell--actions {
   display: flex;
   align-items: center;
+  width: calc(100% + 2px);
+  /* The row's whole height, also where the cells wrap and the row is taller than one line. */
+  height: 100%;
+  min-height: 0;
+  margin-inline: -1px;
+  padding: 0;
+}
+
+.ww-ag-grid__cell--actions > .ww-table__row-actions {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.ww-ag-grid .ag-header-cell.ww-table__actions {
+  padding-inline: 0;
 }
 
 .ww-ag-grid__cell .ant-tag {

@@ -220,7 +220,7 @@ export function createAgGridTable({
           />
           {/* The box the grid and the line under its rows are in: as tall as the settings say. */}
           <div ref={view.boxRef} className="ww-ag-grid__box" data-testid="ag-grid-box" style={view.boxStyle}>
-            <div className="ww-ag-grid__grid">
+            <div className="ww-ag-grid__grid" style={view.controls}>
               <BodyContext.Provider value={view.body}>
                 <HeadContext.Provider value={view.head}>
                   <AgGridReact<GridRow>
