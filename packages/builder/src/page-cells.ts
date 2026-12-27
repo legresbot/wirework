@@ -7,7 +7,8 @@
  * the layers below the target — the shared page and the roles —, never from the target's own copy: a person's view
  * arranges what the page gives them (doc/ADR/0019-security.md, finding 1; the engine's given.ts says what that is), so
  * a widget taken from the page since is not offered, and one brought back is not put there when the page has lost it
- * meanwhile, or the person the role it was for.
+ * meanwhile. The roles are those the edit began with, until it is over (use-page-editing.ts): what only a role gives
+ * can still be shown again and saved when the person lost the role meanwhile. The page shows it no more after that.
  */
 import type { AnyLayoutEngine, CellBase, PageViewModel, WidgetBindings } from "@wirework/schema";
 import {

@@ -238,12 +238,15 @@ The other ways out of the edit — another view, another audience — are not in
 it: whose page is changed was said when it began, and Discard, which asks, is
 the way there.
 
-An edit STAYS for whom it was begun. The session may say meanwhile that
-somebody else is signed in, or that they hold other roles: strip, Save and
-where it writes keep the audience of the edit (`context.target` and
-`context.roles` of `usePageEditing`, which a host's toolbar and views go by), and the page is the
-other person's once it is over. When the permission goes meanwhile, Save is
-locked with the reason in sight (`save-lock-reason`), and Discard is left.
+An edit KEEPS the audience and the roles it was begun with. The session may say
+meanwhile that the person holds other roles: strip, Save and where it writes
+stay as they were (`context.target` and `context.roles` of `usePageEditing`,
+which a host's toolbar and views go by), and the new roles count once it is
+over. It does not know the PERSON: Save writes into the document that is there
+by then. So a host in which somebody else signs in mounts the page anew, or
+ends the edit; the playground mounts it anew. When the permission goes
+meanwhile, Save is locked with the reason in sight (`save-lock-reason`), and
+Discard is left.
 
 ### What an edit reaches
 
@@ -291,16 +294,19 @@ from the shared page and the roles below them, NEVER from their own copy: a
 widget taken from the page since, or never theirs, is not offered and does
 not come back, nor does one whose template the page no longer shows it in. It
 is the one rule a person's own view is held to everywhere (ADR-0019; the
-engine's `given.ts`), asked again when the edit is saved. While the person's
-roles are not known, what a role would give them counts as still theirs. So a
-widget that only the layout being
-edited has — one added for a role, one of the role's own view — cannot be
-shown again once it is out and saved: its button says **Remove** as well
-(`goesForGood`), the list beside the text says why, and once it is out the
-strip names it: after Save it cannot be shown again. Until then it is among
-the hidden ones, and Undo brings it back like any other. Another version
-chosen for a role takes nothing out of the one before it: what only that one
-has is not named.
+engine's `given.ts`), asked again when the edit is saved: of the page as it is
+then, and of the roles the edit was begun with. What a role gave that the
+person lost during the edit is still saved, and the page does not show it.
+While the person's roles are not known, what a role would give them counts as
+still theirs.
+
+So a widget that only the layout being edited has — one added for a role, one
+of the role's own view — cannot be shown again once it is out and saved: its
+button says **Remove** as well (`goesForGood`), the list beside the text says
+why, and once it is out the strip names it: after Save it cannot be shown
+again. Until then it is among the hidden ones, and Undo brings it back like any
+other. Another version chosen for a role takes nothing out of the one before
+it: what only that one has is not named.
 
 Hiding leaves the person's words and settings for the widget where they are:
 their other versions show the widget with them, and so does this one when it

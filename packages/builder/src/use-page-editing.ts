@@ -180,9 +180,10 @@ export function usePageEditing({
   /** Which session is open, counted: one that follows another at once — an engine chosen, a widget added — is a new one. */
   const [session, setSession] = useState(0);
   /**
-   * Whom the open session is for: as it was asked for when it began, until it ends. Who is signed in, or what they
-   * hold, may change meanwhile — what was changed for one is never saved for another. (Taken in the render that
-   * follows: a host that picks an audience and begins its edit in one press has both by then.)
+   * Whom the open session is for: the audience and the roles it was asked for when it began, until it ends, whatever is
+   * asked for meanwhile. It does NOT know the person: Save writes into the document the trees hold then, so a host in
+   * which somebody else signs in mounts the page anew, or ends the edit. (Taken in the render that follows: a host
+   * that picks an audience and begins its edit in one press has both by then.)
    */
   const [begun, setBegun] = useState<Audience & { session: number }>();
   if (steps !== null && begun?.session !== session) {

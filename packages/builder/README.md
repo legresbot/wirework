@@ -250,9 +250,13 @@ are kept.
   along (`false`: it stays), `clearCell()`, the form's own Cancel, lets go
   what was typed since it was opened, also what is `taken`. A form that adds a
   widget and goes with the session tells `setUnplaced` (`useWidgetBuilder`'s
-  `onSetUp`); give `unplaced` to `usePageToolbar`. An open session stays for whom it was begun, whatever `target` and `roles` the input says
-  meanwhile: give your toolbar and views the `target` and `roles` of the
-  `context` this hook RETURNS. The ops
+  `onSetUp`); give `unplaced` to `usePageToolbar`. An open session keeps the
+  `target` and the `roles` it was begun with, whatever the input says
+  meanwhile: give your toolbar and views those of the `context` this hook
+  RETURNS. It does not know WHO is signed in: Save writes into the
+  `userViewModels` of the trees as they are then. When another person signs
+  in, mount the page anew (a `key`) or end the edit (`cancel()`), or their
+  document gets the changes of the one before. The ops
   themselves are `page-edits.ts`, pure functions of an `EditContext` (the
   location, the widgets, the naming, the shown view) and plain trees —
   `changeLayoutOp`, `removeCellOp`, `wrapCellOp`, `saveWidgetOp`,
