@@ -22,14 +22,7 @@ import { WidgetPreview } from "@wirework/react";
 import { WidgetForm } from "./widget-form";
 import { WidgetPalette } from "./widget-palette";
 import { useAskedFocus, usePickFocus } from "./use-pick-focus";
-import { stillNeeded, TOAST, widgetTitle } from "./widget-words";
-
-export const DEFAULT_ADD_LOCK_TEXTS: Record<AddLock, string> = {
-  permission: "Your permissions do not include changing pages.",
-  editing: "Save or discard the layout you are editing to add widgets.",
-  "user-view":
-    "You see your own page — a new widget goes on the page everyone has. Choose “Everyone” under ⋯ → See the page as to add one.",
-};
+import { DEFAULT_ADD_LOCK_TEXTS, stillNeeded, TOAST, widgetTitle } from "./widget-words";
 
 export interface WidgetBuilderProps {
   registry: WidgetRegistry;

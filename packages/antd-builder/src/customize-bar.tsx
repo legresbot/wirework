@@ -27,6 +27,7 @@ import { CustomizeButton } from "./customize-button";
 import { ActionLabel, CustomizeMenu } from "./customize-menu";
 import { forAudience, textsOf, type CustomizeTexts, type CustomizeTextsInput } from "./customize-texts";
 import { EditStrip, type CustomizeSession } from "./edit-strip";
+import { useFormsAhead } from "./lazy-widget-forms";
 import { useCustomizeUi, type CustomizeUi } from "./use-customize-ui";
 import { useLazyDialogs, type DialogState } from "./use-lazy-dialogs";
 import { audienceShown } from "./use-save-guard";
@@ -143,6 +144,7 @@ export function CustomizeBar({
   const history = structure ?? session;
   const ui = useCustomizeUi(toolbar, views, words, structure, history, session, cellTitle);
   const { engineChoice, hasPage, editing } = toolbar;
+  useFormsAhead(editing);
   const [askingRole, setAskingRole] = useState(false);
   const addingRole: DialogState = { panel: askingRole ? "add-role" : undefined, close: () => setAskingRole(false) };
   const dialogs = useLazyDialogs(

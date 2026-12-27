@@ -3,7 +3,7 @@
  * a widget's name as a person reads it, and what the form still needs, said in the form's own section words.
  */
 import { isPlainObject } from "@wirework/schema";
-import type { FormGap } from "@wirework/builder";
+import type { AddLock, FormGap } from "@wirework/builder";
 
 /**
  * The class every confirmation toast carries: a toast only TELLS — it has no control of its own —, so it lets the
@@ -50,6 +50,14 @@ export function cellTitle(id: string, { widget, viewModel }: NamedCell, read?: (
   const number = /^[a-z0-9]+-(\d+)$/.exec(id)?.[1];
   return said ?? (number === undefined ? widgetTitle(id) : `${widgetTitle(widget)} ${number}`);
 }
+
+/** Why a widget cannot be added now. */
+export const DEFAULT_ADD_LOCK_TEXTS: Record<AddLock, string> = {
+  permission: "Your permissions do not include changing pages.",
+  editing: "Save or discard the layout you are editing to add widgets.",
+  "user-view":
+    "You see your own page — a new widget goes on the page everyone has. Choose “Everyone” under ⋯ → See the page as to add one.",
+};
 
 /** One thing still needed, in words that point at where to do it. */
 export function gapText(gap: FormGap): string {

@@ -106,6 +106,12 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   be changed (`bindings-locked`), or says that it changes for everyone
   (`wiring-for-everyone`); `bindingsLocked` locks it whatever the cell says.
   It is a panel the host places above the page, never a drawer over it.
+- The code of `WidgetBuilder` and `WidgetEditor` is a chunk of its own, asked
+  for by the bar when an edit begins — without the bar, by the first of them
+  that is rendered. Until it is there their place is kept (`cell-loading`),
+  and when it does not arrive it says so there, with Load again.
+  `WidgetForm`, `WidgetPalette` and `PathCombobox` come with whoever imports
+  them.
 
 The edit session and where pages are saved are the host's — see
 `@wirework/builder`.

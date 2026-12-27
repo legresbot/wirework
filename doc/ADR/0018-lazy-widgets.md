@@ -133,6 +133,18 @@ reload the application on a stale chunk does it there.
   `import type` only. One value import and the split is gone, silently —
   the bundle check is what catches it.
 
+### The builder's own code
+
+What only a change of a page needs is late in the same way, each in a module
+of its own (`lazyComponent`): the structure editor (ADR-0033) and the
+customize bar's dialogs (ADR-0026) are asked for when they are first shown.
+The forms a widget is set up in — `WidgetBuilder` and `WidgetEditor`, one
+module, `widget-forms.ts` — are asked for when an edit BEGINS
+(`lazy-widget-forms.ts`): a widget's Edit is pressed after that, and its form
+opens at once. A host without the bar gets them with the first form it
+renders. The forms are 62 kB, which nobody who only looks at a page downloads
+any more.
+
 ### The demo and how it is tested
 
 - The `code-editor` contract and its lazy implementation
@@ -143,10 +155,12 @@ reload the application on a stale chunk does it there.
   `wirework.loaded()` lists the code that arrived. That list is the demo's,
   not the adapter's.
 - `pnpm check:bundle` (part of `pnpm check`, `scripts/check-bundle.mjs`)
-  builds the playground and fails when the editor's mark is in the entry
-  chunk or the entry is over 2,400 kB. It is the regression test: a split
+  builds the playground and fails when the mark of anything late — the code
+  editor, and the builder's own code above — is in the entry chunk or the
+  entry is over 2,400 kB. It is the regression test: a split
   can be lost by one import and no scenario would notice.
-- Proven by `lazy.test.tsx` and `lazy-widgets.feature`.
+- Proven by `lazy.test.tsx` and `lazy-widgets.feature`; the builder's by
+  `lazy-dialogs.test.tsx` and `lazy-widget-forms.test.tsx`.
 
 ### Not built
 
