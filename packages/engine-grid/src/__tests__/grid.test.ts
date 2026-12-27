@@ -41,6 +41,67 @@ describe("gridOperations", () => {
     expect(grid.removeCell(two, "ghost")).toEqual(two);
   });
 
+  describe("placeCell — a cell that was taken out, where another layout has it", () => {
+    const at = (id: string, x: number, y: number, w: number, h: number) => ({ ...cell(id), x, y, w, h });
+    /** A page as people make them: a band, two columns of unequal height, a band. */
+    const page: Template = {
+      engine: "test-grid",
+      cells: [at("top", 0, 0, 12, 1), at("left", 0, 1, 6, 4), at("right", 6, 1, 6, 2), at("low", 6, 3, 6, 2)],
+    };
+    /** What a grid library does after a removal: every gap closed upwards. */
+    const settledWithout = (id: string, moves: Record<string, number>): Template => {
+      const { cells, ...rest } = grid.removeCell(page, id);
+      return { ...rest, cells: cells.map((other) => ({ ...other, y: moves[other.id] ?? other.y })) };
+    };
+
+    it("brings it back to its place, its size and its line of the text, the others back where they were", () => {
+      expect(grid.placeCell(settledWithout("top", { left: 0, right: 0, low: 2 }), "top", page)).toEqual(page);
+      expect(grid.placeCell(settledWithout("right", { low: 1 }), "right", page)).toEqual(page);
+      expect(grid.placeCell(settledWithout("low", {}), "low", page)).toEqual(page);
+    });
+
+    it("lets what was moved meanwhile stay where it is and make room", () => {
+      // The left column was made as wide as the page since: the band comes back above it all.
+      const changed: Template = {
+        engine: "test-grid",
+        cells: [at("left", 0, 0, 12, 4), at("right", 0, 4, 6, 2), at("low", 6, 4, 6, 2)],
+      };
+      expect(grid.placeCell(changed, "top", page).cells.map(({ id, x, y, w, h }) => [id, x, y, w, h])).toEqual([
+        ["top", 0, 0, 12, 1],
+        ["left", 0, 1, 12, 4],
+        ["right", 0, 5, 6, 2],
+        ["low", 6, 5, 6, 2],
+      ]);
+    });
+
+    it("never leaves two cells over each other, nor a gap", () => {
+      const changed: Template = {
+        engine: "test-grid",
+        cells: [at("top", 0, 0, 4, 3), at("right", 4, 0, 8, 5), at("low", 0, 3, 4, 1)],
+      };
+      const { cells } = grid.placeCell(changed, "left", page);
+      expect(cells.find(({ id }) => id === "left")).toMatchObject({ x: 0, w: 6, h: 4 });
+      for (const a of cells) {
+        const over = cells.filter(
+          (b) => b.id !== a.id && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h,
+        );
+        expect(over).toEqual([]);
+        const onSomething = cells.some((b) => b.y + b.h === a.y && a.x < b.x + b.w && b.x < a.x + a.w);
+        expect(a.y === 0 || onSomething).toBe(true);
+      }
+    });
+
+    it("fits it into a grid that has fewer columns now", () => {
+      const narrow: Template = { engine: "test-grid", cols: 4, cells: [at("top", 0, 0, 4, 1)] };
+      expect(grid.placeCell(narrow, "right", page).cells.find(({ id }) => id === "right")).toMatchObject({
+        x: 0,
+        w: 4,
+        h: 2,
+      });
+      expect(grid.validate(grid.placeCell(narrow, "right", page))).toEqual([]);
+    });
+  });
+
   it("applyChange moves the cells a change names and ignores unknown ids", () => {
     const two = grid.appendCell(grid.appendCell(grid.empty(), cell("a")), cell("b"));
     const moved = grid.applyChange(two, { b: { x: 6, y: 0, w: 6, h: 2 }, ghost: { x: 0, y: 0, w: 1, h: 1 } });

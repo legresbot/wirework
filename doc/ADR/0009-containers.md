@@ -160,10 +160,12 @@ layout, shown AS the page:
   for moving between a page and the layouts inside it are the builder's
   `useLayoutNavigation`; the host keeps the `at` state and its Save page.
 - A session is ONE layout's. "Edit content" and a breadcrumb SAVE the
-  page first, as Save page does. "Edit content" then opens the layout
-  inside in edit mode, with a session of its own; a breadcrumb opens the
-  layout above in view mode.
-- A layout's engine is chosen in the toolbar while the layout is empty
+  page first, as Save does — and with changes unsaved they ASK first
+  (`useSaveGuard`, ADR-0026): the strip says that nothing is kept until
+  Save. "Edit content" then opens the layout inside in edit mode, with a
+  session of its own; a breadcrumb opens the layout above in view mode. A
+  save that is refused opens nothing: the edit stays, with its changes.
+- A layout's engine is chosen in the bar while the layout is empty
   and locked once a widget is placed. A card may hold a gridstack grid on
   a react-grid-layout page; there is no conversion between engines.
 
@@ -174,8 +176,10 @@ layout, shown AS the page:
   `content` for each default tab or panel. Its cell is appended TALL
   (`appendCell`'s `CellSize` hint; the grid engines give twice their
   rows). `onAdded` names what was placed (`PlacedWidget`: the id, the
-  widget, the paths of its layouts), and the host opens a placed
-  container at once, so the next Add goes inside it.
+  widget, the paths of its layouts), and on a page that saves an added
+  widget at once — the builder's — the host opens a placed container at
+  once, so the next Add goes inside it. Added in an edit it is not saved
+  yet (ADR-0012), and "Edit content" is the way in.
 - **Tabs and panels are named and added in the form.** `settingFields`
   reports an array of entries with a `key` and a `label` as a setting of
   kind `items` (an entry's other primitive fields, such as a panel's

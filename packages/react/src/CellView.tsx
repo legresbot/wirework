@@ -44,6 +44,8 @@ export interface CellViewProps {
    * one shown, so the same button brings the others back. Absent: no button (edit mode, a layout inside a container).
    */
   focus?: { alone: boolean; toggle: () => void } | undefined;
+  /** What that button calls the cell; its id when absent. */
+  title?: string | undefined;
 }
 
 /** Four corners outward, or inward while the cell is shown alone: the picture of the button's two states. */
@@ -92,14 +94,23 @@ function yieldToWidget(event: PointerEvent<HTMLDivElement>) {
 }
 
 /** The cell's own button: shows it alone, or — shown alone — every widget again. */
-function FocusButton({ cellKey, alone, toggle }: { cellKey: string; alone: boolean; toggle: () => void }) {
-  const label = alone ? "Show all widgets" : `Show “${cellKey}” alone`;
+function FocusButton({
+  cell,
+  title,
+  focus,
+}: {
+  cell: string;
+  title: string;
+  focus: NonNullable<CellViewProps["focus"]>;
+}) {
+  const { alone, toggle } = focus;
+  const label = alone ? "Show all widgets" : `Show “${title}” alone`;
   return (
     <button
       type="button"
       className="ww-cell-focus"
       data-testid="cell-focus"
-      data-cell={cellKey}
+      data-cell={cell}
       aria-pressed={alone}
       aria-label={label}
       title={label}
@@ -126,7 +137,7 @@ function problemMessage(problem: CellProblem, editable: boolean): string {
     case "duplicate-cell-id":
       return `Duplicate cell id "${problem.id}" — ids must be unique on a page`;
     case "foreign-cell": {
-      const fact = `"${problem.id}" is in your own view only: the page does not have it here for you.`;
+      const fact = `"${problem.id}" is in your own version only: the page does not have it here for you.`;
       return editable ? `${fact} You can remove it.` : fact;
     }
     case "awaiting-roles":
@@ -162,6 +173,7 @@ function WidgetCell({
   editable = false,
   onError,
   focus,
+  title = cell.key,
 }: CellViewProps & { cell: ResolvedCellOk }) {
   const emit = useCellEmitter(bus, cell.definition, page, cell.key);
   const readable = useMemo(() => readableStore(store), [store]);
@@ -192,7 +204,7 @@ function WidgetCell({
       {...(disappear === undefined ? {} : { "data-disappear": disappear })}
       {...(focusable ? { onPointerMove: yieldToWidget, onPointerOver: yieldToWidget } : {})}
     >
-      {focusable ? <FocusButton cellKey={cell.key} alone={focus.alone} toggle={focus.toggle} /> : null}
+      {focusable ? <FocusButton cell={cell.key} title={title} focus={focus} /> : null}
       {error ? (
         <WidgetCrash widgetType={cell.widget} error={error} />
       ) : !showing.mounted && !editable ? null : (

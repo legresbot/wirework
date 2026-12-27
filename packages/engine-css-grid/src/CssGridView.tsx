@@ -12,7 +12,7 @@
  */
 import { useRef } from "react";
 import type { LayoutRendererProps } from "@wirework/react";
-import { RESIZE_EDGES, isRectangle, spanOf, spanText, type ResizeEdge } from "./areas";
+import { RESIZE_EDGES, isRectangle, slotNames, spanOf, spanText, type ResizeEdge } from "./areas";
 import { EMPTY, type CssGridChange, type CssGridPage } from "./schema";
 import { TrackInput } from "./TrackInput";
 import { useCssGridView } from "./useCssGridView";
@@ -36,12 +36,14 @@ export function CssGridView({
   onChange,
   renderCell,
   renderChrome,
+  titleOf,
 }: LayoutRendererProps<CssGridPage, CssGridChange>) {
   const root = useRef<HTMLDivElement | null>(null);
   const tray = useRef<HTMLDivElement | null>(null);
   const view = useCssGridView(template, onChange, editable, root, tray);
   const { tokens, shown, width, height, drag } = view;
   const drop = drag.drop;
+  const nameOf = (id: string): string => titleOf?.(id) ?? id;
 
   /** One cell: in its slots, or — with none — in the tray (edit mode) or after the grid. */
   const item = (gridCell: CssGridPage["cells"][number]) => {
@@ -86,7 +88,7 @@ export function CssGridView({
               ✥
             </span>
             <span className="ww-css-grid-handle-label" data-testid="css-grid-handle-label">
-              {gridCell.id}
+              {nameOf(gridCell.id)}
               {span === undefined ? " · no slot" : ""}
             </span>
             {cell ? renderChrome?.(cell) : null}
@@ -222,9 +224,9 @@ export function CssGridView({
                           }
                         >
                           <option value="">empty</option>
-                          {view.cellIds.map((id) => (
+                          {slotNames(view.cellIds, nameOf).map(({ id, name }) => (
                             <option key={id} value={id}>
-                              {id}
+                              {name}
                             </option>
                           ))}
                           {broken ? <option value={token}>{token}</option> : null}
@@ -309,8 +311,8 @@ export function CssGridView({
           ) : (
             <p className="ww-css-grid-tray-note" role="alert" data-testid="css-grid-unassigned">
               {view.offGrid.length === 1 ? "1 widget has" : `${view.offGrid.length} widgets have`} no slot in the grid:{" "}
-              {view.offGrid.join(", ")}. Drag {view.offGrid.length === 1 ? "it" : "each"} onto a slot — until then{" "}
-              {view.offGrid.length === 1 ? "it shows" : "they show"} after the grid.
+              {view.offGrid.map(nameOf).join(", ")}. Drag {view.offGrid.length === 1 ? "it" : "each"} onto a slot —
+              until then {view.offGrid.length === 1 ? "it shows" : "they show"} after the grid.
             </p>
           )}
           <div className="ww-css-grid-tray-items">

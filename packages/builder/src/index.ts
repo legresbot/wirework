@@ -37,7 +37,10 @@ export {
   changeLayoutOp,
   overlayTargetOf,
   plannedInput,
+  isUnnamedView,
+  originalUserPage,
   personalDocumentLock,
+  withoutRefusedPages,
   removeCellOp,
   replaceLayoutOp,
   roleOf,
@@ -48,10 +51,13 @@ export {
   holdsOwnLayout,
 } from "./page-edits";
 export type { EditContext, EditLocation, EditTarget, Op, OverlayTarget } from "./page-edits";
+// Cells that come to a layout: a new widget, and a hidden one shown again where it was.
+export { hiddenCells, lastingCells, newWidget, placeOf, placeWidgetOp, restoreCellOp } from "./page-cells";
+export type { HiddenCell, NewWidget } from "./page-cells";
 export { usePageEditing } from "./use-page-editing";
 export type { PageEditingInput, SaveOutcome, TemplateChoice } from "./use-page-editing";
 
-// The page's structure as text: what "Edit layout" opens on (doc/ADR/0033-page-structure-as-text.md).
+// The page's structure as text: what "Customize" opens on (doc/ADR/0033-page-structure-as-text.md).
 export { readStructure, structureText } from "./page-structure";
 export type { StructureInput, StructureReading } from "./page-structure";
 export { usePageStructure } from "./use-page-structure";
@@ -74,7 +80,14 @@ export {
 } from "./page-views";
 export type { PageViewChoice, PageViewFile, PageViewKind, ViewFileDoor } from "./page-views";
 export { usePageViews } from "./use-page-views";
-export type { PageViewDone, PageViewPanel, PageViewPanelKind, PageViewsInput, PageViewsState } from "./use-page-views";
+export type {
+  CustomizedPage,
+  PageViewDone,
+  PageViewPanel,
+  PageViewPanelKind,
+  PageViewsInput,
+  PageViewsState,
+} from "./use-page-views";
 
 export { downloadTextFile, usePageExport } from "./use-page-export";
 export type { PageExportInput, PageExportPanel, PageExportState } from "./use-page-export";
@@ -122,7 +135,7 @@ export { usePalettePress, useWidgetSearch } from "./use-widget-palette";
 export type { PaletteItem, TitleOf, WidgetSearch } from "./use-widget-palette";
 
 export { useWidgetEditor } from "./use-widget-editor";
-export type { EditableCell, WidgetEditorInput } from "./use-widget-editor";
+export type { EditableCell, FinishedWidget, TypedWidget, WidgetEditorInput } from "./use-widget-editor";
 
 export { usePathCombobox } from "./use-path-combobox";
 export type { PathComboboxInput } from "./use-path-combobox";

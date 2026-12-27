@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { HeartFilled, HeartOutlined, PushpinOutlined } from "@ant-design/icons";
 import { Button, Tag, Tooltip } from "antd";
 import { expect, fireEvent, waitFor, within } from "storybook/test";
 import { COLUMN_SLIDE } from "../column-slide";
@@ -10,6 +11,7 @@ import type { TableCellProps } from "../hooks/use-table-cell";
 import type { TableToolbarItemProps } from "../hooks/use-table-toolbar";
 import { tableConformance } from "./conformance";
 import { WidgetStory } from "./harness";
+import { tableRowControls } from "./row-controls";
 import { playground } from "./playground";
 
 const rows = [
@@ -1769,18 +1771,27 @@ export const RowActions: Story = {
 /** A row action of the HOST's own: it shows what it likes and says what it likes through `act`. */
 function PinAction({ params, rowKey, act }: TableRowActionProps) {
   return (
-    <Button size="small" type="text" onClick={() => act({ pinned: rowKey })}>
-      {typeof params["label"] === "string" ? params["label"] : "Pin"}
-    </Button>
+    <Button
+      size="small"
+      type="text"
+      icon={<PushpinOutlined />}
+      aria-label={typeof params["label"] === "string" ? params["label"] : "Pin"}
+      onClick={() => act({ pinned: rowKey })}
+    />
   );
 }
 
 /** The host's own star, under the standard name. */
 function HostFavorite({ row, act }: TableRowActionProps) {
+  const starred = row["favorite"] === true;
   return (
-    <Button size="small" type="text" onClick={() => act({ active: row["favorite"] !== true })}>
-      {row["favorite"] === true ? "Starred" : "Star"}
-    </Button>
+    <Button
+      size="small"
+      type="text"
+      icon={starred ? <HeartFilled /> : <HeartOutlined />}
+      aria-label={starred ? "Starred" : "Star"}
+      onClick={() => act({ active: !starred })}
+    />
   );
 }
 
@@ -1805,13 +1816,22 @@ export const CustomRowActions: Story = {
     const store = canvas.getByTestId("story-store");
     await expect(rowActions(canvasElement, "1").map((action) => action.dataset["name"])).toEqual(["pin", "favorite"]);
     await expect(canvas.queryByRole("button", { name: "Favorite" })).toBeNull();
-    await expect(within(rowAction(canvasElement, "2", "favorite")).getByText("Starred")).toBeInTheDocument();
+    await expect(
+      within(rowAction(canvasElement, "2", "favorite")).getByRole("button", { name: "Starred" }),
+    ).toBeInTheDocument();
     await userEvent.click(within(rowAction(canvasElement, "2", "pin")).getByRole("button", { name: "Pin it" }));
     // The action says its own name — the one it was listed under — whatever it puts in the detail.
     await expect(store).toHaveTextContent('"name": "pin"');
     await expect(store).toHaveTextContent('"pinned": "2"');
   },
 };
+
+/** Where the star and the other controls of a row stand, and how wide their column is (row-controls.tsx). */
+const rowControls = tableRowControls((own) => createAntdTable({ rowActions: own }));
+export const StarColumn: Story = rowControls.StarColumn;
+export const RowControlsColumn: Story = rowControls.RowControlsColumn;
+export const WordBeforeStar: Story = rowControls.WordBeforeStar;
+export const EveryColumnHidden: Story = rowControls.EveryColumnHidden;
 
 const selectionViewModel = {
   inputs: { rows: "demo.rows", selectedKeys: "demo.checked" },

@@ -236,8 +236,8 @@ Feature: The grid table's ports and settings a page rarely changes — and what 
     Given I open the "ag-grid" page
     Then the list holds the rows 1 to 200
     When I edit the state JSON setting "viewModels.widgets.ag-grid.table.default.rowActions" to the JSON '[{ "name": "favorite" }, { "name": "mark" }]'
-    # Two actions and their cell's padding: 28 pixels more than with one.
-    Then the table needs 1090 pixels for its columns
+    # Two actions: 28 pixels more than with one.
+    Then the table needs 1074 pixels for its columns
     When I expand the "events" panel
     And I use the action "mark" on the table row "123457"
     Then the event log shows widget "ag-grid-table" event "row-action" with '"name":"mark","key":"123457"' in its payload

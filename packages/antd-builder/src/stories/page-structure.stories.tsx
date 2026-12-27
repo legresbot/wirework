@@ -1,117 +1,65 @@
-import { useState } from "react";
 import { unifiedMergeView } from "@codemirror/merge";
 import { EditorView } from "@codemirror/view";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent as events, waitFor, within } from "storybook/test";
-import {
-  DEFAULT_BUILDER_NAMING,
-  usePageEditing,
-  usePageStructure,
-  usePageToolbar,
-  type Commit,
-  type EditableTrees,
-} from "@wirework/builder";
-import { CustomizeBar } from "../customize-bar";
-import { PageStructure } from "../page-structure";
-import { actions, counter, layoutEngines, registryWith, treesWithViews } from "../__tests__/fixtures";
+import type { EditableTrees } from "@wirework/builder";
+import { Customized, twoCounters } from "../__tests__/customized";
 
-interface Args {
-  onCommit: (change: unknown) => void;
-  trees?: () => EditableTrees;
-  /** What somebody else saves while the edit is open, at the press of a button. */
-  theirs?: () => EditableTrees;
-}
-
-const registry = registryWith(counter);
-const engines = layoutEngines();
-const noActions = actions();
-
-/** The bar and the page on live hooks, the shared page edited: a commit lands in local state, as it would in a store. */
-function Customized({ onCommit, trees: start = treesWithViews, theirs }: Args) {
-  const [trees, setTrees] = useState<EditableTrees>(start);
-  const commit: Commit = (change) => {
-    onCommit(change);
-    setTrees((current) => ({ ...current, ...change }));
-  };
-  const editing = usePageEditing({
-    commit,
-    canEdit: true,
-    registry,
-    layoutEngines: engines,
-    actions: noActions,
-    page: "demo",
-    target: "base",
-    trees,
-    naming: DEFAULT_BUILDER_NAMING,
-  });
-  const structure = usePageStructure(editing);
-  const toolbar = usePageToolbar({
-    page: "demo",
-    engines: ["list"],
-    engine: "list",
-    engineLock: "configured",
-    onSelectEngine: () => undefined,
-    editing: editing.editing,
-    pendingChanges: structure.pendingChanges,
-    editLock: undefined,
-    onEdit: structure.edit,
-    onSave: structure.save,
-    onCancel: editing.cancel,
-    overlay: false,
-    overlayLock: undefined,
-    onToggleOverlay: () => undefined,
-    target: "base",
-  });
-  return (
-    <>
-      <CustomizeBar toolbar={toolbar} structure={structure} />
-      {theirs === undefined ? null : (
-        <button type="button" onClick={() => setTrees(theirs)}>
-          Somebody else saves
-        </button>
-      )}
-      <PageStructure structure={structure}>
-        <p>The page: {editing.cells.length} cell(s)</p>
-        {editing.editing && editing.cells.length > 1
-          ? editing.cells.map(({ key }) => (
-              <button key={key} type="button" onClick={() => editing.removeCellById(key)}>
-                Take {key} out
-              </button>
-            ))
-          : null}
-      </PageStructure>
-    </>
-  );
-}
-
-/** The page's structure as text: what Edit layout opens on, with Copy, Compare side by side and Visual editor in the banner. */
+/**
+ * The page's structure as text, on live hooks: what a change opens on, with Copy, Compare side by side and Visual editor
+ * in the strip.
+ */
 const meta = {
   title: "Builder/PageStructure",
-  args: { onCommit: fn() },
-  render: (args) => <Customized {...args} />,
-} satisfies Meta<Args>;
+  component: Customized,
+  args: { text: true, target: "base", onCommit: fn() },
+} satisfies Meta<typeof Customized>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Edit layout shows the structure in the page's place; Visual editor shows the page, still being edited. */
+/** A change shows the structure in the page's place; Visual editor shows the page, still being changed. */
 export const OpensOnTheStructure: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
     const text = await canvas.findByRole("textbox", { name: "The page's structure" });
     await expect(text).toHaveTextContent('"widget": "counter"');
-    await expect(canvas.getByText(/The page:/)).not.toBeVisible();
+    await expect(canvas.getByTestId("shown-cells")).not.toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: /Visual editor/ }));
-    await expect(canvas.getByText("The page: 1 cell(s)")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Take off visits" })).toBeVisible();
     await expect(canvas.queryByRole("textbox")).toBeNull();
     await expect(canvas.getByRole("button", { name: /Text editor/ })).toBeVisible();
   },
 };
 
-/** A text the page cannot take says why under the banner's buttons, and Save waits until it is put right. */
+/** A widget hidden on the page is marked in the text as gone; undone at its mark, it is on the page again. */
+export const AWidgetHiddenOnThePage: Story = {
+  args: { target: "user" },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for me/ }));
+    await field(canvas);
+    await userEvent.click(canvas.getByRole("button", { name: /Visual editor/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Take off orders" }));
+    await expect(canvas.getByTestId("pending-changes")).toHaveTextContent("1 change, not saved yet.");
+    await userEvent.click(canvas.getByRole("button", { name: /Text editor/ }));
+    const text = await field(canvas);
+    await waitFor(() => expect(marked(text, "removed").join()).toContain('"id": "orders"'));
+    await expect(said(canvas)).toHaveTextContent("Difference 1 of 1");
+    await expect(canvas.getByTestId("pending-changes")).toHaveTextContent("Changes, not saved yet.");
+
+    await waitFor(() => expect(undoButtons(canvas)).toHaveLength(1));
+    await userEvent.click(lastUndo(canvas));
+    await expect(said(canvas)).toHaveTextContent("Nothing differs from the saved layout");
+    await expect(canvas.getByRole("button", { name: "Done" })).toBeEnabled();
+    await userEvent.click(canvas.getByRole("button", { name: /Visual editor/ }));
+    await expect(canvas.getByRole("button", { name: "Take off orders" })).toBeVisible();
+  },
+};
+
+/** A text the page cannot take says why under the strip's buttons, and Save waits until it is put right. */
 export const ATextWithAProblem: Story = {
   play: async ({ canvas, userEvent, args }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
     const text = await canvas.findByRole("textbox", { name: "The page's structure" });
     await userEvent.click(text);
     await userEvent.keyboard("x");
@@ -119,7 +67,7 @@ export const ATextWithAProblem: Story = {
       expect(canvas.getByTestId("page-structure-problem")).toHaveTextContent("The text is not valid JSON"),
     );
     await expect(canvas.getByTestId("page-save")).toBeDisabled();
-    await expect(canvas.getByTestId("pending-changes")).toHaveTextContent("Unsaved changes");
+    await expect(canvas.getByTestId("pending-changes")).toHaveTextContent("Changes, not saved yet.");
     await userEvent.click(canvas.getByRole("button", { name: /Visual editor/ }));
     const question = await within(document.body).findByRole("dialog");
     await expect(question).toHaveTextContent("Discard what you changed in the text?");
@@ -133,19 +81,30 @@ export const ATextWithAProblem: Story = {
   },
 };
 
+/** The strip's own Undo takes a broken text back as well. */
+export const UndoTakesBackABrokenText: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
+    await userEvent.click(await canvas.findByRole("textbox", { name: "The page's structure" }));
+    await userEvent.keyboard("x");
+    await waitFor(() => expect(canvas.getByTestId("page-save")).toBeDisabled());
+    await userEvent.click(canvas.getByTestId("page-undo"));
+    await waitFor(() => expect(canvas.getByTestId("pending-changes")).toHaveTextContent("No changes yet."));
+    await expect(canvas.getByRole("button", { name: "Done" })).toBeEnabled();
+  },
+};
+
 /* ---- what changed since the layout was saved ---- */
 
-const cellOf = (id: string) => ({ id, widget: "counter", model: "widgets.c1", template: "default" });
+const cellOf = (id: string) => ({ id, widget: "counter", model: "widgets.visits", template: "default" });
 const layoutOf = (...ids: string[]) => ({ engine: "list", cells: ids.map(cellOf) });
 const textOf = (...ids: string[]) => JSON.stringify(layoutOf(...ids), null, 2);
-/** A page of four cells: enough for changes that are apart from each other. */
-const fourCells = (): EditableTrees => {
-  const { viewModels, userViewModels } = treesWithViews();
-  return {
-    viewModels: { ...viewModels, pages: { demo: { default: layoutOf("one", "two", "three", "four") } } },
-    userViewModels,
-  };
+const pageOf = (...ids: string[]): EditableTrees => {
+  const { viewModels, userViewModels } = twoCounters();
+  return { viewModels: { ...viewModels, pages: { demo: { default: layoutOf(...ids) } } }, userViewModels };
 };
+/** A page of four cells: enough for changes that are apart from each other. */
+const fourCells = pageOf("one", "two", "three", "four");
 /** "one" under another name, "two" taken out, "new" put in before "four". */
 const CHANGED = textOf("uno", "three", "new", "four");
 
@@ -187,7 +146,7 @@ async function copied(text: HTMLElement): Promise<string> {
 export const WhatChangedIsMarked: Story = {
   args: { trees: fourCells },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
     const text = await field(canvas);
     await expect(undoButtons(canvas)).toHaveLength(0);
     await expect(text.querySelectorAll("[data-change]")).toHaveLength(0);
@@ -241,7 +200,7 @@ export const WhatChangedIsMarked: Story = {
 export const FromOneDifferenceToTheNext: Story = {
   args: { trees: fourCells },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
     const text = await field(canvas);
     const next = canvas.getByRole("button", { name: "Next difference" });
     const bringBack = canvas.getByRole("button", { name: /^Bring back/ });
@@ -280,19 +239,15 @@ export const FromOneDifferenceToTheNext: Story = {
 };
 
 /** A page of sixty cells: more than there is room for, so that most of the text is out of sight. */
-const sixtyCells = (): EditableTrees => {
-  const { viewModels, userViewModels } = treesWithViews();
-  return { viewModels: { ...viewModels, pages: { demo: { default: layoutOf(...SIXTY) } } }, userViewModels };
-};
-const SIXTY = Array.from({ length: 60 }, (_, index) => `cell-${index + 1}`);
+const sixtyCells = pageOf(...Array.from({ length: 60 }, (_, index) => `cell-${index + 1}`));
 
 /** What was done in the visual editor is in sight when the text is shown again, however far down it is. */
 export const OpensOnTheFirstDifference: Story = {
   args: { trees: sixtyCells },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
     await userEvent.click(canvas.getByRole("button", { name: /Visual editor/ }));
-    await userEvent.click(canvas.getByRole("button", { name: "Take cell-50 out" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Take off cell-50" }));
     await userEvent.click(canvas.getByRole("button", { name: /Text editor/ }));
     const text = await field(canvas);
     await waitFor(() => expect(said(canvas)).toHaveTextContent("Difference 1 of 1"));
@@ -310,7 +265,7 @@ export const OpensOnTheFirstDifference: Story = {
 export const AnotherEditorOnThePage: Story = {
   args: { trees: fourCells },
   play: async ({ canvas, canvasElement, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
     await write(await field(canvas), CHANGED);
     await waitFor(() => expect(undoButtons(canvas)).toHaveLength(3));
     const theirs = new EditorView({
@@ -337,7 +292,7 @@ export const AnotherEditorOnThePage: Story = {
 export const InANarrowWindow: Story = {
   args: { trees: fourCells },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
     const text = await field(canvas);
     const section: unknown = text.closest(".ww-structure");
     const scroller: unknown = text.closest(".cm-scroller");
@@ -362,7 +317,7 @@ export const InANarrowWindow: Story = {
 export const ChangesBeforeTheText: Story = {
   args: { trees: fourCells },
   play: async ({ canvas, userEvent, args }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
     await write(await field(canvas), textOf("one", "three", "four"));
     await userEvent.click(canvas.getByRole("button", { name: /Visual editor/ }));
     await userEvent.click(canvas.getByRole("button", { name: /Text editor/ }));
@@ -377,9 +332,9 @@ export const ChangesBeforeTheText: Story = {
     if (broken === undefined) throw new Error("the broken line has no undo");
     await userEvent.click(broken);
     await waitFor(() => expect(canvas.getByTestId("page-structure-problem")).toBeEmptyDOMElement());
-    await userEvent.click(canvas.getByRole("button", { name: "Save changes" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Save for everyone" }));
     await expect(args.onCommit).toHaveBeenCalledTimes(1);
-    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
     await expect((await field(canvas)).querySelectorAll("[data-change]")).toHaveLength(0);
     await expect(undoButtons(canvas)).toHaveLength(0);
   },
@@ -402,7 +357,7 @@ const closed = () => waitFor(() => expect(within(document.body).queryByRole("dia
 export const SideBySide: Story = {
   args: { trees: fourCells },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
     const text = await field(canvas);
     // Nothing to compare yet; the button is there, and says so.
     await expect(compareButton(canvas)).toBeDisabled();
@@ -436,7 +391,7 @@ export const SideBySide: Story = {
     await waitFor(() => expect(undoButtons(inside)).toHaveLength(3));
     await expect(await copied(now)).toBe(CHANGED);
 
-    // What is written on the right is the text, until it is no JSON: then the dialog says why, as the banner does.
+    // What is written on the right is the text, until it is no JSON: then the dialog says why, as the strip does.
     await write(now, `${CHANGED}x`);
     await waitFor(() =>
       expect(inside.getByTestId("structure-compare-problem")).toHaveTextContent("The text is not valid JSON"),
@@ -461,7 +416,7 @@ export const SideBySide: Story = {
 export const SideBySideResized: Story = {
   args: { trees: fourCells },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
     const text = await field(canvas);
     await write(text, textOf("uno", "two", "three", "four"));
     await userEvent.click(compareButton(canvas));
@@ -494,7 +449,7 @@ export const SideBySideResized: Story = {
 export const ComparedInANarrowDialog: Story = {
   args: { trees: fourCells },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
     const text = await field(canvas);
     await write(text, textOf("one", "two", "three", "fourth"));
     await userEvent.click(compareButton(canvas));
@@ -546,7 +501,7 @@ function apart(saved: HTMLElement, now: HTMLElement): number {
 export const SideBySideStaysLevel: Story = {
   args: { trees: fourCells },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
     const long = "a name so long that it takes one line of a wide comparison, and several lines of a narrow one";
     await write(await field(canvas), textOf(long, "two", "three", "new", "four"));
     await userEvent.click(compareButton(canvas));
@@ -574,16 +529,10 @@ export const SideBySideStaysLevel: Story = {
 export const SavedMeanwhile: Story = {
   args: {
     trees: fourCells,
-    theirs: () => {
-      const { viewModels, userViewModels } = fourCells();
-      return {
-        viewModels: { ...viewModels, pages: { demo: { default: layoutOf("one", "two", "three", "last") } } },
-        userViewModels,
-      };
-    },
+    theirs: pageOf("one", "two", "three", "last"),
   },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
     await write(await field(canvas), textOf("uno", "two", "three", "four"));
     await userEvent.click(compareButton(canvas));
     const { inside, saved, now } = await comparison();

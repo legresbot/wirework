@@ -358,7 +358,8 @@ describe("commitTrees — the one write path", () => {
       const save = vi.fn();
       const failures: unknown[] = [];
       const refused = (error: unknown) => void failures.push(error);
-      commitTrees(store, save, { viewModels: { pages: {}, widgets: {} }, userViewModels }, refused, migrations);
+      const both = { viewModels: { pages: {}, widgets: {} }, userViewModels };
+      expect(commitTrees(store, save, both, refused, migrations)).toBe(false);
       await tick();
       expect(store.get("userViewModels")).toBe(newer);
       expect(store.get("viewModels")).toBe(viewModels);
@@ -369,7 +370,8 @@ describe("commitTrees — the one write path", () => {
         ),
       ]);
       // The shared page alone is another tree: writing it does not touch the user's.
-      commitTrees(store, save, { viewModels: { pages: { q: {} }, widgets: {} } }, refused, migrations);
+      const shared = { viewModels: { pages: { q: {} }, widgets: {} } };
+      expect(commitTrees(store, save, shared, refused, migrations)).toBe(true);
       await tick();
       expect(save).toHaveBeenCalledTimes(1);
       expect(store.get("userViewModels")).toBe(newer);

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
 import { Switch } from "antd";
 import { implementContract } from "@wirework/react";
-import { WidgetStory, tableConformance } from "@wirework/antd-widgets/stories";
+import { WidgetStory, tableConformance, tableRowControls } from "@wirework/antd-widgets/stories";
 import { gridTableContract } from "../contract";
 import { createAgGridTable } from "../grid/ag-grid-table";
 import { AG_GRID_TABLE_TYPE } from "../index";
@@ -207,6 +207,15 @@ export const RowSelection: Story = {
     await expect(canvas.getByTestId("table-selection")).toHaveAttribute("data-count", "0");
   },
 };
+
+/** Where the star and the other controls of a row stand, and how wide their column is: as in the antd tables. */
+const rowControls = tableRowControls((own) =>
+  implementContract(gridTableContract, { type: AG_GRID_TABLE_TYPE, component: createAgGridTable({ rowActions: own }) }),
+);
+export const StarColumn: Story = rowControls.StarColumn;
+export const RowControlsColumn: Story = rowControls.RowControlsColumn;
+export const WordBeforeStar: Story = rowControls.WordBeforeStar;
+export const EveryColumnHidden: Story = rowControls.EveryColumnHidden;
 
 /** A click on a row tells the page which — and so does Enter on one of its cells: the grid's cells hold the focus. */
 export const RowSelected: Story = {

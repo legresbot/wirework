@@ -98,7 +98,20 @@ column. A screen reader hears its header as "Row actions".
 
 The column is not data. It is not in the column menu, the cell
 selection, Copy or the CSV export. It does count in the table's least
-width: 28 px for each action, plus padding.
+width: 28 px for each action.
+
+The column is as narrow as its controls:
+
+- It has no padding at the sides. Each action, and the row's checkbox
+  (ADR-0031), has 28 px and stands in the middle of them.
+- It keeps this width in a wider table. The data columns share the rest.
+- A standard action is 24 px wide, the least a target should be. 28
+  leaves room for a host's own icon.
+- A wider action, such as words, is cut at the end of its 28 px. It
+  never covers the next one.
+- While they have row actions, the two antd tables are a CSS container.
+  So `cqw` and an unnamed `@container` in a host's cell measure the
+  table.
 
 CSS alone shows and hides an action:
 
@@ -161,8 +174,10 @@ cause a write.
 ### How it is tested
 
 By `row-actions.feature` and the tables' stories `RowActions` and
-`CustomRowActions`. A test reads the computed opacity: Playwright calls
-an element with opacity 0 visible.
+`CustomRowActions`. The stories `StarColumn`, `RowControlsColumn`,
+`WordBeforeStar` and `EveryColumnHidden` measure the widths and the
+middles in all three tables. A test reads the computed opacity:
+Playwright calls an element with opacity 0 visible.
 
 ### For the owner to decide
 

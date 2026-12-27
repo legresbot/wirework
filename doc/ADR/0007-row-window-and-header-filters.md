@@ -420,8 +420,9 @@ ADR-0022 proposes a button.
 - A column of ids is the rows' key (`rowKey`), or a property named like
   one: `id`, `run.id`, `user_id`, `ownerId`.
 - The least width of the table is the sum over the columns shown. In a
-  narrower box it scrolls sideways. In a wider one the columns share
-  what is left.
+  narrower box it scrolls sideways. In a wider one the data columns
+  share what is left, and the row actions' column keeps its width
+  (ADR-0020).
 - The rule (`columnWidth`, `tableWidth`) is in the contracts package, so
   every table scrolls at the same width.
 

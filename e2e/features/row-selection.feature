@@ -136,8 +136,8 @@ Feature: Row selection and bulk actions — rows ticked with checkboxes, and but
   Scenario: The checkboxes stand in the row actions' column, which is no data column
     Given I open the "selection" page
     Then the table has the columns "#, Customer, Amount, Status, Due"
-    # Five columns of 110 pixels, and a checkbox, two buttons and the three dots of 28 with the cell's 16.
-    And the table needs 678 pixels for its columns
+    # Five columns of 110 pixels, and a checkbox, two buttons and the three dots of 28.
+    And the table needs 662 pixels for its columns
     When I open the column menu of the table
     Then the column menu lists "#, Customer, Amount, Status, Due"
 
@@ -349,7 +349,7 @@ Feature: Row selection and bulk actions — rows ticked with checkboxes, and but
     And the table row "INV-1003" has the buttons "mark-paid, remove"
     And the tool "Mark as paid" of the table waits for rows to be selected
     # A checkbox less: 28 pixels.
-    And the table needs 650 pixels for its columns
+    And the table needs 634 pixels for its columns
 
   Scenario: A button added to the bar in the page's JSON is there at once
     Given I open the "selection" page

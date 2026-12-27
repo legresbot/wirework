@@ -1,7 +1,8 @@
 /**
  * The flex-rows operations, PURE (hosts replay them): what a change does
- * to a template, the change a drop asks for, and what `validate` says
- * about the classes a template names.
+ * to a template, where a cell that was taken out comes back to, the change
+ * a drop asks for, and what `validate` says about the classes a template
+ * names.
  */
 import { unknownClasses } from "./classes";
 import type { FlexCell, FlexDrop, FlexRow, FlexRowsChange, FlexRowsMove, FlexRowsPage } from "./schema";
@@ -54,6 +55,40 @@ function moved(template: FlexRowsPage, { id, row, index, own }: FlexRowsMove): F
 
 const cellOf = (template: FlexRowsPage, id: string): FlexCell | undefined =>
   template.rows.flatMap((row) => row.cells).find((cell) => cell.id === id);
+
+const has = (row: FlexRow, id: string): boolean => row.cells.some((cell) => cell.id === id);
+
+/** How many of the list stand before the place right after the last of `before` — 0 when none of them is there. */
+const after = <T>(items: readonly T[], isBefore: (item: T) => boolean): number =>
+  items.reduce((place, item, at) => (isBefore(item) ? at + 1 : place), 0);
+
+/**
+ * The cell `like` has, put where `like` has it: into the row that still holds a cell it stood beside, after the one
+ * it came after — else into a row of its own, with that row's classes, below the rows that were above it. Without
+ * the cell in `like` nothing changes.
+ */
+export function placeFlexCell(template: FlexRowsPage, id: string, like: FlexRowsPage): FlexRowsPage {
+  const row = like.rows.findIndex((candidate) => has(candidate, id));
+  const was = like.rows[row];
+  const index = was?.cells.findIndex((cell) => cell.id === id) ?? -1;
+  const cell = was?.cells[index];
+  if (was === undefined || cell === undefined) return template;
+  const rows = rowsWithout(template.rows, id).filter(nonEmpty);
+  const beside = rows.findIndex((candidate) => was.cells.some((other) => has(candidate, other.id)));
+  if (beside !== -1) {
+    const before = was.cells.slice(0, index).map((other) => other.id);
+    const place = after(rows[beside]?.cells ?? [], (other) => before.includes(other.id));
+    return {
+      ...template,
+      rows: rows.map((candidate, at) =>
+        at === beside ? { ...candidate, cells: inserted(candidate.cells, cell, place) } : candidate,
+      ),
+    };
+  }
+  const above = like.rows.slice(0, row).flatMap((candidate) => candidate.cells.map((other) => other.id));
+  const place = after(rows, (candidate) => above.some((other) => has(candidate, other)));
+  return { ...template, rows: [...rows.slice(0, place), { ...was, cells: [cell] }, ...rows.slice(place)] };
+}
 
 /** Two cells in each other's places, each keeping its own classes. An unknown cell, or a cell with itself, changes nothing. */
 function swapped(template: FlexRowsPage, a: string, b: string): FlexRowsPage {

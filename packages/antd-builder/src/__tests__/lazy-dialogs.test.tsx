@@ -5,7 +5,8 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { usePageExport, usePageToolbar, usePageViews } from "@wirework/builder";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { layoutEngines, registryWith, treesWithViews } from "./fixtures";
+import { twoCounters } from "./customized";
+import { layoutEngines, registryWith } from "./fixtures";
 
 /** How the dialogs' code arrives: at once unless a test says otherwise. */
 const network = { asked: 0, answer: (): Promise<void> => Promise.resolve() };
@@ -19,7 +20,8 @@ const nothing = () => undefined;
 async function bar() {
   const { CustomizeBar } = await import("../customize-bar");
   function Bar() {
-    const trees = treesWithViews();
+    const mine = { engine: "list", cells: [] };
+    const trees = twoCounters({ pages: { demo: { view: "mine", templates: { mine } } } });
     const shared = { registry, layoutEngines: engines, page: "demo", editLock: undefined };
     const toolbar = usePageToolbar({
       page: "demo",

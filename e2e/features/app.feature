@@ -126,7 +126,10 @@ Feature: Demo application — routes and global state
       """
       { "editPages": false }
       """
-    And I save the page
+    # Save says why it is locked; that a save which comes through is refused is the hook's test (use-page-editing.test.tsx).
+    Then saving the page is locked: "Your permissions do not include editing pages"
+    When I press Discard in the edit banner
+    And I discard the changes
     Then the page mode is "view"
     And the cell "counter-main" is placed at x 0 y 1 w 6 h 2
     And the page cannot be edited

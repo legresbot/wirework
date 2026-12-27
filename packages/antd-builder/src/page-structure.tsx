@@ -1,8 +1,8 @@
 /**
  * The page's STRUCTURE as text, in the page's place — render-only (doc/ADR/0033-page-structure-as-text.md): while
  * the open edit shows the text (`usePageStructure`'s `open`) a CodeMirror editor stands where the page is; its
- * buttons — Copy, Compare side by side, Visual editor (the page itself), and the edit's own Discard and Save — are
- * in the bar's banner above it.
+ * buttons — Copy, Compare side by side, Visual editor (the page itself), and the edit's own Undo, Discard and Save —
+ * are in the bar's strip above it. The editor is a chunk of its own (structure-editor.tsx).
  *
  * The page is its children — with whatever else a host shows only beside the page, such as the form that adds a
  * widget —, and STAYS under the text, unseen: its widgets keep what they loaded, a form what was typed, and nothing
@@ -16,6 +16,7 @@ import { structureProblemText, textsOf, type CustomizeTextsInput } from "./custo
 
 const StructureEditor = lazyComponent(() => import("./structure-editor"), {
   name: "structure editor",
+  failed: "The text editor could not be loaded.",
   minHeight: "24rem",
 });
 

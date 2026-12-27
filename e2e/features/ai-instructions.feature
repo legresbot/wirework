@@ -82,7 +82,7 @@ Feature: AI instructions — what an administrator hands to an AI assistant to h
     When I export the AI instructions
     And an assistant answers the AI instructions with the page, '"title": "Invoices"' changed to '"title": "Bills"'
     And I try to import the kept page
-    Then the import panel says the file holds "Views: default"
+    Then the import panel says the file holds "Versions: default"
     When I import the page
     Then the table is titled "Bills"
     And the table has 12 rows

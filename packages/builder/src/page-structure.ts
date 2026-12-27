@@ -13,15 +13,14 @@ import { isPlainObject, type CellBase, type PageViewModel } from "@wirework/sche
 import {
   cellProblemMessage,
   errorText,
-  givenAt,
-  ownPlace,
   resolvePage,
   resolveTemplate,
   type ResolveInput,
   type ResolvedPage,
 } from "@wirework/engine";
 import type { StructureProblem } from "./locks";
-import { plannedInput, replaceLayoutOp, type EditContext, type EditLocation, type Op } from "./page-edits";
+import { givenHere, plannedInput, replaceLayoutOp, type EditContext, type EditLocation, type Op } from "./page-edits";
+import type { SavedLayout } from "./session-changes";
 import type { EditableTrees } from "./use-commit";
 
 /** A layout as the text a person reads and edits. */
@@ -85,18 +84,6 @@ const identity = ({ id, widget, model, template }: CellBase): string => JSON.str
 const cellsIn = (plan: ResolvedPage, layoutEngines: EditContext["layoutEngines"]): readonly CellBase[] =>
   plan.problem === undefined ? (resolveTemplate(layoutEngines, plan.template).cells ?? []) : [];
 
-/**
- * Whether the page gives the person a cell where the shown layout stands, in the template it names: what a view of
- * their own may hold. A role's view and the shared page are held to nothing.
- */
-function givenHere({ ctx, shown, plan }: StructureInput): (cell: CellBase) => boolean {
-  const place = ownPlace(plan.overlays);
-  if (place === undefined) return () => true;
-  const { registry, layoutEngines, page } = ctx;
-  const given = givenAt({ viewModels: shown.viewModels, layoutEngines, registry, page }, place);
-  return (cell) => given.shows(cell, cell.template);
-}
-
 /** The problems a plan's cells show, each with its cell. */
 const problemsOf = (plan: ResolvedPage, { registry }: EditContext): { cell: string; detail: string }[] =>
   plan.problem !== undefined
@@ -155,19 +142,28 @@ export function structureMeaning(
 }
 
 /**
- * The shown layout as it is in the trees given — its text and its cells: in the ones the session keeps its edits on
- * top of, the layout as it is SAVED. Undefined when it does not resolve there.
+ * What a changed text comes to: the edit it makes — none (`op` undefined) when it says the saved layout again — and the
+ * cells it takes from the shown layout (`StructureMeaning`).
+ */
+export interface StructureChange {
+  op: Op | undefined;
+  parted: readonly string[];
+}
+
+/**
+ * The shown layout as it is in the trees given: in the ones the session keeps its edits on top of, the layout as it is
+ * SAVED. Undefined when it does not resolve there.
  */
 export function structureIn(
   trees: EditableTrees,
   where: EditLocation,
   registry: EditContext["registry"],
   checks: StructureInput["checks"],
-): { text: string; cells: ReadonlySet<string> } | undefined {
+): SavedLayout | undefined {
   const plan = planOf(where, trees, registry, checks);
-  return plan.problem === undefined
-    ? { text: structureText(plan.template), cells: new Set(plan.cells.map(({ key }) => key)) }
-    : undefined;
+  if (plan.problem !== undefined) return undefined;
+  const { template, cells } = plan;
+  return { text: structureText(template), template, cells: new Set(cells.map(({ key }) => key)) };
 }
 
 export function readStructure(text: string, input: StructureInput): StructureReading {
@@ -192,13 +188,12 @@ export function readStructure(text: string, input: StructureInput): StructureRea
     return asSaved[kind].has(one);
   };
 
-  const isGiven = givenHere(input);
+  const given = givenHere(ctx, shown);
+  const isGiven = (cell: CellBase) => given === undefined || given.shows(cell, cell.template);
   const foreign = read.cells.find((cell) => !isGiven(cell) && !already("cells", identity(cell)));
   if (foreign !== undefined) return { problem: { kind: "foreign-cell", cell: foreign.id } };
 
-  const kept = new Set(read.cells.map((cell) => cell.id));
-  const gone = plan.cells.map((cell) => cell.key).filter((id) => !kept.has(id));
-  const op = replaceLayoutOp(ctx, read.template, gone, saved);
+  const op = replaceLayoutOp(ctx, read.template, saved);
   // The page as it would be: a cell that is broken already may stay so, and no other may become it.
   const next = planOf(ctx, op(shown), registry, checks);
   if (next.problem !== undefined) return { problem: { kind: "invalid-layout", detail: next.problem } };

@@ -10,6 +10,7 @@ import { Flex, Select, Typography } from "antd";
 import { PageView } from "@wirework/react";
 import { CustomizeBar, PageStructure, WidgetBuilder, WidgetEditor } from "@wirework/antd-builder";
 import type { PageVisit, Playground } from "../host/boot";
+import { pageTitle } from "../host/routes";
 import { useLeaveGuard } from "../hooks/use-leave-guard";
 import { BUILDER_PAGE, usePlayground } from "../hooks/use-playground";
 import { CollapsibleCard } from "./collapsible-card";
@@ -42,22 +43,30 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
     person,
     signInAs,
     adding,
+    askToAdd,
+    asked,
     addLock,
     addWidget,
-    editLayout,
+    onSetUp,
+    openLayout,
+    saveQuestion,
     wrapInCard,
+    nameOf,
+    titleOf,
+    removeLabel,
     templateChoice,
     toolbar,
     views,
     exporting,
     importing,
     instructing,
+    session,
     structure,
-    bindingsLocked,
     shownViewModels,
     shownUserViewModels,
     editing,
     changeLayout,
+    arrived,
     removeCellById,
     resetLayout,
     ownLayoutCells,
@@ -135,9 +144,10 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
             />
           </Flex>
         ) : null}
-        {/* The page's customization in one bar (doc/ADR/0026-customization-ux.md): its views, who it is customized
-            for, Edit layout — and, in its menu, the whole shared page as a file (doc/ADR/0011-pages-as-code.md). */}
+        {/* The page's customization in one bar (doc/ADR/0026-customization-ux.md): what it is shown as, "Customize for
+            me" and the strip of an open edit — and, in its menu, the whole shared page as a file (doc/ADR/0011-pages-as-code.md). */}
         {leave.holder}
+        {saveQuestion}
         <CustomizeBar
           toolbar={toolbar}
           views={views}
@@ -145,6 +155,10 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
           importing={importing}
           instructing={instructing}
           structure={structure}
+          session={session}
+          onAddWidget={askToAdd}
+          cellTitle={nameOf}
+          pageTitle={pageTitle}
         />
         <Typography.Paragraph type="secondary" data-testid="visit-note" className="pg-note">
           {page === BUILDER_PAGE
@@ -166,6 +180,8 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
               page={page}
               addLock={addLock}
               onAdd={addWidget}
+              onSetUp={onSetUp}
+              asked={asked}
             />
           ) : null}
 
@@ -178,8 +194,6 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
               actions={actions}
               predicates={predicates}
               appearances={appearances}
-              /* An overlay — the user's own view, a role's — carries settings (and, for a role, a template choice), never wiring. */
-              bindingsLocked={bindingsLocked}
               templates={templateChoice}
               onSave={saveWidget}
               onCancel={clearCell}
@@ -206,8 +220,12 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
             onLayoutChange={changeLayout}
             onEditCell={selectCell}
             onRemoveCell={removeCellById}
+            /* A widget is called by what it says; taken out of a view of one's own or a role's it is hidden, not gone — unless only that view has it. */
+            cellTitle={titleOf}
+            removeLabel={removeLabel}
+            arrived={arrived}
             /* A container's content is edited as a layout — the user's own copy with the overlay on; a cell is wrapped in a card on the shared page only. */
-            onEditLayout={editLayout}
+            onEditLayout={openLayout}
             wrapCell={target === "base" ? { label: "Wrap in a card", onWrap: wrapInCard } : undefined}
             /* In a user's or a role's view every container can go back to the layout it had: its own one is dropped. */
             resetLayout={
