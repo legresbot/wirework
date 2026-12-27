@@ -389,6 +389,24 @@ describe("usePageViews — a shared view carries the layouts inside its containe
     expect(JSON.parse(shared(plain.result))).not.toHaveProperty("cells");
   });
 
+  it("copies and shares them from a document in the application's own data format, which the door gives", () => {
+    const migrations = createMigrations();
+    migrations.register(defineMigration({ owner: "app", to: 2, cell: renameWidget("old-counter", "counter") }));
+    const trees = treesWithBox();
+    trees.userViewModels = { ...trees.userViewModels, versions: { app: 2 } };
+    const template = trees.viewModels.pages["demo"]?.["default"];
+    const { result, commit } = setup({ trees, door: { migrations, registry: registryWith(counter, box) } });
+    expect(JSON.parse(shared(result))).toMatchObject({ name: "mine", versions: { app: 2 }, template, cells: held });
+    act(() => result.current.openSaveAs());
+    act(() => result.current.setName("copy"));
+    act(() => result.current.submit());
+    expect(committedUser(commit)).toMatchObject({
+      view: "copy",
+      templates: { copy: template },
+      viewCells: { mine: held, copy: held },
+    });
+  });
+
   it("imports them with the view: the new view shows its containers as the shared one did", () => {
     const { result } = setup({ trees: treesWithBox() });
     const { commit, result: imported } = importing(shared(result));
