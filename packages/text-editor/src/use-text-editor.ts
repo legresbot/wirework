@@ -8,6 +8,7 @@ import { useCallback, useId, useMemo, useState } from "react";
 import type { TextLanguage } from "./contracts";
 import { DEFAULT_TEXT_LABELS, type TextLabels } from "./labels";
 import { endedWith, lineEndOf, plainEnds } from "./line-ends";
+import type { TextPlaces } from "./places";
 import { DEFAULT_TEST_IDS, type TextTestIds } from "./test-ids";
 import { useCodeMirror } from "./use-code-mirror";
 
@@ -39,6 +40,8 @@ export interface TextEditorProps {
    * this text's Undo begins again with such a value. Otherwise it still takes back what was typed before it, and only that.
    */
   undoneByCaller?: boolean | undefined;
+  /** What the caller knows of the places of a text in JSON: their names, what is folded, where the problem is. */
+  places?: TextPlaces | undefined;
   /** Words of the caller's own, over the defaults (English). */
   labels?: Partial<TextLabels> | undefined;
   testIds?: TextTestIds | undefined;
@@ -56,6 +59,7 @@ export function useTextEditor({
   comparison,
   comesIntoSight = false,
   undoneByCaller = false,
+  places,
   labels: own,
   testIds = DEFAULT_TEST_IDS,
 }: TextEditorProps) {
@@ -81,6 +85,8 @@ export function useTextEditor({
     testIds,
     comesIntoSight,
     undoneByCaller,
+    problem,
+    places,
   });
 
   const [opened, setOpened] = useState(false);

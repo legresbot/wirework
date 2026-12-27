@@ -11,4 +11,5 @@ export { TextComparison, type TextComparisonProps } from "./text-comparison";
 export { textProblem } from "./languages";
 export { DEFAULT_TEXT_LABELS } from "./labels";
 export type { TextLabels } from "./labels";
+export type { PlaceName, TextPath, TextPlaces } from "./places";
 export type { TextTestIds } from "./test-ids";

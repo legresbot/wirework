@@ -481,6 +481,83 @@
   border: 0;
 }
 
+/*
+ * What a caller says of a JSON text's places (places.ts): a name at the end of a line, with less weight what is said
+ * after it; the lines that are put away; and what is wrong, underlined where it stands, with why under its line. None of
+ * it is code, so none of it has the code's letters.
+ */
+.ww-text-code .ww-text-name,
+.ww-text-code .ww-text-wrong-why,
+.ww-text-code .cm-foldPlaceholder {
+  font-family: var(--ant-font-family, system-ui, sans-serif);
+  text-indent: 0;
+}
+
+.ww-text-code .ww-text-name {
+  margin-inline-start: 0.75rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 0.25rem;
+  background: var(--ant-color-fill-secondary, rgba(0, 0, 0, 0.06));
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+  font-size: 0.75rem;
+  font-weight: 600;
+  user-select: none;
+}
+
+.ww-text-code .ww-text-name > span {
+  margin-inline-start: 0.15rem;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+  font-weight: 400;
+}
+
+.ww-text-code .ww-text-name-quiet {
+  background: none;
+}
+
+.ww-text-code .cm-foldPlaceholder {
+  padding: 0 0.4rem;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.ww-text-code .ww-text-wrong {
+  text-decoration: underline wavy var(--ant-color-error, #ff4d4f);
+  text-underline-offset: 0.2em;
+}
+
+.ww-text-code .ww-text-wrong-why {
+  margin: 0.15rem 0 0.25rem 2.25rem;
+  padding: 0.3rem 0.6rem;
+  border-inline-start: 3px solid var(--ant-color-error, #ff4d4f);
+  background: var(--ant-color-error-bg, #fff2f0);
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+  font-size: 0.8125rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * A line too long for its room goes on under its own beginning, and not at the edge: how far it stands to the right is
+ * what says where it belongs. On a phone a line far to the right keeps some of the room all the same.
+ */
+.ww-text-code .cm-editor .cm-line {
+  --ww-text-hangs: var(--ww-text-indent, 0ch);
+
+  padding-left: calc(2.75rem + var(--ww-text-hangs));
+  text-indent: calc(-1 * var(--ww-text-hangs));
+}
+
+@media (max-width: 40rem) {
+  .ww-text-code .cm-editor .cm-line {
+    --ww-text-hangs: min(var(--ww-text-indent, 0ch), 14ch);
+  }
+}
+
+.ww-text-code .cm-editor .cm-line::before {
+  text-indent: 0;
+}
+
 /* Why the text cannot be taken as it is, under it; empty, it stays (a live region) and takes no line. */
 .ww-text-problem {
   flex: none;
