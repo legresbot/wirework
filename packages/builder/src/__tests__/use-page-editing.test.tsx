@@ -1103,6 +1103,26 @@ describe("usePageEditing — what is hidden, and shown again", () => {
     }
   });
 
+  it("changes the page for everyone also for a person whose own document is stored in a shape the page refuses", () => {
+    const stored: unknown[] = [
+      { "custom-2": null },
+      { "custom-2": { settings: null } },
+      { "custom-2": { settings: { default: null } } },
+    ];
+    for (const cells of stored) {
+      const own = { pages: { demo: { cells } } } as unknown as EditableTrees["userViewModels"];
+      const { result, commit } = setup({ trees: { ...treesWithBoxedCounter(), userViewModels: own } });
+      act(() => result.current.startEditing());
+      press(() => result.current.removeCellById("custom-2"));
+      act(() => void result.current.save());
+      const { viewModels, ...rest } = commit.mock.calls[0]?.[0] as EditableTrees;
+      expect(viewModels.pages["demo"]?.["default"], JSON.stringify(cells)).toEqual(emptyList);
+      // The card and what was in it are gone with it; the person's own document is not written.
+      expect(viewModels.widgets, JSON.stringify(cells)).toEqual({ custom: {} });
+      expect(rest).toEqual({});
+    }
+  });
+
   it("knows what cannot be shown again once it is out and saved: what only the edited layout has", () => {
     const trees = treesWithThree();
     trees.viewModels.roles = {

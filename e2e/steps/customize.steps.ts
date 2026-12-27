@@ -390,6 +390,15 @@ When("I choose {string} behind the arrow beside Save", async ({ page }, words: s
     .click();
 });
 
+Then("{string} behind the arrow beside Save is locked: {string}", async ({ page }, words: string, reason: string) => {
+  await waysToSave(page).click();
+  const line = page.getByRole("menuitem").filter({ has: page.getByTestId("save-as-new"), hasText: words });
+  await expect(line).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByTestId("save-as-new-reason")).toHaveText(reason);
+  await page.keyboard.press("Escape");
+  await expect(line).toBeHidden();
+});
+
 Then("the arrow beside Save holds the keyboard's focus", async ({ page }) => {
   await expect(waysToSave(page)).toBeFocused();
 });

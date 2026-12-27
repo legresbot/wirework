@@ -69,6 +69,8 @@ export interface CustomizeTexts {
   pageProblems: Record<PageProblem, string>;
   /** Why the shown view cannot be renamed or deleted though the user may edit: it is not the audience's own. */
   notOwnView: string;
+  /** Why an edit for everyone of what is INSIDE a widget is not saved as a new version: there is one such layout, for every version. */
+  sharedContent: string;
   /** What was just done, said for a moment; `{name}` is filled in. */
   done: Record<PageViewDone["kind"], string>;
   copied: string;
@@ -367,6 +369,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     "details-gone": "The details of this widget are gone. Choose Undo to have them back, or take the whole widget out.",
   },
   notOwnView: "Only versions made for this audience can be renamed or deleted — save a copy to change this one",
+  sharedContent: "What is inside a card is the same in every version for everyone. Use Save.",
   done: {
     "save-as": "Saved the version “{name}”",
     rename: "Renamed the version to “{name}”",
@@ -429,7 +432,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     pageActions: "Page actions",
     saveAs: "Save as a new version…",
     saveOthers: "Other ways to save",
-    saveAsHint: "You give it a name. “{name}” keeps its layout.",
+    saveAsHint: "You give it a name. “{name}” keeps its layout. What you set in a widget changes in every version.",
     rename: "Rename…",
     share: "Share as a file…",
     importView: "Import a version…",
