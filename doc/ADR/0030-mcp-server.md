@@ -215,6 +215,8 @@ are made of (`apps/playground/src/ai/tools.ts`):
 - The sorts are `widget`, `action`, the id of an extension point such as
   `table/row-actions`, `predicate`, `appearance`, `layout-engine`,
   `recipe` and `page`.
+- For an entry of an extension point, `catalog_get` also answers which
+  widgets accept it.
 - The resources, whole documents for a client that wants them, are
   `wirework://instructions`, `wirework://catalog` and
   `wirework://pages/<page>`.
@@ -238,9 +240,10 @@ host booted.
 **The process** is `node apps/playground/scripts/mcp.mjs`, named in
 `.mcp.json` at the root of the repository.
 
-- It loads the host's own modules through Vite (`host.mjs`, ADR-0032)
-  and boots the host as the browser does. Nothing is rendered and no
-  page is opened.
+- It loads the host's own modules into Node through Vite (`host.mjs`,
+  ADR-0032) and calls the same `boot` as the browser. Nothing is
+  rendered and no page is opened. The modules' own code does run, see
+  "Security".
 - It has no package script. pnpm writes lines of its own to the standard
   output, which must carry the protocol alone.
 - It opens no port. Vite runs in middleware mode with its WebSocket
@@ -312,11 +315,14 @@ its cap.
   its author, and that may be an agent. It is plain text in a field. In
   the design its length is capped too. A tool's own description is fixed
   text, never made from an application's data.
-- **The source server has no network and no secret.** It opens no port.
-  It renders no component and calls no action: they are registered, no
-  more. It loads the application's modules with the rights of the
-  developer who started it, and a changed one again. So the top level of
-  every `page.ts` and `pieces.ts` runs.
+- **The source server opens no port, and itself uses no network and no
+  secret.** It renders no component and calls no action: they are
+  registered, no more. But as built it loads the application's modules
+  in Node, with the rights of the developer who started it: the
+  developer's files, network and environment. A changed module is loaded
+  again at the next message. So the top level of every `page.ts`, of
+  every `pieces.ts` and of all they import runs. This also happens when
+  an agent has just written the file and nobody has read it.
 - **The remote server** for a stored application, which is not built,
   acts as the person who is signed in, never as an account of its own.
   The application's server is the judge (ADR-0028). The `cause` of a
@@ -327,14 +333,16 @@ its cap.
 
 ### The rest of the design: more tools
 
-`wirework mcp` would be a part of `@wirework/cli`, and a client starts
-it in the repository: its `.mcp.json` names the command
-`pnpm exec wirework mcp`. `AGENTS.md` (ADR-0014) says both ways once:
-with the server, ask it; without, the same answers are
-`wirework … --json` and `doc/authoring/`. It reads the application as
-the check does: from registries built like the host's, and from the
-pages' folders. These eight tools would come beside the four that look
-up and check:
+`wirework mcp` would be a part of `@wirework/cli`, and a client would
+start it in the repository: its `.mcp.json` would name the command
+`pnpm exec wirework mcp`. `AGENTS.md` (ADR-0014) would say both ways
+once: with the server, ask it; without, the same answers are
+`wirework … --json` and `doc/authoring/`. The server would read the
+pages' folders, and what the application has registered.
+`wirework check` would take the second from registries built like the
+host's, and for that `pieces.ts` runs. Rule 4 below proposes that the
+server does not do so, and point 7 for the owner decides it. These eight
+tools would come beside the four that look up and check:
 
 | Tool             | Takes                                          | Answers                                                                                         |
 | ---------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -354,11 +362,11 @@ browser.
 The tools that exist would also do more. `catalog_find` takes a `page`
 and answers what that page may use. `catalog_get` also says which
 services an action `uses`, and, for an extension point, what its
-component is given and may do and which widgets accept it. `page_get`
-also gives the page's list of pieces and the path of its scenario.
-`page_check` takes a draft of any of the four files and answers every
-problem as `{ code, severity, at, sentence, fix }`: `at` is a file and a
-JSON pointer, `fix` is one sentence. For example: "WW-V031 at
+component is given and may do. `page_get` also gives the page's list of
+pieces and the path of its scenario. `page_check` takes a draft of any
+of the four files and answers every problem as
+`{ code, severity, at, sentence, fix }`: `at` is a file and a JSON
+pointer, `fix` is one sentence. For example: "WW-V031 at
 `widgets.json#/widgets.invoices.table/default/filtersMenu/0`: the filter
 `invoices-overdu` is not registered; the page may use
 `invoices-overdue`".
@@ -385,8 +393,9 @@ The rules of the server:
    prose.
 3. **The codes are the command's** (`WW-P012`), and stable in both.
 4. **A tool that only reads says so**, and is one: it writes no file,
-   uses no network and runs no code of a page. The last is not yet true
-   of what is built ("Security").
+   uses no network and runs no code of a page. The last is proposed, and
+   point 7 for the owner decides it. What is built does not keep it
+   ("Security").
 5. **The three that write** write what the skeleton command writes. The
    path is made from a name that passed the grammar, and lies inside the
    application's `src/`. They name every file they touched.
@@ -489,9 +498,16 @@ parity test and the measurement. Not in this record:
    repository.
 6. **A stored application.** Proposals only (proposed), or no server
    there at all.
-7. **What the server runs.** It stays as it is and loads the
-   application's modules, or it becomes stricter and answers without
-   running any code of a page.
+7. **What the server runs.** No code of a page (proposed, rule 4 of the
+   design), or the application's modules, as today.
+   - No code of a page: this needs another source for what a page
+     registers, because `pieces.ts` is code. It can be the catalog that
+     `pnpm ai:instructions` writes. That file is only as new as its last
+     writing. It lists the settings but does not hold all their checks,
+     so `page_check` needs more.
+   - The application's modules: this needs nothing new. The code of
+     every page then runs with the developer's rights, also before
+     anybody has read it, and rule 4 loses its last part.
 
 ## 4. Options weighed
 
