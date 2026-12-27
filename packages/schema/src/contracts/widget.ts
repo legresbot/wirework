@@ -10,6 +10,7 @@
  */
 import type { Emit, WidgetEvents } from "./events";
 import type { WidgetIO } from "./io";
+import type { CellSize } from "./layout-engine";
 import type { ReadableStore } from "./store";
 
 /**
@@ -77,6 +78,12 @@ export interface WidgetDefinition<VM = unknown, TComponent = unknown, E extends 
    * them; a builder edits them where it edits a page.
    */
   contains?: readonly string[];
+  /**
+   * The room a builder gives a NEW cell with this widget: "tall" for one of
+   * many lines, of which the engine's usual cell would show none. One that
+   * `contains` a layout has it without saying so. A hint, as the engine's is.
+   */
+  cellSize?: CellSize;
   /**
    * Typed input ports (store values the widget reads). The view model
    * binds port names to store paths under the reserved `inputs` key.

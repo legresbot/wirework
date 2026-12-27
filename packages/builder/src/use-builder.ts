@@ -157,7 +157,8 @@ export function useBuilder({
    * Place a widget: a fresh BASE widget template holding the bindings (input
    * paths + event reactions) and the settings the user typed (the widget's
    * defaults fill the rest), plus a cell appended by the page's engine
-   * plugin — a TALL one for a container, whose layout needs the room.
+   * plugin — a TALL one for a container, whose layout needs the room, and
+   * for a widget that asks for it.
    */
   const addWidget = useCallback(
     (widgetType: string, bindings: WidgetBindings, settings: WidgetSettings) => {
@@ -180,7 +181,7 @@ export function useBuilder({
         model: `${modelNamespaceOf(naming)}.${id}`,
         template: naming.widgetTemplate,
       };
-      const size = layouts.length > 0 ? ("tall" as const) : ("default" as const);
+      const size = layouts.length > 0 ? "tall" : (definition?.cellSize ?? "default");
       /** The widget's template under the builder's group: everyone's, whoever the cell is placed for. */
       const withTemplate = (viewModels: ViewModels): ViewModels => ({
         ...viewModels,

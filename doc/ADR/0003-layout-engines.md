@@ -54,7 +54,7 @@ interface LayoutEngine<T extends PageViewModel, C, TRenderer> {
   name: string; // page templates: { engine: "<name>", ... }
   template: Validator<T>; // the engine OWNS the template shape
   cells(template: T): CellBase[]; // identity + widget binding, stable order
-  appendCell(template: T, cell: CellBase, size?: CellSize): T; // "tall": twice the room, for a container
+  appendCell(template: T, cell: CellBase, size?: CellSize): T; // "tall": twice the room
   removeCell(template: T, cellId: string): T;
   applyChange(template: T, change: C): T; // renderer-reported change, PURE
   empty(): T; // what a builder starts from
@@ -68,7 +68,8 @@ interface LayoutEngine<T extends PageViewModel, C, TRenderer> {
 - The core never looks inside a template. `PageViewModel` in the core is only
   `{ engine: string }` plus whatever the engine validates.
 - `appendCell`'s `size` is a HINT: the builder asks for a `"tall"` cell when
-  the widget holds a layout of its own (doc/ADR/0009-containers.md). The grid
+  the widget holds a layout of its own (doc/ADR/0009-containers.md) or says
+  `cellSize: "tall"` in its contract, as a text editor does. The grid
   engines give it twice their rows; an engine whose cells size to content
   ignores it.
 
