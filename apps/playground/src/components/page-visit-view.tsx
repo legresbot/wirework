@@ -10,6 +10,7 @@ import { Flex, Select, Typography } from "antd";
 import { PageView } from "@wirework/react";
 import { CustomizeBar, PageStructure, WidgetBuilder, WidgetEditor } from "@wirework/antd-builder";
 import type { PageVisit, Playground } from "../host/boot";
+import { pageTitle } from "../host/routes";
 import { useLeaveGuard } from "../hooks/use-leave-guard";
 import { BUILDER_PAGE, usePlayground } from "../hooks/use-playground";
 import { CollapsibleCard } from "./collapsible-card";
@@ -157,6 +158,7 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
           session={session}
           onAddWidget={askToAdd}
           cellTitle={nameOf}
+          pageTitle={pageTitle}
         />
         <Typography.Paragraph type="secondary" data-testid="visit-note" className="pg-note">
           {page === BUILDER_PAGE

@@ -15,7 +15,7 @@ import {
   removeCellOp,
   saveWidgetOp,
   setCellViewOp,
-  withoutRefusedPage,
+  withoutRefusedPages,
   wrapCellOp,
   type EditContext,
 } from "../page-edits";
@@ -88,36 +88,44 @@ describe("personalDocumentLock", () => {
   });
 });
 
-// doc/ADR/0019-security.md: a refused document is kept as it is — but for the page its owner gives up, which goes unread.
-describe("withoutRefusedPage", () => {
+// doc/ADR/0019-security.md: a refused document is kept as it is — but for the pages it is refused for, once its owner gives them up.
+describe("withoutRefusedPages", () => {
   const wired = { settings: { default: { on: {}, label: "Mine" } } };
   const refused = { view: "mine", templates: { mine: emptyList }, cells: { "custom-1": wired } };
   const read = { view: "mine", templates: { mine: emptyList } };
   /** As a host may have stored it: anything at all. */
   const documentOf = (stored: unknown) => stored as EditableTrees["userViewModels"];
-  const without = (stored: unknown, page = "demo") => withoutRefusedPage(documentOf(stored), page);
+  const without = (stored: unknown) => withoutRefusedPages(documentOf(stored));
 
-  it("is the document without that page's part, whole and unread, and everything else as it is stored", () => {
+  it("is the document without the refused page's part, whole and unread, and everything else as it is stored", () => {
     const stored = { versions: { wirework: 1 }, pages: { other: read, demo: refused } };
-    expect(without(stored)).toEqual({ versions: { wirework: 1 }, pages: { other: read } });
+    expect(without(stored)).toEqual({
+      document: { versions: { wirework: 1 }, pages: { other: read } },
+      pages: ["demo"],
+    });
     // The same objects, never a copy that was made by reading them — and what is stored stays as it was.
-    expect(without(stored)?.pages?.["other"]).toBe(read);
+    expect(without(stored)?.document.pages?.["other"]).toBe(read);
     expect(Object.keys(stored.pages)).toEqual(["other", "demo"]);
-    expect(without({ pages: { demo: "no page at all" } })).toEqual({ pages: {} });
+    expect(without({ pages: { demo: "no page at all" } })).toEqual({ document: { pages: {} }, pages: ["demo"] });
   });
 
-  it("gives one refused page back at a time: the other stays as it is, and is given back from there", () => {
-    const stored = { pages: { other: refused, demo: refused } };
-    const once = without(stored);
-    expect(once).toEqual({ pages: { other: refused } });
-    expect(without(once, "demo")).toBeUndefined();
-    expect(without(once, "other")).toEqual({ pages: {} });
+  it("regression: takes every refused page out at once, for one that is left would lock them all again", () => {
+    const out = without({ pages: { gone: refused, other: read, demo: refused } });
+    expect(out).toEqual({ document: { pages: { other: read } }, pages: ["gone", "demo"] });
+    expect(personalDocumentLock(documentOf(out?.document))).toBeUndefined();
+  });
+
+  it.each(["__proto__", "constructor", ""])('takes out a part under the key "%s", which no page can have', (key) => {
+    const stored: unknown = JSON.parse(JSON.stringify({ pages: { KEY: refused, demo: read } }).replace("KEY", key));
+    const out = without(stored);
+    expect(out?.pages).toEqual([key]);
+    expect(Object.keys(out?.document.pages ?? {})).toEqual(["demo"]);
+    expect(personalDocumentLock(documentOf(out?.document))).toBeUndefined();
   });
 
   it.each<[string, unknown]>([
     ["nothing is refused", { pages: { demo: read } }],
-    ["nothing is stored for this page", { pages: { other: refused } }],
-    ["this page's part is right, and another's is not", { pages: { demo: read, other: refused } }],
+    ["nothing is stored for a page", { surprise: 1, pages: {} }],
     ["it is refused for something outside the pages", { surprise: 1, pages: { demo: refused } }],
     ["it is of a format from later", { versions: { wirework: 99 }, pages: { demo: refused } }],
     ["it is of a format nobody told of", { versions: { app: 2 }, pages: { demo: refused } }],
@@ -129,7 +137,7 @@ describe("withoutRefusedPage", () => {
 
   it("reads the application's own data format, when it is told of it", () => {
     const stored = documentOf({ versions: { app: 2 }, pages: { demo: refused } });
-    expect(withoutRefusedPage(stored, "demo", formats())).toEqual({ versions: { app: 2 }, pages: {} });
+    expect(withoutRefusedPages(stored, formats())?.document).toEqual({ versions: { app: 2 }, pages: {} });
   });
 });
 

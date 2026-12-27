@@ -92,9 +92,9 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
    * The user's views as stored may be of a data format this version cannot
    * read (doc/ADR/0017-versioning-and-upgrades.md), or hold what the page
    * refuses (doc/ADR/0019-security.md). They stay in the store exactly as
-   * they are and are not written over — "Back to the original" gives this
-   * page's part of refused ones back —; the page, and every layout inside
-   * it, shows without them and says so.
+   * they are and are not written over — until the person gives up the parts
+   * that are refused, in the bar —; the page, and every layout inside it,
+   * shows without them and says so.
    */
   const documentLock = useMemo(() => personalDocumentLock(userViewModels, migrations), [userViewModels, migrations]);
   const trees = useMemo(() => ({ viewModels, userViewModels }), [viewModels, userViewModels]);

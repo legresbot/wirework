@@ -77,8 +77,17 @@ export interface CustomizeTexts {
     copyName: string;
     /** Beside a view that is not one's own while its widgets show what one set in them. */
     changedWidgets: string;
-    /** In that place while what is stored of one's own is not read, and can be given back (`CustomizedPage.refused`). */
+    /**
+     * While what is stored of one's own is refused, and can be given up (`CustomizedPage.refused`): in that place, on a
+     * page it is refused for; why this page is locked then, and what to press — `{button}` —, on such a page and on
+     * another; the press there, and its question; and how the name of a page stands in these sentences' `{pages}`.
+     */
     withoutOwn: string;
+    refusedHere: string;
+    refusedElsewhere: string;
+    deleteRefused: string;
+    deleteRefusedTitle: string;
+    pageName: string;
     /** The way back to the page as it was, and its question: a sentence for each thing that goes, or stays. */
     backToOriginal: string;
     originalTitle: string;
@@ -324,6 +333,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     import: "Imported the view “{name}”",
     delete: "Deleted the view “{name}”",
     original: "This is the original page again",
+    released: "Deleted. You can change this page for yourself again",
   },
   copied: "Copied to the clipboard",
   notes: {
@@ -346,6 +356,13 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     copyName: "{name} copy",
     changedWidgets: "with your changes to its widgets",
     withoutOwn: "without your own version",
+    refusedHere:
+      "Your own version of this page cannot be used. To change the page again, choose “{button}”. That deletes your version.",
+    refusedElsewhere:
+      "What is stored for you on {pages} cannot be used. To change this page again, choose “{button}”. Nothing else is deleted.",
+    deleteRefused: "Delete what cannot be used",
+    deleteRefusedTitle: "Delete what cannot be used?",
+    pageName: "“{page}”",
     backToOriginal: "Back to the original",
     originalTitle: "Go back to the original page?",
     originalLayout: "What you moved, resized or hid on this page is taken away.",
@@ -355,7 +372,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     originalNamedSettings:
       "What you saved under a name stays in the list and keeps its layout, but loses what you set in its widgets: {names}.",
     originalRefused:
-      "Everything stored for you on this page is deleted, also what you saved under a name: it could not be applied, and nobody can say what of it is good. What is stored for you on other pages stays as it is.",
+      "What is stored for you on {pages} cannot be used. All of it is deleted, also what you saved under a name. What is stored for you on your other pages stays as it is.",
     originalOthers: "Nobody else is affected.",
     originalKeep: "Keep my version",
     chooseView: "Choose a view…",
@@ -549,6 +566,28 @@ export function isViewTitle(name: string, { labels }: CustomizeTexts): boolean {
       .map((part, at) => (at % 2 === 0 ? literal(part) : part === "number" ? "\\d+" : "\\S+"));
     return new RegExp(`^${parts.join("")}$`, "iu").test(name);
   });
+}
+
+/**
+ * The words while what is stored for the person is refused and they can give it up: every place that says why the page
+ * is locked says what to press, and the pages that lose what is stored are named — by the title the host has for them.
+ */
+export function textsWhileRefused(
+  texts: CustomizeTexts,
+  refused: CustomizedPage["refused"],
+  pageTitle: ((page: string) => string | undefined) | undefined,
+): CustomizeTexts {
+  if (refused === undefined) return texts;
+  const { editLocks, labels } = texts;
+  const pages = refused.pages.map((page) => filled(labels.pageName, { page: pageTitle?.(page) ?? page })).join(", ");
+  const lock = refused.here
+    ? filled(labels.refusedHere, { button: labels.backToOriginal })
+    : filled(labels.refusedElsewhere, { pages, button: labels.deleteRefused });
+  return {
+    ...texts,
+    editLocks: { ...editLocks, "refused-data": lock },
+    labels: { ...labels, originalRefused: filled(labels.originalRefused, { pages }) },
+  };
 }
 
 /** What "Back to the original" takes away and what it leaves, a sentence each. */

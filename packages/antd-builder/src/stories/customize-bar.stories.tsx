@@ -147,12 +147,37 @@ export const MyVersionIsRefused: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     await expect(canvas.getByTestId("page-views")).toHaveTextContent("Showing Original page without your own version");
-    await expect(canvas.getByTestId("edit-lock-reason")).toHaveTextContent("Your own view could not be applied");
+    await expect(canvas.getByTestId("edit-lock-reason")).toHaveTextContent(
+      "Your own version of this page cannot be used. To change the page again, choose “Back to the original”.",
+    );
     await userEvent.click(canvas.getByRole("button", { name: /Back to the original/ }));
     const question = await page().findByRole("dialog");
-    await expect(question).toHaveTextContent("Everything stored for you on this page is deleted");
+    await expect(question).toHaveTextContent("All of it is deleted, also what you saved under a name.");
     await userEvent.click(within(question).getByRole("button", { name: "Back to the original" }));
     await waitFor(() => expect(canvas.getByRole("button", { name: /Customize for me/ })).toBeEnabled());
     await expect(canvas.queryByTestId("page-original")).toBeNull();
+  },
+};
+
+/** What I had saved on ANOTHER page is refused, and that locks this one, too: the way out is here, and leaves this page as it is. */
+export const MyVersionOfAnotherPageIsRefused: Story = {
+  args: {
+    trees: twoCounters({
+      pages: {
+        demo: { view: "mine", templates: { mine: { engine: "list", cells: [] } } },
+        orders: { cells: { visits: { settings: { default: { on: {} } } } } },
+      },
+    }),
+    bar: { pageTitle: (name) => (name === "orders" ? "All orders" : undefined) },
+  },
+  play: async ({ canvas, userEvent }) => {
+    await expect(canvas.getByTestId("edit-lock-reason")).toHaveTextContent(
+      "What is stored for you on “All orders” cannot be used.",
+    );
+    await userEvent.click(canvas.getByRole("button", { name: /Delete what cannot be used/ }));
+    const question = await page().findByRole("dialog");
+    await userEvent.click(within(question).getByRole("button", { name: "Delete what cannot be used" }));
+    await waitFor(() => expect(canvas.getByTestId("page-views")).toHaveTextContent("Showing mine"));
+    await expect(canvas.getByRole("button", { name: /Customize for me/ })).toBeEnabled();
   },
 };

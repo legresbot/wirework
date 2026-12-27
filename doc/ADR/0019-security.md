@@ -148,14 +148,14 @@ the page's word.
   way from a container back to the page, and editing for a role or for
   everyone, stay open.
 - **The person may give it up, and nobody else.** Otherwise they would be
-  locked out of their own page for good. "Back to the original" (ADR-0026)
-  asks first and says that everything stored for them on this page is deleted.
-  It takes that page's part out UNREAD, and leaves everything else as it is
-  stored (`withoutRefusedPage`). It is offered only where it is a way out: this
-  page's part is what the document is refused for, and nothing outside the
-  pages is. So these stay locked: a document of a later format, which nobody
-  here can read and the write path keeps (ADR-0017); one with a fault outside
-  its pages; and a page whose own part is right, while another's is not.
+  locked out of their own pages for good. The way out (ADR-0026) is on every
+  page and asks first, naming the pages it is about: everything stored for the
+  person there is deleted. It takes the parts of ALL the pages that are refused
+  out UNREAD, also of one the application no longer has, and leaves everything
+  else as it is stored (`withoutRefusedPages`). It is offered only where it is
+  a way out: the document is read afterwards. So these stay locked: a document
+  of a later format, which nobody here can read and the write path keeps
+  (ADR-0017), and one with a fault outside its pages.
 - **A view file is refused at Import** when it holds such a cell, one in such
   a template, or a layout for a template its container is not shown in, naming
   the first: a file is taken whole or not at all. It is held to what the people

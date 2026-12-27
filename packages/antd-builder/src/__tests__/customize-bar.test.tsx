@@ -606,8 +606,9 @@ describe("a personal document the page refuses (doc/ADR/0019-security.md)", () =
   const mine = { engine: "list", cells: [] };
   /** Only a version with a name, which would stay: of a document that is read, nothing would be asked. */
   const refused = { view: "mine", templates: { mine }, cells: wired };
-  const EVERYTHING =
-    "Everything stored for you on this page is deleted, also what you saved under a name: it could not be applied, and nobody can say what of it is good. What is stored for you on other pages stays as it is.";
+  const everythingOn = (pages: string) =>
+    `What is stored for you on ${pages} cannot be used. All of it is deleted, also what you saved under a name. What is stored for you on your other pages stays as it is.`;
+  const lock = () => screen.getByTestId("edit-lock-reason").textContent?.trim();
 
   it("regression: leaves one way open, which asks and says that all of it goes; then the page is the person's again", async () => {
     const onCommit = vi.fn();
@@ -616,12 +617,15 @@ describe("a personal document the page refuses (doc/ADR/0019-security.md)", () =
     });
     expect(screen.getByTestId("page-views").textContent).toContain("Showing Original page without your own version");
     expect(screen.queryByTestId("page-view-select")).toBeNull();
-    expect(screen.getByTestId("edit-lock-reason").textContent).toContain("Your own view could not be applied");
+    // Not "it is kept as it is": the button beside it deletes it.
+    expect(lock()).toBe(
+      "Your own version of this page cannot be used. To change the page again, choose “Back to the original”. That deletes your version.",
+    );
     expect(button(/Customize for me/).disabled).toBe(true);
 
     press(/Back to the original/);
     const question = await screen.findByRole("dialog");
-    expect(within(question).getByText(EVERYTHING)).toBeTruthy();
+    expect(within(question).getByText(everythingOn("“demo”"))).toBeTruthy();
     expect(within(question).getByText("Nobody else is affected.")).toBeTruthy();
     fireEvent.click(within(question).getByRole("button", { name: "Keep my version" }));
     expect(onCommit).not.toHaveBeenCalled();
@@ -634,6 +638,42 @@ describe("a personal document the page refuses (doc/ADR/0019-security.md)", () =
     expect(button(/Customize for me/).disabled).toBe(false);
     expect(screen.queryByTestId("page-original")).toBeNull();
     expect(screen.queryByTestId("edit-lock-reason")).toBeNull();
+  });
+
+  it("regression: leads out from a page whose own part is good, which stays, naming the pages that lose what is stored", async () => {
+    const onCommit = vi.fn();
+    const good = { view: "my-own", templates: { "my-own": mine } };
+    const trees = twoCounters({ pages: { orders: { cells: wired }, demo: good, gone: { cells: wired } } });
+    const pageTitle = (page: string) => (page === "orders" ? "All orders" : undefined);
+    render(<Customized trees={trees} onCommit={onCommit} bar={{ pageTitle }} />, { wrapper: unmoved });
+    expect(lock()).toBe(
+      "What is stored for you on “All orders”, “gone” cannot be used. To change this page again, choose “Delete what cannot be used”. Nothing else is deleted.",
+    );
+    // Nothing of this page goes, so nothing here leads "back", and nothing says that a version of it is missing.
+    expect(screen.queryByTestId("page-original")).toBeNull();
+    expect(screen.getByTestId("page-views").textContent).not.toContain("without your own version");
+
+    button(/Delete what cannot be used/).focus();
+    press(/Delete what cannot be used/);
+    const question = await screen.findByRole("dialog");
+    expect(question.textContent).toContain("Delete what cannot be used?");
+    expect(within(question).getByText(everythingOn("“All orders”, “gone”"))).toBeTruthy();
+    expect(within(question).getByRole("button", { name: "Keep it" })).toBeTruthy();
+    fireEvent.click(within(question).getByRole("button", { name: "Delete what cannot be used" }));
+
+    expect(onCommit.mock.calls).toEqual([[{ userViewModels: { pages: { demo: good } } }]]);
+    await said("Deleted. You can change this page for yourself again");
+    // My version of this page shows again — and the keyboard is on Customize, not on the button that gives it up.
+    expect(cells()).toHaveLength(0);
+    expect(screen.getByTestId("page-original")).toBeTruthy();
+    expect(screen.queryByTestId("edit-lock-reason")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(button(/Customize for me/)));
+  });
+
+  it("says the same way out wherever the lock says why: in the menu, too", async () => {
+    render(<Customized trees={twoCounters({ pages: { demo: refused } })} />);
+    press("More actions");
+    expect((await screen.findByTestId("view-save-as-reason")).textContent).toBe(lock());
   });
 
   it("does not offer it for what a newer version saved, and greys it for who may not edit", () => {
@@ -655,6 +695,19 @@ describe("a personal document the page refuses (doc/ADR/0019-security.md)", () =
     expect(question.textContent).toContain("What you saved under a name stays in the list: dear.");
     rerender(<Customized trees={twoCounters({ pages: { demo: { ...own, cells: wired } } })} onCommit={onCommit} />);
     fireEvent.click(within(question).getByRole("button", { name: "Back to the original" }));
+    await said("Nothing was changed: this page cannot be changed now");
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("regression: takes no page its question did not name, when one more came to be refused while it stood", async () => {
+    const onCommit = vi.fn();
+    const one = { orders: { cells: wired }, demo: { view: "mine", templates: { mine } } };
+    const { rerender } = render(<Customized trees={twoCounters({ pages: one })} onCommit={onCommit} />);
+    press(/Delete what cannot be used/);
+    const question = await screen.findByRole("dialog");
+    const more = { ...one, billing: { cells: wired } };
+    rerender(<Customized trees={twoCounters({ pages: more })} onCommit={onCommit} />);
+    fireEvent.click(within(question).getByRole("button", { name: "Delete what cannot be used" }));
     await said("Nothing was changed: this page cannot be changed now");
     expect(onCommit).not.toHaveBeenCalled();
   });

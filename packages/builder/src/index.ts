@@ -40,7 +40,7 @@ export {
   isUnnamedView,
   originalUserPage,
   personalDocumentLock,
-  withoutRefusedPage,
+  withoutRefusedPages,
   removeCellOp,
   replaceLayoutOp,
   roleOf,

@@ -130,12 +130,15 @@ view and takes no edit: with the target `"user"` `usePageEditing` and
 `usePageViews` lock themselves, and nothing is written over it.
 `personalDocumentLock(userViewModels, migrations)` gives the reason for your
 toolbar's `editLock` while the overlay is on, and for its `ownEditLock`
-whoever the page is seen as. The one way out is the person's own act:
-`usePageViews`' `backToOriginal` drops what is stored for THIS page, unread, and
-leaves the rest as it is (`withoutRefusedPage`). `customized.refused` says so
-beforehand — ask, since named views go too — and `canGoBack` whether it is
+whoever the page is seen as. The one way out is the person's own act, on
+every page: `usePageViews`' `backToOriginal` drops what is stored for the pages
+that are refused, all of them, unread, and leaves the rest as it is
+(`withoutRefusedPages`). `customized.refused` says so beforehand: `pages` names
+them — also one your application no longer has —, and `here` whether this page
+is one of them; if not, nothing of this page goes, and `done.kind` is
+`"released"`. Ask first, since named views go too; `canGoBack` says whether it is
 open. It is not offered where it would not help: a document of a newer format,
-a fault outside the pages, another page's part.
+a fault outside the pages.
 
 Breaking since 26 December 2026: `setCellView` with the target `"user"` stores
 the choice as before, and the page follows it only to a template it shows
@@ -320,7 +323,7 @@ are kept.
   the panel they open; `customized` — what is the person's own on this page:
   views nobody named, named ones, settings, or `refused` — and
   `backToOriginal` (`canGoBack`), which drops all but the named ones, and of a
-  refused document everything it has for this page. A name an edit gives (`my-own`) is refused
+  refused document everything it has for the refused pages. A name an edit gives (`my-own`) is refused
   where a person types one (`reserved-name`); a file that carries one is
   imported under a free one. A UI with words of its own for such views submits
   with `submitUnless(isTitle)`: those are refused too. `chosen` says that

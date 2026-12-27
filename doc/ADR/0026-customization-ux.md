@@ -152,7 +152,7 @@ Its rules:
   so ("The admin role sees …", "Showing everyone's page") with **Show my
   page** (`page-mine`) beside it.
 - **Back to the original** (`page-original`), while the person sees anything
-  of their own.
+  of their own — or what they stored cannot be used, on whichever page.
 - **⋯** (`view-actions` — three dots and no word; "More actions" to a screen
   reader): Save as a new view…, Rename…, Share as a file…, Import a view…,
   Delete view…; under a line the submenu **See the page as**
@@ -349,15 +349,25 @@ a name stays in the list and keeps its layout, but loses what you set in its
 widgets: mine." With only named views and no settings nothing is lost, and
 nothing is asked: the original page is chosen.
 
-It is also the way out of a personal document the page refuses (ADR-0019), which
-otherwise locks a person out of their own page for good. Then the page stands
-there "without your own version", and the question says that EVERYTHING stored
-for them on this page is deleted, also what they saved under a name: nobody can
-say what of it is good. That part is taken out unread, and nothing else is
-touched. Where it would be no way out the button is not there: when the
-document is of a later format, when the fault is outside its pages, or when it
-is another page's part that is refused — there the button is on that page. Who
-may not edit sees it greyed, as always.
+It is also the way out of a personal document the page refuses (ADR-0019). One
+page's part that is refused locks a person out of EVERY page, so the way out is
+on every page, one press frees them, and it takes the parts of all the pages
+that are refused, and only those. The question names these pages, by their
+title where the host gives one (`pageTitle`), and says that everything stored
+for them there is deleted, also what they saved under a name: nobody can say
+what of it is good. It is taken out unread. The other pages keep what is
+stored, and a page the application no longer has holds nobody.
+
+- On a page that is refused itself the page stands there "without your own
+  version", and the button is "Back to the original".
+- On a page whose own part is good nothing of it goes, so nothing leads "back":
+  the button says "Delete what cannot be used" (`page-delete-refused`), and
+  the person's version of this page shows again afterwards.
+
+The sentence that says why Customize is locked says which button to press, and
+never that what is stored is kept. Where it would be no way out there is no
+button, and the lock stays: when the document is of a later format, or when the
+fault is outside its pages. Who may not edit sees it greyed, as always.
 
 What an edit names itself — `my-own`, `my-own-2` — is how it is known that
 nobody did. So those names are refused where a person types one

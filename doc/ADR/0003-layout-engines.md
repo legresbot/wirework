@@ -241,8 +241,8 @@ Every op is routed by an EDIT TARGET.
 - An overlay that fails its schema is ignored as a whole, and the page says so
   (`plan.overlayProblem`) — also while a layout inside a container is edited.
   It is kept as it is: with it on, editing is locked (`EditLock`
-  `"refused-data"`, ADR-0019), and "Back to the original" is the way out
-  (ADR-0026).
+  `"refused-data"`, ADR-0019) on every page, and every page has the way out
+  (ADR-0026, "Back to the original").
 - A user's own layout holds the page's cells and no others: one it brings is
   a problem in its place (`foreign-cell`, ADR-0019).
 

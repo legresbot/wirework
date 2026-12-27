@@ -121,7 +121,7 @@ Feature: A personal view stays within what the page gives me
     And the page uses the "default" view, which is "For everyone"
     And the cell "echo-session-roles" reads 'Roles (from the session):["qa"]'
     And the page says my own views were not applied: "user settings may not contain"
-    And the page cannot be edited because "Your own view could not be applied"
+    And the page cannot be edited because "Your own version of this page cannot be used"
     When I disable the user overlay
     Then the page can be edited
 
@@ -140,13 +140,13 @@ Feature: A personal view stays within what the page gives me
       """
     When I open the "settings" page
     Then the page says my own views were not applied: "user settings may not contain"
-    And the page cannot be edited because "Your own view could not be applied"
+    And the page cannot be edited because "Your own version of this page cannot be used. To change the page again, choose “Back to the original”"
     And the bar only says which view it is: "default"
     And the bar says "without your own version"
     When I press "Back to the original" in the bar
-    Then I am asked whether to go back to the original, and told "Everything stored for you on this page is deleted, also what you saved under a name"
+    Then I am asked whether to go back to the original, and told "What is stored for you on “Settings” cannot be used. All of it is deleted, also what you saved under a name"
     When I keep my version
-    Then the page cannot be edited because "Your own view could not be applied"
+    Then the page cannot be edited because "Your own version of this page cannot be used"
     And the state JSON contains '"text": "app.user.id"'
     When I press "Back to the original" in the bar
     And I go back to the original
@@ -155,6 +155,31 @@ Feature: A personal view stays within what the page gives me
     And the state JSON does not contain '"text": "app.user.id"'
     And the page can be edited
     And the way back to the original is not offered
+
+  Scenario: What cannot be used is another page's, and a page's that is gone: the way out is on every page, and takes only that
+    Given my saved views are:
+      """
+      {
+        "pages": {
+          "pagination": { "cells": { "label-main": { "settings": { "default": { "inputs": { "text": "app.user.id" } } } } } },
+          "settings": {
+            "view": "mine",
+            "templates": { "mine": { "engine": "react-grid-layout", "cells": [] } }
+          },
+          "old-page": { "cells": { "label-main": { "settings": { "default": { "inputs": { "text": "app.user.id" } } } } } }
+        }
+      }
+      """
+    When I open the "settings" page
+    Then the page cannot be edited because "What is stored for you on “Pagination”, “old-page” cannot be used. To change this page again, choose “Delete what cannot be used”"
+    And the page uses the "default" view, which is "For everyone"
+    When I press "Delete what cannot be used" in the bar
+    Then I am asked whether to delete what cannot be used, and told "on “Pagination”, “old-page” cannot be used. All of it is deleted"
+    When I delete what cannot be used
+    Then a toast says "Deleted. You can change this page for yourself again"
+    And the page uses the "mine" view, which is "Only yours"
+    And the page can be edited
+    And the state JSON does not contain '"text": "app.user.id"'
 
   Scenario: Another role's template of a card is not mine to choose
     Given my saved views are:

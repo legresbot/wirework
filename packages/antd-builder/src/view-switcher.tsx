@@ -5,7 +5,7 @@
  * with the way back to one's own.
  */
 import { useId } from "react";
-import { UndoOutlined } from "@ant-design/icons";
+import { DeleteOutlined, UndoOutlined } from "@ant-design/icons";
 import { Button, Select } from "antd";
 import type { AudienceOption, PageToolbarState, PageViewKind, PageViewsState } from "@wirework/builder";
 import { forAudience, viewTitle, type CustomizeTexts } from "./customize-texts";
@@ -50,6 +50,8 @@ export function ViewSwitcher({ toolbar, audience, views, texts, ui }: Props) {
   const { labels } = texts;
   const shown = views?.shown;
   const customized = views?.customized;
+  /** What is refused is another page's: nothing of this one goes, so it is no way "back". */
+  const elsewhere = customized?.refused?.here === false;
   const mine = toolbar.audience.options.find((option) => option.kind === "me");
   const sentence = forAudience(texts.showing, audience);
   return (
@@ -75,19 +77,21 @@ export function ViewSwitcher({ toolbar, audience, views, texts, ui }: Props) {
           <strong data-testid="page-view-only">{viewTitle(shown, texts)}</strong>
         </>
       )}{" "}
-      {customized !== undefined && shown?.kind !== "user" ? (
+      {customized !== undefined && !elsewhere && shown?.kind !== "user" ? (
         <span>{customized.refused ? labels.withoutOwn : labels.changedWidgets}</span>
       ) : null}
       {customized === undefined ? null : (
+        // Two buttons, never one that changes its words: the first goes with what it deleted, and the keyboard goes on.
         <Button
+          key={elsewhere ? "refused" : "original"}
           type="link"
           className="ww-customize-link"
-          icon={<UndoOutlined />}
-          data-testid="page-original"
+          icon={elsewhere ? <DeleteOutlined /> : <UndoOutlined />}
+          data-testid={elsewhere ? "page-delete-refused" : "page-original"}
           disabled={views?.canGoBack !== true}
           onClick={ui.confirmOriginal}
         >
-          {labels.backToOriginal}
+          {elsewhere ? labels.deleteRefused : labels.backToOriginal}
         </Button>
       )}
       {audience.kind === "me" || mine === undefined || mine.lock !== undefined ? null : (

@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createMigrations, defineMigration, renameWidget } from "@wirework/engine";
 import type { EditLock } from "../locks";
 import type { Commit, EditableTrees } from "../use-commit";
-import type { EditTarget } from "../page-edits";
+import { personalDocumentLock, type EditTarget } from "../page-edits";
 import { exportPageView, pageViewFile, type ViewFileDoor } from "../page-views";
 import { usePageViews } from "../use-page-views";
 import {
@@ -398,7 +398,12 @@ describe("usePageViews — the original page (doc/ADR/0026-customization-ux.md)"
         const { result, commit } = setup({ shown: "default", trees: refused(), editLock });
         expect(result.current).toMatchObject({ editLock: "refused-data", viewsLock: "look-only", canManage: false });
         expect(result.current.canGoBack).toBe(true);
-        expect(result.current.customized).toEqual({ settings: false, unnamed: [], named: [], refused: true });
+        expect(result.current.customized).toEqual({
+          settings: false,
+          unnamed: [],
+          named: [],
+          refused: { pages: ["demo"], here: true },
+        });
         let outcome;
         act(() => {
           outcome = result.current.backToOriginal();
@@ -407,6 +412,30 @@ describe("usePageViews — the original page (doc/ADR/0026-customization-ux.md)"
         // The person's tree alone, without a word of this page.
         expect(commit.mock.calls).toEqual([[{ userViewModels: { pages: { other } } }]]);
         expect(result.current.done).toMatchObject({ kind: "original" });
+      },
+    );
+
+    it.each([
+      ["another page's part is", { demo: other, orders: { cells: wired } }, ["orders"], false, { demo: other }],
+      ["the application has the page no more", { gone: { cells: wired } }, ["gone"], false, {}],
+      [
+        "two pages are",
+        { orders: { cells: wired }, demo: { cells: wired }, other },
+        ["orders", "demo"],
+        true,
+        { other },
+      ],
+    ])(
+      "regression: leads out from every page, once and at once, when %s refused — and what is good stays",
+      (_what, stored, pages, here, left) => {
+        const { result, commit } = setup({ shown: "default", trees: refused({ pages: stored }) });
+        expect(result.current).toMatchObject({ editLock: "refused-data", canGoBack: true });
+        expect(result.current.customized?.refused).toEqual({ pages, here });
+        act(() => void result.current.backToOriginal());
+        expect(commit.mock.calls).toEqual([[{ userViewModels: { pages: left } }]]);
+        // What is left is read again: nothing is locked by it, so it is true that it is done — and what was.
+        expect(personalDocumentLock({ pages: left })).toBeUndefined();
+        expect(result.current.done).toMatchObject({ kind: here ? "original" : "released" });
       },
     );
 
@@ -426,7 +455,6 @@ describe("usePageViews — the original page (doc/ADR/0026-customization-ux.md)"
     it.each<[string, EditableTrees, EditLock]>([
       ["a newer version saved it", refused({ versions: { wirework: 99 } }), "newer-data"],
       ["the fault is no page's", refused({ surprise: 1 }), "refused-data"],
-      ["another page's part is refused", refused({ pages: { other: { cells: wired } } }), "refused-data"],
     ])("is not offered where it leads nowhere: %s", (_why, trees, lock) => {
       const { result, commit } = setup({ shown: "default", trees });
       expect(result.current).toMatchObject({ editLock: lock, canGoBack: false });

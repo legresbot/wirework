@@ -32,7 +32,9 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   `CustomizeTexts` asks for every word there is). One line
   above the page: what it is shown as — "Showing **Original page**" or **My
   version**, a list where there are several, with **Back to the original**,
-  which is also the way out of a version of one's own the page refuses —;
+  which is also the way out where what a person stored is refused, on this page
+  or another: the question then names the pages that lose it, by what your
+  `pageTitle(page)` calls them —;
   a **⋯** menu (Save as a new view, Rename, Share as a file, Import a view,
   Delete view, See the page as, the page as a file under "Admin", each locked
   one saying why under its name); the layout engine while the layout is

@@ -451,20 +451,22 @@ export function useCustomizeUi(
   const confirmOriginal = useCallback(() => {
     if (customized === undefined) return;
     const { settings, unnamed, refused: unread } = customized;
-    // What is stored came to be refused — or is not any more — while the question stood: more would go than it said.
+    // What is stored came to be refused — for a page more, or no more — while the question stood: more would go than it said.
+    const named = JSON.stringify(unread);
     const backToOriginal = () => {
       const now = latest.current;
-      settled(now?.customized?.refused === unread ? now?.backToOriginal() : "refused");
+      settled(JSON.stringify(now?.customized?.refused) === named ? now?.backToOriginal() : "refused");
     };
     // Only versions with a name, and they stay: another view is chosen, nothing is lost.
-    if (unread !== true && !settings && unnamed.length === 0) return leaving(backToOriginal);
+    if (unread === undefined && !settings && unnamed.length === 0) return leaving(backToOriginal);
+    const elsewhere = unread?.here === false;
     void modal.confirm({
       ...KEEPS,
-      title: labels.originalTitle,
+      title: elsewhere ? labels.deleteRefusedTitle : labels.originalTitle,
       content: originalTexts(customized, texts).map((sentence) => createElement("p", { key: sentence }, sentence)),
-      okText: labels.backToOriginal,
+      okText: elsewhere ? labels.deleteRefused : labels.backToOriginal,
       okButtonProps: { danger: true },
-      cancelText: labels.originalKeep,
+      cancelText: elsewhere ? labels.keepIt : labels.originalKeep,
       onOk: backToOriginal,
       afterClose: keepPlace,
     });

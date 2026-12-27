@@ -57,7 +57,7 @@ import {
   overlayTargetOf,
   personalDocumentLock,
   roleOf,
-  withoutRefusedPage,
+  withoutRefusedPages,
   writtenBy,
   type EditTarget,
 } from "./page-edits";
@@ -78,10 +78,11 @@ export interface PageViewPanel {
 
 /**
  * What the last action that SUCCEEDED did, for a host to confirm it ("View “tight” saved"): its kind, the view's
- * name, and a number that grows with every success — the same action twice is two confirmations.
+ * name, and a number that grows with every success — the same action twice is two confirmations. `released`: what the
+ * page refused of OTHER pages is gone, and this one is as it was stored.
  */
 export interface PageViewDone {
-  kind: "save-as" | "rename" | "import" | "delete" | "original";
+  kind: "save-as" | "rename" | "import" | "delete" | "original" | "released";
   name: string;
   seq: number;
 }
@@ -94,8 +95,12 @@ export interface CustomizedPage {
   unnamed: readonly string[];
   /** Their versions saved under a name, which stay — with their layout. */
   named: readonly string[];
-  /** The page refuses what is stored (doc/ADR/0019-security.md), so nobody can say what it is: all that is stored for this page goes. */
-  refused?: true;
+  /**
+   * What is stored is refused (doc/ADR/0019-security.md), and that locks every page: all that is stored for these
+   * pages goes, and nothing else — the application may have one of them no more. `here`: this page is one of them;
+   * else what the person has of their own here stays, and shows again.
+   */
+  refused?: { pages: readonly string[]; here: boolean };
 }
 
 /** Whether a view is the TARGET's own: the user's with the user target, the role's with that role's. None is the shared page's. */
@@ -441,14 +446,17 @@ export function usePageViews({
     [canManage, views, target, shown, ending, writeOverlay, page, succeeded],
   );
 
-  /** The user's document without this page, where that is the way out of one the page refuses (page-edits.ts). */
+  /** The user's document without the pages it is refused for, where that is the way out of it (page-edits.ts) — from every page. */
   const wayOut = useMemo(
-    () => (documentLock === undefined ? undefined : withoutRefusedPage(trees.userViewModels, page, migrations)),
-    [documentLock, trees, page, migrations],
+    () => (documentLock === undefined ? undefined : withoutRefusedPages(trees.userViewModels, migrations)),
+    [documentLock, trees, migrations],
   );
   /** What the user changed on this page for themselves — for nobody else there is a page of one's own to give back. */
   const customized = useMemo((): CustomizedPage | undefined => {
-    if (wayOut !== undefined) return { settings: false, unnamed: [], named: [], refused: true };
+    if (wayOut !== undefined) {
+      const { pages } = wayOut;
+      return { settings: false, unnamed: [], named: [], refused: { pages, here: pages.includes(page) } };
+    }
     const own = target === "user" ? overlay?.read(trees).pages?.[page] : undefined;
     const settings = Object.keys(own?.cells ?? {}).length > 0;
     if (own === undefined || (shownView?.kind !== "user" && !settings)) return undefined;
@@ -462,8 +470,9 @@ export function usePageViews({
 
   /**
    * "Back to the original": the page as everybody — or everybody with the user's roles — has it. Answers as `remove`
-   * does. It is the one change a document takes that the page refuses: what is stored for this page goes, unread, and
-   * nothing else is touched (doc/ADR/0026-customization-ux.md). Whoever may not edit has no way out of it either.
+   * does. It is the one change a document takes that the page refuses: what is stored for the pages it is refused for
+   * goes, unread, and nothing else is touched — also when this page is none of them (doc/ADR/0026-customization-ux.md).
+   * Whoever may not edit has no way out of it either.
    */
   const canGoBack = canManage || (wayOut !== undefined && editLock === documentLock);
   const backToOriginal = useCallback((): SaveOutcome => {
@@ -472,15 +481,15 @@ export function usePageViews({
     const outcome = ending(
       wayOut === undefined
         ? writeOverlay((entry) => originalUserPage(entry, page))
-        : write({ ...trees, userViewModels: wayOut }),
+        : write({ ...trees, userViewModels: wayOut.document }),
     );
-    if (outcome === "committed") succeeded("original", page);
+    if (outcome === "committed") succeeded(customized.refused?.here === false ? "released" : "original", page);
     return outcome;
   }, [canGoBack, customized, wayOut, ending, writeOverlay, write, trees, page, succeeded]);
 
   return {
     views,
-    /** What is the user's own on this page, while they see any of it; undefined on the original page. */
+    /** What is the user's own on this page, while they see any of it — or what of theirs is refused, on whichever page. */
     customized,
     /** The way back is open: whoever may edit has it, also out of what the page refuses. */
     canGoBack,

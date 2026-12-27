@@ -180,29 +180,29 @@ export function personalDocumentLock(userViewModels: UserViewModels, migrations?
 }
 
 /**
- * The way OUT of a document the page refuses for what is in it: the document without what is stored for this page. That
- * part is taken out unread — nobody can say what in it is good —, and everything else stays as it is stored, right or
- * wrong. Undefined where it is no way out: this page's part is not what the document is refused for, or it is refused
- * for something that is no page's, and would be afterwards.
+ * The way OUT of a document the page refuses for what is in it: the document without what is stored for the pages whose
+ * part is refused, and which pages those are — also one the application no longer has. Their part is taken out unread —
+ * nobody can say what in it is good —, and every other page's stays as it is stored. Undefined where it is no way out:
+ * the document is refused for something that is no page's, and would be afterwards.
  */
-export function withoutRefusedPage(
+export function withoutRefusedPages(
   userViewModels: UserViewModels,
-  page: string,
   migrations?: Migrations,
-): UserViewModels | undefined {
+): { document: UserViewModels; pages: readonly string[] } | undefined {
   if (personalDocumentLock(userViewModels, migrations) !== "refused-data") return undefined;
   // The boundary: refused, it may be anything.
   const stored: unknown = userViewModels;
   if (!isPlainObject(stored) || !isPlainObject(stored["pages"])) return undefined;
-  const pages = Object.entries(stored["pages"]);
   /** The document with some of its pages alone — as it is stored, so of the schema's shape by name only. */
   const holding = (kept: [string, unknown][]) => ({ ...stored, pages: Object.fromEntries(kept) }) as UserViewModels;
   const isRead = (kept: [string, unknown][]) => checkOverlay(holding(kept), migrations).problem === undefined;
-  const refused = pages.filter((entry) => !isRead([entry]));
-  const others = pages.filter(([name]) => name !== page);
-  return refused.some(([name]) => name === page) && isRead(pages.filter((entry) => !refused.includes(entry)))
-    ? holding(others)
-    : undefined;
+  const good: [string, unknown][] = [];
+  const pages: string[] = [];
+  for (const entry of Object.entries(stored["pages"])) {
+    if (isRead([entry])) good.push(entry);
+    else pages.push(entry[0]);
+  }
+  return isRead(good) ? { document: holding(good), pages } : undefined;
 }
 
 /** One pure edit, replayed onto the store's current trees on every render and on Save. */

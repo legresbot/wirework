@@ -155,6 +155,7 @@ When("I press {string} in the bar", async ({ page }, words: string) => {
 Then("the way back to the original is not offered", async ({ page }) => {
   await expect(page.getByTestId("page-views")).toBeVisible();
   await expect(page.getByTestId("page-original")).toHaveCount(0);
+  await expect(page.getByTestId("page-delete-refused")).toHaveCount(0);
 });
 
 Then("I am asked whether to go back to the original, and told {string}", async ({ page }, sentence: string) => {
@@ -169,6 +170,19 @@ When("I go back to the original", async ({ page }) => {
 When("I keep my version", async ({ page }) => {
   await originalQuestion(page).getByRole("button", { name: "Keep my version" }).click();
   await expect(originalQuestion(page)).toHaveCount(0);
+});
+
+/** The same way out on a page whose own part is good: nothing of it goes, so it is no way "back". */
+const refusedQuestion = (page: Page) => page.getByRole("dialog").filter({ hasText: "Delete what cannot be used?" });
+
+Then("I am asked whether to delete what cannot be used, and told {string}", async ({ page }, sentence: string) => {
+  await expect(refusedQuestion(page)).toContainText(sentence);
+});
+
+When("I delete what cannot be used", async ({ page }) => {
+  await refusedQuestion(page).getByRole("button", { name: "Delete what cannot be used" }).click();
+  await expect(refusedQuestion(page)).toHaveCount(0);
+  await expect(page.getByTestId("page-delete-refused")).toHaveCount(0);
 });
 
 /* ------------------------- Undo, Redo and the hidden widgets ------------------------- */

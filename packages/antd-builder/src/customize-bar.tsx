@@ -25,7 +25,13 @@ import type {
 } from "@wirework/builder";
 import { CustomizeButton } from "./customize-button";
 import { ActionLabel, CustomizeMenu } from "./customize-menu";
-import { forAudience, textsOf, type CustomizeTexts, type CustomizeTextsInput } from "./customize-texts";
+import {
+  forAudience,
+  textsOf,
+  textsWhileRefused,
+  type CustomizeTexts,
+  type CustomizeTextsInput,
+} from "./customize-texts";
 import { EditStrip, type CustomizeSession } from "./edit-strip";
 import { useFormsAhead } from "./lazy-widget-forms";
 import { useCustomizeUi, type CustomizeUi } from "./use-customize-ui";
@@ -61,6 +67,11 @@ export interface CustomizeBarProps {
   onAddWidget?: (() => void) | undefined;
   /** What a hidden widget is called; what it says on the page when absent (`cellTitle`). */
   cellTitle?: CellTitle | undefined;
+  /**
+   * What a page of the application is called, by its name in the view models: a person whose stored views are refused
+   * is told which pages lose them. The name itself where it answers nothing — the application may have it no more.
+   */
+  pageTitle?: ((page: string) => string | undefined) | undefined;
   /** The words, over the defaults (English) — the labels one by one. */
   texts?: CustomizeTextsInput | undefined;
 }
@@ -135,10 +146,13 @@ export function CustomizeBar({
   session,
   onAddWidget,
   cellTitle = titleOfCell,
+  pageTitle,
   texts,
 }: CustomizeBarProps) {
   // The same words object while the host's are the same: what the hooks build from it keeps its identity.
-  const words = useMemo(() => textsOf(texts), [texts]);
+  const given = useMemo(() => textsOf(texts), [texts]);
+  const refused = views?.customized?.refused;
+  const words = useMemo(() => textsWhileRefused(given, refused, pageTitle), [given, refused, pageTitle]);
   const { labels } = words;
   // The text knows what was typed in it; without a text the session's changes are all there is.
   const history = structure ?? session;
