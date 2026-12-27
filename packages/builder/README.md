@@ -37,7 +37,7 @@ restores anything.
 | `usePageEditing`                                         | `commit`, `canEdit`, the registries (widgets, layout engines, actions), the page name and `at` (the layout inside a chain of containers, else the page), the edit target (`"base"`, `"user"` or `{ role }` — the user overlay is on exactly for `"user"`), the roles the page is shown as, the trees, the `BuilderNaming` |
 | `useBuilder`                                             | `commit`, `canEdit`, the widget and layout-engine registries, the page name and `at`, a `BuilderNaming`, `cancelEditing`, `onAdded` (told what was placed: a `PlacedWidget` — id, widget, the paths of the layouts it holds)                                                                                              |
 | `useWidgetBuilder` / `useWidgetEditor` / `useWidgetForm` | the registries, the store, the actions, the predicates a condition may pick (the standard ones alone when absent) and, for the builder, `addLock`: why Add is not offered                                                                                                                                                 |
-| `usePageToolbar`                                         | the page and `at` with `onGoTo` (the breadcrumb), the facts of the session and the builder: engines, engine and its lock, editing and the pending count, the edit lock, the overlay and its lock, the target, the roles a builder may edit for with `onSelectRole`                                                        |
+| `usePageToolbar`                                         | the page and `at` with `onGoTo` (the breadcrumb), `place`, `held` and `titleOf`, the facts of the session and the builder: engines, engine and its lock, editing and the pending count, the edit lock, the overlay and its lock, the target, the roles a builder may edit for with `onSelectRole`                         |
 | `usePageViews`                                           | `commit`, the edit lock, the widget and layout-engine registries, the page name, the trees, the target, the roles the page is shown as, the shown view (`plan.view`), `cancelEditing`                                                                                                                                     |
 
 Every hook takes ONE input object. `canEdit` is required everywhere a hook
@@ -276,10 +276,18 @@ are kept.
   With `at`
   (doc/ADR/0009-containers.md — a chain of containers, `card-1`,
   `tabs-1/tabs.0.content`) the session edits the layout INSIDE a container's
-  template, shown as the page under its nested name (`layoutPage`); every
-  op remembers where it was made, and a host saves or cancels the session
-  before it changes `at` (a session is one layout's); a location inside a
-  container is the shared page's (keep `at` clear while the overlay is on).
+  template, shown as the page under its nested name (`layoutPage`). The
+  session is the page's and every layout's inside it: every op remembers
+  where it was made, each layout is counted against itself as it is saved, and
+  `save` writes them all. Give it `onAt`, the host's setter of `at`: Undo and
+  Redo lead to the layout a change was made in, a layout that is not there any
+  more leads up, and the end of the edit shows the page — unless the host
+  `staysInside`, where widgets are added with no edit open. `place` says where
+  one is: `levels` from the page down (`LayoutLevel`: the widget, and which of
+  its tabs), `changedIn` (the levels with unsaved changes), `lost` (changes in
+  a layout that is gone, which Save leaves out) and `gone`, a new object each
+  time one was led up. Give it to `usePageToolbar`. Without `onAt` nothing leads
+  anywhere, and a host saves or cancels before it changes `at`.
 - `usePageStructure` — the shown layout as text (doc/ADR/0033-page-structure-as-text.md):
   given what `usePageEditing` returns, `edit` opens the session on the
   layout's JSON (`open`, `text`; `savedText` is the same layout as it is
@@ -307,18 +315,23 @@ are kept.
   can open it at once. In an open edit use the session's `placeWidget` and
   `chooseEngine`: they wait for Save.
 - `useLayoutNavigation` — moving between the page and the layouts INSIDE its
-  containers: given the host's `at` state and its Save page, it returns
-  `goTo` (a breadcrumb's step), `editLayout` (for `PageView`'s
-  `onEditLayout`: "Edit content" opens the layout inside in edit mode),
-  `onAdded` (for `useBuilder`: a container just placed opens at once),
-  `adding` (whether to offer the palette here) and `addAt` (`useBuilder`'s
-  `at`). Every move saves the open session first, and `goTo` and
-  `editLayout` answer what the save did, and move nowhere when it was
-  refused or invalid — ask before them while changes are unsaved (antd-builder's
-  `useSaveGuard`); widgets are added inside a
-  container on the shared page only.
+  containers: given the host's `at` state, the `session` (`usePageEditing`) and
+  the `structure`, where there is one, it returns `goTo` (a breadcrumb's step),
+  `goUp` (one level up, for whatever else leads back in the host: the
+  browser's Back), `editLayout` (for `PageView`'s `onEditLayout`: "Edit
+  content" opens the layout inside), `onAdded` (for `useBuilder`: a container
+  just placed opens at once), `adding` (whether to offer the palette here) and
+  `addAt` (`useBuilder`'s `at`). A move keeps the edit: what is typed in a form
+  or changed in the text comes along. When it cannot, nothing moves, `goTo`
+  answers `"invalid"` and `held` says why (`HeldMove`) — give it to
+  `usePageToolbar`. A host in which each layout is an edit of its own gives its
+  Save page as `save` in place of `session`: every move saves first, moves
+  nowhere when that was refused or invalid, and is to be asked about before
+  (antd-builder's `useSaveGuard`). Widgets are added inside a container on the
+  shared page only.
 - `usePageToolbar` — what the toolbar above a page offers: the breadcrumb
-  from the page down to the layout shown (`crumbs`, `goTo`), the engine
+  from the page down to the layout shown (`crumbs`, `goTo`; with the session's
+  `place` and a `titleOf(level)` they go by the widgets' names), the engine
   choice, Edit / Save / Cancel with the pending count, the overlay switch and
   where edits go, each lock as a reason. `ownEditLock` is why the person's own
   version cannot be changed while the page still can for others (the page does

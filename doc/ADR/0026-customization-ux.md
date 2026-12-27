@@ -439,8 +439,9 @@ before it. When it does not arrive, the bar says so, with **Load again** and
 - What opened something gets the focus back when it is closed: a widget's
   button after its form, the three dots after a dialog or a question that came
   from their menu — the entry itself is gone by then. "Edit content" goes with
-  its page, so the focus moves to the strip of the edit it opened. A place the
-  person went to in the meantime keeps it.
+  its page, so the focus moves to the line that says where one is, with the way
+  back next; coming back it is on that "Edit content" again (ADR-0009). A place
+  the person went to in the meantime keeps it.
 - A widget hidden takes its button, and the focus, with it: the focus goes on
   to the next widget's. Undo and Redo hand it to each other when there is no
   more of the one pressed.
@@ -466,12 +467,13 @@ An action that ends an edit — Discard, Import a version, Import a page file �
 asks first when changes are unsaved: "Discard 3 unsaved changes?" ("Discard
 unsaved changes?" over the text) — **Keep editing** / **Discard changes**
 (danger). Delete version says in its own question that the open edit's changes go
-with it. With no changes nothing is asked. A step that SAVES on its way — into
-the layout inside a widget and back up (ADR-0009) — asks too, "Save what you
-changed before you go on?", because the strip says that nothing is kept until
-Save (`useSaveGuard`, exported for the host's "Edit content"). What cannot be
-saved any more is not promised to be: the question is then whether to discard
-it. What ends an edit from OUTSIDE the bar asks the same question through `useDiscardGuard`, which the
+with it. With no changes nothing is asked. Going into a widget and back up ends
+no edit, so it asks nothing (ADR-0009); where some of the changes are in
+another layout than the one shown, the question before Discard says where. A
+host in which each layout is an edit of its own SAVES on that step, and asks
+"Save what you changed before you go on?" (`useSaveGuard`). What cannot be saved
+any more is not promised to be: the question is then whether to discard it.
+What ends an edit from OUTSIDE the bar asks the same question through `useDiscardGuard`, which the
 package exports: the playground asks before "Sign in as" and holds its
 router's navigation away (`useBlocker`) until the person answers; a reload
 or a closed tab gets the browser's own question (`beforeunload`).
