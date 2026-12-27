@@ -21,7 +21,7 @@ export default defineAction({
       store.set(
         "applications.shown",
         label === undefined
-          ? "Choose an application in the line above"
+          ? "Choose an application in the bar above"
           : run === ""
             ? `The runs of ${label}`
             : `Run ${run} of ${label}`,

@@ -6,17 +6,6 @@
         {
           "cells": [
             {
-              "id": "breadcrumbs",
-              "widget": "antd-breadcrumbs",
-              "model": "widgets.applications.breadcrumbs",
-              "template": "default",
-              "classes": "w-full"
-            }
-          ]
-        },
-        {
-          "cells": [
-            {
               "id": "label-shown",
               "widget": "antd-label",
               "model": "widgets.applications.shown",
@@ -39,5 +28,11 @@
       ]
     }
   },
-  "on": { "load": [{ "call": "applications/load" }] }
+  "on": {
+    "load": [
+      {
+        "call": "applications/load"
+      }
+    ]
+  }
 }

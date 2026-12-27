@@ -16,14 +16,15 @@
  * — also when the page picked is the one already open.
  */
 import { useEffect, useMemo, useState } from "react";
-import { useLocation, useMatches, useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { z } from "zod";
-import { eventFilter, type ReadableStore } from "@wirework/schema";
+import { eventFilter } from "@wirework/schema";
 import { createEventBus } from "@wirework/events";
 import { createStore } from "@wirework/store";
 import { useStorePath } from "@wirework/react";
 import { antdMenu } from "@wirework/antd-widgets";
 import { entryAt, menuFor } from "../shell-menu";
+import { useOpenStore } from "./use-open-store";
 
 /** The mount's name: the cell its events say they come from. */
 export const SHELL_MENU = "menu";
@@ -44,21 +45,6 @@ const VIEW_MODEL = {
   items: [],
 };
 
-/** A store as this hook reads it: something that answers `get` and `subscribe` — what a page visit holds (host/router.tsx). */
-const storeSchema = z.custom<ReadableStore>(
-  (store) =>
-    typeof store === "object" &&
-    store !== null &&
-    "get" in store &&
-    typeof store.get === "function" &&
-    "subscribe" in store &&
-    typeof store.subscribe === "function",
-);
-
-/** What a page route's loader returns has the visit's store: the application's state is read there. */
-const visitStore = (data: unknown): ReadableStore | undefined =>
-  z.object({ store: storeSchema }).safeParse(data).data?.store;
-
 export function useShellMenu() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -74,10 +60,7 @@ export function useShellMenu() {
   // WHO IS SIGNED IN: the roles are in the store of the page that is open (the session's state is under every
   // demo page; the builder has no session). They are data from elsewhere: read as a list of names, or as none —
   // and kept as that list's JSON, so an unchanged list is the same value however often it is read.
-  const open = useMatches()
-    .map((match) => visitStore(match.loaderData))
-    .filter((found) => found !== undefined)
-    .at(-1);
+  const open = useOpenStore();
   const told = rolesSchema.safeParse(useStorePath<unknown>(open ?? store, ROLES));
   const roles = JSON.stringify(told.success ? told.data : []);
   const items = useMemo(() => menuFor(rolesSchema.parse(JSON.parse(roles))), [roles]);
