@@ -6,12 +6,11 @@
 ## 1. Decision
 
 Every table has a setting `rowActions`: a list of small buttons for each
-row. A page names them; the host — the application that uses Wirework —
+row. A page names them; the host, the application that uses Wirework,
 registers the component behind each name. They stand in one column at
-the start of the row and stay hidden until the pointer or the keyboard
-reaches the row. Using one emits the event `row-action`, and the page
-decides what happens. A star, `favorite`, is included. Built; one point
-is open.
+the start of the row, hidden until the pointer or the keyboard reaches
+the row. Using one emits the event `row-action`, and the page decides
+what happens. A star, `favorite`, is included. Built; one point is open.
 
 ## 2. Problem
 
