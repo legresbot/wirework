@@ -38,7 +38,8 @@ export interface WidgetBuilderInput {
   appearances?: AppearanceRegistry | undefined;
   /** The page widgets are added to: the first segment of every generated path. */
   page: string;
-  onAdd: (widgetType: string, bindings: WidgetBindings, settings: WidgetSettings) => void;
+  /** Takes the widget. It may answer `false`: it did not go in (`useBuilder`'s `addWidget` says so), and the form stays. */
+  onAdd: (widgetType: string, bindings: WidgetBindings, settings: WidgetSettings) => unknown;
   /** Why the HOST is not accepting a widget right now; undefined when it is. */
   addLock?: AddLock | undefined;
   /** A widget's name as a person reads it — the UI's words; the search matches it too. The type by default. */
@@ -117,7 +118,7 @@ export function useWidgetBuilder({
   const add = useCallback((): boolean => {
     if (!definition || !valid || addLock !== undefined) return false;
     const { bindings, settings } = collect();
-    onAdd(definition.type, bindings, settings);
+    if (onAdd(definition.type, bindings, settings) === false) return false;
     setWidgetType("");
     resetForm();
     clear();

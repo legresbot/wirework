@@ -56,6 +56,8 @@ export type ViewProblem =
   | { kind: "permission" }
   /** The shown view is being changed: under another name what waits for Save would find nothing to change. */
   | { kind: "unsaved-changes" }
+  /** Nothing was written: the write path refused it (`Commit` answered `false`). */
+  | { kind: "refused" }
   /** Nothing is shown to copy or share (the page did not resolve). */
   | { kind: "no-view" };
 

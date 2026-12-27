@@ -119,6 +119,18 @@ describe("useWidgetBuilder", () => {
     expect(result.current.search.open).toBe(false);
   });
 
+  it("regression: says that it added nothing when the host did not take the widget, and keeps the form", () => {
+    const { result, onAdd } = setup(undefined, [dial]);
+    onAdd.mockReturnValue(false);
+    act(() => result.current.selectWidget("dial"));
+    let added;
+    act(() => {
+      added = result.current.add();
+    });
+    expect(added).toBe(false);
+    expect(result.current.widgetType).toBe("dial");
+  });
+
   it("a widget that writes back by default is complete at once; the default follows the port and is never saved", () => {
     const { result, onAdd } = setup(undefined, [dial]);
     act(() => result.current.selectWidget("dial"));

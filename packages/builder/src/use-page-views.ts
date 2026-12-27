@@ -52,6 +52,7 @@ import {
 import type { Commit, EditableTrees } from "./use-commit";
 import { withCopy } from "./page-copy";
 import { isUnnamedView, originalUserPage, overlayTargetOf, roleOf, writtenBy, type EditTarget } from "./page-edits";
+import type { SaveOutcome } from "./use-page-editing";
 
 /** What the panel under the list is for. */
 export type PageViewPanelKind = "save-as" | "rename" | "import" | "share";
@@ -124,7 +125,7 @@ export interface PageViewsInput {
    * Without it, and without the permission, the page seen as a role's is only looked at — the list is not offered.
    */
   chooseForRole?: ((name: string) => void) | undefined;
-  /** Choosing, saving or deleting a view changes what is on screen: an open edit session ends. */
+  /** Choosing, saving or deleting a view changes what is on screen: an open edit session ends, once it is written. */
   cancelEditing: () => void;
   /**
    * What reads a shared view of another data format (doc/ADR/0017-versioning-and-upgrades.md):
@@ -208,23 +209,35 @@ export function usePageViews({
     setDone((last) => ({ kind, name, seq: (last?.seq ?? 0) + 1 }));
   }, []);
 
-  /** Commit a change of the target's overlay — the user's own, or the role's entry. The locks above keep the shared page out. */
-  const commitOverlay = useCallback(
-    (update: (entry: UserViewModels) => UserViewModels) => {
-      if (overlay !== undefined) commit(writtenBy(target, overlay.write(trees, update)));
+  /** Commit what the target may write of both trees; and a change of its overlay — the user's own, or the role's entry. */
+  const write = useCallback(
+    (next: EditableTrees): SaveOutcome => (commit(writtenBy(target, next)) === false ? "refused" : "committed"),
+    [commit, target],
+  );
+  const writeOverlay = useCallback(
+    (update: (entry: UserViewModels) => UserViewModels): SaveOutcome =>
+      // The locks above keep the shared page out.
+      overlay === undefined ? "unchanged" : write(overlay.write(trees, update)),
+    [overlay, trees, write],
+  );
+  /** What was written shows another page, and the open edit ends — once it IS written: refused, the edit is there with its changes. */
+  const ending = useCallback(
+    (outcome: SaveOutcome): SaveOutcome => {
+      if (outcome === "committed") cancelEditing();
+      return outcome;
     },
-    [target, overlay, trees, commit],
+    [cancelEditing],
   );
 
   /** Another view: for oneself kept at once — a preference; for a role a change of an edit, which waits for Save. */
   const select = useCallback(
-    (name: string) => {
-      if (viewsLock !== undefined) return;
-      if (role !== undefined) return chooseForRole?.(name);
-      cancelEditing();
-      commitOverlay((entry) => selectUserPageView(entry, page, name));
+    (name: string): SaveOutcome => {
+      if (viewsLock !== undefined) return "unchanged";
+      if (role === undefined) return ending(writeOverlay((entry) => selectUserPageView(entry, page, name)));
+      chooseForRole?.(name);
+      return "unchanged";
     },
-    [viewsLock, role, chooseForRole, cancelEditing, commitOverlay, page],
+    [viewsLock, role, chooseForRole, ending, writeOverlay, page],
   );
 
   /**
@@ -280,6 +293,9 @@ export function usePageViews({
   const submit = useCallback(() => {
     if (!panel) return;
     const refuse = (problem: ViewProblem) => setPanel({ ...panel, problem });
+    /** Said to have succeeded only once it is written; refused, the panel stays, with why. */
+    const settle = (kind: PageViewDone["kind"], view: string, outcome: SaveOutcome) =>
+      outcome === "refused" ? refuse({ kind: "refused" }) : succeeded(kind, view);
     if (panel.kind === "share") return close();
     if (!canManage) return refuse({ kind: "permission" });
     const name = panel.name.trim();
@@ -287,19 +303,20 @@ export function usePageViews({
       if (shown === undefined || !canRename) return refuse({ kind: unsaved ? "unsaved-changes" : "no-view" });
       const problem = nameProblem(name);
       if (problem) return refuse(problem);
-      commitOverlay((entry) => renameUserPageTemplate(entry, page, shown, name));
-      return succeeded("rename", name);
+      return settle(
+        "rename",
+        name,
+        writeOverlay((entry) => renameUserPageTemplate(entry, page, shown, name)),
+      );
     }
     if (panel.kind === "save-as") {
       if (shownTemplate === undefined) return refuse({ kind: "no-view" });
       const problem = nameProblem(name);
       if (problem) return refuse(problem);
-      cancelEditing();
       // The edit ends with it, so everything the edit holds goes along — not the layout alone.
       const copy = { name, template: shownTemplate, cells: shownCells };
       const where = { registry, layoutEngines, page, target, roles };
-      commit(writtenBy(target, withCopy(where, trees, shownTrees ?? trees, copy)));
-      return succeeded("save-as", name);
+      return settle("save-as", name, ending(write(withCopy(where, trees, shownTrees ?? trees, copy))));
     }
     const parsed = parsePageViewFile(panel.text, layoutEngines, door);
     if ("problem" in parsed) return refuse(parsed.problem);
@@ -327,9 +344,7 @@ export function usePageViews({
     const imported = unnamed ? freeTemplateName(overlay?.copyName ?? "shared-view", taken) : given;
     const problem = unnamed ? undefined : nameProblem(imported);
     if (problem) return refuse(problem);
-    cancelEditing();
-    commit(writtenBy(target, put(imported, parsed.file.template, inside.cells)));
-    return succeeded("import", imported);
+    return settle("import", imported, ending(write(put(imported, parsed.file.template, inside.cells))));
   }, [
     panel,
     close,
@@ -343,10 +358,10 @@ export function usePageViews({
     shownCells,
     taken,
     nameProblem,
-    commit,
-    commitOverlay,
+    write,
+    writeOverlay,
+    ending,
     page,
-    cancelEditing,
     put,
     registry,
     layoutEngines,
@@ -359,17 +374,18 @@ export function usePageViews({
 
   /**
    * Delete a view of the target's own — the shown one, or the one a question named: another may be shown by the time it
-   * is answered. The page goes back to its default.
+   * is answered. The page goes back to its default. Answers what became of it, as Save does: refused, nothing else says so.
    */
   const remove = useCallback(
-    (name: string | undefined = shown) => {
+    (name: string | undefined = shown): SaveOutcome => {
       const asked = views.find((view) => view.name === name);
-      if (!canManage || asked === undefined || !isOwn(asked, target)) return;
-      cancelEditing();
-      commitOverlay((entry) => removeUserPageTemplate(entry, page, asked.name));
-      succeeded("delete", asked.name);
+      if (asked === undefined || !isOwn(asked, target)) return "unchanged";
+      if (!canManage) return "refused";
+      const outcome = ending(writeOverlay((entry) => removeUserPageTemplate(entry, page, asked.name)));
+      if (outcome === "committed") succeeded("delete", asked.name);
+      return outcome;
     },
-    [canManage, views, target, shown, commitOverlay, page, cancelEditing, succeeded],
+    [canManage, views, target, shown, ending, writeOverlay, page, succeeded],
   );
 
   /** What the user changed on this page for themselves — for nobody else there is a page of one's own to give back. */
@@ -385,13 +401,14 @@ export function usePageViews({
     };
   }, [target, overlay, trees, page, shownView]);
 
-  /** "Back to the original": the page as everybody — or everybody with the user's roles — has it. */
-  const backToOriginal = useCallback(() => {
-    if (!canManage || customized === undefined) return;
-    cancelEditing();
-    commitOverlay((entry) => originalUserPage(entry, page));
-    succeeded("original", page);
-  }, [canManage, customized, cancelEditing, commitOverlay, page, succeeded]);
+  /** "Back to the original": the page as everybody — or everybody with the user's roles — has it. Answers as `remove` does. */
+  const backToOriginal = useCallback((): SaveOutcome => {
+    if (customized === undefined) return "unchanged";
+    if (!canManage) return "refused";
+    const outcome = ending(writeOverlay((entry) => originalUserPage(entry, page)));
+    if (outcome === "committed") succeeded("original", page);
+    return outcome;
+  }, [canManage, customized, ending, writeOverlay, page, succeeded]);
 
   return {
     views,

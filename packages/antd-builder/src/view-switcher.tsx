@@ -31,7 +31,7 @@ function ViewSelect({ id, views, texts, ui }: { id: string; views: PageViewsStat
       showSearch={{ optionFilterProp: "title" }}
       popupMatchSelectWidth={false}
       {...(views.shown === undefined ? {} : { value: views.shown.name })}
-      onChange={(name: string) => ui.guarded(() => views.select(name))}
+      onChange={(name: string) => ui.guarded(() => ui.settled(views.select(name)))}
       options={KINDS.map(group).filter((entry) => entry.options.length > 0)}
     />
   );

@@ -289,6 +289,41 @@ describe("saving under a name", () => {
   });
 });
 
+describe("a write that is refused", () => {
+  const REFUSED = "Nothing was changed: this page cannot be changed now";
+
+  it("regression: keeps the edit open on Save, with what was changed", async () => {
+    render(<Customized refuses />);
+    press(/Customize for me/);
+    press("Take off visits");
+    press("Save for me");
+    await said("Not saved: this page cannot be changed now.");
+    expect(screen.getByTestId("pending-changes").textContent).toBe("1 change, not saved yet.");
+  });
+
+  it("regression: says so in the dialog of a new view, whose name and edit are still there", async () => {
+    render(<Customized refuses />);
+    press(/Customize for me/);
+    press("Take off visits");
+    press("More actions");
+    fireEvent.click(await screen.findByText("Save as a new view…"));
+    fireEvent.click(await screen.findByTestId("view-apply"));
+    expect(screen.getByTestId("view-problem").textContent).toBe(REFUSED);
+    expect(screen.getByTestId<HTMLInputElement>("view-name").value).toBe("Original page copy");
+    expect(screen.queryByText(/^Saved the view/)).toBeNull();
+    expect(screen.getByTestId("pending-changes").textContent).toBe("1 change, not saved yet.");
+  });
+
+  it("regression: is said of a view deleted, which nothing else would tell", async () => {
+    render(<Customized trees={withMine()} refuses />);
+    press("More actions");
+    fireEvent.click(await screen.findByText("Delete view…"));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete view" }));
+    await said(REFUSED);
+    expect(screen.queryByText("Deleted the view “mine”")).toBeNull();
+  });
+});
+
 describe("a question that stands for a while", () => {
   /** What was saved on another page while the question stood. */
   const meanwhile = { view: "compact" };

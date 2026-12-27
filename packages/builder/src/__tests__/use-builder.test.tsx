@@ -18,10 +18,10 @@ const emptyPage = (): ViewModels => ({ pages: { builder: { default: { engine: "l
 const registry = registryWith(counter, box);
 const layoutEngines = enginesWith(listEngine, gridEngine);
 
-function setup(viewModels: ViewModels, canEdit = true, at?: string, context?: EditContext) {
+function setup(viewModels: ViewModels, canEdit = true, at?: string, context?: EditContext, commits?: Commit) {
   const store = createStore({ viewModels, userViewModels: {} });
   const saved: EditableTrees[] = [];
-  const commit: Commit = (next) => commitTrees(store, (trees) => void saved.push(trees), next);
+  const commit: Commit = commits ?? ((next) => commitTrees(store, (trees) => void saved.push(trees), next));
   const cancelEditing = vi.fn();
   const onAdded = vi.fn();
   const hook = renderHook(
@@ -48,6 +48,19 @@ function setup(viewModels: ViewModels, canEdit = true, at?: string, context?: Ed
 const bindings = { inputs: { value: "builder.counter.value" }, on: { changed: [{ set: "builder.counter.value" }] } };
 
 describe("useBuilder", () => {
+  it("regression: a write that is refused adds no widget, chooses no engine, and ends no edit", () => {
+    const { result, cancelEditing, onAdded, page } = setup(emptyPage(), true, undefined, undefined, () => false);
+    act(() => result.current.setEngine("grid"));
+    expect(cancelEditing).not.toHaveBeenCalled();
+    let added;
+    act(() => {
+      added = result.current.addWidget("counter", bindings, {});
+    });
+    expect(added).toBe(false);
+    expect(onAdded).not.toHaveBeenCalled();
+    expect(page()).toEqual({ engine: "list", cells: [] });
+  });
+
   it("lets the engine be chosen while the page is empty, and locks it once a widget is placed", () => {
     const { result, page, cancelEditing, onAdded, store } = setup(emptyPage());
     expect(result.current.engineLock).toBeUndefined();

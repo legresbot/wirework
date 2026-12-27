@@ -381,10 +381,11 @@ A question may stand for a while, and the page may change under it. The answer
 acts on the page as it is by then, and Delete on the view the question named.
 
 What cannot be written is not called saved, and is not lost: when the
-permission went, or the host's write path answers that it wrote nothing, a
-toast says "Not saved", and the edit stays open with its changes — on Save and
-on the way into a layout and back up, which then leads nowhere. Discard is
-left.
+permission went, or the host's write path answers that it wrote nothing, the
+person reads "Not saved" or "Nothing was changed", and the edit stays open with
+its changes. That is so of Save, of the way into a layout and back up, which
+then leads nowhere, of Save as, Rename and Import, whose dialog stays, and of
+Delete, Back to the original and another view. Discard is left.
 
 The strip says when a NEW version is made: a layout changed in a view that is
 not the audience's own — the team's "default" for oneself — is kept as a new

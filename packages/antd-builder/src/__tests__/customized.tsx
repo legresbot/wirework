@@ -53,6 +53,8 @@ export interface CustomizedProps {
   answers?: SaveOutcome | undefined;
   /** An administrator's: each widget has a button that changes what it reads. */
   rewires?: boolean | undefined;
+  /** The write path writes nothing, and says so. */
+  refuses?: boolean | undefined;
   onCommit?: ((change: unknown) => void) | undefined;
   bar?: Partial<CustomizeBarProps> | undefined;
 }
@@ -67,6 +69,7 @@ export function Customized({
   tellsSession = true,
   answers,
   rewires = false,
+  refuses = false,
   onCommit,
   bar,
 }: CustomizedProps) {
@@ -84,7 +87,9 @@ export function Customized({
   const wantedRoles = useMemo(() => (role === undefined ? undefined : [role]), [role]);
   const commit: Commit = (change) => {
     onCommit?.(change);
+    if (refuses) return false;
     setTrees((current) => ({ ...current, ...change }));
+    return true;
   };
   const editing = usePageEditing({
     commit,

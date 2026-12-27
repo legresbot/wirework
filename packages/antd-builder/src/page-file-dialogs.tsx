@@ -132,7 +132,7 @@ export function ImportDialog({ state, texts, ui }: DialogProps<PageImportState>)
             danger
             data-testid="page-import-apply"
             disabled={summary === undefined}
-            onClick={state.apply}
+            onClick={() => ui.settled(state.apply())}
           >
             {labels.replacePage}
           </Button>

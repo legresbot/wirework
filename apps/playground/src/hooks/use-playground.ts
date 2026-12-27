@@ -415,7 +415,9 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
   const addWidget = useCallback<typeof placeWidget>(
     (...placed) => {
       if (!inApplication) return placeWidget(...placed);
-      if (placeInSession(...placed) !== undefined) loadAgain();
+      if (placeInSession(...placed) === undefined) return false;
+      loadAgain();
+      return true;
     },
     [inApplication, placeWidget, placeInSession, loadAgain],
   );

@@ -46,7 +46,8 @@ export interface WidgetBuilderProps {
   addLock?: AddLock | undefined;
   /** The words for the lock codes; the defaults are English. */
   lockTexts?: Partial<Record<AddLock, string>> | undefined;
-  onAdd: (widgetType: string, bindings: WidgetBindings, settings: WidgetSettings) => void;
+  /** Takes the widget; answering `false`, it did not go in, and the form stays. */
+  onAdd: (widgetType: string, bindings: WidgetBindings, settings: WidgetSettings) => unknown;
   /**
    * Given while the card is there because somebody ASKED for it — "Add a widget" in the strip of an open edit —, a new
    * object each time: its catalog opens, it takes the keyboard's focus, and what it adds is said to wait for Save.
@@ -182,7 +183,10 @@ export function WidgetBuilder({
               // Its reason: the lock, when there is one — else what is still needed.
               aria-describedby={lockText === undefined ? neededId : lockId}
               onClick={() => {
-                if (!add()) return;
+                if (!add()) {
+                  void toast.error({ content: "Not added: this page cannot be changed now.", className: TOAST });
+                  return;
+                }
                 const kept = asked === undefined ? "" : ". It is kept when you save";
                 void toast.success({ content: `Added “${title}” to the page${kept}`, className: TOAST });
               }}

@@ -349,6 +349,53 @@ describe("usePageViews — the original page (doc/ADR/0026-customization-ux.md)"
   });
 });
 
+describe("usePageViews — a write that is refused", () => {
+  type Views = ReturnType<typeof setup>["result"]["current"];
+  const named = (views: Views) => views.setName("other");
+
+  it.each<[string, (views: Views) => void, (views: Views) => void]>([
+    ["Save as", (views) => views.openSaveAs(), named],
+    ["Rename", (views) => views.openRename(), named],
+    [
+      "Import",
+      (views) => views.openImport(),
+      (views) => views.setText(exportPageView(pageViewFile("demo", "x", compact))),
+    ],
+  ])("regression: %s says so on the panel, and the open edit is not lost", (_what, open, fill) => {
+    const { result, commit, cancelEditing } = setup();
+    commit.mockReturnValue(false);
+    act(() => open(result.current));
+    act(() => fill(result.current));
+    act(() => result.current.submit());
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(result.current.panel?.problem).toEqual({ kind: "refused" });
+    expect(result.current.done).toBeUndefined();
+    expect(cancelEditing).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, (views: Views) => unknown]>([
+    ["Delete", (views) => views.remove()],
+    ["Back to the original", (views) => views.backToOriginal()],
+    ["another view chosen", (views) => views.select("compact")],
+  ])("regression: %s answers it, and the open edit is not lost", (_what, act_) => {
+    const { result, commit, cancelEditing } = setup();
+    commit.mockReturnValue(false);
+    let outcome;
+    act(() => {
+      outcome = act_(result.current);
+    });
+    expect(outcome).toBe("refused");
+    expect(result.current.done).toBeUndefined();
+    expect(cancelEditing).not.toHaveBeenCalled();
+  });
+
+  it("answers the same to Delete and Back to the original when the permission went while their question stood", () => {
+    const { result, commit } = setup({ editLock: "permission" });
+    expect([result.current.remove(), result.current.backToOriginal()]).toEqual(["refused", "refused"]);
+    expect(commit).not.toHaveBeenCalled();
+  });
+});
+
 describe("usePageViews — Share and Import", () => {
   it("shares the shown view as a file, whatever its kind", () => {
     const { result } = setup({ shown: "compact" });

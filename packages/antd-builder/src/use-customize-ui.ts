@@ -117,6 +117,8 @@ export interface CustomizeUi {
   leaveStructure: (then?: () => void) => void;
   /** Ask for the name of a copy of the shown view, offering one made from what the view is called on screen. */
   saveAs: () => void;
+  /** Take what a step that writes at once answered — a view chosen, the page replaced —, and say it when it was refused. */
+  settled: (outcome: unknown) => void;
   /** Delete the shown view, once the person has confirmed it — told, too, of the unsaved changes it ends. */
   confirmDelete: () => void;
   /** Give the page back as it was before the person changed it — asking first when anything of theirs goes with it. */
@@ -307,6 +309,14 @@ export function useCustomizeUi(
     setName(freeTemplateName(filled(labels.copyName, { name }), names));
   }, [openSaveAs, setName, taken, name, labels]);
 
+  const { refused } = texts.problems;
+  const settled = useCallback(
+    (outcome: unknown) => {
+      if (outcome === "refused") void toast.error({ content: refused, className: TOAST });
+    },
+    [toast, refused],
+  );
+
   // A question may stand for a while: its answer acts on the page as it is by then — and on the view it named.
   const latest = useRef(views);
   useEffect(() => {
@@ -323,14 +333,14 @@ export function useCustomizeUi(
       okText: labels.deleteOk,
       okButtonProps: { danger: true },
       cancelText: labels.keepIt,
-      onOk: () => latest.current?.remove(asked),
+      onOk: () => settled(latest.current?.remove(asked)),
       afterClose: keepPlace,
     });
-  }, [asked, name, modal, labels, unsaved, keepPlace]);
+  }, [asked, name, modal, labels, unsaved, settled, keepPlace]);
 
   const confirmOriginal = useCallback(() => {
     if (customized === undefined) return;
-    const backToOriginal = () => latest.current?.backToOriginal();
+    const backToOriginal = () => settled(latest.current?.backToOriginal());
     // Only versions with a name, and they stay: another view is chosen, nothing is lost.
     if (!customized.settings && customized.unnamed.length === 0) return leaving(backToOriginal);
     void modal.confirm({
@@ -342,7 +352,7 @@ export function useCustomizeUi(
       onOk: backToOriginal,
       afterClose: keepPlace,
     });
-  }, [customized, modal, labels, texts, leaving, keepPlace]);
+  }, [customized, modal, labels, texts, leaving, settled, keepPlace]);
 
   const copy = useCallback(
     (text: string) => {
@@ -375,6 +385,7 @@ export function useCustomizeUi(
     save,
     leaveStructure,
     saveAs,
+    settled,
     confirmDelete,
     confirmOriginal,
     copy,

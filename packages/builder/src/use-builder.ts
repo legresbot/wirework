@@ -154,8 +154,7 @@ export function useBuilder({
       const path = builderLayoutPath(layoutEngines, prev, page, naming, at);
       const current = builderPage(layoutEngines, prev, page, naming, at);
       if (path === undefined || current.problem !== undefined || current.cells.length > 0) return;
-      cancelEditing();
-      commit({ viewModels: setPath(prev, path, engine.empty()) });
+      if (commit({ viewModels: setPath(prev, path, engine.empty()) }) !== false) cancelEditing();
     },
     [mayWrite, layoutEngines, store, page, at, naming, commit, cancelEditing],
   );
@@ -164,18 +163,19 @@ export function useBuilder({
    * Place a widget: a fresh BASE widget template holding the bindings (input
    * paths + event reactions) and the settings the user typed (the widget's
    * defaults fill the rest), plus a cell appended by the page's engine
-   * plugin — a TALL one for a container, whose layout needs the room.
+   * plugin — a TALL one for a container, whose layout needs the room. Says
+   * whether it did.
    */
   const addWidget = useCallback(
-    (widgetType: string, bindings: WidgetBindings, settings: WidgetSettings) => {
-      if (!mayWrite) return;
+    (widgetType: string, bindings: WidgetBindings, settings: WidgetSettings): boolean => {
+      if (!mayWrite) return false;
       const prev = store.get<ViewModels>("viewModels");
-      if (!prev) return;
+      if (!prev) return false;
       const path = builderLayoutPath(layoutEngines, prev, page, naming, at);
       const target = builderPage(layoutEngines, prev, page, naming, at);
       // No template to append to (removed by a host's editor): write nothing
       // rather than a dangling widget template nobody references.
-      if (path === undefined || target.problem !== undefined) return;
+      if (path === undefined || target.problem !== undefined) return false;
       const taken = Object.keys(widgetTemplates(prev, modelNamespaceOf(naming)) ?? {});
       const placed = newWidget(
         { registry, naming },
@@ -187,17 +187,22 @@ export function useBuilder({
       );
       const { cell, template, layouts } = placed;
       const overlay = context === undefined ? undefined : overlayTargetOf(context.target);
+      let written: unknown;
       if (context !== undefined && overlay !== undefined) {
         // For a role: the cell into the role's own view, the template shared.
         const place = placeWidgetOp(context, placed);
-        commit(place({ viewModels: prev, userViewModels: store.get<UserViewModels>("userViewModels") ?? {} }));
+        written = commit(
+          place({ viewModels: prev, userViewModels: store.get<UserViewModels>("userViewModels") ?? {} }),
+        );
       } else {
         const page = target.engine.appendCell(target.template, cell, sizeOf(layouts.length > 0));
-        commit({
+        written = commit({
           viewModels: updateWidgetTemplate(setPath(prev, path, page), cell.model, cell.template, () => template),
         });
       }
+      if (written === false) return false;
       onAdded({ id: cell.id, widget: widgetType, layouts });
+      return true;
     },
     [mayWrite, store, commit, registry, layoutEngines, page, at, naming, onAdded, context],
   );

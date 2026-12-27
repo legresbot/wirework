@@ -256,6 +256,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
       "This view has its own layouts inside {containers}, and a view made for everyone cannot keep them. Choose “Only me” or a role under ⋯ → See the page as, then import it.",
     permission: "Your permissions do not include editing pages",
     "unsaved-changes": "Save or discard your changes first",
+    refused: "Nothing was changed: this page cannot be changed now",
     "no-view": "There is no view on screen to use",
   },
   structureProblems: {
