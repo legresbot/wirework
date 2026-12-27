@@ -133,8 +133,9 @@ list (ADR-0007). Its scrollbar then spans the whole list.
   cells again.
 - The four height modes are those of ADR-0021.
 - The keyboard: the grid's cells hold the focus. Enter or Space selects
-  the row; Enter on a header sorts. Tab goes into a cell that holds a
-  control.
+  the row; Enter on a header sorts. A click sorts only on the header
+  itself, never in its filter or in a box it opened. Tab goes into a
+  cell that holds a control.
 - A header that is dragged moves its column. The new order goes where
   the column menu keeps it. Without the column menu no header can be
   dragged, because nobody could reset the order. A column never leaves
