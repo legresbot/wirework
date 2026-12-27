@@ -158,8 +158,9 @@ shape, in storage and in a file:
 }
 ```
 
-- A page is ADR-0011's page file without its envelope. A save writes a
-  widget template to every page that holds it, so it is the same in all.
+- A page is ADR-0011's page file without its envelope. A widget template
+  that two pages hold must be identical in both (ADR-0011's rule). A
+  save writes it to every page that holds it.
 - `route.path` is relative to where the host mounts the application. The
   host's router reads the routes from the document, and its menu reads
   each page's title and `menu`, in the order of `order`. A menu with
@@ -247,7 +248,8 @@ somebody opened a document:
 2. When every report is clean or explained, the operator runs
    `upgradeAll(storage)`. It moves the format and writes every document
    that upgrades clean, with the cause `upgrade`. The revision each came
-   from is now a pin. A document it missed is written when it is opened.
+   from is now a pin. A document it did not reach is written when it is
+   opened, if it upgrades clean.
 3. From then on older builds are refused (`format`) and say "reload".
 
 A host that rehearsed on a copy of its database does step 2 in its
@@ -353,7 +355,8 @@ build does not open it and says "made with a newer version". The code
 that reads pins must be in the packages before a host keeps
 applications. It cannot be added to a build that is already in use.
 
-There are no steps down, and a patch release never changes the format
+There are no steps that turn a newer format back into an older one
+(down-migrations), and a patch release never changes the format
 (ADR-0017). The older shape is not computed. It is still there.
 
 ### Export and import
@@ -395,15 +398,14 @@ report) gets a row in the trust table of ADR-0019.
    application, a page, a view and a role, before any of them reaches
    `setPath` or a storage key. The storage gives a new application its
    id. It is never taken from a file.
-3. **A page writes only what is its own.** A model path in a file is
-   under `widgets.`. It is no path another page holds, nor one above or
-   below it. Import page checks less today: it refuses a path only when
-   something stands there already (`page-import.ts`). So
-   `widgets.orders.table.default.on` passes when that template of
-   another page has no `on`. This is corrected for Import page too.
-   Nothing in a file writes a permission, the session or the order of
-   roles. A layer for a role the host does not list is dropped, and the
-   plan says so.
+3. **A page writes only what is its own**, and a file reaches nothing
+   outside its application. A model path in a file is under `widgets.`,
+   and is neither a path another page holds nor above or below one.
+   Today's check compares the exact path only (`page-import.ts`), so
+   `widgets.orders.table.default.on` passes. It is corrected for Import
+   page too. Nothing in a file writes a permission, the session or the
+   order of roles. A layer for a role the host does not list is dropped,
+   and the plan says so.
 4. **Routes stay inside.** A route is made of kebab-case segments and
    `:param`, relative to the mount, without `..` and `*`. Two pages
    whose routes overlap are refused. No file can take the host's own
@@ -717,11 +719,12 @@ and for these:
 - The operator moves the format. Chosen. The pause is a rehearsal, going
   back before the move is free, and a forged stamp cannot push a server
   ahead. It costs editing during the pause.
-- Steps down. Dropped in ADR-0017: they lose data, and every step is
-  written twice. A rename alone could be undone, for the documents
+- Steps that turn a newer format back into an older one
+  (down-migrations). Dropped in ADR-0017: they lose data, and every step
+  is written twice. A rename alone could be undone, for the documents
   `rollbackAll` skips. That is not worth a second chain.
 - Read the new format and keep writing the old. Dropped. With one shape
-  in memory, that is a step down at every save.
+  in memory, that is such a step at every save.
 - "Clean" by a list of errors kept with the data. Dropped. The list is
   the document's own claim, and validation's sentences change. A widget
   removed on purpose would lock an application that no patch could
