@@ -129,8 +129,8 @@ widget's definition.
 
 - Text, a number, a switch, or a choice from a fixed list gets a field.
   So does a named list, such as the tabs of a tabs widget (ADR-0009).
-- A setting without a default must be filled in. One with a default
-  shows it; an empty field means "use the default".
+- A setting that has no default and is not optional must be filled in.
+  One with a default shows it; an empty field means "use the default".
 - Any other list or object keeps its default. It is changed in the
   configuration itself.
 
