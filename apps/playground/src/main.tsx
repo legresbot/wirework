@@ -14,6 +14,7 @@ import "@wirework/antd-builder/styles.css";
 import "./index.css";
 import { RouterProvider } from "react-router/dom";
 import { installDevtoolsCommand } from "./devtools";
+import { createInsideHistory } from "./host/inside-history";
 import { createPlaygroundRouter } from "./host/router";
 
 const container = document.getElementById("root");
@@ -21,14 +22,18 @@ if (!container) throw new Error("Missing #root element");
 
 // `wirework.devtools(true)` in the console connects every store to Redux DevTools (devtools.ts).
 installDevtoolsCommand();
-// Once, outside React: the router owns the playground's boot (host/router.tsx).
-const router = createPlaygroundRouter();
-
-createRoot(container).render(
-  <StrictMode>
-    {/* antd's App: theme-aware defaults (typography, colours) for everything below. */}
-    <AntApp>
-      <RouterProvider router={router} />
-    </AntApp>
-  </StrictMode>,
-);
+const root = createRoot(container);
+const inside = createInsideHistory(window);
+// Loaded again inside a widget, the page is opened from its start: the router begins at the page's own entry.
+void inside.ready().then(() => {
+  // Once, outside React: the router owns the playground's boot (host/router.tsx).
+  const router = createPlaygroundRouter(inside);
+  root.render(
+    <StrictMode>
+      {/* antd's App: theme-aware defaults (typography, colours) for everything below. */}
+      <AntApp>
+        <RouterProvider router={router} />
+      </AntApp>
+    </StrictMode>,
+  );
+});

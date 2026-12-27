@@ -10,7 +10,9 @@ import { Flex, Select, Typography } from "antd";
 import { PageView } from "@wirework/react";
 import { CustomizeBar, PageStructure, WidgetBuilder, WidgetEditor } from "@wirework/antd-builder";
 import type { PageVisit, Playground } from "../host/boot";
+import type { InsideHistory } from "../host/inside-history";
 import { pageTitle } from "../host/routes";
+import { useInsideHistory } from "../hooks/use-inside-history";
 import { useLeaveGuard } from "../hooks/use-leave-guard";
 import { BUILDER_PAGE, usePlayground } from "../hooks/use-playground";
 import { CollapsibleCard } from "./collapsible-card";
@@ -20,9 +22,10 @@ import { StateInspector } from "./state-inspector";
 export interface PageVisitViewProps {
   playground: Playground;
   visit: PageVisit;
+  inside: InsideHistory;
 }
 
-export function PageVisitView({ playground, visit }: PageVisitViewProps) {
+export function PageVisitView({ playground, visit, inside }: PageVisitViewProps) {
   const {
     registry,
     contracts,
@@ -35,6 +38,9 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
     report,
     rejections,
     page,
+    at,
+    goTo,
+    goesInside,
     stateSections,
     layoutPage,
     target,
@@ -78,6 +84,8 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
   } = usePlayground(playground, visit);
   // Leaving the page, or signing in as somebody else, with unsaved changes asks first (doc/ADR/0026).
   const leave = useLeaveGuard(toolbar, structure.open);
+  // Inside a widget the browser's Back leads one level up (doc/ADR/0009).
+  useInsideHistory(inside, { visit: visit.id, at, goTo, enters: goesInside, asking: leave.asking });
 
   return (
     /* Left: state tree (editable) + collapsed diagnostics. Right: the live app. */

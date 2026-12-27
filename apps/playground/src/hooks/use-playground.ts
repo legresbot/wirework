@@ -591,6 +591,10 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     /** There the form goes with the edit, so a widget set up in it is one of the edit's changes; the builder's page keeps it. */
     onSetUp: inApplication ? editing.setUnplaced : undefined,
     editLayout,
+    /** Where one is in the page, the step to another level of it, and whether there is one inside to go to: on the builder's page always, elsewhere while it is edited. */
+    at,
+    goTo,
+    goesInside: page === BUILDER_PAGE || editing.editing,
     wrapInCard,
     nameOf,
     titleOf,

@@ -94,6 +94,11 @@ Then("I am asked to discard the unsaved changes", async ({ page }) => {
   );
 });
 
+/** … and with where the changes are, when that is not the layout shown. */
+Then("I am asked {string} before anything is lost", async ({ page }, question: string) => {
+  await expect(discardQuestion(page)).toContainText(question);
+});
+
 When("I keep editing", async ({ page }) => {
   await discardQuestion(page).getByRole("button", { name: "Keep editing" }).click();
   await expect(discardQuestion(page)).toHaveCount(0);

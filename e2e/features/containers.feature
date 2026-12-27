@@ -172,6 +172,75 @@ Feature: Containers — a card that holds other widgets
     Then there is no breadcrumb
     And the container "custom-1" holds the cells "date-report-day"
 
+  Scenario: The browser's Back leads out of a card, one level at a time, and Forward in again
+    Given I open the "pagination" page
+    When I switch to the "settings" page
+    And the server has had time to answer
+    And I disable the user overlay
+    And I edit the page
+    And I edit the content of the cell "card-preferences"
+    And I wrap the cell "date-report-day" in a card
+    And I edit the content of the cell "custom-1"
+    And I go back in the browser
+    Then the breadcrumb reads "Settings › Preferences"
+    When I go back in the browser
+    Then there is no breadcrumb
+    And the button that leads into the cell "card-preferences" holds the keyboard's focus
+    And the edit banner counts 1 change
+    When I go forward in the browser
+    Then the breadcrumb reads "Settings › Preferences"
+    # The page's own way up is the same step: the next Back is the page's.
+    When I go back with the button "Back to Settings"
+    Then there is no breadcrumb
+    When I go back in the browser
+    Then I am asked "Discard 1 unsaved change inside “Preferences”?" before anything is lost
+    When I keep editing
+    Then the "settings" page is shown
+    And the edit banner counts 1 change
+    When I edit the content of the cell "card-preferences"
+    And I go back in the browser
+    Then there is no breadcrumb
+    When I go back in the browser
+    And I discard the changes
+    Then the "pagination" page is shown
+
+  Scenario: Saved inside a card, or loaded again there, the browser's Back leads to the page before
+    Given I open the "pagination" page
+    When I switch to the "settings" page
+    And the server has had time to answer
+    And I edit the page
+    And I edit the content of the cell "card-preferences"
+    And I remove the cell "date-report-day"
+    And I save the page
+    Then there is no breadcrumb
+    # Nothing is edited any more, so there is nothing inside to go back to.
+    When I go forward in the browser
+    Then there is no breadcrumb
+    And the page mode is "view"
+    When I edit the page
+    And I edit the content of the cell "card-preferences"
+    And I reload the page
+    Then there is no breadcrumb
+    And the page mode is "view"
+    And the page has 12 cells
+    When I go back in the browser
+    Then the "pagination" page is shown
+
+  Scenario: The browser's Back stays with a text that has a mistake, and says why
+    Given I open the "flexlayout" page
+    And the server has had time to answer
+    When I edit the page
+    And I edit the content of the cell "card-profile"
+    And I show the page's structure again
+    And I write "{" as the structure
+    And I go back in the browser
+    Then a toast says "The text has a mistake. Correct it, or undo it, before you go on."
+    And the breadcrumb reads "FlexLayout › Profile in flex rows"
+    When I press Undo
+    And I go back in the browser
+    Then there is no breadcrumb
+    And the page's structure is shown in the page's place
+
   Scenario: With the user overlay on, a card's content is edited into the user's own view — layout and widgets inside — and the shared page is untouched
     Given I open the "flexlayout" page
     And the server has had time to answer

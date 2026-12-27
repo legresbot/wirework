@@ -9,10 +9,15 @@ import { useBlocker } from "react-router";
 import type { PageToolbarState } from "@wirework/builder";
 import { DEFAULT_CUSTOMIZE_TEXTS, useDiscardGuard, type DiscardGuard } from "@wirework/antd-builder";
 
+export interface LeaveGuard extends DiscardGuard {
+  /** A step out of the page is held, until the person has answered. */
+  asking: boolean;
+}
+
 export function useLeaveGuard(
   toolbar: Pick<PageToolbarState, "editing" | "pendingChanges" | "changedIn">,
   asText: boolean,
-): DiscardGuard {
+): LeaveGuard {
   const guard = useDiscardGuard(toolbar, DEFAULT_CUSTOMIZE_TEXTS, asText);
   const unsaved = toolbar.editing && toolbar.pendingChanges > 0;
   const blocker = useBlocker(
@@ -30,5 +35,5 @@ export function useLeaveGuard(
     asked.current = true;
     ask(blocker.proceed, blocker.reset);
   }, [blocker, ask]);
-  return guard;
+  return { ...guard, asking: blocker.state !== "unblocked" };
 }
