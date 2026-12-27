@@ -89,11 +89,11 @@ place on a demo page.
   does the same for previews.
 - `steps` (Steps): `current` — a number or a step's key; `failed`;
   `changed { current }` when `clickable`, writes back;
-  `items: [{ key, label }]`, `direction`, `size`, `clickable`; list
-  named by the label, `aria-current` on the step. The items are a
-  setting only, so the builder names them as it names tabs. A port for
-  them waits for a page that needs one. `failed` is a port, because the
-  server's state decides.
+  `items: [{ key, label, description? }]`, `direction`, `small`,
+  `clickable`; list named by the label, `aria-current` on the step. The
+  items are a setting only, so the builder names them as it names tabs.
+  A port for them waits for a page that needs one. `failed` is a port,
+  because the server's state decides.
 - `timeline` shows a history. Its entries are data at a port; each has a
   text and may have a time, a title and a colour by meaning.
 
