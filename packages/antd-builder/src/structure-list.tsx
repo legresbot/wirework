@@ -7,14 +7,14 @@
 import { useId } from "react";
 import { DeleteOutlined, EyeInvisibleOutlined, EyeOutlined } from "@ant-design/icons";
 import { Button, Typography } from "antd";
-import type { CustomizeTexts } from "./customize-texts";
+import type { StructureLabels } from "./structure-texts";
 import { useStructureList, type StructureListInput } from "./use-structure-list";
 
 export interface StructureListProps extends StructureListInput {
-  texts: CustomizeTexts;
+  labels: StructureLabels;
 }
 
-export function StructureList({ texts: { labels }, ...input }: StructureListProps) {
+export function StructureList({ labels, ...input }: StructureListProps) {
   const titleId = useId();
   const { rows, listRef, takeOff, showAgain, waits, shared, someForGood, inside } = useStructureList(input);
   const hidesHint = someForGood ? `${labels.listHint} ${labels.listHintRemove}` : labels.listHint;

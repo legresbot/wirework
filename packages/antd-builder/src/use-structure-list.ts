@@ -32,12 +32,11 @@ export interface StructureRow {
 }
 
 /**
- * The place in the text that was asked for last: a cell is written with its id, in the text's own spelling. It is
- * forgotten with the text — one that is shown again begins at its top.
+ * The place in the text that was asked for last: a cell is written with its id, in the text's own spelling. It goes
+ * with the editor — a text that is shown again begins at its top.
  */
-export function useFind(open: boolean) {
+export function useFind() {
   const [find, setFind] = useState<{ text: string } | undefined>(undefined);
-  if (!open && find !== undefined) setFind(undefined);
   const onFind = useCallback((cellId: string) => setFind({ text: `"id": ${JSON.stringify(cellId)}` }), []);
   return { find, onFind };
 }

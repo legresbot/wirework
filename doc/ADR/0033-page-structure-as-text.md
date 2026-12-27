@@ -321,7 +321,8 @@ looks as before. The dialog (`compare-dialog.tsx`) is the
 comparison; it is resized by a small hook of our own (`use-resizable.ts`),
 since antd's dialog cannot be. `structure-editor.tsx` is loaded by
 `PageStructure` with the adapter's `lazyComponent`, so it is a chunk of its
-own, the dialog in it; `pnpm check:bundle` fails when it gets into the entry.
+own, with the list, the dialog and the words of both (`structure-texts.ts`) in
+it; `pnpm check:bundle` fails when it gets into the entry.
 
 ### Packages
 

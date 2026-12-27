@@ -164,18 +164,6 @@ export interface CustomizeTexts {
     dropFormTitle: string;
     dropFormText: string;
     dropFormOk: string;
-    /** The list beside the text: its name, for the page and for the layout inside a widget; what it is for, why it waits, that it is empty; its buttons. */
-    onThisPage: string;
-    insideWidget: string;
-    listHint: string;
-    listHintRemove: string;
-    listHintShared: string;
-    listWaits: string;
-    listWaitsBroken: string;
-    listEmpty: string;
-    hide: string;
-    remove: string;
-    showAgain: string;
     /** The question before a step that saves: to the layout inside a widget, or back up. */
     saveFirstTitle: string;
     saveFirstText: string;
@@ -415,18 +403,6 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     dropFormText:
       "The text removes this widget or makes another of it. What you typed in its settings is not finished, so it would be lost.",
     dropFormOk: "Close the settings",
-    onThisPage: "On this page",
-    insideWidget: "Inside this widget",
-    listHint: "Hide what you do not need. A name shows its place in the text.",
-    listHintRemove: "What says “Remove” is only in this version: once you save, it cannot be shown again.",
-    listHintShared: "Remove takes a widget off everyone's page. A name shows its place in the text.",
-    listWaits:
-      "You changed the text, so this list waits. Undo takes your change back; “Visual editor” keeps it and shows the page.",
-    listWaitsBroken: "The text cannot be used as it is, so this list waits. Put the text right, or press Undo.",
-    listEmpty: "There is nothing here yet.",
-    hide: "Hide",
-    remove: "Remove",
-    showAgain: "Show again",
     saveFirstTitle: "Save what you changed before you go on?",
     saveFirstText: "Each layout is saved by itself, and you are about to leave this one.",
     unplacedTitle: "Leave the new widget out?",
