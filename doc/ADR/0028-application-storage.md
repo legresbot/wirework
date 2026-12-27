@@ -467,8 +467,7 @@ Of the findings of ADR-0019 this closes 5 (rule 3) and 13 (rule 1), and
 8 for a host that uses `openApp` over a storage that compares, in a
 browser or on a server. Findings 2, 3, 4, 7, 9, 10, 11 and 12 stay open.
 For that reason an application file is for administrators of one
-organisation only. Finding 1 is fixed. It kept a user's own views out of
-a backup, because such a file could carry it.
+organisation only. Finding 1 is fixed.
 
 A hostile corpus stands beside the frozen formats. Import and `openApp`
 must refuse each of its files or recover from it: one writes under
@@ -682,8 +681,7 @@ and for these:
 3. **Who may use Restore, Import and "Edit anyway".** Whoever has the
    permission to edit (proposed), or a permission of its own.
 4. **What of ADR-0019 comes first.** Findings 5 and 13 and the protected
-   roots of 7 come with phase 1 (proposed). Finding 1 had to be fixed
-   before any file carries a user's views, and it is.
+   roots of 7 come with phase 1 (proposed).
 5. **How long steps are kept.** Forever (proposed), against the 24
    months of ADR-0017.
 6. **How much history** a browser and the reference server keep beyond
