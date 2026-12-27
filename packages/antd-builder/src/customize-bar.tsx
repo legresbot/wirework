@@ -246,7 +246,9 @@ function EditBanner({
           {...(problem === undefined ? {} : { "aria-describedby": structure?.problemId })}
           onClick={toolbar.save}
         >
-          {pendingChanges === 0 ? labels.done : labels.saveChanges}
+          <span className="ww-customize-save" data-other={pendingChanges === 0 ? labels.saveChanges : labels.done}>
+            {pendingChanges === 0 ? labels.done : labels.saveChanges}
+          </span>
         </Button>
       </span>
       {/* Always there while the text is: a line that comes and goes is not announced when it comes. */}

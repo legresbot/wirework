@@ -117,6 +117,21 @@ Feature: The page's structure as text — what Edit layout opens on
     Then the structure marks 'then first      "w": 12,' as changed
     And the structure marks 1 difference from the saved layout
 
+  Scenario: The text stays where it is when the first thing in it is changed, and when nothing is changed any more
+    Given I open the "settings" page
+    And the browser window is 1500 pixels wide
+    When I open the page's structure with Edit layout
+    And I take note of where the text stands on the page
+    And I make the cell "echo-permissions" 5 columns wide in the structure
+    Then the structure marks 1 difference from the saved layout
+    And the text stands where it stood on the page
+    When the browser window is 1440 pixels wide
+    And I go to the next difference in the structure
+    And I take note of where the text stands on the page
+    And I undo what was changed in the structure
+    Then the structure marks no change
+    And the text stands where it stood on the page
+
   Scenario: On the way to a difference only the text scrolls, also at its end, and the buttons stay where they are
     Given I open the "settings" page
     And the browser window is 1440 pixels wide

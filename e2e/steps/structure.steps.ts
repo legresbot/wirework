@@ -166,6 +166,19 @@ Then("the window shows the whole structure, with the buttons above it", async ({
   await expect(page.getByTestId("page-structure")).toBeInViewport({ ratio: 0.99 });
 });
 
+const stood = new WeakMap<Page, number>();
+/** On the page, not in the window: a press can scroll the page to what is pressed. */
+const placeOfText = (page: Page) =>
+  editor(page).evaluate((text) => (text.closest(".cm-editor")?.getBoundingClientRect().top ?? NaN) + window.scrollY);
+
+When("I take note of where the text stands on the page", async ({ page }) => {
+  stood.set(page, await placeOfText(page));
+});
+
+Then("the text stands where it stood on the page", async ({ page }) => {
+  expect(await placeOfText(page)).toBe(stood.get(page));
+});
+
 When("I undo what was {word} in the structure", async ({ page }, kind: string) => {
   await undoButtons(page)
     .and(page.locator(`[data-kind="${kind}"]`))

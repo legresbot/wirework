@@ -315,6 +315,18 @@
   margin-inline-start: auto;
 }
 
+/* As wide as the wider of its two words: at the first change no button goes to another line, and nothing under them moves. */
+.ww-customize-save {
+  display: inline-grid;
+}
+
+.ww-customize-save::after {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  content: attr(data-other);
+}
+
 /* "Saving keeps your changes as a new view of its own": a line of its own under the rest. */
 .ww-customize-banner-note {
   flex: 1 0 100%;
@@ -684,6 +696,15 @@
   .ww-structure-differences .ant-btn[aria-disabled="true"] {
     border-color: GrayText;
     color: GrayText;
+  }
+}
+
+/* Where the longest that is said here takes two lines, the shorter ones have the room of both. */
+@container (width < 20rem) or ((width >= 36rem) and (width < 43rem)) {
+  .ww-structure-differences [role="status"] {
+    display: grid;
+    align-content: center;
+    min-height: 2lh;
   }
 }
 
