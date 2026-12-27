@@ -275,9 +275,10 @@ widget counts 1 in every engine and one Undo brings it back. A change typed
 in the text is one more, taken back first (ADR-0033).
 
 What is typed in the open form of a widget is one change, too. When another
-one follows — a widget dragged, hidden, shown again — it was made before
-that one: it becomes a change by itself first, so that Undo takes back what
-was done last, and the form goes on from there. A form that is not finished
+one follows — a widget dragged, hidden, shown again, the text opened — it was
+made before that one: it becomes a change by itself first, so that Undo takes
+back what was done last, Redo brings back both, and the form goes on from
+there. A form that is not finished
 cannot become one: it stays as it is, and Undo takes back what came after it
 first.
 

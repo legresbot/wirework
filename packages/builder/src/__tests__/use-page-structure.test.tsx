@@ -343,6 +343,85 @@ describe("usePageStructure — Save, back to the page, Discard", () => {
       expect(wordsOf(hook)).toMatchObject({ default: { label: "Typed" } });
     });
 
+    it("regression: Undo and Redo go over what is typed there and then in the text one by one, and lose neither", () => {
+      const moved = listOf(at("custom-2"), at("custom-1"), at("custom-3"));
+      const hook = withForm(undefined, words);
+      // A change from here on: whatever names the widget beside the text says it.
+      expect(hook.result.current.editing.cells[0]).toMatchObject({ viewModel: { label: "Typed" } });
+      expect(hook.result.current.structure.pendingChanges).toBe(1);
+      act(() => hook.result.current.structure.change(JSON.stringify(moved)));
+
+      act(() => hook.result.current.structure.undo());
+      act(() => hook.result.current.structure.undo());
+      expect(hook.result.current.structure).toMatchObject({ pendingChanges: 0, canUndo: false });
+      act(() => hook.result.current.structure.redo());
+      expect(hook.result.current.structure).toMatchObject({ pendingChanges: 1, canRedo: true });
+      act(() => hook.result.current.structure.redo());
+      expect(hook.result.current.structure).toMatchObject({ pendingChanges: 2, canRedo: false });
+      expect(JSON.parse(hook.result.current.structure.text)).toEqual(moved);
+      act(() => void hook.result.current.structure.save());
+      expect(committed(hook)?.viewModels.pages["demo"]?.["default"]).toEqual(moved);
+      expect(wordsOf(hook)).toMatchObject({ default: { label: "Typed" } });
+    });
+
+    it.each<[string, (hook: Hook) => void]>([
+      [
+        "on the page, after the text was taken back",
+        (hook) => {
+          act(() => hook.result.current.structure.undo());
+          act(() => hook.result.current.structure.goBack());
+          act(() => hook.result.current.editing.editingCell?.typed?.(words));
+          act(() => hook.result.current.structure.redo());
+        },
+      ],
+      [
+        "in a form that a host shows beside the text",
+        (hook) => {
+          act(() => hook.result.current.editing.editingCell?.typed?.(words));
+          act(() => hook.result.current.structure.change(JSON.stringify(listOf(at("custom-3"), at("custom-1")))));
+        },
+      ],
+    ])("regression: … nor when the widget's words are typed %s", (_where, type) => {
+      const hook = withForm(listOf(at("custom-2"), at("custom-1")));
+      type(hook);
+      const { text } = hook.result.current.structure;
+      expect(hook.result.current.structure).toMatchObject({ open: true, changed: true, pendingChanges: 2 });
+      act(() => hook.result.current.structure.undo());
+      act(() => hook.result.current.structure.undo());
+      act(() => hook.result.current.structure.redo());
+      act(() => hook.result.current.structure.redo());
+      expect(hook.result.current.structure).toMatchObject({ text, changed: true, pendingChanges: 2 });
+    });
+
+    it("takes along what is typed beside the text for a widget that the text has left out by then", () => {
+      const hook = withForm(listOf(at("custom-2"), at("custom-3")));
+      act(() => hook.result.current.editing.editingCell?.typed?.(words));
+      act(() => hook.result.current.structure.goBack());
+      expect(openOn(hook)).toBeUndefined();
+      expect(hook.result.current.structure.pendingChanges).toBe(2);
+      act(() => hook.result.current.structure.undo());
+      expect(hook.result.current.editing.cells[0]).toMatchObject({ key: "custom-1", viewModel: { label: "Typed" } });
+    });
+
+    it("keeps what is typed for a widget that the saved layout only leaves out, though the text is that layout again", () => {
+      const left = listOf(at("custom-2"), at("custom-3"));
+      const { viewModels } = withForm().initialProps.trees;
+      const own = { pages: { demo: { view: "my-own", templates: { "my-own": left } } } };
+      const hook = setup({ target: "user", trees: { viewModels, userViewModels: own } });
+      act(() => hook.result.current.editing.startEditing());
+      act(() => hook.result.current.editing.restoreCell("custom-1"));
+      act(() => hook.result.current.editing.selectCell("custom-1"));
+      act(() => hook.result.current.structure.show());
+      act(() => hook.result.current.structure.change(spaced(hook.result.current.structure.savedText)));
+      act(() => hook.result.current.editing.editingCell?.typed?.(words));
+      expect(hook.result.current.structure).toMatchObject({ pendingChanges: 1, settingsBeside: true });
+      act(() => void hook.result.current.structure.save());
+      expect(committed(hook)?.userViewModels.pages?.["demo"]).toEqual({
+        ...own.pages.demo,
+        cells: { "custom-1": { settings: { default: { label: "Typed" } } } },
+      });
+    });
+
     it("regression: Save leads to a form under the text that is not finished — with the text's change, which waits with it", () => {
       const hook = withForm(listOf(at("custom-2"), at("custom-1")), "unfinished");
       let outcome;
@@ -900,6 +979,22 @@ describe("usePageStructure — Undo and Redo", () => {
     expect(hook.result.current.structure.canRedo).toBe(true);
     act(() => hook.result.current.structure.redo());
     expect(text(hook)).toEqual(ONE);
+  });
+
+  it("lets a text that was taken back go once a widget has other words, though the layout is the same", () => {
+    const hook = setup();
+    editAs(hook, "{ nope");
+    act(() => hook.result.current.structure.undo());
+    act(() => hook.result.current.structure.goBack());
+    act(() => hook.result.current.editing.selectCell("custom-1"));
+    const { editingCell } = hook.result.current.editing;
+    if (editingCell === undefined) throw new Error("no cell selected");
+    const bindings = { inputs: { value: "demo.count" }, on: { changed: [{ set: "demo.count" }] } };
+    act(() => hook.result.current.editing.saveWidget(editingCell, bindings, { label: "Later" }));
+    expect(hook.result.current.structure.canRedo).toBe(false);
+    act(() => hook.result.current.structure.undo());
+    act(() => hook.result.current.structure.redo());
+    expect(hook.result.current.structure).toMatchObject({ changed: false, canRedo: false, pendingChanges: 1 });
   });
 
   it("lets what was taken back go once the text is typed in", () => {

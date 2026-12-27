@@ -40,6 +40,7 @@ export type StructureSession = Pick<
   | "canRedo"
   | "revision"
   | "forgetUndone"
+  | "takeTyped"
 >;
 
 /** What Save did: the session's outcome — `invalid` also where the text has a problem. */
@@ -75,6 +76,7 @@ export function usePageStructure({
   canRedo,
   revision,
   forgetUndone,
+  takeTyped,
 }: StructureSession) {
   /** Whether the open session shows the text; the page itself otherwise. */
   const [wanted, setWanted] = useState(false);
@@ -126,13 +128,21 @@ export function usePageStructure({
     startEditing();
     setWanted(true);
   }, [startEditing]);
-  /** From the page back to its text, within the session. */
-  const show = useCallback(() => setWanted(true), []);
+  /**
+   * From the page back to its text, within the session. What is typed in a widget's form is a change from here on: it
+   * was made before the text's, and Undo and Redo go by that; and what names the widget beside the text says it.
+   */
+  const show = useCallback(() => {
+    takeTyped();
+    setWanted(true);
+  }, [takeTyped]);
   const change = useCallback(
     (text: string) => {
       const from = draft === undefined ? layoutText : draft.from;
-      // Typing is the newest change: what was taken back before it is let go, as any new change lets it go.
+      // Typing is the newest change: what was taken back before it is let go, as any new change lets it go — and a form
+      // that a host shows beside the text was filled in before it.
       setUndone(undefined);
+      takeTyped();
       forgetUndone();
       // The saved layout to the letter, whatever this edit did to the page: the page is that one at once, for whatever
       // stands beside the text. Only what would be lost with it waits to be asked about.
@@ -141,7 +151,7 @@ export function usePageStructure({
       if (back) changeWhole({ op: undefined, parted });
       setDraft(back || text === from || text === layoutText ? undefined : { session, text, from });
     },
-    [draft, session, layoutText, savedLayoutText, readMeaning, losesForm, changeWhole, forgetUndone],
+    [draft, session, layoutText, savedLayoutText, readMeaning, losesForm, changeWhole, takeTyped, forgetUndone],
   );
   /**
    * To the page itself: what the text changed is a change of the session. A text with a problem is dropped, and so is
@@ -181,8 +191,8 @@ export function usePageStructure({
     if (textUndone === undefined) return;
     setDraft(textUndone);
     setUndone(undefined);
-    setWanted(true);
-  }, [draft, canRedo, redoChange, textUndone]);
+    show();
+  }, [draft, canRedo, redoChange, textUndone, show]);
 
   const text = draft?.text ?? layoutText ?? "";
   const savedText = savedLayoutText ?? "";

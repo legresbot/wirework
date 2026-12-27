@@ -664,6 +664,8 @@ export function usePageEditing({
     /** Grows with every new change, never with Undo or Redo. */
     revision: history.revision,
     forgetUndone,
+    /** What is typed in the open widget's form becomes a change, for one that comes after it; the form stays. Not finished, it stays typed. */
+    takeTyped,
     hiddenCells: hidden,
     /**
      * Whether a widget taken out cannot be shown again once that is saved: the page has it nowhere but in the layout
