@@ -24,7 +24,16 @@
  * Contract proof: depends on @wirework/schema, @wirework/engine and the
  * @wirework/react adapter only, with react as a peer.
  */
-export type { AddLock, EditLock, EngineLock, OverlayLock, StructureProblem, ViewProblem, ViewsLock } from "./locks";
+export type {
+  AddLock,
+  EditLock,
+  EngineLock,
+  OverlayLock,
+  PageTextFault,
+  StructureProblem,
+  ViewProblem,
+  ViewsLock,
+} from "./locks";
 
 export { commitTrees, useCommit } from "./use-commit";
 export type { Commit, CommitInput, EditableTrees, SaveError, SaveTrees, TreesChange } from "./use-commit";
@@ -60,6 +69,9 @@ export type { PageEditingInput, SaveOutcome, TemplateChoice } from "./use-page-e
 // The page's structure as text: what "Customize" opens on (doc/ADR/0033-page-structure-as-text.md).
 export { readStructure, structureText } from "./page-structure";
 export type { StructureInput, StructureReading } from "./page-structure";
+// … and the whole page, every widget with its details.
+export { pageTextReader, wholePageText } from "./page-text";
+export type { PageTextChange, PageTextInput, PageTextReader, PageTextReading } from "./page-text";
 export { usePageStructure } from "./use-page-structure";
 export type { PageStructureState, StructureSaveOutcome, StructureSession } from "./use-page-structure";
 

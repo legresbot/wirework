@@ -11,6 +11,7 @@ import type {
   CustomizedPage,
   EditLock,
   OverlayLock,
+  PageTextFault,
   PageViewChoice,
   PageViewDone,
   PageViewKind,
@@ -22,6 +23,13 @@ import type { StructureLabels } from "./structure-texts";
 
 /** A text for each audience: for me, for everyone, for a role — whose name fills `{role}`. */
 export type ByAudience = Record<AudienceOption["kind"], string>;
+
+/** What is wrong in the text of the whole page: a name nobody knows by what kind of name it is, everything else by itself. */
+export type PageProblem =
+  | `unknown-${Extract<PageTextFault, { kind: "unknown" }>["what"]}`
+  | Exclude<PageTextFault["kind"], "unknown">
+  | "fixed-engine"
+  | "another-role";
 
 export interface CustomizeTexts {
   /** The button that begins a change, and each entry behind its arrow: they say whose page is changed. */
@@ -56,7 +64,9 @@ export interface CustomizeTexts {
   /** Why a submit was refused; `{name}`, `{page}`, `{detail}`, `{cell}` and `{containers}` are filled in. */
   problems: Record<ViewProblem["kind"], string>;
   /** Why the page cannot take its structure as the text says it; `{detail}`, `{engine}` and `{cell}` are filled in. */
-  structureProblems: Record<StructureProblem["kind"], string>;
+  structureProblems: Record<Exclude<StructureProblem["kind"], "in-page">, string>;
+  /** … and as the text of the whole page says it, where it says it; `{customize}` is the entry to change it with. */
+  pageProblems: Record<PageProblem, string>;
   /** Why the shown view cannot be renamed or deleted though the user may edit: it is not the audience's own. */
   notOwnView: string;
   /** What was just done, said for a moment; `{name}` is filled in. */
@@ -229,6 +239,8 @@ export interface CustomizeTexts {
     replacePage: string;
     summary: string;
     none: string;
+    /** After a word nobody knows, the one that is nearly the same. */
+    didYouMean: string;
   };
 }
 
@@ -328,6 +340,31 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     "broken-cell": "The cell “{cell}” would not work: {detail}",
     "foreign-cell":
       "The page does not have the cell “{cell}” here for you, or not in this form. Your own version can move, resize and leave out what the page has, and brings nothing of its own.",
+  },
+  pageProblems: {
+    "unknown-word": "There is nothing called “{name}” here.",
+    "unknown-widget": "There is no kind of widget called “{name}”.",
+    "unknown-engine": "There is no layout engine “{name}”.",
+    "unknown-action": "There is no action “{name}”.",
+    "unknown-event": "This widget never tells “{name}”.",
+    "unknown-input": "This widget does not read “{name}”.",
+    "unknown-field": "“{name}” does not come with this event.",
+    "unknown-condition": "There is no condition “{name}”.",
+    "unknown-appearance": "There is no way to appear called “{name}”.",
+    choice: "This is one of {choices}.",
+    "no-details": "Nothing says what this widget is. Give it its details here, under “templates”.",
+    "no-template": "This widget has no details called “{name}”, only {has}.",
+    "two-details": "The details of this widget stand here and somewhere above, and are not the same.",
+    "same-id": "There is another “{id}” in this layout. Each widget needs an id of its own.",
+    unused: "No widget of this page uses these details.",
+    "details-elsewhere": "Details are not read here. Put them under “widgets”, at the end.",
+    refused: "This cannot be used here: {detail}",
+    fixed: "“{what}” cannot be changed here. It has to be {is}.",
+    "fixed-engine": "The layout engine of a page with widgets cannot be changed. It has to be {is}.",
+    "not-yours": "Everyone sees this. To change it, save or discard first, then choose “{customize}”.",
+    "another-role":
+      "People with the {role} role see this. To change it, save or discard first, then choose “{customize}”.",
+    "details-gone": "The details of this widget are gone. Choose Undo to have them back, or take the whole widget out.",
   },
   notOwnView: "Only versions made for this audience can be renamed or deleted — save a copy to change this one",
   done: {
@@ -482,6 +519,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     replacePage: "Replace the shared page",
     summary: "Versions: {views} · roles: {roles} · widget templates: {widgets}",
     none: "none",
+    didYouMean: "Did you mean “{name}”?",
   },
 };
 
@@ -620,7 +658,7 @@ const factText = (fact: unknown): string | undefined =>
   typeof fact === "string" ? fact : Array.isArray(fact) ? fact.join(", ") : undefined;
 
 /** A problem's own facts filled into its words. */
-function problemWords(words: string, problem: ViewProblem | StructureProblem): string {
+function problemWords(words: string, problem: ViewProblem | StructureProblem | PageTextFault): string {
   const facts: Record<string, string> = Object.fromEntries(
     Object.entries(problem).flatMap(([name, fact]: [string, unknown]) => {
       const text = name === "kind" ? undefined : factText(fact);
@@ -634,6 +672,31 @@ function problemWords(words: string, problem: ViewProblem | StructureProblem): s
 export const viewProblemText = (problem: ViewProblem, texts: CustomizeTexts): string =>
   problemWords(texts.problems[problem.kind], problem);
 
-/** The words for a structure the page cannot take. */
+/** What is wrong in the text of the whole page. */
+function pageProblemText(fault: PageTextFault, { pageProblems, customizeFor, labels }: CustomizeTexts): string {
+  switch (fault.kind) {
+    case "unknown": {
+      const words = problemWords(pageProblems[`unknown-${fault.what}`], fault);
+      return fault.near === undefined ? words : `${words} ${filled(labels.didYouMean, { name: fault.near })}`;
+    }
+    case "fixed":
+      return filled(pageProblems[fault.what === "engine" ? "fixed-engine" : "fixed"], {
+        what: fault.what,
+        is: JSON.stringify(fault.is) ?? labels.none,
+      });
+    case "not-yours": {
+      const { role } = fault;
+      if (role === undefined) return filled(pageProblems["not-yours"], { customize: customizeFor.everyone });
+      const customize = forAudience(customizeFor, { kind: "role", role });
+      return filled(pageProblems["another-role"], { role, customize });
+    }
+    default:
+      return problemWords(pageProblems[fault.kind], fault);
+  }
+}
+
+/** The words for a text the page cannot take. */
 export const structureProblemText = (problem: StructureProblem, texts: CustomizeTexts): string =>
-  problemWords(texts.structureProblems[problem.kind], problem);
+  problem.kind === "in-page"
+    ? pageProblemText(problem.fault, texts)
+    : problemWords(texts.structureProblems[problem.kind], problem);

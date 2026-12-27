@@ -11,6 +11,7 @@ import {
   pageFileInPlace,
   type PageVersion,
 } from "@wirework/engine";
+import { DEFAULT_BUILDER_NAMING, pageTextReader, wholePageText, type EditTarget } from "@wirework/builder";
 import { DEMO_PAGES } from "@wirework/view-data-models-examples";
 import { pageViewModels } from "../pages";
 import { boot } from "./boot";
@@ -44,4 +45,53 @@ describe("the whole page as text", () => {
     if (exported === undefined) throw new Error("no page");
     expect(pageFileFindings(input, JSON.parse(exportPageFile(exported)))).toEqual([]);
   });
+
+  it.each(DEMO_PAGES)(
+    "%s is taken as it is written, for everyone and for each role, and changes where it is changed",
+    (page) => {
+      const trees = { viewModels: pageViewModels(page), userViewModels: {} };
+      const targets: EditTarget[] = ["base", ...Object.keys(trees.viewModels.roles ?? {}).map((role) => ({ role }))];
+      const view = Object.keys(trees.viewModels.pages[page] ?? {})[0] ?? "";
+      const { registry, layoutEngines, actions, predicates, appearances, migrations } = application;
+      for (const target of targets) {
+        const roles = typeof target === "object" ? [target.role] : undefined;
+        const ctx = {
+          registry,
+          layoutEngines,
+          page,
+          at: undefined,
+          target,
+          roles,
+          naming: DEFAULT_BUILDER_NAMING,
+          view,
+        };
+        const text = wholePageText(ctx, trees, { view }) ?? "";
+        const checks = { actions, predicates, appearances, migrations };
+        const read = pageTextReader({
+          ctx: { ...ctx, migrations },
+          shown: trees,
+          saved: trees,
+          first: { view },
+          checks,
+        });
+        expect(read(text)).toEqual({});
+        // The first words a person reads on the page, changed.
+        const typed = text.replace(/"(label|text|title)": "(?=[A-Z])/, '"$1": "Really: ');
+        expect(typed).not.toBe(text);
+        const reading = read(typed);
+        if (reading.problem !== undefined) throw new Error(JSON.stringify(reading.problem));
+        const { viewModels } = reading.change?.op(trees) ?? trees;
+        const [changed, ...more] = differentWords(trees.viewModels, viewModels);
+        expect(more).toEqual([]);
+        expect(changed?.is).toBe(changed?.was.replace('"', '"Really: '));
+      }
+    },
+  );
 });
+
+/** The strings that differ between two trees of the same shape. */
+function differentWords(before: unknown, after: unknown): { was: string; is: string }[] {
+  const words = (value: unknown): string[] => JSON.stringify(value).match(/"(?:[^"\\]|\\.)*"/g) ?? [];
+  const now = words(after);
+  return words(before).flatMap((was, index) => (was === now[index] ? [] : [{ was, is: now[index] ?? "" }]));
+}

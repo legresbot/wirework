@@ -167,7 +167,10 @@ describe("the ops, by target", () => {
 
   it("remove a cell and leave its template where another page shows the same widget", () => {
     const trees = treesWithCounter();
-    const pages = { ...trees.viewModels.pages, other: { default: { engine: "list", cells: [cell({ id: "theirs" })] } } };
+    const pages = {
+      ...trees.viewModels.pages,
+      other: { default: { engine: "list", cells: [cell({ id: "theirs" })] } },
+    };
     const shared = { ...trees, viewModels: { ...trees.viewModels, pages } };
     expect(removeCellOp(context(), "custom-1")(shared).viewModels.widgets).toEqual(trees.viewModels.widgets);
   });

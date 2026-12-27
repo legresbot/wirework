@@ -1,0 +1,537 @@
+/**
+ * The WHOLE PAGE as text, as pure functions (doc/ADR/0033-page-structure-as-text.md, "The whole page"): the page file
+ * (doc/ADR/0011-pages-as-code.md) with every widget's details inside its cell, and such a text read back as an edit of
+ * the open session. Nothing here writes: what comes back is an `Op`, or the reason there is none and where it stands.
+ *
+ * What a text may hold is not decided here a second time: it goes through `importPageFile`, so nothing is taken that
+ * Import refuses. What is added is what a person who types needs — the place of a mistake, a misspelt word
+ * (`pageFileFindings`) —, and whose the changed parts are: an edit for a role writes that role's part of the page and
+ * widgets that everybody or that role sees, and no other role's (page-reach.ts).
+ *
+ * Only what DIFFERS is written, part by part: a version, a widget's template, what a role says of one cell. What
+ * somebody else saves meanwhile in another part stays.
+ */
+import {
+  cellBaseSchema,
+  getPath,
+  isPlainObject,
+  type CellBase,
+  type PageFile,
+  type ViewModels,
+} from "@wirework/schema";
+import {
+  errorText,
+  importPageFile,
+  locateLayoutAt,
+  mergePageFiles,
+  pageFile,
+  pageFileFindings,
+  pageFileInPlace,
+  pageFileModels,
+  resolveTemplate,
+  shownView,
+  type FilePath,
+  type PageVersion,
+} from "@wirework/engine";
+import type { PageTextFault, StructureProblem } from "./locks";
+import { modelNamespaceOf } from "./naming";
+import { layoutIn } from "./page-cells";
+import {
+  chained,
+  layersOf,
+  locateShown,
+  referencedModels,
+  roleOf,
+  withoutOrphans,
+  type EditContext,
+  type Op,
+} from "./page-edits";
+import { othersAlone, shownTo, templatePath } from "./page-reach";
+import type { StructureInput } from "./page-structure";
+import { sameContent } from "./same-content";
+import type { EditableTrees } from "./use-commit";
+
+/* ---- written ---- */
+
+/** The signs a line may have before what is on it is written under each other. */
+const ROOM = 64;
+
+const onOneLine = (value: unknown): string => {
+  if (Array.isArray(value)) return value.length === 0 ? "[]" : `[${value.map(onOneLine).join(", ")}]`;
+  if (!isPlainObject(value)) return JSON.stringify(value);
+  const pairs = Object.entries(value).map(([key, held]) => `${JSON.stringify(key)}: ${onOneLine(held)}`);
+  return pairs.length === 0 ? "{}" : `{ ${pairs.join(", ")} }`;
+};
+
+const isCell = (value: unknown): value is Record<string, unknown> & CellBase => cellBaseSchema.safeParse(value).success;
+
+function written(value: unknown, pad: string, lead: number): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  const cell = isCell(value);
+  const line = onOneLine(value);
+  // A cell and a layout always stand under each other: they are what somebody looks for.
+  if (!cell && !("engine" in value) && pad.length + lead + line.length <= ROOM) return line;
+  const inner = `${pad}  `;
+  if (Array.isArray(value)) {
+    return `[\n${value.map((item) => inner + written(item, inner, 0)).join(",\n")}\n${pad}]`;
+  }
+  const lines: string[] = [];
+  let numbers: string[] = [];
+  const beside = () => {
+    if (numbers.length > 0) lines.push(inner + numbers.join(", "));
+    numbers = [];
+  };
+  for (const [key, held] of Object.entries(value)) {
+    const name = `${JSON.stringify(key)}: `;
+    // Where a cell stands is one thing to a person: x, y, w and h beside each other.
+    if (cell && typeof held === "number") numbers.push(name + String(held));
+    else {
+      beside();
+      lines.push(inner + name + written(held, inner, name.length));
+    }
+  }
+  beside();
+  return `{\n${lines.join(",\n")}\n${pad}}`;
+}
+
+/** A page file as a person reads it: what is short on one line. */
+export const textOfFile = (file: PageFile): string => written(file, "", 0);
+
+type Where = Pick<EditContext, "registry" | "layoutEngines" | "page">;
+
+/** The whole page as text, the version `first` before the others; undefined when the trees have no such page. */
+export function wholePageText(
+  { registry, layoutEngines, page }: Where,
+  source: EditableTrees,
+  first: PageVersion,
+): string | undefined {
+  const file = pageFileInPlace({ viewModels: source.viewModels, registry, layoutEngines }, page, first);
+  return file === undefined ? undefined : textOfFile(file);
+}
+
+/* ---- where things stand in it ---- */
+
+interface Places {
+  /** A widget's details, by its model: the first that stand in the file. */
+  details: ReadonlyMap<string, FilePath>;
+  cells: readonly { cell: CellBase; at: FilePath }[];
+}
+
+const NESTED = "templates";
+
+function placesIn(file: Record<string, unknown>): Places {
+  const details = new Map<string, FilePath>();
+  const cells: { cell: CellBase; at: FilePath }[] = [];
+  const hold = (model: string, at: FilePath) => {
+    if (!details.has(model)) details.set(model, at);
+  };
+  const visit = (value: unknown, at: FilePath): void => {
+    if (Array.isArray(value)) return value.forEach((item, index) => visit(item, [...at, index]));
+    if (!isPlainObject(value)) return;
+    if (isCell(value)) {
+      cells.push({ cell: value, at });
+      if (isPlainObject(value[NESTED])) hold(value.model, [...at, NESTED]);
+    }
+    for (const [key, held] of Object.entries(value)) visit(held, [...at, key]);
+  };
+  for (const [part, held] of Object.entries(file)) {
+    visit(held, [part]);
+    if (part === "widgets" && isPlainObject(held)) for (const model of Object.keys(held)) hold(model, [part, model]);
+  }
+  return { details, cells };
+}
+
+const startsWith = (path: FilePath, start: FilePath): boolean => start.every((step, index) => path[index] === step);
+/** Where a version stands in a page file. */
+export const versionPlace = ({ view, role }: PageVersion): FilePath =>
+  role === undefined ? ["templates", view] : ["roles", role, "templates", view];
+
+/* ---- what differs ---- */
+
+const heldAt = (holder: unknown, key: string | number): unknown =>
+  Array.isArray(holder)
+    ? holder[Number(key)]
+    : isPlainObject(holder) && Object.hasOwn(holder, key)
+      ? holder[key]
+      : undefined;
+const valueAt = (root: unknown, path: FilePath): unknown => path.reduce<unknown>(heldAt, root);
+
+/** The tree with a value at a path of keys, whatever signs a key has; `undefined` takes the key away. */
+function put(holder: unknown, [key, ...rest]: readonly string[], value: unknown): unknown {
+  if (key === undefined) return value;
+  if (Array.isArray(holder)) {
+    const items: readonly unknown[] = holder;
+    return items.map((item, index) => (String(index) === key ? put(item, rest, value) : item));
+  }
+  const record = isPlainObject(holder) ? holder : {};
+  if (value === undefined && !Object.hasOwn(record, key)) return holder;
+  const next = put(heldAt(record, key), rest, value);
+  if (next !== undefined) return { ...record, [key]: next };
+  const { [key]: _gone, ...left } = record;
+  return left;
+}
+
+/** The way to the first thing that `after` says otherwise than `before`; to what should hold it, when it is gone. */
+function firstDifference(before: unknown, after: unknown): FilePath {
+  if (Array.isArray(before) && Array.isArray(after)) {
+    const index = after.findIndex((item, at) => !sameContent(before[at], item));
+    return index === -1 ? [] : [index, ...(index < before.length ? firstDifference(before[index], after[index]) : [])];
+  }
+  if (!isPlainObject(before) || !isPlainObject(after)) return [];
+  const key = Object.keys(after).find((name) => !sameContent(heldAt(before, name), after[name]));
+  if (key === undefined) return [];
+  return [key, ...(Object.hasOwn(before, key) ? firstDifference(before[key], after[key]) : [])];
+}
+
+/** One part of the page that is another one: where it is in the tree, and what it is from now on — `undefined`: gone. */
+interface Change {
+  path: readonly string[];
+  /** The widget whose details it is of. */
+  model?: string;
+  before: unknown;
+  value: unknown;
+}
+
+/** The parts that differ, `depth` keys below the path: a part is written whole. */
+function changesIn(before: unknown, value: unknown, path: readonly string[], depth: number): Change[] {
+  if (sameContent(before, value)) return [];
+  if (depth === 0 || !isPlainObject(before) || !isPlainObject(value)) return [{ path, before, value }];
+  return Object.keys({ ...before, ...value }).flatMap((key) =>
+    changesIn(heldAt(before, key), heldAt(value, key), [...path, key], depth - 1),
+  );
+}
+
+/** Where, below a part, a layout that holds widgets is on another engine: there is no conversion between engines. */
+function otherEngine(
+  layoutEngines: EditContext["layoutEngines"],
+  before: unknown,
+  after: unknown,
+): { at: FilePath; engine: string } | undefined {
+  const inside = (keys: readonly (string | number)[]) => {
+    for (const key of keys) {
+      const found = otherEngine(layoutEngines, heldAt(before, key), heldAt(after, key));
+      if (found !== undefined) return { ...found, at: [key, ...found.at] };
+    }
+    return undefined;
+  };
+  if (Array.isArray(before) && Array.isArray(after)) return inside([...before.keys()]);
+  if (!isPlainObject(before) || !isPlainObject(after)) return undefined;
+  const { engine } = before;
+  if (typeof engine === "string" && engine !== after["engine"]) {
+    if ((resolveTemplate(layoutEngines, before).cells ?? []).length > 0) return { at: ["engine"], engine };
+  }
+  return inside(Object.keys(before));
+}
+
+/* ---- read ---- */
+
+/** What a changed text of the whole page comes to. */
+export interface PageTextChange {
+  op: Op;
+  /** The same without what it does to the shown layout; absent when it does nothing else. */
+  beside?: Op | undefined;
+  /** The ids of the builder's widgets it adds. */
+  added: readonly string[];
+  /** The cells of the shown layout it takes away, or makes another widget or other details of. */
+  parted: readonly string[];
+}
+
+/** `change` is absent when the text says what the page is. */
+export type PageTextReading = { change?: PageTextChange; problem?: undefined } | { problem: StructureProblem };
+
+export interface PageTextInput {
+  /** What every op of the session is made from. */
+  ctx: EditContext;
+  /** The trees as the session shows them: what the text is an edit of. */
+  shown: EditableTrees;
+  /** The trees as they are saved. */
+  saved: EditableTrees;
+  /** The version that stands first. */
+  first: PageVersion;
+  checks: StructureInput["checks"];
+}
+
+const refused = (fault: PageTextFault, at: FilePath = [], cell?: string): { problem: StructureProblem } => ({
+  problem: { kind: "in-page", fault, at, ...(cell === undefined ? {} : { cell }) },
+});
+
+/** The facts of a page file that an edit of the page does not change: which page it is, and how the file is written. */
+const FIXED = ["kind", "version", "versions", "page"] as const;
+
+/**
+ * The widgets that the page held as it is saved, and that this edit took out of it: they are the page's own to write
+ * still, so Import is asked with a tree that has none of them.
+ */
+function takenOut({ ctx, shown, saved }: PageTextInput): string[] {
+  const { registry, layoutEngines, page } = ctx;
+  const heldBy = ({ viewModels }: EditableTrees) => {
+    const file = pageFile({ viewModels, registry, layoutEngines }, page);
+    return file === undefined ? [] : pageFileModels(file);
+  };
+  const now = new Set(heldBy(shown));
+  return heldBy(saved).filter((model) => !now.has(model));
+}
+
+/** The page's part of a tree against another's: every part that differs. */
+function pageChanges(page: string, before: ViewModels, after: ViewModels, models: readonly string[]): Change[] {
+  const roles = Object.keys({ ...before.roles, ...after.roles });
+  return [
+    ...changesIn(before.pages[page], after.pages[page], ["pages", page], 1),
+    ...roles.flatMap((role) => {
+      const said = (tree: ViewModels) => tree.roles?.[role]?.pages?.[page];
+      return changesIn(said(before), said(after), ["roles", role, "pages", page], 2);
+    }),
+    ...changesIn(before.on?.[page], after.on?.[page], ["on", page], 0),
+    ...models.flatMap((model) =>
+      changesIn(getPath(before, model), getPath(after, model), model.split("."), 1).map((change) => ({
+        ...change,
+        model,
+      })),
+    ),
+  ];
+}
+
+const applied = (changes: readonly Change[], source: EditableTrees): EditableTrees => ({
+  ...source,
+  viewModels: changes.reduce((tree, { path, value }) => put(tree, path, value) as ViewModels, source.viewModels),
+});
+
+/** Where the shown layout is in the tree, when it is the target's own; undefined for a role that has none yet. */
+function layoutPlace(ctx: EditContext, source: EditableTrees): readonly string[] | undefined {
+  const { page, at, target, view, layoutEngines } = ctx;
+  const role = roleOf(target);
+  if (role === undefined) return locateShown(ctx, source)?.path;
+  const entry = ["roles", role, "pages", page];
+  const standing = (path: readonly string[]) => (valueAt(source.viewModels, path) === undefined ? undefined : path);
+  if (at === undefined) return view === undefined ? undefined : standing([...entry, "templates", view]);
+  const layers = layersOf(ctx, source);
+  const name = shownView(source.viewModels, layers, page);
+  const located = locateLayoutAt(layoutEngines, source.viewModels, layers, page, at);
+  if (name === undefined || located === undefined) return undefined;
+  const { container, holder } = located;
+  const setting = [container.key, "settings", container.template, holder.setting, ...holder.within];
+  return standing([...entry, "viewCells", name, ...setting]);
+}
+
+/** The changes as an edit, and as one that leaves the shown layout as it is. */
+function opsOf(ctx: EditContext, changes: readonly Change[], brought: readonly string[]): { op: Op; beside: Op } {
+  const tidy = (before: EditableTrees, after: EditableTrees) =>
+    ctx.target === "base" ? withoutOrphans(ctx, before, after) : after;
+  return {
+    op: (source) => tidy(source, applied(changes, source)),
+    beside: (source) => {
+      const next = applied(changes, source);
+      const [was, is] = [layoutPlace(ctx, source), layoutPlace(ctx, next)];
+      if (was === undefined || is === undefined || was.join("\n") !== is.join("\n")) return tidy(source, next);
+      const layout = valueAt(source.viewModels, was);
+      const kept = { ...next, viewModels: put(next.viewModels, was, layout) as ViewModels };
+      // A widget that came with the layout is nobody's without it.
+      const used = referencedModels(ctx, kept);
+      const left = brought.filter((model) => !used.has(model));
+      return tidy(
+        source,
+        applied(
+          left.map((model) => ({ path: model.split("."), before: undefined, value: undefined })),
+          kept,
+        ),
+      );
+    },
+  };
+}
+
+const identity = ({ id, widget, model, template }: CellBase): string => JSON.stringify([id, widget, model, template]);
+
+/** The cells of the shown layout that are not what they were: gone, another widget, or set up otherwise. */
+function partedCells(ctx: EditContext, before: EditableTrees, after: EditableTrees): string[] {
+  const role = roleOf(ctx.target);
+  const said = (source: EditableTrees, id: string) => {
+    const entry = role === undefined ? undefined : source.viewModels.roles?.[role]?.pages?.[ctx.page];
+    return entry?.cells?.[chained(ctx.at, id)];
+  };
+  const there = new Set((layoutIn(ctx, after)?.cells ?? []).map(identity));
+  return (layoutIn(ctx, before)?.cells ?? [])
+    .filter((cell) => {
+      const path = templatePath(cell.model, cell.template);
+      return (
+        !there.has(identity(cell)) ||
+        !sameContent(getPath(before.viewModels, path), getPath(after.viewModels, path)) ||
+        !sameContent(said(before, cell.id), said(after, cell.id))
+      );
+    })
+    .map(({ id }) => id);
+}
+
+/** A page read out of what somebody typed: its problem, or what it changes. `Reader` keeps what is asked for every text. */
+export type PageTextReader = (text: string) => PageTextReading;
+
+/**
+ * Reads texts of the page as it is shown: what is found out about the page itself is found out once. Not for an edit
+ * for ONESELF: what a widget reads and does is everybody's, and there is nothing here that would write only one's own.
+ */
+export function pageTextReader(input: PageTextInput): PageTextReader {
+  const { ctx, shown, saved, first, checks } = input;
+  if (ctx.target === "user") return () => refused({ kind: "not-yours" });
+  const { registry, layoutEngines, page, naming } = ctx;
+  const role = roleOf(ctx.target);
+  const cutting = { viewModels: shown.viewModels, registry, layoutEngines };
+  const own = pageFileInPlace(cutting, page, first);
+  const ruled = { viewModels: shown.viewModels, registry, layoutEngines, ...checks };
+  // What is wrong with the page as it is may stay.
+  let wrong: ReadonlySet<string> | undefined;
+  const already = (same: string): boolean =>
+    (wrong ??= new Set(pageFileFindings(ruled, own).map((finding) => finding.same))).has(same);
+  const held = new Set(own === undefined ? [] : pageFileModels(own));
+  let out: readonly string[] | undefined;
+
+  return (text) => {
+    let value: unknown;
+    try {
+      value = JSON.parse(text);
+    } catch (error) {
+      return { problem: { kind: "not-json", detail: errorText(error) } };
+    }
+    if (own === undefined) return { problem: { kind: "page-changed" } };
+    const said = isPlainObject(value) ? value : {};
+    for (const what of FIXED) {
+      if (sameContent(said[what], own[what])) continue;
+      return refused({ kind: "fixed", what, is: own[what] }, Object.hasOwn(said, what) ? [what] : []);
+    }
+    const finding = pageFileFindings(ruled, value).find(({ same }) => !already(same));
+    if (finding !== undefined) return refused(finding.fault, finding.at, finding.cell);
+
+    const places = placesIn(said);
+    const home = versionPlace(first);
+    // Its cell stands there and its details are gone: nothing would be changed by that, though the text says so.
+    const bare = places.cells.find(
+      ({ cell, at }) =>
+        held.has(cell.model) &&
+        !places.details.has(cell.model) &&
+        (startsWith(at, home) || Object.hasOwn(own.widgets, cell.model)),
+    );
+    if (bare !== undefined) return refused({ kind: "details-gone" }, bare.at, bare.cell.id);
+
+    let imported: ReturnType<typeof importPageFile>;
+    try {
+      out ??= takenOut(input);
+      const into = out
+        .filter((model) => places.details.has(model))
+        .reduce((tree, model) => put(tree, model.split("."), undefined) as ViewModels, shown.viewModels);
+      imported = importPageFile({ viewModels: into, registry, layoutEngines, ...checks }, page, text);
+    } catch (error) {
+      // A path nothing can be written at.
+      imported = { problem: errorText(error) };
+    }
+    if ("problem" in imported) {
+      const { problem } = imported;
+      const about = [...places.details].find(([model]) => problem.includes(JSON.stringify(model)));
+      return refused({ kind: "refused", detail: problem }, about?.[1]);
+    }
+
+    // Import leaves the page's reactions alone where the file has none; a text without them says that there are none.
+    const after = Object.hasOwn(said, "on")
+      ? imported.viewModels
+      : (put(imported.viewModels, ["on", page], undefined) as ViewModels);
+    const changes = pageChanges(page, shown.viewModels, after, pageFileModels(imported.file));
+    if (changes.length === 0) return {};
+
+    /** Where the first difference of a changed part stands in the text. */
+    const placeOf = ({ path, model, before, value: now }: Change): FilePath => {
+      const [part, name = "", , , ...rest] = path;
+      const start: FilePath =
+        model !== undefined
+          ? [...(places.details.get(model) ?? []), ...path.slice(model.split(".").length)]
+          : part === "pages"
+            ? ["templates", ...path.slice(2)]
+            : part === "roles"
+              ? ["roles", name, ...rest]
+              : ["on"];
+      const whole = [...start, ...firstDifference(before, now)];
+      const missing = whole.findIndex((_, index) => valueAt(said, whole.slice(0, index + 1)) === undefined);
+      return missing === -1 ? whole : whole.slice(0, missing);
+    };
+
+    for (const change of changes) {
+      const found = otherEngine(layoutEngines, change.before, change.value);
+      if (found === undefined) continue;
+      const top = placeOf({ ...change, value: undefined });
+      return refused({ kind: "fixed", what: "engine", is: found.engine }, [...top, ...found.at]);
+    }
+
+    const brought = changes.flatMap(({ model }) =>
+      model !== undefined && getPath(shown.viewModels, model) === undefined ? [model] : [],
+    );
+    const { op, beside } = opsOf(ctx, changes, [...new Set(brought)]);
+    const next = op(shown);
+
+    if (role !== undefined) {
+      const others = changes.find(
+        ({ path: [part, name] }) => part === "pages" || part === "on" || (part === "roles" && name !== role),
+      );
+      if (others !== undefined) {
+        const [part, name] = others.path;
+        return refused({ kind: "not-yours", ...(part === "roles" ? { role: name } : {}) }, placeOf(others));
+      }
+      // Whose a widget is goes by the page as it is saved: this edit may have put it into the role's part itself.
+      for (const seen of [shownTo(ctx, saved), shownTo(ctx, next)]) {
+        for (const path of new Set([...seen.roles.values()].flatMap((theirs) => [...theirs]))) {
+          const [other] = othersAlone(seen, path, role);
+          if (other === undefined || sameContent(getPath(shown.viewModels, path), getPath(next.viewModels, path)))
+            continue;
+          const change = changes.find(({ path: at }) => {
+            const written = `${at.join(".")}.`;
+            return written.startsWith(`${path}.`) || `${path}.`.startsWith(written);
+          });
+          return refused({ kind: "not-yours", role: other }, change === undefined ? [] : placeOf(change));
+        }
+      }
+    }
+
+    const namespace = `${modelNamespaceOf(naming)}.`;
+    const added = brought
+      .filter((model) => model.startsWith(namespace) && getPath(saved.viewModels, model) === undefined)
+      .flatMap((model) => model.slice(namespace.length).split(".")[0] ?? []);
+    return {
+      change: {
+        op,
+        beside: sameContent(beside(shown).viewModels, shown.viewModels) ? undefined : beside,
+        added: [...new Set(added)],
+        parted: partedCells(ctx, shown, next),
+      },
+    };
+  };
+}
+
+/* ---- a file from elsewhere ---- */
+
+/**
+ * A page file that somebody PASTED — an exported one, one an AI wrote — holds its widgets' details in a part of their
+ * own: the same page as this text has it, each widget's in its place. Undefined for a text that is so already, and for
+ * one that is no such file or has a mistake: that is said where it stands.
+ */
+export function inOwnForm(text: string, { ctx, shown, first, checks }: PageTextInput): string | undefined {
+  const { registry, layoutEngines, page } = ctx;
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (!isPlainObject(value) || !isPlainObject(value["widgets"]) || value["page"] !== page) return undefined;
+  const { cells } = placesIn({ templates: value["templates"], roles: value["roles"], widgets: value["widgets"] });
+  const inPlace = new Set(
+    cells
+      .filter(({ at }) => at[0] === "templates" || (at[0] === "roles" && at[2] === "templates"))
+      .map(({ cell }) => cell.model),
+  );
+  if (!Object.keys(value["widgets"]).some((model) => inPlace.has(model))) return undefined;
+  const input = { viewModels: shown.viewModels, registry, layoutEngines, ...checks };
+  if (pageFileFindings(input, value).length > 0) return undefined;
+  try {
+    // Checked just now: a page file by its shape.
+    const { viewModels } = mergePageFiles([value as unknown as PageFile]);
+    const file = pageFileInPlace({ viewModels, registry, layoutEngines }, page, first);
+    return file === undefined ? undefined : textOfFile(file);
+  } catch {
+    return undefined;
+  }
+}

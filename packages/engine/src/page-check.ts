@@ -42,7 +42,7 @@ export type FilePath = readonly (string | number)[];
 
 /** The kinds of names a file uses that somebody has to have registered or declared. */
 export type FileWord =
-  "word" | "widget" | "engine" | "action" | "event" | "input" | "field" | "condition" | "appearance" | "details";
+  "word" | "widget" | "engine" | "action" | "event" | "input" | "field" | "condition" | "appearance";
 
 /** What is wrong, as a fact: a UI says it in its own words. */
 export type FileFault =

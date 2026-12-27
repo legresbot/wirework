@@ -27,7 +27,7 @@ export { resolveCells, resolvePage, shownLayers, shownView, widgetTemplates } fr
 export type { CellProblem, ResolvedCell, ResolvedCellOk, ResolvedPage, ResolveInput, ResolveLayers } from "./resolve";
 export { foldViewCells, overlayLayers, ownPlace, viewLayers } from "./layers";
 export type { Layer, Overlays, OwnPlace } from "./layers";
-export { givenAt } from "./given";
+export { givenAt, layoutsUnder } from "./given";
 export type { Given, GivenInput } from "./given";
 export { checkOverlay } from "./overlay";
 export type { CheckedOverlay } from "./overlay";
