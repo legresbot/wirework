@@ -54,15 +54,26 @@ as text — this package has no user-facing words. `useBuilder` reports the
 engine's lock (`EngineLock`: `"widgets-placed"`, `"no-template"`,
 `"configured"`), the host tells `useWidgetBuilder` why Add is locked
 (`AddLock`: `"permission"`, `"editing"`, `"user-view"`) and `usePageToolbar`
-why the page cannot be edited (`EditLock`: `"permission"`, `"loading"`) or
-the overlay cannot be turned on (`OverlayLock`: `"no-widgets"`), and
-`usePageViews` why no view can be chosen (`ViewsLock`: `"overlay-off"`,
-`"no-page"`, `"look-only"`) and why a view could not be made (`ViewProblem`: an empty,
-dotted or taken name, not a view file, another page's, a template the
-engine refuses, a file that holds more than layouts, layouts inside
-containers that a view made for everyone cannot keep). The UI says them in
-its own words; `@wirework/antd-builder`
-ships English defaults a host can replace.
+why the page cannot be edited (`EditLock`: `"permission"`, `"loading"`,
+`"newer-data"`) or the overlay cannot be turned on (`OverlayLock`:
+`"no-widgets"`), and `usePageViews` why no view can be chosen (`ViewsLock`:
+`"overlay-off"`, `"no-page"`, `"look-only"` — a role's page that is only
+looked at). `usePageViews` also says why a view could not be made, renamed or
+imported, by the `kind` of a `ViewProblem`:
+
+- the name is empty (`"empty-name"`), has a dot (`"dotted-name"`), is taken
+  (`"name-taken"`) or is one the page uses itself (`"reserved-name"`);
+- the file is no view (`"not-a-view"`), another page's (`"other-page"`), one
+  the engine refuses (`"invalid-template"`), holds more than layouts
+  (`"not-a-layout"`), or layouts inside containers that a view made for
+  everyone cannot keep (`"inner-layouts"`);
+- the person may not (`"permission"`), the shown view is changed and not
+  saved, so it keeps its name (`"unsaved-changes"`), the write path refused
+  the write (`"refused"`), or no view is shown (`"no-view"`).
+
+Why the page cannot take its structure as text is a `StructureProblem`
+(doc/ADR/0033-page-structure-as-text.md). The UI says all of them in its own
+words; `@wirework/antd-builder` ships English defaults a host can replace.
 
 ## Page views
 
