@@ -18,8 +18,8 @@ Feature: A table scrolls sideways when its box is narrower than its columns need
   Scenario: The infinite list does the same, and a hidden column needs no room
     Given I open the "infinite-list" page
     # Nine columns and the row actions: more than the page's column is wide.
-    Then the table needs 1012 pixels for its columns
+    Then the table needs 996 pixels for its columns
     And the table scrolls sideways
     When I open the column menu of the table
     And I hide the column "Inbound"
-    Then the table needs 902 pixels for its columns
+    Then the table needs 886 pixels for its columns

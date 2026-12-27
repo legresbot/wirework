@@ -29,7 +29,7 @@ export { statusOf } from "./hooks/use-infinite-table";
 export type { BoxStyle } from "./hooks/use-infinite-table";
 export { emptyTextOf, waitingStatus } from "./hooks/use-loading-indicator";
 export type { LoadingIndicator, LoadingIndicatorView } from "./hooks/use-loading-indicator";
-export { useRowActionEntries } from "./hooks/use-row-actions";
+export { ROW_ACTION_ROOM, useRowActionEntries } from "./hooks/use-row-actions";
 export type {
   RowActionEntriesView,
   RowActionEntry,

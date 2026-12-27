@@ -404,6 +404,7 @@ export function useInfiniteTable(
     cells: selection,
     selection: rowSelection,
     scroll: withActions.scroll,
+    box: withActions.box,
     toolbar,
     filters,
     sticky,

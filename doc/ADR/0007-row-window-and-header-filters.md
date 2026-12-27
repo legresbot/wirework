@@ -600,7 +600,8 @@ filter row) in `table-toolbar.tsx`. Proven by `table-bar.feature` and the
 - The least width the table needs is the SUM over the columns it shows
   (`tableWidth`). Both tables hand it to antd as `scroll.x`: in a narrower
   box the table scrolls sideways, in a wider one it fills the box and the
-  columns share what is left. The widget says the sum as `data-min-width`.
+  data columns share what is left (the row actions' column keeps its width,
+  ADR-0020). The widget says the sum as `data-min-width`.
 - The rule is pure and lives in the contracts package, so another
   implementation of the `table` contract scrolls at the same width.
 
