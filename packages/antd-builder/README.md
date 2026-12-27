@@ -15,8 +15,7 @@ Peers: `react`, `antd`, `@ant-design/icons`. Depends on `@wirework/builder`,
 `@wirework/text-editor` (the editor of Edit layout, on CodeMirror).
 
 ```ts
-import "@wirework/text-editor/styles.css"; // after antd's reset and @wirework/react/styles.css
-import "@wirework/antd-builder/styles.css";
+import "@wirework/antd-builder/styles.css"; // after antd's reset and @wirework/react/styles.css
 import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builder";
 ```
 
@@ -98,7 +97,7 @@ through: `layout-toolbar` (with `data-mode`), `layout-crumbs`,
 `page-structure`, `page-structure-text` (the editor's text field),
 `page-structure-copy`, `page-structure-compare`, `page-structure-back`,
 `page-structure-show`, `page-structure-problem`, `page-structure-page` (what is under the text),
-`structure-undo` (one for each group of changed lines, with `data-kind`:
+`structure` (the editor with the buttons above it), `structure-undo` (one for each group of changed lines, with `data-kind`:
 `changed`, `added` or `removed`; the lines themselves carry
 `data-change`), `structure-differences` (which one it is, or how many there
 are), `structure-previous`, `structure-next` and `structure-bring-back`

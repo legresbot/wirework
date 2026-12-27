@@ -4,7 +4,11 @@
  * its own is an antd component; this file only places things and sets the
  * few widths a form needs. Hosts import it once, after antd's reset and
  * @wirework/react's styles.
+ *
+ * The editor of "Edit layout" is @wirework/text-editor's, and its styles come
+ * with these: a host imports one file, whatever this package is made of.
  */
+@import "@wirework/text-editor/styles.css";
 
 .ww-builder {
   margin-bottom: 1rem;

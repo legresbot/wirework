@@ -287,7 +287,7 @@ with it; `pnpm check:bundle` fails when it gets into the entry.
   `structure` prop of `CustomizeBar`. A host that gives neither keeps an
   Edit layout that opens on the page.
 - `@wirework/text-editor`: the editor and its dialog, as plain components. Its
-  stylesheet is imported with that of `@wirework/antd-builder`.
+  stylesheet comes with that of `@wirework/antd-builder`.
 - `@wirework/engine`: `cellProblemMessage`, the boot report's words for a
   cell's problem.
 

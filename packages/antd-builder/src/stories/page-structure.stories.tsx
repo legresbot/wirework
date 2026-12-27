@@ -202,6 +202,9 @@ export const WhatChangedIsMarked: Story = {
     await expect(said(canvas)).toHaveTextContent("3 differences from the saved layout");
     await expect(marked(text, "changed")).toEqual(['      "id": "uno",']);
     await expect(characters(text)).toEqual(["uno"]);
+    // The look of the marks is another package's, and comes with this one's stylesheet: a host imports no other.
+    const sign = text.querySelector('[data-change="changed"]') ?? document.body;
+    await expect(getComputedStyle(sign, "::before").content).toBe('"~"');
     await expect(marked(text, "added")).toHaveLength(6);
     await expect(marked(text, "removed").join()).toContain('"id": "one"');
     await expect(marked(text, "removed").join()).toContain('"id": "two"');
