@@ -57,7 +57,8 @@ export interface TextPlaces {
    * What could be written at the caret: offered while something is typed there, and when it is asked for (Ctrl+Space).
    * Undefined where the caller has nothing to offer.
    */
-  suggest?: ((written: Pick<Written, "at" | "part" | "text">) => readonly Suggestion[] | undefined) | undefined;
+  suggest?:
+    ((written: Pick<Written, "at" | "part" | "text" | "beside">) => readonly Suggestion[] | undefined) | undefined;
   /** The caret is in another place — put there by the person, or with the text. */
   onCaret?: ((at: TextPath, byPerson: boolean) => void) | undefined;
 }
@@ -163,6 +164,8 @@ export interface Written {
   part: "key" | "value";
   /** What is written of it up to the caret, without the quotes. */
   text: string;
+  /** Beside a key: the other keys its object has, as the text has them now. */
+  beside: readonly string[];
   /** What it stands in, its quotes included: from here to there it is written anew. */
   from: number;
   to: number;
@@ -174,6 +177,10 @@ function aroundOf(tree: Tree, position: number): SyntaxNode | null {
   while (node !== null && node.name !== "Object" && node.name !== "Array") node = node.parent;
   return node;
 }
+
+/** The keys of an object, but for the one that stands at a place. */
+const keysBeside = (state: EditorState, object: SyntaxNode, at: number): string[] =>
+  [...inside(state, object)].filter(({ node }) => node.from !== at).map(({ step }) => String(step));
 
 /** What is being written at a place; undefined where nothing can be: behind a value, beside the text. */
 export function writtenAt(state: EditorState, position: number): Written | undefined {
@@ -191,7 +198,7 @@ export function writtenAt(state: EditorState, position: number): Written | undef
   const to = position + (inString === undefined ? rest.replace(/"$/, "") : rest).length;
   const told = state.sliceDoc(0, from).trimEnd();
   const around = aroundOf(tree, told.length);
-  const written = { text, from, to };
+  const written = { text, from, to, beside: [] };
   if (told.endsWith(":")) {
     const property = tree.resolveInner(told.length, -1);
     return { ...written, part: "value", at: pathOf(state, property) };
@@ -199,7 +206,7 @@ export function writtenAt(state: EditorState, position: number): Written | undef
   if (around === null || !/[[{,]$/.test(told)) return undefined;
   const at = pathOf(state, around);
   return around.name === "Object"
-    ? { ...written, part: "key", at }
+    ? { ...written, part: "key", at, beside: keysBeside(state, around, from) }
     : { ...written, part: "value", at: [...at, valuesBefore(around, from)] };
 }
 

@@ -9,6 +9,7 @@ import type { PageStructureState } from "@wirework/builder";
 import type { ReadableStore } from "@wirework/schema";
 import type { TextPath, TextPlaces } from "@wirework/text-editor/components";
 import type { CustomizeTexts } from "./customize-texts";
+import { suggestionsAt } from "./page-suggestions";
 import { NOTHING_KNOWN, placeWords, storedWords } from "./page-words";
 import { namesIn, putAwayFirst, putAwayWords, readPage, type NamingWords, type ReadPage } from "./read-page";
 import type { StructureLabels } from "./structure-texts";
@@ -71,6 +72,11 @@ export function useWholePage({ structure, texts, labels, cellTitle, catalog, sto
     opensAt,
     findsFirstIn: version,
     problemAt: placeOfProblem(problem),
+    // Without the one and the other there is nothing to offer, and then the text has no list.
+    suggest:
+      catalog === undefined && store === undefined
+        ? undefined
+        : (written) => suggestionsAt(written, { page, known, store, labels }),
     onCaret: caretAt,
   };
   return {

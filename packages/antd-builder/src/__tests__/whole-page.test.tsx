@@ -4,14 +4,19 @@
  * and that a mistake is said at its line in the bar's own words.
  */
 import type { ReactNode } from "react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { EditorView } from "@codemirror/view";
 import { ConfigProvider } from "antd";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { reactionFieldId } from "../widget-form";
 import { Customized, store, twoCounters, type CustomizedProps } from "./customized";
 
-beforeAll(() => Promise.all([import("../structure-editor"), import("../customize-dialogs")]));
+// The bar, the text editor and the widgets' forms, all of them live: on a busy machine a test takes longer than others.
+vi.setConfig({ testTimeout: 30_000 });
+configure({ asyncUtilTimeout: 10_000 });
+beforeAll(() =>
+  Promise.all([import("../structure-editor"), import("../customize-dialogs"), import("../widget-editor")]),
+);
 
 /** Without motions: jsdom never says that one has ended, and a question is gone only then. */
 const unmoved = ({ children }: { children: ReactNode }) => (
@@ -303,6 +308,41 @@ describe("the place the caret is in", () => {
     show("Whole page");
     write('"label": "Visits"', '"label": "Guests"');
     expect(said()).toContain("Guests Counter");
+  });
+});
+
+describe("what could be written", () => {
+  /** Asked for with the key, with the caret behind some words. */
+  const askedAt = async (words: string) => {
+    act(() => {
+      shownText().focus();
+      shownText().dispatch({ selection: { anchor: text().indexOf(words) + words.length } });
+      fireEvent.keyDown(shownText().contentDOM, { key: " ", code: "Space", keyCode: 32, ctrlKey: true });
+    });
+    return (await screen.findAllByRole("option")).map((option) => option.textContent);
+  };
+
+  it("is offered at the caret from what the application has, and what is chosen is a change like any other", async () => {
+    store.set("demo.count", 1);
+    await open();
+    show("Whole page");
+    write('"value": "demo.count"', '"value": ""');
+    expect(await askedAt('"value": "')).toEqual(["demoan object with count", "demo.count1"]);
+    const option = screen.getByRole("option", { name: /demo\.count/ });
+    // The list takes no choice in the moment it opens: a press meant for the text is none for the list.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    fireEvent.mouseDown(option);
+    await waitFor(() => expect(text()).toContain('"value": "demo.count"'));
+    expect(pending()).toBe("No changes yet.");
+  });
+
+  it("is a key of what a widget is set to", async () => {
+    await open();
+    show("Whole page");
+    write('"label": "Orders"', '""');
+    expect(await askedAt('"changed": [{ "set": "demo.count" }] },\n              "')).toContain(
+      "labelShown above the number.",
+    );
   });
 });
 

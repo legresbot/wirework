@@ -23,8 +23,8 @@ describe("what is being written", () => {
     const state = EditorState.create({ doc, extensions: json() });
     const found = writtenAt(state, position);
     if (found === undefined) return undefined;
-    const { from, to, ...is } = found;
-    return { ...is, whole: state.sliceDoc(from, to) };
+    const { from, to, beside, ...is } = found;
+    return { ...is, whole: state.sliceDoc(from, to), ...(beside.length === 0 ? {} : { beside }) };
   };
 
   it.each([
@@ -37,7 +37,8 @@ describe("what is being written", () => {
     ['{ "a": [|] }', { at: ["a", 0], part: "value", text: "", whole: "" }],
     ['{ "a": { "b|": 1 } }', { at: ["a"], part: "key", text: "b", whole: '"b"' }],
     ['{ "a": {|} }', { at: ["a"], part: "key", text: "", whole: "" }],
-    ['{ "a": { "b": { "c": 1 }, "|" } }', { at: ["a"], part: "key", text: "", whole: '""' }],
+    ['{ "a": { "b": { "c": 1 }, "|" } }', { at: ["a"], part: "key", text: "", whole: '""', beside: ["b"] }],
+    ['{ "a": { "b": 1, "c|": 2, "d": 3 } }', { at: ["a"], part: "key", text: "c", whole: '"c"', beside: ["b", "d"] }],
     ['{ "a": [{ "b": 1 }, { "c|" }] }', { at: ["a", 1], part: "key", text: "c", whole: '"c"' }],
     ['{ "a, \\"b\\": {": "x|" }', { at: ['a, "b": {'], part: "value", text: "x", whole: '"x"' }],
   ])("is told: %s", (marked, is) => {
@@ -49,8 +50,8 @@ describe("what is being written", () => {
     ['{ "a": "da| }', { at: ["a"], part: "value", text: "da", whole: '"da' }],
     ['{\n  "a": "da|\n  "b": 1\n}', { at: ["a"], part: "value", text: "da", whole: '"da' }],
     ['{ "a": "da|, "b": "c" }', { at: ["a"], part: "value", text: "da", whole: '"da' }],
-    ['{ "a": 1,\n  "|\n}', { at: [], part: "key", text: "", whole: '"' }],
-    ['{ "a": { "b": 1 }, "c|', { at: [], part: "key", text: "c", whole: '"c' }],
+    ['{ "a": 1,\n  "|\n}', { at: [], part: "key", text: "", whole: '"', beside: ["a"] }],
+    ['{ "a": { "b": 1 }, "c|', { at: [], part: "key", text: "c", whole: '"c', beside: ["a"] }],
     ['{ "a": [ { "b": 1 }, |', { at: ["a", 1], part: "value", text: "", whole: "" }],
   ])("is told of a text that is not complete: %s", (marked, is) => {
     expect(written(marked)).toEqual(is);

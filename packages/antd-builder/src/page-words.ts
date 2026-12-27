@@ -212,7 +212,7 @@ function conditionPart(when: unknown, way: TextPath, words: Words): Part {
     case "expression":
       return said("expression", labels.conditionWords);
     default:
-      return said("when", conditionIn(when, words));
+      return said("when", conditionIn(when, words) ?? labels.condition);
   }
 }
 
@@ -346,16 +346,15 @@ export function placeWords(page: ReadPage, at: TextPath, words: Words): PlaceWor
   };
 }
 
-/** What stands at a store path now: said shortly, and never all of a long list. */
-export function storedWords(path: string, value: unknown, labels: StructureLabels): string {
+/** A value of the store, said shortly: never all of a long list. */
+export function valueWords(value: unknown, labels: StructureLabels): string {
+  if (value === undefined) return labels.storedNothing;
+  if (Array.isArray(value)) return filled(labels.storedList, { count: String(value.length) });
   const names = isPlainObject(value) ? Object.keys(value) : [];
-  const what =
-    value === undefined
-      ? labels.storedNothing
-      : Array.isArray(value)
-        ? filled(labels.storedList, { count: String(value.length) })
-        : names.length > 0
-          ? filled(labels.storedObject, { names: names.slice(0, 4).join(", ") + (names.length > 4 ? ", …" : "") })
-          : shortly(value);
-  return filled(labels.storedNow, { path, value: what });
+  if (names.length === 0) return shortly(value);
+  return filled(labels.storedObject, { names: names.slice(0, 4).join(", ") + (names.length > 4 ? ", …" : "") });
 }
+
+/** What stands at a store path now. */
+export const storedWords = (path: string, value: unknown, labels: StructureLabels): string =>
+  filled(labels.storedNow, { path, value: valueWords(value, labels) });

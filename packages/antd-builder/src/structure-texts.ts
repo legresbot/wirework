@@ -48,17 +48,20 @@ export interface PlaceLabels {
   cellW: string;
   cellH: string;
   cellClasses: string;
-  /** What it reads, does and is set to. */
+  /** What it reads, does and is set to — and what of these can be written, where the text offers it. */
   canRead: string;
   canReadNothing: string;
   canHappen: string;
   canHappenNothing: string;
+  callIs: string;
   takes: string;
   takesNothing: string;
   writesAt: string;
   writesFrom: string;
   writesValue: string;
+  condition: string;
   conditionPath: string;
+  conditionIs: string;
   conditionTo: string;
   conditionNot: string;
   conditionAny: string;
@@ -168,12 +171,15 @@ export const DEFAULT_STRUCTURE_LABELS: Omit<StructureLabels, keyof TextLabels> &
   canReadNothing: "It reads no data.",
   canHappen: "What happens when it is used. It tells: {names}.",
   canHappenNothing: "It tells nothing that something could happen on.",
+  callIs: "The action that is run.",
   takes: "What the action is given. It takes: {names}.",
   takesNothing: "The action takes nothing.",
   writesAt: "Where it is written.",
   writesFrom: "Which part of what happened is written: {names}. Without it: all of it.",
   writesValue: "What is written, whatever happened.",
+  condition: "The condition under which it is shown.",
   conditionPath: "What the condition looks at.",
+  conditionIs: "What has to be so.",
   conditionTo: "What it is compared with.",
   conditionNot: "true: shown unless the condition holds.",
   conditionAny: "It is enough that one of these holds.",
