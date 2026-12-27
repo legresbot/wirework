@@ -1,18 +1,18 @@
 /**
- * ALL logic of the structure's text editor lives here (guidelines: render-only components): one CodeMirror view in
- * the element it is given, for as long as the component stands. The text is the caller's — `value` — and what is
- * typed goes back through `onChange`; a value that is not what the editor shows (the page changed under it, somebody
- * else saved) is put in where it differs. That is no step for Undo, which takes back the person's own and no other.
+ * ALL logic of the editor's text lives here (guidelines: render-only components): one CodeMirror view in the element it
+ * is given, for as long as the component stands. The text is the caller's — `value` — and what is typed goes back
+ * through `onChange`; a value that is not what the editor shows (the page changed under it, another editor of the same
+ * text, somebody else saved) is put in where it differs. That is no step for Undo, which takes back the person's own
+ * and no other, and it is not told to `onChange`, which speaks of the person alone.
  *
- * What differs from the `saved` text is marked where it is (structure-marks.ts), for as long as it differs, and the
- * text opens on the first of it: what was done on the page before is what somebody looks for. The same
- * text can stand in a second view, the comparison side by side: `editor` is what that one holds on to.
+ * What differs from `compareWith` is marked where it is (marks.ts), for as long as it differs, and the text opens on the
+ * first of it: that is what somebody looks for. The same text can stand in a second view, the comparison side by side:
+ * `editor` is what that one holds on to.
  *
  * Tab is not taken: the keyboard leaves the editor as it leaves any field (doc/ADR/0026-customization-ux.md).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { defaultKeymap, history, historyKeymap, isolateHistory, redo, undo } from "@codemirror/commands";
-import { json } from "@codemirror/lang-json";
 import {
   bracketMatching,
   defaultHighlightStyle,
@@ -36,34 +36,43 @@ import {
 } from "@codemirror/state";
 import { EditorView, highlightActiveLine, keymap, lineNumbers, scrollPastEnd, ViewPlugin } from "@codemirror/view";
 import { compareTexts } from "./compare-texts";
+import type { TextLanguage } from "./contracts";
+import type { TextLabels } from "./labels";
+import { supportOf } from "./languages";
 import {
   changeMarks,
   differencesIn,
+  groupsIn,
   groupToShow,
   inTheMiddle,
   scrollsAlone,
   undoKeys,
   type Differences,
-  type Labels,
-} from "./structure-marks";
+} from "./marks";
+import type { TextTestIds } from "./test-ids";
 import { useDifferences, type DifferencesState } from "./use-differences";
 
 export interface CodeMirrorInput {
   value: string;
-  /** The text as it is saved: what `value` is compared with. */
-  saved: string;
+  /** What `value` is compared with; without it nothing is marked. */
+  compareWith: string | undefined;
+  /** The person changed the text. */
   onChange: (text: string) => void;
   /** The field's name, for a screen reader. */
   name: string;
+  language: TextLanguage;
   /** What is said of the changes. */
-  labels: Labels;
+  labels: TextLabels;
   /** The text cannot be taken as it is; `describedBy` is where it says why. */
   invalid: boolean;
   describedBy: string;
+  testIds: TextTestIds;
+  /** The page is moved to the text when it opens: where the text is what somebody opened. */
+  comesIntoSight: boolean;
 }
 
 /** The editor, for a second view of its text. */
-export interface TextEditor {
+export interface EditorHandle {
   /** What is drawn now; undefined before and after. */
   view: () => EditorView | undefined;
   /** Whatever is done in the text is done in `other` as well, until the function this returns is called. */
@@ -75,9 +84,9 @@ export interface TextEditor {
 export interface CodeMirrorState extends Pick<DifferencesState, "actions" | "bringBackButton"> {
   /** Where the editor stands. */
   parent: RefObject<HTMLDivElement | null>;
-  /** What differs from the saved text; undefined until the editor is drawn. */
+  /** What differs from the other text; undefined until the editor is drawn. */
   differences: Differences | undefined;
-  editor: TextEditor;
+  editor: EditorHandle;
 }
 
 export interface Said extends Pick<CodeMirrorInput, "invalid" | "describedBy"> {
@@ -109,10 +118,10 @@ export function changesTo(doc: Text, text: string): ChangeSpec[] {
   }));
 }
 
-/** What tells the marks of a text that another one is saved now; nothing when it is that already. */
-export function savedAnew(state: EditorState, saved: string): StateEffect<unknown>[] {
+/** What tells the marks of a text that it is compared with another one now; nothing when it is that already. */
+export function comparedAnew(state: EditorState, compareWith: string): StateEffect<unknown>[] {
   const original = getOriginalDoc(state);
-  const changes = replaced(original, saved);
+  const changes = replaced(original, compareWith);
   return changes.length === 0 ? [] : [originalDocChangeEffect(state, ChangeSet.of(changes, original.length))];
 }
 
@@ -143,17 +152,24 @@ const oneCaret: Extension = ViewPlugin.fromClass(
   },
 );
 
-/** A JSON text as every view here shows it. */
-export const jsonText: Extension = [
+/** What came from the page's data, and is nothing the person did. */
+const fromData = Annotation.define<true>();
+export const asData = [fromData.of(true), Transaction.addToHistory.of(false)];
+/** The person did something in the text: wrote in it, or went to a place in it. */
+export const isPersons = (done: Transaction): boolean =>
+  done.annotation(fromData) !== true && (done.docChanged || done.selection !== undefined);
+
+/** A text as every view here shows it; `movesPage` is whether the page may move to show a place in it. */
+export const shownText = (language: TextLanguage, movesPage: () => boolean): Extension => [
   oneCaret,
-  scrollsAlone,
+  scrollsAlone(movesPage),
   // Never scrolled sideways: a line's sign and its undo stand before it, and would be the first to go out of sight.
   EditorView.lineWrapping,
   lineNumbers(),
   indentOnInput(),
   bracketMatching(),
   syntaxHighlighting(defaultHighlightStyle),
-  json(),
+  supportOf(language),
 ];
 
 /** What one view of the text did because another one had done it. */
@@ -188,8 +204,6 @@ export const tells = (other: () => EditorView | undefined): Extension =>
     }
   });
 
-const TEST_ID = "page-structure-text";
-
 /** A text's state with the caret on the first group that differs. */
 function onTheFirst(state: EditorState) {
   const first = groupToShow(state);
@@ -198,52 +212,68 @@ function onTheFirst(state: EditorState) {
     : { state: state.update({ selection: { anchor: first.fromB } }).state, scrollTo: inTheMiddle(first.fromB) };
 }
 
+/** Where a text opens whose other one has only come now: at its first difference, as if it had been there before. */
+export function openOnTheFirst(view: EditorView): void {
+  const [first] = groupsIn(view.state);
+  if (first === undefined) return;
+  view.dispatch({ selection: { anchor: first.fromB }, effects: inTheMiddle(first.fromB), annotations: asData });
+}
+
 /** The same said again is no news: the component is drawn once for what a person sees, not once for every key. */
-const news = (now: Differences) => (was: Differences | undefined) =>
+export const news = (now: Differences) => (was: Differences | undefined) =>
   was?.count === now.count && was.current === now.current && was.undone === now.undone ? was : now;
 
-export function useCodeMirror({
-  value,
-  saved,
-  onChange,
-  name,
-  labels,
-  invalid,
-  describedBy,
-}: CodeMirrorInput): CodeMirrorState {
+export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
+  const { value, compareWith, name, language, invalid, describedBy, testIds } = input;
+  const compares = compareWith !== undefined;
   const parent = useRef<HTMLDivElement>(null);
   const drawn = useRef<{ view: EditorView; said: Compartment } | undefined>(undefined);
   const follower = useRef<EditorView | undefined>(undefined);
   const [differences, setDifferences] = useState<Differences | undefined>(undefined);
   const view = useCallback(() => drawn.current?.view, []);
   const { actions, bringBackButton, focusBringBack } = useDifferences(view, view);
+  /** The person did something in the text since it was opened: from then on it stays where they are. */
+  const touched = useRef(false);
   // What the editor starts with and whom it tells, read when they are needed: a new function is no new editor.
-  const latest = useRef({ value, saved, onChange, name, labels, invalid, describedBy });
+  const latest = useRef(input);
   useEffect(() => {
-    latest.current = { value, saved, onChange, name, labels, invalid, describedBy };
+    latest.current = input;
   });
 
   useEffect(() => {
     if (parent.current === null) return undefined;
     const said = new Compartment();
+    const { value, compareWith: original, testIds, comesIntoSight } = latest.current;
+    const marked =
+      !compares || original === undefined
+        ? []
+        : [
+            changeMarks({
+              original,
+              labels: () => latest.current.labels,
+              putsBack: { testId: `${testIds.parts}-undo`, onPutBack: focusBringBack },
+            }),
+            // Its last lines come to the middle too, and in a low window up from under its lower edge.
+            scrollPastEnd(),
+          ];
     const state = EditorState.create({
-      doc: latest.current.value,
+      doc: value,
       extensions: [
-        jsonText,
+        shownText(language, () => comesIntoSight || touched.current),
         foldGutter(),
-        // Its last lines come to the middle too, and in a low window up from under its lower edge.
-        scrollPastEnd(),
         history(),
         highlightActiveLine(),
         highlightSelectionMatches(),
         undoKeys(undo, redo),
         keymap.of([...searchKeymap, ...defaultKeymap, ...historyKeymap, ...foldKeymap]),
-        changeMarks({ saved: latest.current.saved, labels: () => latest.current.labels, onPutBack: focusBringBack }),
-        said.of(attributes({ testId: TEST_ID, ...latest.current })),
+        marked,
+        said.of(attributes({ testId: testIds.text, ...latest.current })),
         tells(() => follower.current),
-        EditorView.updateListener.of((update) => {
-          setDifferences(news(differencesIn(update.state)));
-          if (update.docChanged) latest.current.onChange(update.state.doc.toString());
+        EditorView.updateListener.of(({ state, transactions }) => {
+          setDifferences(news(differencesIn(state)));
+          const persons = transactions.filter(isPersons);
+          if (persons.length > 0) touched.current = true;
+          if (persons.some((done) => done.docChanged)) latest.current.onChange(state.doc.toString());
         }),
       ],
     });
@@ -253,25 +283,27 @@ export function useCodeMirror({
       drawn.current = undefined;
       view.destroy();
     };
-  }, [focusBringBack]);
+  }, [compares, language, focusBringBack]);
 
   useEffect(() => {
     const view = drawn.current?.view;
     if (view === undefined) return;
     // In one step: a page that was saved anew under the text is not, for a moment, a change of the person's.
     const changes = changesTo(view.state.doc, value);
-    const effects = savedAnew(view.state, saved);
+    const effects = compareWith === undefined ? [] : comparedAnew(view.state, compareWith);
     if (changes.length === 0 && effects.length === 0) return;
-    view.dispatch({ changes, effects, annotations: Transaction.addToHistory.of(false) });
-  }, [value, saved]);
+    const nothingYet = groupsIn(view.state).length === 0;
+    view.dispatch({ changes, effects, annotations: asData });
+    if (nothingYet && !touched.current) openOnTheFirst(view);
+  }, [value, compareWith]);
   // Also what a new editor is first told, so the count is right before anything is typed.
   useEffect(() => {
     const current = drawn.current;
-    const now = attributes({ name, testId: TEST_ID, invalid, describedBy });
+    const now = attributes({ name, testId: testIds.text, invalid, describedBy });
     current?.view.dispatch({ effects: current.said.reconfigure(now) });
-  }, [name, invalid, describedBy]);
+  }, [name, invalid, describedBy, testIds.text]);
 
-  const editor = useMemo<TextEditor>(
+  const editor = useMemo<EditorHandle>(
     () => ({
       view,
       follow: (other) => {

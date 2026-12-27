@@ -1,30 +1,30 @@
 import { useState } from "react";
+import { unifiedMergeView } from "@codemirror/merge";
+import { EditorView } from "@codemirror/view";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import StructureEditor from "../structure-editor";
+import { TextEditor } from "../text-editor";
 
 interface Args {
   saved: string;
   now: string;
+  /** The comparison is open from the start. */
+  open: boolean;
 }
 
 /** The editor with its comparison open, on two texts: it knows of no page, and of nothing that is saved. */
-function Compared({ saved, now }: Args) {
+function Compared({ saved, now, open }: Args) {
   const [value, setValue] = useState(now);
-  const [comparing, setComparing] = useState(true);
+  const [comparing, setComparing] = useState(open);
   return (
-    <section className="ww-structure">
-      <StructureEditor
-        value={value}
-        saved={saved}
-        onChange={setValue}
-        name="The text"
-        problem={undefined}
-        describedBy="none"
-        comparing={comparing}
-        onStopComparing={() => setComparing(false)}
-      />
-    </section>
+    <TextEditor
+      value={value}
+      compareWith={saved}
+      onChange={setValue}
+      name="The text"
+      language="json"
+      comparison={{ open: comparing, onClose: () => setComparing(false) }}
+    />
   );
 }
 
@@ -50,8 +50,9 @@ const CELLS = (
 const textOf = (cells: unknown) => JSON.stringify({ engine: "react-grid-layout", cells }, null, 2);
 
 const meta = {
-  title: "Builder/StructureEditor",
+  title: "Text editor/Plain",
   args: {
+    open: true,
     saved: textOf(CELLS),
     // Two sizes changed, one cell taken out, and far below them, out of sight, one more changed.
     now: textOf(
@@ -110,10 +111,36 @@ export const ClosedAtAnotherDifference: Story = {
     await expect(canvas.getByText("Difference 4 of 4")).toBeVisible();
     const text = canvas.getByRole("textbox", { name: "The text" });
     await waitFor(async () => {
-      const line = text.querySelector(".cm-line.ww-structure-current")?.getBoundingClientRect();
+      const line = text.querySelector(".cm-line.ww-text-current")?.getBoundingClientRect();
       const { top, bottom } = (text.closest(".cm-scroller") ?? text).getBoundingClientRect();
       await expect(line?.top).toBeGreaterThan(top);
       await expect(line?.bottom).toBeLessThan(bottom);
     });
+  },
+};
+
+/** Another CodeMirror on the page is the host's: nothing of ours is seen in it, neither in its lines nor in its own marks. */
+export const AnotherEditorOnThePage: Story = {
+  args: { open: false },
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole("textbox", { name: "The text" });
+    await waitFor(() => expect(canvasElement.querySelectorAll(".ww-text-undo")).toHaveLength(3));
+    const theirs = new EditorView({
+      parent: canvasElement,
+      doc: "const a = 1;\nconst b = 2;",
+      extensions: unifiedMergeView({ original: "const a = 0;\nconst b = 2;" }),
+    });
+    const styleOf = (selector: string, pseudo?: string) => {
+      const element = theirs.dom.querySelector(selector);
+      if (element === null) throw new Error(`there is no ${selector}`);
+      return getComputedStyle(element, pseudo);
+    };
+    // The library's own room before a line and before what was removed, and no sign in it.
+    await expect(styleOf(".cm-line").paddingLeft).toBe("6px");
+    await expect(styleOf(".cm-line").position).toBe("static");
+    await expect(styleOf(".cm-deletedChunk").paddingLeft).toBe("6px");
+    await expect(styleOf(".cm-deletedLine").paddingLeft).toBe("0px");
+    await expect(styleOf(".cm-deletedLine", "::before").content).toBe("none");
+    theirs.destroy();
   },
 };

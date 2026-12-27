@@ -1,5 +1,5 @@
 /**
- * The structure's editor and its comparison, as they are drawn (doc/ADR/0033-page-structure-as-text.md): what they hold
+ * The editor and its comparison, as they are drawn (doc/ADR/0033-page-structure-as-text.md): what they hold
  * on to while the page around them changes — the marks when somebody else saves, a comparison asked for before there is
  * a text —, what the dialog does with Undo and Redo, and that nothing of it is left behind. How it looks, and what a
  * person does with it, is in the stories.
@@ -8,26 +8,28 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { redo, undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { groupsIn } from "../structure-marks";
-import StructureEditor, { type StructureEditorProps } from "../structure-editor";
+import { groupsIn } from "../marks";
+import { TextEditor, type TextEditorProps } from "../text-editor";
 
 const SAVED = ["{", '  "a": 1,', '  "b": 2,', '  "c": 3', "}"].join("\n");
 
-function drawn(props: Partial<StructureEditorProps> = {}) {
-  const input: StructureEditorProps = {
+/** The caller holds the comparison: open, or closed. */
+const CLOSED = { open: false, onClose: vi.fn() };
+const COMPARING = { comparison: { open: true, onClose: vi.fn() } };
+
+function drawn(props: Partial<TextEditorProps> = {}) {
+  const input: TextEditorProps = {
     value: SAVED,
-    saved: SAVED,
+    compareWith: SAVED,
     onChange: vi.fn(),
     name: "The text",
-    problem: undefined,
-    describedBy: "why",
-    comparing: false,
-    onStopComparing: vi.fn(),
+    language: "json",
+    comparison: CLOSED,
     ...props,
   };
-  const { rerender, unmount } = render(<StructureEditor {...input} />);
+  const { rerender, unmount } = render(<TextEditor {...input} />);
   return {
-    again: (next: Partial<StructureEditorProps>) => rerender(<StructureEditor {...input} {...next} />),
+    again: (next: Partial<TextEditorProps>) => rerender(<TextEditor {...input} {...next} />),
     unmount,
   };
 }
@@ -39,10 +41,10 @@ function viewIn(testId: string): EditorView {
   return view;
 }
 const textIn = (testId: string) => viewIn(testId).state.doc.toString();
-const [EDITOR, NOW, LEFT] = ["page-structure-text", "structure-compare-now", "structure-compare-saved"];
+const [EDITOR, NOW, LEFT] = ["text-editor-text", "text-editor-compare-now", "text-editor-compare-with"];
 /** What the browser's own menu sends for its Undo and Redo. */
 const inputOf = (inputType: string) => new InputEvent("beforeinput", { inputType, bubbles: true, cancelable: true });
-const said = () => screen.getByTestId("structure-differences").textContent;
+const said = () => screen.getByTestId("text-editor-differences").textContent;
 
 describe("the editor", () => {
   /** The line the BROWSER's caret is in, which is where a key writes. */
@@ -108,11 +110,11 @@ describe("the editor", () => {
     const value = SAVED.replace("1", "10");
     const { again } = drawn({ value });
     await waitFor(() => expect(said()).toBe("Difference 1 of 1"));
-    again({ value, saved: SAVED.replace("3", "30") });
+    again({ value, compareWith: SAVED.replace("3", "30") });
     await waitFor(() => expect(said()).toBe("Difference 1 of 2"));
     // … and is what they saved, when that is what is written here: not a change any more.
-    again({ value, saved: value });
-    await waitFor(() => expect(said()).toBe("Nothing differs from the saved layout"));
+    again({ value, compareWith: value });
+    await waitFor(() => expect(said()).toBe("No differences"));
   });
 });
 
@@ -128,11 +130,11 @@ describe("what somebody else saves while the text is open", () => {
   it("regression: is no step of the person's: Undo does not go into it", async () => {
     const { again } = drawn();
     await screen.findByTestId(EDITOR);
-    act(() => again({ value: theirs, saved: theirs }));
+    act(() => again({ value: theirs, compareWith: theirs }));
     expect(textIn(EDITOR)).toBe(theirs);
     act(() => void undo(editor()));
     expect(textIn(EDITOR)).toBe(theirs);
-    expect(said()).toBe("Nothing differs from the saved layout");
+    expect(said()).toBe("No differences");
   });
 
   it("regression: leaves Undo and Redo the person's own steps, each where it was done", async () => {
@@ -141,12 +143,12 @@ describe("what somebody else saves while the text is open", () => {
     act(write);
     again({ value: mine });
     // They save while the text is another: it stays, and is compared with theirs.
-    act(() => again({ value: mine, saved: theirs }));
+    act(() => again({ value: mine, compareWith: theirs }));
     expect(textIn(EDITOR)).toBe(mine);
     // Taken back, it follows the page, which is theirs by now.
     act(() => void undo(editor()));
     expect(textIn(EDITOR)).toBe(SAVED);
-    act(() => again({ value: theirs, saved: theirs }));
+    act(() => again({ value: theirs, compareWith: theirs }));
     act(() => void undo(editor()));
     expect(textIn(EDITOR)).toBe(theirs);
     act(() => void redo(editor()));
@@ -158,9 +160,9 @@ describe("what somebody else saves while the text is open", () => {
     await screen.findByTestId(EDITOR);
     act(write);
     again({ value: mine });
-    fireEvent.click(screen.getByTestId("structure-undo"));
+    fireEvent.click(screen.getByTestId("text-editor-undo"));
     expect(textIn(EDITOR)).toBe(SAVED);
-    act(() => again({ value: theirs, saved: theirs }));
+    act(() => again({ value: theirs, compareWith: theirs }));
     const { doc, selection } = editor().state;
     expect(doc.lineAt(selection.main.head).number).toBe(2);
     expect(bringBack().disabled).toBe(false);
@@ -183,14 +185,14 @@ describe.each([
 
   /** "a" and "c" changed. */
   const value = SAVED.replace("1", "10").replace("3", "30");
-  const inTheDialog = () => screen.getByTestId("structure-compare-differences").textContent;
+  const inTheDialog = () => screen.getByTestId("text-editor-compare-differences").textContent;
   const caretAt = (testId: string) => {
     const { doc, selection } = viewIn(testId).state;
     return doc.lineAt(selection.main.head).text;
   };
 
   it("regression: asked for before the editor is there it waits for it, and holds the text", async () => {
-    drawn({ value, comparing: true });
+    drawn({ value, ...COMPARING });
     await waitFor(() => expect(textIn(NOW)).toBe(value));
     expect(inTheDialog()).toBe("Difference 1 of 2");
   });
@@ -199,7 +201,7 @@ describe.each([
     const brought = vi.spyOn(Element.prototype, "scrollIntoView");
     const { again } = drawn({ value });
     expect(brought).not.toHaveBeenCalled();
-    again({ value, comparing: true });
+    again({ value, ...COMPARING });
     await waitFor(() => expect(brought).toHaveBeenCalledTimes(1));
     expect(brought.mock.contexts[0]).toBe(screen.getByTestId(NOW).closest("[data-resizable]"));
     expect(brought).toHaveBeenCalledWith({ block: "nearest", inline: "center" });
@@ -208,19 +210,19 @@ describe.each([
   it("opens on the difference the editor is at, and on the first where it is at none", async () => {
     const { again } = drawn({ value });
     viewIn(EDITOR).dispatch({ selection: { anchor: value.indexOf('"b"') } });
-    again({ value, comparing: true });
+    again({ value, ...COMPARING });
     await waitFor(() => expect(caretAt(NOW)).toBe('  "a": 10,'));
     expect(caretAt(EDITOR)).toBe('  "a": 10,');
     again({ value });
     await waitFor(() => expect(screen.queryByTestId(NOW)).toBeNull());
     viewIn(EDITOR).dispatch({ selection: { anchor: value.indexOf("30") } });
-    again({ value, comparing: true });
+    again({ value, ...COMPARING });
     await waitFor(() => expect(caretAt(NOW)).toBe('  "c": 30'));
     expect(inTheDialog()).toBe("Difference 2 of 2");
   });
 
   it("takes back and does again what was done in the text, from the keys and from the browser's menu", async () => {
-    drawn({ value, comparing: true });
+    drawn({ value, ...COMPARING });
     await waitFor(() => expect(textIn(NOW)).toBe(value));
     const [now, main] = [viewIn(NOW), viewIn(EDITOR)];
     now.dispatch({ ...now.state.replaceSelection(" "), userEvent: "input.type" });
@@ -240,17 +242,17 @@ describe.each([
   });
 
   it("compares with what somebody else has saved meanwhile", async () => {
-    const { again } = drawn({ value, comparing: true });
+    const { again } = drawn({ value, ...COMPARING });
     await waitFor(() => expect(textIn(NOW)).toBe(value));
     const saved = SAVED.replace("1", "10");
-    again({ value, saved, comparing: true });
+    again({ value, compareWith: saved, ...COMPARING });
     await waitFor(() => expect(groupsIn(viewIn(NOW).state)).toHaveLength(1));
-    await waitFor(() => expect(inTheDialog()).toBe("1 difference from the saved layout"));
+    await waitFor(() => expect(inTheDialog()).toBe("1 difference"));
   });
 
   it("leaves no view behind when it is closed", async () => {
     const { again } = drawn({ value });
-    again({ value, comparing: true });
+    again({ value, ...COMPARING });
     await waitFor(() => expect(textIn(NOW)).toBe(value));
     const views = [NOW, LEFT].flatMap((testId) => (screen.queryByTestId(testId) === null ? [] : [viewIn(testId)]));
     expect(views).toHaveLength(width > 1000 ? 2 : 1);
@@ -262,7 +264,7 @@ describe.each([
 
   it("is told nothing any more once it is closed", async () => {
     const { again } = drawn({ value });
-    again({ value, comparing: true });
+    again({ value, ...COMPARING });
     await waitFor(() => expect(textIn(NOW)).toBe(value));
     const closed = viewIn(NOW);
     const writeOnce = () => act(() => viewIn(EDITOR).dispatch({ changes: { from: 0, insert: " " } }));
@@ -308,7 +310,7 @@ describe("the comparison, where the room is another", () => {
   const value = SAVED.replace("1", "10").replace("3", "30");
   const open = async (at: number) => {
     width = at;
-    const { again } = drawn({ value, comparing: true });
+    const { again } = drawn({ value, ...COMPARING });
     await waitFor(() => expect(textIn(NOW)).toBe(value));
     return again;
   };
@@ -320,7 +322,7 @@ describe("the comparison, where the room is another", () => {
     roomFor(300);
     await waitFor(() => expect(viewIn(NOW)).not.toBe(was));
     expect(watchTheSides()).toBe(1);
-    again({ comparing: false });
+    again({ comparison: CLOSED });
     await waitFor(() => expect(screen.queryByTestId(NOW)).toBeNull());
     expect(watchTheSides()).toBe(0);
   });
@@ -358,7 +360,7 @@ describe("the comparison, where the room is another", () => {
       const now = viewIn(NOW);
       for (const place of [
         () => viewIn(LEFT).contentDOM,
-        () => screen.getAllByTestId("structure-undo").find((button) => button.closest(".cm-merge-revert") !== null),
+        () => screen.getAllByTestId("text-editor-undo").find((button) => button.closest(".cm-merge-revert") !== null),
       ]) {
         // The library draws its buttons in the frame after the sides.
         const pressed = await waitFor(() => {

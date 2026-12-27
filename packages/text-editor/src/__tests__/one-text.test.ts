@@ -7,10 +7,12 @@ import { ensureSyntaxTree } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it } from "vitest";
-import { groupsIn, changeMarks, putBack } from "../structure-marks";
-import { jsonText, tells } from "../use-code-mirror";
-import { DEFAULT_STRUCTURE_LABELS as labels } from "../structure-texts";
+import { groupsIn, changeMarks, putBack } from "../marks";
+import { shownText, tells } from "../use-code-mirror";
+import { DEFAULT_TEXT_LABELS as labels } from "../labels";
 
+const json = shownText("json", () => true);
+const putsBack = { testId: "undo", onPutBack: () => undefined };
 const views: EditorView[] = [];
 afterEach(() => views.splice(0).forEach((view) => view.destroy()));
 
@@ -20,15 +22,15 @@ function twoViews(doc: string, saved = doc) {
     state: EditorState.create({
       doc,
       extensions: [
-        jsonText,
+        json,
         history(),
-        changeMarks({ saved, labels: () => labels, onPutBack: () => undefined }),
+        changeMarks({ original: saved, labels: () => labels, putsBack }),
         tells(() => side),
       ],
     }),
   });
   const side: EditorView = new EditorView({
-    state: EditorState.create({ doc, extensions: [jsonText, tells(() => main)] }),
+    state: EditorState.create({ doc, extensions: [json, tells(() => main)] }),
   });
   views.push(main, side);
   return { main, side };

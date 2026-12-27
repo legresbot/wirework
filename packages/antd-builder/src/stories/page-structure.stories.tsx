@@ -1,6 +1,4 @@
 import { useState } from "react";
-import { unifiedMergeView } from "@codemirror/merge";
-import { EditorView } from "@codemirror/view";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent as events, waitFor, within } from "storybook/test";
 import {
@@ -303,33 +301,6 @@ export const OpensOnTheFirstDifference: Story = {
     await expect(bottom).toBeLessThan(scroller.bottom);
     // How many there are, and the way to them, stand above the text.
     await expect(said(canvas).getBoundingClientRect().bottom).toBeLessThanOrEqual(scroller.top);
-  },
-};
-
-/** Another CodeMirror on the page is the host's: nothing of ours is seen in it, neither in its lines nor in its own marks. */
-export const AnotherEditorOnThePage: Story = {
-  args: { trees: fourCells },
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /Edit layout/ }));
-    await write(await field(canvas), CHANGED);
-    await waitFor(() => expect(undoButtons(canvas)).toHaveLength(3));
-    const theirs = new EditorView({
-      parent: canvasElement,
-      doc: "const a = 1;\nconst b = 2;",
-      extensions: unifiedMergeView({ original: "const a = 0;\nconst b = 2;" }),
-    });
-    const styleOf = (selector: string, pseudo?: string) => {
-      const element = theirs.dom.querySelector(selector);
-      if (element === null) throw new Error(`there is no ${selector}`);
-      return getComputedStyle(element, pseudo);
-    };
-    // The library's own room before a line and before what was removed, and no sign in it.
-    await expect(styleOf(".cm-line").paddingLeft).toBe("6px");
-    await expect(styleOf(".cm-line").position).toBe("static");
-    await expect(styleOf(".cm-deletedChunk").paddingLeft).toBe("6px");
-    await expect(styleOf(".cm-deletedLine").paddingLeft).toBe("0px");
-    await expect(styleOf(".cm-deletedLine", "::before").content).toBe("none");
-    theirs.destroy();
   },
 };
 

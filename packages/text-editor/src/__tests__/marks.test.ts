@@ -9,8 +9,8 @@ import { EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_STRUCTURE_LABELS } from "../structure-texts";
-import { changeMarks, differencesIn, groupsIn, putBackIn, showGroup, undoKeys } from "../structure-marks";
+import { DEFAULT_TEXT_LABELS } from "../labels";
+import { changeMarks, differencesIn, groupsIn, putBackIn, showGroup, undoKeys } from "../marks";
 
 const SAVED = ["{", '  "a": 1,', '  "b": 2,', '  "c": 3,', '  "d": 4,', '  "e": 5', "}"].join("\n");
 /** "a" changed, "c" taken out, "e" changed. */
@@ -21,7 +21,12 @@ afterEach(() => views.splice(0).forEach((view) => view.destroy()));
 
 function editor(doc = NOW, { saved = SAVED, folded = false } = {}) {
   const onPutBack = vi.fn();
-  const marks = changeMarks({ saved, labels: () => DEFAULT_STRUCTURE_LABELS, onPutBack, folded });
+  const marks = changeMarks({
+    original: saved,
+    labels: () => DEFAULT_TEXT_LABELS,
+    putsBack: { testId: "undo", onPutBack },
+    folded,
+  });
   const view = new EditorView({
     parent: document.body,
     state: EditorState.create({ doc, extensions: [history(), marks, keymap.of(defaultKeymap), undoKeys(undo, redo)] }),
@@ -174,7 +179,7 @@ describe("the lines that were removed", () => {
 
   it("tell whoever drew them that a group was put back by its button", () => {
     const { view, onPutBack } = editor();
-    view.contentDOM.querySelectorAll<HTMLElement>(".ww-structure-undo")[1]?.click();
+    view.contentDOM.querySelectorAll<HTMLElement>(".ww-text-undo")[1]?.click();
     expect(onPutBack).toHaveBeenCalledOnce();
     expect(said(view)).toMatchObject({ count: 2, undone: true });
   });

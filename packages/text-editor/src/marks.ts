@@ -1,9 +1,10 @@
 /**
- * What the structure's text shows of its CHANGES (doc/ADR/0033-page-structure-as-text.md, "What changed"), as
- * CodeMirror extensions over the comparison of `@codemirror/merge`: every group of changed lines is marked by its
- * kind — changed, added, removed —, with a bar beside the line numbers, and has one button that puts it back as it
- * is saved. The one the caret is in is the CURRENT one: its bar is broader, and "Previous" and "Next" go on from it.
- * The looks are styles.css's, by the classes given here.
+ * What a text shows of its CHANGES against the one it is compared with, the ORIGINAL
+ * (doc/ADR/0033-page-structure-as-text.md, "What changed"), as CodeMirror extensions over the comparison of
+ * `@codemirror/merge`: every group of changed lines is marked by its kind — changed, added, removed —, with a bar
+ * beside the line numbers, and has one button that puts it back as it was, where the text can be written in. The one
+ * the caret is in is the CURRENT one: its bar is broader, and "Previous" and "Next" go on from it. The looks are
+ * styles.css's, by the classes given here.
  */
 import { isolateHistory, undoDepth } from "@codemirror/commands";
 import { getChunks, getOriginalDoc, unifiedMergeView, type Chunk } from "@codemirror/merge";
@@ -30,10 +31,8 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { compareTexts } from "./compare-texts";
-import { filled } from "./customize-texts";
-import type { StructureLabels as Labels } from "./structure-texts";
+import { filled, type TextLabels } from "./labels";
 
-export type { StructureLabels as Labels } from "./structure-texts";
 export type ChangeKind = "changed" | "added" | "removed";
 
 /** What the comparison is made with, in the editor and side by side. */
@@ -61,32 +60,42 @@ export const inTheMiddle = (at: number): StateEffect<unknown> => EditorView.scro
 /** With less of the text in the window than this part of it, a difference is not seen with what is around it. */
 const LEAST_IN_SIGHT = 1 / 3;
 
+/** The editor, or the comparison, that stands in a page: the text with the buttons above it. */
+const WHOLE = ".ww-text-editor, .ww-text-comparison";
+
 /**
  * … and only the text moves for it, to the middle of what the window shows of it. The library moves the page as well,
  * and takes the button away that was just pressed. The page moves only where the window shows too little of the text:
- * then the text comes in whole, with the buttons above it.
+ * then the text comes in whole, with the buttons above it — and not even then unless `movesPage` says so: a text that
+ * opens somewhere down a page is not what the person came for.
  */
-export const scrollsAlone: Extension = EditorView.scrollHandler.of((view, { head }, { y }) => {
-  const { node } = view.domAtPos(head);
-  const line = (node instanceof Element ? node : node.parentElement)?.closest(".cm-line");
-  if (y !== "center" || line === undefined || line === null) return false;
-  // Side by side the two texts scroll as one, in the element around them.
-  const text = view.dom.closest(".cm-mergeView") ?? view.scrollDOM;
-  const inWindow = () => {
-    const { top, bottom, height } = text.getBoundingClientRect();
-    return { top, height, from: Math.max(top, 0), to: Math.min(bottom, window.innerHeight) };
-  };
-  let seen = inWindow();
-  if (seen.top < 0 || seen.to - seen.from < seen.height * LEAST_IN_SIGHT) {
-    (view.dom.closest(".ww-structure") ?? text).scrollIntoView({ block: "nearest", behavior: "instant" });
-    seen = inWindow();
-  }
-  const { top } = (line.previousElementSibling?.closest(REMOVED) ?? line).getBoundingClientRect();
-  const { bottom } = line.getBoundingClientRect();
-  // Of more lines than there is room for the first ones: the undo button is there.
-  text.scrollTop += Math.min((top + bottom - seen.from - seen.to) / 2, top - seen.from);
-  return true;
-});
+export const scrollsAlone = (movesPage: () => boolean): Extension =>
+  EditorView.scrollHandler.of((view, { head }, { y }) => {
+    const { node } = view.domAtPos(head);
+    const line = (node instanceof Element ? node : node.parentElement)?.closest(".cm-line");
+    if (y !== "center" || line === undefined || line === null) return false;
+    // Side by side the two texts scroll as one, in the element around them.
+    const text = view.dom.closest(".cm-mergeView") ?? view.scrollDOM;
+    const inWindow = () => {
+      const { top, bottom, height } = text.getBoundingClientRect();
+      return { top, height, from: Math.max(top, 0), to: Math.min(bottom, window.innerHeight) };
+    };
+    let seen = inWindow();
+    if (seen.top < 0 || seen.to - seen.from < seen.height * LEAST_IN_SIGHT) {
+      if (movesPage()) {
+        (view.dom.closest(WHOLE) ?? text).scrollIntoView({ block: "nearest", behavior: "instant" });
+        seen = inWindow();
+      } else {
+        const { top, bottom, height } = text.getBoundingClientRect();
+        seen = { top, height, from: top, to: bottom };
+      }
+    }
+    const { top } = (line.previousElementSibling?.closest(REMOVED) ?? line).getBoundingClientRect();
+    const { bottom } = line.getBoundingClientRect();
+    // Of more lines than there is room for the first ones: the undo button is there.
+    text.scrollTop += Math.min((top + bottom - seen.from - seen.to) / 2, top - seen.from);
+    return true;
+  });
 
 /** The caret in the next group — from the last on to the first — or in the one before. The keyboard stays where it is. */
 export function showGroup(view: EditorView, which: "previous" | "next"): void {
@@ -102,9 +111,9 @@ export function showGroup(view: EditorView, which: "previous" | "next"): void {
 
 /* ---- the undo of one group ---- */
 
-/** One group put back as it is saved — one step of its own for Undo. */
-export function putBack(state: EditorState, saved: Text, { fromA, toA, endA, fromB, toB }: Chunk): TransactionSpec {
-  const lines = saved.sliceString(fromA, endA);
+/** One group put back as it was — one step of its own for Undo. */
+export function putBack(state: EditorState, original: Text, { fromA, toA, endA, fromB, toB }: Chunk): TransactionSpec {
+  const lines = original.sliceString(fromA, endA);
   return {
     // A group's end is one past its last line's: the line break after it goes, or stays, with its lines.
     changes: {
@@ -119,9 +128,9 @@ export function putBack(state: EditorState, saved: Text, { fromA, toA, endA, fro
 }
 
 /** The same done, with the caret there first: Undo leads to where it was before the step — here, where the lines come back. */
-export function putBackIn(view: EditorView, saved: Text, group: Chunk): void {
+export function putBackIn(view: EditorView, original: Text, group: Chunk): void {
   view.dispatch({ selection: { anchor: group.fromB } });
-  view.dispatch(putBack(view.state, saved, group));
+  view.dispatch(putBack(view.state, original, group));
 }
 
 /** Where the keyboard is beside the text. The library finds the key there as it does in the text: also where Z is Я. */
@@ -155,7 +164,7 @@ const putBacks = StateField.define<readonly number[]>({
     const depth = undoDepth(tr.state);
     // Fewer than before: the history is full and dropped its oldest, so the numbers mean other steps now.
     if (depth < undoDepth(tr.startState)) return [];
-    // What somebody else saved came into the text: no step of Undo, and none is another one for it.
+    // What came into the text from the page's data: no step of Undo, and none is another one for it.
     if (tr.annotation(Transaction.addToHistory) === false) return steps;
     const kept = steps.filter((step) => step < depth);
     return tr.isUserEvent("revert") ? [...kept, depth] : kept;
@@ -181,17 +190,17 @@ export const differencesIn = (state: EditorState): Differences => {
 };
 
 const UNDO_WORDS = { changed: "undoChanged", added: "undoAdded", removed: "undoRemoved" } as const;
-/** As much of the saved lines as a screen reader says with the button. */
+/** As much of the original's lines as a screen reader says with the button. */
 const MOST_SAID = 300;
 
-/** Which lines the button is about, in its name and its tip — and, for a screen reader, what was saved there. */
-export function nameUndo(button: HTMLElement, group: Chunk, now: Text, saved: Text, labels: Labels): void {
+/** Which lines the button is about, in its name and its tip — and, for a screen reader, what was there. */
+export function nameUndo(button: HTMLElement, group: Chunk, now: Text, original: Text, labels: TextLabels): void {
   const kind = kindOf(group);
   const from = now.lineAt(group.fromB).number;
   const to = now.lineAt(group.endB).number;
   const lines = filled(from === to ? labels.atLine : labels.atLines, { from: String(from), to: String(to) });
   const name = filled(labels[UNDO_WORDS[kind]], { lines });
-  const was = saved.sliceString(group.fromA, Math.min(group.endA, group.fromA + MOST_SAID)).trim();
+  const was = original.sliceString(group.fromA, Math.min(group.endA, group.fromA + MOST_SAID)).trim();
   button.title = name;
   button.setAttribute("aria-label", name);
   button.setAttribute("aria-description", was);
@@ -212,11 +221,11 @@ function undoIcon(): SVGElement {
 }
 
 /** What it does is for whoever shows it to say: a press is heard on the element around all of them. */
-export function undoButton(): HTMLButtonElement {
+export function undoButton(testId: string): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "ww-structure-undo";
-  button.dataset["testid"] = "structure-undo";
+  button.className = "ww-text-undo";
+  button.dataset["testid"] = testId;
   button.append(undoIcon());
   // The press leaves the caret where it is until the click has done its work.
   button.addEventListener("mousedown", (event) => event.preventDefault());
@@ -225,7 +234,7 @@ export function undoButton(): HTMLButtonElement {
 
 /** The undo button a press was on. */
 export const undoPressed = ({ target }: Event): HTMLElement | null =>
-  target instanceof Element ? target.closest<HTMLElement>(".ww-structure-undo") : null;
+  target instanceof Element ? target.closest<HTMLElement>(".ww-text-undo") : null;
 
 /* ---- the lines, by their kind ---- */
 
@@ -239,11 +248,11 @@ class Bar extends GutterMarker {
 }
 
 const marksFor = (kind: ChangeKind) => {
-  const name = `ww-structure-${kind}`;
+  const name = `ww-text-${kind}`;
   const attributes = { "data-change": kind };
   return {
     line: Decoration.line({ class: name, attributes }),
-    current: Decoration.line({ class: `${name} ww-structure-current`, attributes }),
+    current: Decoration.line({ class: `${name} ww-text-current`, attributes }),
     bar: new Bar(name),
   };
 };
@@ -253,10 +262,10 @@ const MARKS = { changed: marksFor("changed"), added: marksFor("added"), removed:
 function marksIn({ state, viewport }: EditorView) {
   const lines = new RangeSetBuilder<Decoration>();
   const bars = new RangeSetBuilder<GutterMarker>();
-  const saved = getChunks(state)?.side === "a";
-  const current = saved ? -1 : currentIn(state);
+  const isOriginal = getChunks(state)?.side === "a";
+  const current = isOriginal ? -1 : currentIn(state);
   for (const [index, group] of groupsIn(state).entries()) {
-    const [from, to] = saved ? [group.fromA, group.toA] : [group.fromB, group.toB];
+    const [from, to] = isOriginal ? [group.fromA, group.toA] : [group.fromB, group.toB];
     if (from > viewport.to) break;
     const { bar, ...as } = MARKS[kindOf(group)];
     const line = index === current ? as.current : as.line;
@@ -290,7 +299,7 @@ const marks = ViewPlugin.fromClass(
 export const lineMarks = ({ removedLines }: { removedLines: boolean }): Extension => [
   marks,
   gutter({
-    class: "ww-structure-bars",
+    class: "ww-text-bars",
     markers: (view) => view.plugin(marks)?.marks.bars ?? RangeSet.empty,
     // Of what stands between the lines; the row that is there in place of unchanged lines is at no group.
     widgetMarker: ({ state }, _widget, { from }) =>
@@ -300,12 +309,20 @@ export const lineMarks = ({ removedLines }: { removedLines: boolean }): Extensio
 
 /* ---- all of it, for one text ---- */
 
-export interface MarksInput {
-  /** The text as it is saved. */
-  saved: string;
-  labels: () => Labels;
+/** The undo of each group, where the text can be written in. */
+export interface PutsBack {
+  /** What a test finds the buttons by. */
+  testId: string;
   /** A group was put back, and its button is gone: where the keyboard goes. */
   onPutBack: () => void;
+}
+
+export interface MarksInput {
+  /** The text it is compared with. */
+  original: string;
+  labels: () => TextLabels;
+  /** Without it the changes are only shown. */
+  putsBack: PutsBack | undefined;
   /** Only the lines around a change are shown; the others are one row, which a press opens. */
   folded?: boolean;
 }
@@ -364,8 +381,8 @@ class BetweenTheLines {
       this.view.focus();
     } else if (putAway !== null || rowAt(event, REMOVED) !== null) undoBeside(this.view, event);
   };
-  private groupOf(button: HTMLElement): Chunk | undefined {
-    const at = this.view.posAtDOM(button);
+  private groupOf(element: HTMLElement): Chunk | undefined {
+    const at = this.view.posAtDOM(element);
     return groupsIn(this.view.state).find((group) => group.fromB === at);
   }
   private readonly press = (event: Event) => {
@@ -373,7 +390,7 @@ class BetweenTheLines {
     const group = button === null ? undefined : this.groupOf(button);
     if (group === undefined) return;
     putBackIn(this.view, getOriginalDoc(this.view.state), group);
-    this.input.onPutBack();
+    this.input.putsBack?.onPutBack();
   };
   private readonly names = {
     key: this,
@@ -381,13 +398,13 @@ class BetweenTheLines {
     write: () => {
       const { state, contentDOM } = this.view;
       const current = groupsIn(state)[currentIn(state)];
-      for (const button of contentDOM.querySelectorAll<HTMLElement>(".ww-structure-undo")) {
-        const group = this.groupOf(button);
-        const lines = button.closest<HTMLElement>(REMOVED);
-        if (group === undefined || lines === null) continue;
-        nameUndo(button, group, state.doc, getOriginalDoc(state), this.input.labels());
+      for (const lines of contentDOM.querySelectorAll<HTMLElement>(REMOVED)) {
+        const group = this.groupOf(lines);
+        if (group === undefined) continue;
+        const button = lines.querySelector<HTMLElement>(".ww-text-undo");
+        if (button !== null) nameUndo(button, group, state.doc, getOriginalDoc(state), this.input.labels());
         lines.dataset["kind"] = kindOf(group);
-        lines.classList.toggle("ww-structure-current", group === current);
+        lines.classList.toggle("ww-text-current", group === current);
         if (group.fromA < group.toA) lines.dataset["change"] = "removed";
       }
       for (const row of contentDOM.querySelectorAll<HTMLElement>(PUT_AWAY)) row.tabIndex = 0;
@@ -398,21 +415,23 @@ class BetweenTheLines {
   }
 }
 
-/** The changes of a text against the saved one, in the text itself: the lines removed stand where they were. */
-export const changeMarks = (input: MarksInput): Extension => [
+/** The changes of a text against its original, in the text itself: the lines removed stand where they were. */
+export const changeMarks = ({ putsBack, ...input }: MarksInput): Extension => [
   unifiedMergeView({
-    original: input.saved,
+    original: input.original,
     diffConfig: COMPARISON,
     gutter: false,
     // A few lines are not a JSON of their own: read as one, their names would have the colour of a value.
     syntaxHighlightDeletions: false,
     ...(input.folded === true ? { collapseUnchanged: { margin: AROUND } } : {}),
     // Asked for two buttons a group, it is given one: there is nothing to accept here.
-    mergeControls: (type) => (type === "reject" ? undoButton() : document.createElement("span")),
+    mergeControls:
+      putsBack !== undefined &&
+      ((type) => (type === "reject" ? undoButton(putsBack.testId) : document.createElement("span"))),
   }),
   lineMarks({ removedLines: true }),
   putBacks,
   // The library's own words, by its own key for them.
   EditorState.phrases.of({ "$ unchanged lines": input.labels().unchangedLines }),
-  ViewPlugin.define((view) => new BetweenTheLines(view, input)),
+  ViewPlugin.define((view) => new BetweenTheLines(view, { putsBack, ...input })),
 ];

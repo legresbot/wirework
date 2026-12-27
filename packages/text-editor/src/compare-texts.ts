@@ -1,5 +1,5 @@
 /**
- * How the structure's text is compared with the saved one (doc/ADR/0033-page-structure-as-text.md, "What changed"),
+ * How a text is compared with another one (doc/ADR/0033-page-structure-as-text.md, "What changed"),
  * as pure functions: by LINES first, and by characters only inside the lines that differ — what `@codemirror/merge`
  * is given in place of its own comparison. That one goes by characters alone: where every one of 500 cells changed it
  * either gives up, and marks the whole text, or takes up to seconds, and the text is compared at every key.
