@@ -387,7 +387,13 @@ describe("a question that stands for a while", () => {
 });
 
 describe("a step that saves on its way", () => {
-  function Inside({ changes, goTo }: { changes: number; goTo: (at: string | undefined) => unknown }) {
+  interface InsideProps {
+    changes: number;
+    goTo: (at: string | undefined) => unknown;
+    lock?: "permission";
+    onCancel?: () => void;
+  }
+  function Inside({ changes, goTo, lock, onCancel = () => undefined }: InsideProps) {
     const toolbar = usePageToolbar({
       page: "demo",
       at: "card-1",
@@ -398,10 +404,10 @@ describe("a step that saves on its way", () => {
       onSelectEngine: () => undefined,
       editing: true,
       pendingChanges: changes,
-      editLock: undefined,
+      editLock: lock,
       onEdit: () => undefined,
       onSave: () => undefined,
-      onCancel: () => undefined,
+      onCancel,
       overlay: true,
       overlayLock: undefined,
       onToggleOverlay: () => undefined,
@@ -426,6 +432,53 @@ describe("a step that saves on its way", () => {
     fireEvent.click(within(question).getByRole("button", { name: "Keep editing" }));
     expect(goTo).not.toHaveBeenCalled();
   });
+
+  it("regression: a breadcrumb promises to save nothing that is locked: it asks whether to let it go", async () => {
+    const done: string[] = [];
+    const goTo = () => void done.push("up");
+    render(<Inside changes={2} goTo={goTo} lock="permission" onCancel={() => void done.push("discarded")} />);
+    press("demo");
+    const question = await screen.findByRole("dialog");
+    expect(question.textContent).toContain("Discard 2 unsaved changes?");
+    fireEvent.click(within(question).getByRole("button", { name: "Discard changes" }));
+    expect(done).toEqual(["discarded", "up"]);
+  });
+
+  it.each([
+    ["Keep editing", []],
+    ["Discard changes", ["discarded", "inside"]],
+  ])(
+    "regression: the host's own step does the same once the permission went — nothing is lost on “%s”",
+    async (answer, then) => {
+      const done: string[] = [];
+      function Page() {
+        const guard = useSaveGuard(
+          {
+            editing: true,
+            pendingChanges: 1,
+            audience: { value: "me", options: [{ value: "me", kind: "me" }], choose: () => undefined },
+            editLock: "permission",
+            cancel: () => void done.push("discarded"),
+          },
+          DEFAULT_CUSTOMIZE_TEXTS,
+        );
+        return (
+          <>
+            {guard.holder}
+            <button type="button" onClick={() => guard.guarded(() => done.push("inside"))}>
+              Edit content
+            </button>
+          </>
+        );
+      }
+      render(<Page />);
+      press("Edit content");
+      const question = await screen.findByRole("dialog");
+      expect(question.textContent).toContain("Discard 1 unsaved change?");
+      fireEvent.click(within(question).getByRole("button", { name: answer }));
+      expect(done).toEqual(then);
+    },
+  );
 
   it.each([
     ["committed", "Saved. Only you see the page like this."],

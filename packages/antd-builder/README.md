@@ -59,7 +59,9 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   and Show again. The editor's code is a chunk of its own, asked for when it
   is first shown.
 - `useSaveGuard(toolbar, texts)` asks before a step that SAVES on its way
-  (`guarded(step)`, `holder`): "Edit content" of a container.
+  (`guarded(step)`, `holder`): "Edit content" of a container. Give it the
+  whole toolbar: by its `editLock` and `cancel` it asks, once the permission
+  went, whether to discard what cannot be saved.
 - `useDiscardGuard(toolbar, texts)` is the question before changes are
   thrown away, on its own, for what
   ends an edit from OUTSIDE the bar — a host's sign-in, its router leaving

@@ -6,10 +6,10 @@
  * Exported on its own: the bar's breadcrumbs ask with it, and so does the host's "Edit content" on the page.
  */
 import { createElement, Fragment, useCallback, type ReactNode } from "react";
-import { message, Modal } from "antd";
+import { message, Modal, type ModalFuncProps } from "antd";
 import type { MessageInstance } from "antd/es/message/interface";
 import type { AudienceOption, PageToolbarState } from "@wirework/builder";
-import { filled, forAudience, type CustomizeTexts } from "./customize-texts";
+import { counted, filled, forAudience, type CustomizeTexts } from "./customize-texts";
 import { TOAST } from "./widget-words";
 
 /** Who the page is customized for, as the host lists them — or, for a role nobody listed, by the choice itself. */
@@ -20,6 +20,15 @@ export function audienceShown({ audience }: Pick<PageToolbarState, "audience">):
 
 /** What the toolbar says of an edit that Save's words depend on. A host's own toolbar may leave the last one out. */
 type Saving = Pick<PageToolbarState, "audience"> & Partial<Pick<PageToolbarState, "reachesEveryone">>;
+
+/** The question before unsaved changes are thrown away, whoever asks it. */
+export const discardQuestion = (unsaved: number, { labels }: CustomizeTexts): ModalFuncProps => ({
+  title: counted(unsaved, labels.discardTitle, labels.discardTitleMany),
+  content: labels.discardText,
+  okText: labels.discardOk,
+  okButtonProps: { danger: true },
+  cancelText: labels.keepEditing,
+});
 
 /** What Save says, before and after it: for whom — everyone too, where a role's edit changed what a widget reads or does. */
 export function saveWords(toolbar: Saving, texts: CustomizeTexts): { save: string; saved: string } {
@@ -47,23 +56,36 @@ export interface SaveGuard {
   /**
    * Run an action that SAVES the open edit before it does anything else — asking first when there is something to save.
    * What the action returns is taken for the save's outcome (`useLayoutNavigation`'s `editLayout` and `goTo` say it).
+   * What cannot be saved any more (the toolbar's `editLock`) is not promised to be: the question is then whether to let
+   * it go, and `cancel` ends the edit before the action.
    */
   guarded: (action: () => unknown) => void;
 }
 
 export function useSaveGuard(
-  toolbar: Pick<PageToolbarState, "editing" | "pendingChanges"> & Saving,
+  toolbar: Pick<PageToolbarState, "editing" | "pendingChanges"> &
+    Partial<Pick<PageToolbarState, "editLock" | "cancel">> &
+    Saving,
   texts: CustomizeTexts,
 ): SaveGuard {
   const [modal, modalHolder] = Modal.useModal();
   const [toast, toastHolder] = message.useMessage();
-  const unsaved = toolbar.editing && toolbar.pendingChanges > 0;
+  const { editLock, cancel } = toolbar;
+  const unsaved = toolbar.editing ? toolbar.pendingChanges : 0;
   // The words and not the audience, which is another object at every render: a host gives `guarded` to its page.
   const { save, saved } = saveWords(toolbar, texts);
   const guarded = useCallback(
     (action: () => unknown) => {
-      if (!unsaved) {
+      if (unsaved === 0) {
         action();
+        return;
+      }
+      if (editLock !== undefined && cancel !== undefined) {
+        const discard = () => {
+          cancel();
+          action();
+        };
+        void modal.confirm({ ...discardQuestion(unsaved, texts), onOk: discard });
         return;
       }
       void modal.confirm({
@@ -74,7 +96,7 @@ export function useSaveGuard(
         onOk: () => sayOutcome(toast, action(), saved, texts),
       });
     },
-    [unsaved, save, saved, texts, modal, toast],
+    [unsaved, editLock, cancel, save, saved, texts, modal, toast],
   );
   return { holder: createElement(Fragment, null, modalHolder, toastHolder), guarded };
 }

@@ -371,7 +371,8 @@ that the open edit's changes go with it. With no changes nothing is asked. A
 step that SAVES on its way — into the layout inside a widget and back up
 (ADR-0009) — asks too, "Save what you changed before you go on?", because the
 strip says that nothing is kept until Save (`useSaveGuard`, exported for the
-host's "Edit content"). What ends an edit from
+host's "Edit content"). What cannot be saved any more is not promised to be:
+the question is then whether to discard it. What ends an edit from
 OUTSIDE the bar asks the same question through `useDiscardGuard`, which the
 package exports: the playground asks before "Sign in as" and holds its
 router's navigation away (`useBlocker`) until the person answers; a reload

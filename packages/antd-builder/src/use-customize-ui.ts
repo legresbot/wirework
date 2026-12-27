@@ -20,7 +20,7 @@ import {
   viewTitle,
   type CustomizeTexts,
 } from "./customize-texts";
-import { saveWords, sayOutcome, useSaveGuard } from "./use-save-guard";
+import { discardQuestion, saveWords, sayOutcome, useSaveGuard } from "./use-save-guard";
 import { TOAST } from "./widget-words";
 
 /** The text onto the clipboard; false where the browser refuses (a page not served over https, a denied permission). */
@@ -61,7 +61,6 @@ export function useDiscardGuard(
     return () => window.removeEventListener("beforeunload", warn);
   }, [unsaved]);
 
-  const { labels } = texts;
   const ask = useCallback(
     (discard: () => void, keep?: () => void) => {
       if (unsaved === 0) {
@@ -69,16 +68,12 @@ export function useDiscardGuard(
         return;
       }
       void modal.confirm({
-        title: counted(unsaved, labels.discardTitle, labels.discardTitleMany),
-        content: labels.discardText,
-        okText: labels.discardOk,
-        okButtonProps: { danger: true },
-        cancelText: labels.keepEditing,
+        ...discardQuestion(unsaved, texts),
         onOk: discard,
         ...(keep === undefined ? {} : { onCancel: keep }),
       });
     },
-    [unsaved, modal, labels],
+    [unsaved, modal, texts],
   );
   const guarded = useCallback((action: () => void) => ask(action), [ask]);
   return { holder, guarded, ask };
@@ -264,11 +259,11 @@ export function useCustomizeUi(
     [problem, endingEdit],
   );
   const { guarded: savingFirst } = saveGuard;
-  // What cannot be saved is not promised to be: the question is whether to let it go.
-  const canSave = problem === undefined && toolbar.editLock === undefined;
+  // A text the page cannot take cannot be saved: the question is whether to let it go, as the guard's own is where the
+  // permission went.
   const savingEdit = useCallback(
-    (action: () => unknown) => (canSave ? savingFirst(action) : endingEdit(action)),
-    [canSave, savingFirst, endingEdit],
+    (action: () => unknown) => (problem === undefined ? savingFirst(action) : endingEdit(action)),
+    [problem, savingFirst, endingEdit],
   );
   const inText = structure?.open === true;
   const leaveStructure = useCallback(
