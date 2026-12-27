@@ -408,7 +408,7 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
     Then the dialog says the new view is saved for "Only me"
     And the name offered is "Original page copy"
 
-  Scenario: Beside Save, what was changed is kept as a new version, and the one it was changed in stays as it was
+  Scenario: Beside Save, what was changed is kept as a new version, and the one it was changed in keeps its layout
     Given I open the "settings" page
     When I edit the page
     And I remove the cell "echo-demo"

@@ -122,8 +122,8 @@ export const SavingAsANewView: Story = {
 };
 
 /**
- * Behind the arrow beside Save, what was changed becomes a version of its own, and the one it was changed in stays as
- * it was. The arrow is there before the first change, so nothing moves with it; the keyboard goes there and comes back.
+ * Behind the arrow beside Save, what was changed becomes a version of its own, and the one it was changed in keeps
+ * its layout. The arrow is there before the first change, so nothing moves with it; the keyboard goes there and comes back.
  */
 export const KeepingTheOldVersionToo: Story = {
   args: { trees: withMine },
@@ -142,7 +142,9 @@ export const KeepingTheOldVersionToo: Story = {
     await expect(arrow).toHaveFocus();
     await userEvent.keyboard("{Enter}");
     const entry = await page().findByRole("menuitem", { name: /Save as a new version…/ });
-    await expect(entry).toHaveTextContent("“mine” keeps its layout.");
+    await expect(entry).toHaveTextContent(
+      "“mine” keeps its layout. What you set in a widget changes in every version.",
+    );
     await waitFor(() => expect(entry).toHaveFocus());
     // antd reads the key's code, which a typed "{Enter}" does not carry.
     await fireEvent.keyDown(entry, { key: "Enter", keyCode: 13 });

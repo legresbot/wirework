@@ -18,7 +18,7 @@ see it.", how many changes wait, **Undo**, **Redo**, **Discard** and **Save
 for me** — in another colour when it is anybody else's page. NOTHING IS KEPT
 BEFORE SAVE, an added widget neither; one press is one change, and one Undo
 takes one back. Behind the arrow of **Save for me** what was changed becomes a
-new version under a name, and the one it was changed in stays as it was.
+new version under a name, and the one it was changed in keeps its layout.
 
 What is seldom needed — save a copy, rename, share, import, delete, see the
 page as somebody else — is ONE menu behind three dots and opens DIALOGS; the
@@ -240,8 +240,9 @@ with `data-audience`, stands in the line's place:
   reader): **Save as a new version…** (`save-as-new`), for who has changes and
   wants to keep the old and the new. It was in the three dots alone, where
   nobody who is about to save looks; it is there still. A line under it says
-  which version keeps its layout ("“mine” keeps its layout."), then the dialog
-  asks for the name. Save has its word, its place and its effect as before.
+  which version keeps its layout, and that what is set in a widget changes in
+  every version (ADR-0006); then the dialog asks for the name. Save has its
+  word, its place and its effect as before.
   The arrow is locked when Save is, for the same reason, and while there is
   nothing to save. An unfinished form comes first, as with Save. Inside a card,
   in an edit for EVERYONE, the entry is locked, here and in the three dots

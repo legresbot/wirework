@@ -395,7 +395,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     pageActions: "Page actions",
     saveAs: "Save as a new version…",
     saveOthers: "Other ways to save",
-    saveAsHint: "You give it a name. “{name}” keeps its layout.",
+    saveAsHint: "You give it a name. “{name}” keeps its layout. What you set in a widget changes in every version.",
     rename: "Rename…",
     share: "Share as a file…",
     importView: "Import a version…",

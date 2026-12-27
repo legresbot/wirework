@@ -318,7 +318,7 @@ describe("the arrow beside Save", () => {
     fireEvent.click(await screen.findByTestId("save-as-new"));
   };
 
-  it("keeps what was changed as a version of its own, and the one it began with as it was", async () => {
+  it("keeps what was changed as a version of its own, and the one it began with keeps its layout", async () => {
     const onCommit = vi.fn();
     render(<Customized trees={withMine()} onCommit={onCommit} />);
     press(/Customize for me/);
@@ -327,7 +327,9 @@ describe("the arrow beside Save", () => {
     expect(screen.getByTestId("page-save").textContent).toBe("Save for me");
     press("Other ways to save");
     const other = await screen.findByTestId("save-as-new");
-    expect(other.textContent).toBe("Save as a new version…You give it a name. “mine” keeps its layout.");
+    expect(other.textContent).toBe(
+      "Save as a new version…You give it a name. “mine” keeps its layout. What you set in a widget changes in every version.",
+    );
     fireEvent.click(other);
     const name = await screen.findByTestId("view-name");
     expect(onCommit).not.toHaveBeenCalled();
