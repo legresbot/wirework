@@ -1,6 +1,7 @@
 /**
  * Edit-mode chrome for one cell: the Edit and Remove actions, and for a
- * container one "Edit content" per layout it holds (doc/ADR/0009-containers.md)
+ * container "Edit content" — or, for each of several tabs or panels,
+ * "Edit “Runs”" by its label (doc/ADR/0009-containers.md) —
  * and, where the host offers it, "Reset to original" for a layout of the
  * viewer's own inside it.
  * Engines place it (grid handle bar, flex item header, a tab header, ...);
@@ -11,7 +12,7 @@
  * the tab) would make a change of its own out of the same press. Render-only.
  */
 import type { PointerEvent, MouseEvent } from "react";
-import { layoutsOf, type ResolvedCell } from "@wirework/engine";
+import { layoutPart, layoutsOf, type ResolvedCell } from "@wirework/engine";
 
 const keepPress = (event: PointerEvent | MouseEvent): void => event.stopPropagation();
 /** The click does what the button says, and nothing else on the page hears of it. */
@@ -66,7 +67,10 @@ export function CellChrome({
 }: CellChromeProps) {
   const held = cell.definition ? layoutsOf(cell.definition, cell.viewModel) : [];
   const layouts = onEditLayout ? held : [];
-  const layoutLabel = (path: string) => (layouts.length === 1 ? "Edit content" : `Edit ${path}`);
+  const layoutLabel = (path: string) => {
+    const part = layouts.length === 1 ? undefined : layoutPart(cell.viewModel, path);
+    return part === undefined ? "Edit content" : `Edit “${part.label ?? part.number}”`;
+  };
   const of = (label: string) => (title === undefined ? undefined : `${label}: ${title}`);
   return (
     <span className="ww-cell-actions">

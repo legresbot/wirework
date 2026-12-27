@@ -7,6 +7,7 @@
  */
 import {
   getPath,
+  isPlainObject,
   setPath,
   type AnyWidgetDefinition,
   type CellBase,
@@ -33,6 +34,22 @@ export { innerCellKey, layoutChain } from "./layers";
  */
 export const layoutsOf = (definition: AnyWidgetDefinition, viewModel: unknown): HeldLayout[] =>
   (definition.contains ?? []).flatMap((setting) => layoutsUnder(setting, viewModel));
+
+/** Which of a widget's layouts one is, where it holds a list of them: counted from 1, and what the page calls it. */
+export interface LayoutPart {
+  number: number;
+  /** The label of the tab, of the panel. */
+  label?: string;
+}
+
+/** The part of a widget the layout at `path` is ("tabs.0.content": its first tab); undefined for the one a widget holds whole. */
+export function layoutPart(viewModel: unknown, path: string): LayoutPart | undefined {
+  const [setting = "", index] = path.split(".");
+  if (index === undefined) return undefined;
+  const item = getPath(viewModel, [setting, index]);
+  const label = isPlainObject(item) ? item["label"] : undefined;
+  return { number: Number(index) + 1, ...(typeof label === "string" && label.trim() !== "" ? { label } : {}) };
+}
 
 /** One step of a chain of containers: the container's cell and the layout taken inside it. */
 export interface ChainStep {

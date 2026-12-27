@@ -5,7 +5,8 @@
  *  - a cell taken off the page took the focus with it — the button pressed was its own —: the focus goes on to the
  *    same button of the next cell, so the keyboard takes off several in a row and is never back at the page's top;
  *  - a cell that ARRIVED — added, or shown again — may be anywhere on a long page: it is scrolled into view, marked
- *    (`data-arrived`, styles.css) until the next change, and its own tools hold the focus.
+ *    (`data-arrived`, styles.css) until the next change, and its own tools hold the focus. So is the container a person
+ *    comes back to from the layout inside it: there the focus is on the button that led in.
  *
  * What is looked for is the page's own chrome and cells, never an engine's elements: a library builds its DOM when it
  * likes, so a cell just come is waited for, frame by frame.
@@ -13,9 +14,11 @@
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { ResolvedCell } from "@wirework/engine";
 
-/** A cell that came to the page; a new object each time, also when the same cell comes again. */
+/** A cell that came to the page, or was come back to; a new object each time, also when the same cell comes again. */
 export interface ArrivedCell {
   cellId: string;
+  /** Come back to from the layout it holds there. */
+  layoutPath?: string;
 }
 
 /** Frames a layout library may take to build a cell that came: about a second. */
@@ -81,9 +84,13 @@ export function useArrival(root: RefObject<HTMLElement | null>, arrived: Arrived
       }
       place.setAttribute("data-arrived", "true");
       place.scrollIntoView({ block: "center" });
-      root.current
-        ?.querySelector<HTMLElement>(`.ww-cell-actions [data-cell="${CSS.escape(arrived.cellId)}"]:enabled`)
-        ?.focus({ preventScroll: true });
+      const { cellId, layoutPath } = arrived;
+      const tools = `.ww-cell-actions [data-cell="${CSS.escape(cellId)}"]`;
+      const door = layoutPath === undefined ? undefined : `${tools}[data-layout="${CSS.escape(layoutPath)}"]`;
+      const tool = [door, `${tools}:enabled`]
+        .map((selector) => (selector === undefined ? null : root.current?.querySelector<HTMLElement>(selector)))
+        .find((element) => element != null);
+      tool?.focus({ preventScroll: true });
     };
     frame = requestAnimationFrame(() => look(PATIENCE));
     return () => {
