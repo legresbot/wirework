@@ -118,7 +118,8 @@ a user's copy of the view shows the new one, without the settings they made
 for the old, and a view file from before is refused; `EditLock` has the code
 `"refused-data"` — a UI with words of its own needs one for it; `usePageViews`
 reads the user's document in the formats of its `door`, so give it one when
-your application has `migrations`.
+your application has `migrations`; `useBuilder` places no new widget with the
+target `"user"` — a personal view holds the page's widgets only.
 
 Breaking since 6 November 2026: `PageViewsInput.withUserOverlay` and
 `PageEditingInput.withUserOverlay` are gone (the target says it);

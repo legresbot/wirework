@@ -6,9 +6,11 @@
  */
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { createMigrations, defineMigration, renameWidget } from "@wirework/engine";
 import type { EditLock } from "../locks";
 import type { Commit, EditableTrees } from "../use-commit";
 import type { EditTarget } from "../page-edits";
+import type { ViewFileDoor } from "../page-views";
 import { usePageViews } from "../use-page-views";
 import {
   box,
@@ -27,6 +29,7 @@ interface Props {
   roles?: readonly string[] | undefined;
   shown: string | undefined;
   trees: EditableTrees;
+  door?: ViewFileDoor | undefined;
 }
 
 const compact = { engine: "list", cells: [] };
@@ -112,6 +115,20 @@ describe("usePageViews — the list", () => {
     expect(result.current.panel?.text).toContain('"name": "default"');
     // And a view that is only in the refused document is no view.
     expect(setup({ trees, shown: "mine" }).result.current.canShare).toBe(false);
+  });
+
+  it("reads the user's document in the application's data format, which the door gives", () => {
+    const migrations = createMigrations();
+    migrations.register(defineMigration({ owner: "app", to: 2, cell: renameWidget("old-counter", "counter") }));
+    const trees = treesWithViews();
+    trees.userViewModels = { ...trees.userViewModels, versions: { app: 2 } };
+    const { result, commit } = setup({ trees, door: { migrations, registry: registryWith(counter) } });
+    expect(result.current.editLock).toBeUndefined();
+    expect(result.current.shown).toEqual({ name: "mine", kind: "user" });
+    act(() => result.current.select("compact"));
+    expect(committedUser(commit)).toMatchObject({ view: "compact" });
+    // Without it nobody can say what the document means: it is kept, and locked.
+    expect(setup({ trees }).result.current.editLock).toBe("newer-data");
   });
 
   it("chooses nothing while the overlay is off", () => {
@@ -444,6 +461,8 @@ describe("usePageViews — a shared view carries the layouts inside its containe
     for (const [target, roles] of [
       ["user", ["qa"]],
       ["base", []],
+      // For everyone the roles of the one who imports are nobody's.
+      ["base", ["qa", "admin"]],
     ] as const) {
       const refused = importing(text, { trees, target, roles, shown: "default" });
       expect(refused.result.current.panel?.problem).toEqual({ kind: "foreign-cell", cell: "added" });
@@ -454,6 +473,18 @@ describe("usePageViews — a shared view carries the layouts inside its containe
       expect(taken.result.current.panel).toBeUndefined();
       expect(taken.commit).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it("reads the page for everyone without the roles of the one who imports: a container only a role has is none", () => {
+    const trees = treesWithBox();
+    const content = { engine: "list", cells: [cell({ id: "extra", widget: "box", model: "widgets.custom.custom-2" })] };
+    trees.viewModels.roles = {
+      admin: { pages: { demo: { cells: { "custom-2": { settings: { default: { content } } } } } } },
+    };
+    const text = tampered({ "custom-2/extra": { settings: { default: { content: inside } } } });
+    const { result, commit } = importing(text, { trees, target: "base", roles: ["admin"], shown: "default" });
+    expect(result.current.panel).toBeUndefined();
+    expect(commit).toHaveBeenCalledTimes(1);
   });
 
   it("leaves out what names no container of the view, and imports the rest", () => {

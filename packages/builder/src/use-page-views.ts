@@ -262,11 +262,12 @@ export function usePageViews({
     if (parsed.file.page !== page) return refuse({ kind: "other-page", page: parsed.file.page });
     // The file is somebody else's: of its cells only the layouts inside this view's containers are taken — anything
     // beside them, a layout its engine refuses, or a cell the page does not have refuses the file
-    // (doc/ADR/0019-security.md) — the page as those the view is for have it: `roles` are theirs, none for everyone.
+    // (doc/ADR/0019-security.md) — the page as those the view is for have it: for everyone no role counts, whoever imports.
     const own = target === "user" ? trees.userViewModels : undefined;
-    const overlays = overlayLayers(trees.viewModels, roles, own, migrations);
+    const theirRoles = target === "base" ? [] : roles;
+    const overlays = overlayLayers(trees.viewModels, theirRoles, own, migrations);
     const inside = viewLayoutCells(
-      { registry, layoutEngines, viewModels: trees.viewModels, overlays, page, roles },
+      { registry, layoutEngines, viewModels: trees.viewModels, overlays, page, roles: theirRoles },
       parsed.file.template,
       parsed.file.cells,
     );
