@@ -91,15 +91,15 @@ Then, only if the decision needs it: what the code did before.
 
 ## 3. Details
 
-The decision in full as it stands now, in the present tense, under plain topic
-headings: the rules, the names (settings, ports, events, functions,
-files), what is not built, how it is tested in one line, and last the
-points still open for the owner.
+The decision as it stands now, in the present tense, under plain topic
+headings: the rules and their reasons, the names a reader will search for
+(settings, ports, events, files), how it is tested in one line, what is
+not built, and last the points still open for the owner.
 
 ## 4. Options weighed
 
-Each option weighed, in a line or three, with why it was dropped or
-chosen; the measurements and trade-offs that still explain the decision.
+A list. For each option: what it is, dropped or chosen, and why, in one
+to three short sentences. A number only where it explains the choice.
 ```
 
 Rules for every record:
@@ -111,10 +111,24 @@ Rules for every record:
   asked for it or in which words.
 - No dates, and no "amended", "built on", "it was … before": change the
   text to say what is true now.
-- Say a thing once. Lists of e2e steps and of what the demo's pages show
-  live in `CLAUDE.md`, not here.
+- Say a thing once, in the place where a reader looks for it. Point to
+  another record instead of repeating it.
+- No code that repeats the source: name the file. A code block only where
+  the shape itself is the decision, such as what a page's author writes.
+- Leave out what only the code or a test needs: `data-*` names, test ids,
+  helper functions, names of stories and scenarios. Lists of e2e steps and
+  of what the demo's pages show live in `CLAUDE.md`.
+- An option says why it was dropped, not when it was built or who
+  declined it.
 - Keep a topic heading's words when you can — other files cite records by
   them (`ADR-0007 "The column menu"`).
+- Short sentences, one thought each, in common words. No capitals for
+  emphasis. Bold only for a term where it is defined, and for the labels
+  of the Problem. Explain a word of this project where it first appears.
+- A table only when every cell is a few words. Otherwise a list: records
+  are read on phones.
+- Before you finish, read the record as a stranger and take out every
+  sentence nobody would miss. A decision, its reason and its limits stay.
 
 Add the record's line to the table above, and to the list of documents in
 CLAUDE.md.
