@@ -513,19 +513,18 @@ const literal = (text: string): string => text.replace(/[\\^$.*+?()[\]{}|]/g, "\
 
 /**
  * Whether a name is one of those the page itself says for a view nobody named — "Original page", "My version 2", "Page
- * of the qa role" —, however its letters are written: a view called so by a person could not be told from it.
+ * of the qa role" —, however its letters are written: a view called so by a person could not be told from it. In the
+ * place of a number stands a number and nothing else: "My version copy", the name offered for a copy, is free.
  */
 export function isViewTitle(name: string, { labels }: CustomizeTexts): boolean {
   const { originalView, ownView, ownViewNumbered, roleView } = labels;
-  return [originalView, ownView, ownViewNumbered, roleView].some((words) =>
-    new RegExp(
-      `^${words
-        .split(/\{\w+\}/)
-        .map(literal)
-        .join("\\S+")}$`,
-      "iu",
-    ).test(name),
-  );
+  return [originalView, ownView, ownViewNumbered, roleView].some((words) => {
+    // Split by its slots, a text has their names at every second place.
+    const parts = words
+      .split(/\{(\w+)\}/)
+      .map((part, at) => (at % 2 === 0 ? literal(part) : part === "number" ? "\\d+" : "\\S+"));
+    return new RegExp(`^${parts.join("")}$`, "iu").test(name);
+  });
 }
 
 /** What "Back to the original" takes away and what it leaves, a sentence each. */

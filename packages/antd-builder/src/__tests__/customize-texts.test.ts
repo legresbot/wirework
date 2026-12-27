@@ -81,16 +81,20 @@ describe("isViewTitle", () => {
     for (const name of ["Original page", "original PAGE", "My version", "My version 12", "Page of the sales-eu role"]) {
       expect(said(name), name).toBe(true);
     }
-    for (const name of ["Original page copy", "My versions", "My version of Monday", "Original"]) {
+    for (const name of ["Original page copy", "My version copy", "My version final", "My versions", "Original"]) {
       expect(said(name), name).toBe(false);
     }
   });
 
-  it("knows them in a host's own words, whatever signs are in them", () => {
+  it("knows them in a host's own words, whatever signs are in them, wherever the number stands — or nowhere", () => {
     const texts = textsOf({ labels: { originalView: "Übersicht (Original)", ownViewNumbered: "{number}. Fassung" } });
     expect(isViewTitle("übersicht (original)", texts)).toBe(true);
     expect(isViewTitle("2. Fassung", texts)).toBe(true);
+    expect(isViewTitle("Letzte. Fassung", texts)).toBe(false);
     expect(isViewTitle("Original page", texts)).toBe(false);
+    const unnumbered = textsOf({ labels: { ownViewNumbered: "Another of mine" } });
+    expect(isViewTitle("another of mine", unnumbered)).toBe(true);
+    expect(isViewTitle("Another of mine copy", unnumbered)).toBe(false);
   });
 });
 

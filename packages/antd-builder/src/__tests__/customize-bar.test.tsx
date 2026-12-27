@@ -403,6 +403,46 @@ describe("saving under a name", () => {
     await said("Saved the view “Original page”");
   });
 
+  const layout = { engine: "list", cells: [] };
+  /** The page with a version of one's own that is shown, by the name it is kept under. */
+  const ownView = (view: string) => twoCounters({ pages: { demo: { view, templates: { [view]: layout } } } });
+  const ofRole = () => {
+    const trees = twoCounters();
+    trees.viewModels.roles = { qa: { pages: { demo: { view: "qa", templates: { qa: layout } } } } };
+    return trees;
+  };
+  /** Another language's words, the number first — with a dot, which a name may not have — or nowhere. */
+  const numberFirst = { ownView: "Meine Fassung", ownViewNumbered: "{number}. Fassung", copyName: "Kopie von {name}" };
+  const noNumber = { ownViewNumbered: "Another of mine" };
+
+  it.each([
+    ["the original page", twoCounters(), "user", {}, "Original page copy"],
+    ["one's own that nobody named", ownView("my-own"), "user", {}, "My version copy"],
+    ["the second of those", ownView("my-own-2"), "user", {}, "My version 2 copy"],
+    ["a role's", ofRole(), { role: "qa" }, {}, "Page of the qa role copy"],
+    ["a role's, for oneself", ofRole(), "user", {}, "Original page copy"],
+    ["one with a name", ownView("mine"), "user", {}, "mine copy"],
+    ["a copy", ownView("My version copy"), "user", {}, "My version copy copy"],
+    [
+      "one's own, the number first in the host's words",
+      ownView("my-own-2"),
+      "user",
+      numberFirst,
+      "Kopie von 2 Fassung",
+    ],
+    ["one's own, no number in them", ownView("my-own-2"), "user", noNumber, "Another of mine copy"],
+  ] as const)(
+    "regression: takes the name it offers itself for a copy of %s",
+    async (_view, trees, target, labels, offered) => {
+      render(<Customized trees={trees} target={target} bar={{ texts: { labels } }} />);
+      await openDialog("Save as a new view…");
+      expect(screen.getByTestId<HTMLInputElement>("view-name").value).toBe(offered);
+      fireEvent.click(screen.getByTestId("view-apply"));
+      expect(screen.queryByTestId("view-problem")).toBeNull();
+      await waitFor(() => expect(screen.getByTestId("page-views").dataset["shown"]).toBe(offered));
+    },
+  );
+
   it("regression: an imported view says for whom it is, too, and what follows", async () => {
     render(<Customized target={{ role: "qa" }} />);
     await openDialog("Import a view…");

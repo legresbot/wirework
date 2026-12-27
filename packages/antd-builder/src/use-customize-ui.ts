@@ -348,7 +348,8 @@ export function useCustomizeUi(
     if (openSaveAs === undefined || setName === undefined || name === undefined) return;
     openSaveAs();
     const names = (taken ?? []).map((view) => view.name);
-    setName(freeTemplateName(filled(labels.copyName, { name }), names));
+    // A view's name has no dots (`templateNameProblem`); what the host calls one may ("2. Fassung").
+    setName(freeTemplateName(filled(labels.copyName, { name }).replaceAll(".", ""), names));
   }, [openSaveAs, setName, taken, name, labels]);
 
   const { refused } = texts.problems;
