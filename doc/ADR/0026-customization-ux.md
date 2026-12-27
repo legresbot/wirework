@@ -165,7 +165,10 @@ Discard stand the ways between the page and its structure as text: **Copy**,
 
 antd `Modal`s: focus moves in, Escape and Cancel close, Enter submits the
 name. A refusal is said under the field (`view-problem`) and the field is
-marked invalid; the dialog stays for another try.
+marked invalid; the dialog stays for another try. Their code is a chunk of
+its own, asked for when the first of them opens (`customize-dialogs.tsx`, with
+`lazyComponent` as in ADR-0018); `pnpm check:bundle` fails when it gets into
+the entry.
 
 - **Save as a new view** — the name offered is the shown view's with
   `-copy`, focused; under it "Saved for: Only me" (`view-audience`): where

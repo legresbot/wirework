@@ -3,8 +3,8 @@
  *
  * Read after `pnpm --filter playground build`. The demo's code editor is
  * registered with `load`, and the customize bar's structure editor
- * (CodeMirror, doc/ADR/0033-page-structure-as-text.md) is asked for when it
- * is first shown, so each must be in a chunk of its own —
+ * (CodeMirror, doc/ADR/0033-page-structure-as-text.md) and its dialogs are
+ * asked for when they are first shown, so each must be in a chunk of its own —
  * and one careless import (the component's module from a contract file,
  * from the registration, from anything the entry reaches) puts it back into
  * what every page downloads, with no test of behaviour noticing. This is
@@ -21,6 +21,8 @@ const LAZY = [
   { name: "the code editor", mark: "ww-demo-code-editor-chunk" },
   // packages/antd-builder/src/structure-editor.tsx
   { name: "the structure editor", mark: "ww-structure-editor-chunk" },
+  // packages/antd-builder/src/customize-dialogs.tsx, through its page-file-dialogs.tsx
+  { name: "the customize bar's dialogs", mark: "page-export-panel" },
 ];
 /** What every visitor downloads, at most — today's entry plus room to breathe. Lower it when the entry shrinks. */
 const ENTRY_BUDGET_KB = 2400;

@@ -37,6 +37,7 @@ import {
   Typography,
   type MenuProps,
 } from "antd";
+import { lazyComponent } from "@wirework/react";
 import type {
   AudienceOption,
   PageExportState,
@@ -57,10 +58,11 @@ import {
   type CustomizeTexts,
   type CustomizeTextsInput,
 } from "./customize-texts";
-import { ExportDialog, ImportDialog, InstructionsDialog } from "./page-file-dialogs";
-import { useCustomizeUi, type CustomizeUi } from "./use-customize-ui";
-import { ViewDialog } from "./view-dialog";
+import { useCustomizeUi, useDialogsAsked, type CustomizeUi } from "./use-customize-ui";
 import { ActionLabel, ViewSwitcher } from "./view-switcher";
+
+/** In place of the dialogs until their code is there — and, when it does not arrive, a problem with "Load again". */
+const CustomizeDialogs = lazyComponent(() => import("./customize-dialogs"), { name: "dialogs", minHeight: "0" });
 
 export interface CustomizeBarProps {
   toolbar: PageToolbarState;
@@ -284,6 +286,7 @@ export function CustomizeBar({
   const words = useMemo(() => textsOf(texts), [texts]);
   const { labels } = words;
   const ui = useCustomizeUi(toolbar, views, words, structure);
+  const dialogs = useDialogsAsked([views, exporting, importing, instructing]);
   const engineId = useId();
   const lockId = useId();
   const { crumbs, engineChoice, engine, hasPage, editing, editLock } = toolbar;
@@ -426,12 +429,17 @@ export function CustomizeBar({
         )}
       </Flex>
       {editing ? <EditBanner toolbar={toolbar} views={views} structure={structure} texts={words} ui={ui} /> : null}
-      {views === undefined ? null : (
-        <ViewDialog views={views} audience={audienceWords(toolbar, words)} texts={words} ui={ui} />
-      )}
-      {exporting === undefined ? null : <ExportDialog state={exporting} texts={words} ui={ui} />}
-      {importing === undefined ? null : <ImportDialog state={importing} texts={words} ui={ui} />}
-      {instructing === undefined ? null : <InstructionsDialog state={instructing} texts={words} ui={ui} />}
+      {dialogs ? (
+        <CustomizeDialogs
+          views={views}
+          exporting={exporting}
+          importing={importing}
+          instructing={instructing}
+          audience={audienceWords(toolbar, words)}
+          texts={words}
+          ui={ui}
+        />
+      ) : null}
     </section>
   );
 }
