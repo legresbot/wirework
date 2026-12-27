@@ -33,6 +33,7 @@ catalog:
   dayjs: ^1.11.23
   # the text editor and the comparison (@wirework/text-editor; Edit layout has the same), loaded when one is first
   # shown: CodeMirror's own packages, no wrapper
+  "@codemirror/autocomplete": ^6.20.4
   "@codemirror/commands": ^6.11.2
   "@codemirror/lang-json": ^6.0.2
   "@codemirror/language": ^6.13.1

@@ -40,6 +40,7 @@
     "build-storybook": "storybook build"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "catalog:",
     "@codemirror/commands": "catalog:",
     "@codemirror/lang-json": "catalog:",
     "@codemirror/language": "catalog:",

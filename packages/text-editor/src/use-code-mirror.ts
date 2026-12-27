@@ -55,6 +55,7 @@ import {
   type Differences,
 } from "./marks";
 import { pathAt, placeAt, places as textPlaces, putAway, tellNames, tellProblem, type TextPlaces } from "./places";
+import { suggestions } from "./suggestions";
 import type { TextTestIds } from "./test-ids";
 import { useDifferences, type DifferencesState } from "./use-differences";
 
@@ -312,6 +313,7 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
         keymap.of([...defaultKeymap, ...historyKeymap, ...foldKeymap]),
         marked,
         language === "json" ? textPlaces(() => latest.current.places, testIds.parts) : [],
+        places?.suggest === undefined ? [] : suggestions(() => latest.current.places?.suggest),
         said.of(attributes({ testId: testIds.text, ...latest.current })),
         tells(() => follower.current),
         EditorView.updateListener.of(({ state, transactions, docChanged, selectionSet }) => {

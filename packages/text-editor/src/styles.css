@@ -627,6 +627,42 @@
   border-color: transparent;
 }
 
+/* What could be written at the caret, as the page's own lists look; what it is stands beside it, in the page's letters. */
+.ww-text-code .cm-tooltip.cm-tooltip-autocomplete {
+  overflow: hidden;
+  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  border-radius: 0.5rem;
+  background: var(--ant-color-bg-elevated, #ffffff);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+
+.ww-text-code .cm-tooltip.cm-tooltip-autocomplete > ul {
+  max-width: min(27rem, 90vw);
+  font-family: inherit;
+  font-size: 0.8125rem;
+}
+
+.ww-text-code .cm-tooltip.cm-tooltip-autocomplete > ul > li {
+  overflow: hidden;
+  padding: 0.3rem 0.6rem;
+  text-overflow: ellipsis;
+}
+
+.ww-text-code .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--ant-color-primary-bg, #e6f4ff);
+  color: inherit;
+}
+
+.ww-text-code .cm-completionLabel {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.ww-text-code .cm-completionDetail {
+  margin-inline-start: 0.6rem;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+  font-style: normal;
+}
+
 /* A name that is found, as the library marks a text that is, and the one that was gone to. */
 .ww-text-code .ww-text-found .ww-text-name {
   background: #ffff0054;

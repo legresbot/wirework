@@ -32,6 +32,13 @@ export interface PlaceName {
   quiet?: boolean | undefined;
 }
 
+/** Something that could be written: a key, or a value as it is in JSON. */
+export interface Suggestion {
+  value: string | number | boolean | null;
+  /** What it is, in a few words beside it. */
+  says?: string | undefined;
+}
+
 /** What a caller knows of a JSON text's places. */
 export interface TextPlaces {
   /** Drawn in the text and no part of it; Find knows them. */
@@ -46,6 +53,11 @@ export interface TextPlaces {
   findsFirstIn?: TextPath | undefined;
   /** Where the editor's `problem` is, to be said there: a place, or wherever the text stops being JSON. */
   problemAt?: TextPath | "syntax-error" | undefined;
+  /**
+   * What could be written at the caret: offered while something is typed there, and when it is asked for (Ctrl+Space).
+   * Undefined where the caller has nothing to offer.
+   */
+  suggest?: ((written: Pick<Written, "at" | "part" | "text">) => readonly Suggestion[] | undefined) | undefined;
   /** The caret is in another place — put there by the person, or with the text. */
   onCaret?: ((at: TextPath, byPerson: boolean) => void) | undefined;
 }
@@ -123,6 +135,74 @@ function placesIn(state: EditorState): ReadonlyMap<string, Place> {
 /** Where a value stands; undefined where the text has none at that path. */
 export const placeAt = (state: EditorState, path: TextPath): Place | undefined => placesIn(state).get(keyOf(path));
 
+/** The path of the value that a node is, or is in. */
+function pathOf(state: EditorState, of: SyntaxNode): (string | number)[] {
+  const path: (string | number)[] = [];
+  for (let node: SyntaxNode | null = of; node !== null; node = node.parent) {
+    const { parent } = node;
+    if (node.name === "Property") {
+      const name = nameOf(state, node);
+      if (name !== undefined) path.unshift(name);
+    } else if (parent?.name === "Array" && isValue(node)) path.unshift(valuesBefore(parent, node.from));
+  }
+  return path;
+}
+
+/** How many values a list has before a place. */
+function valuesBefore(list: SyntaxNode, position: number): number {
+  let count = 0;
+  for (let one = list.firstChild; one !== null && one.from < position; one = one.nextSibling)
+    if (isValue(one)) count += 1;
+  return count;
+}
+
+/** What is being written at the caret: a key of an object, or a value, which need not be there yet. */
+export interface Written {
+  /** The object the key is for, or the value's own path. */
+  at: TextPath;
+  part: "key" | "value";
+  /** What is written of it up to the caret, without the quotes. */
+  text: string;
+  /** What it stands in, its quotes included: from here to there it is written anew. */
+  from: number;
+  to: number;
+}
+
+/** The object or the list that has its bracket, or a comma, right before a place. */
+function aroundOf(tree: Tree, position: number): SyntaxNode | null {
+  let node: SyntaxNode | null = tree.resolveInner(position, -1);
+  while (node !== null && node.name !== "Object" && node.name !== "Array") node = node.parent;
+  return node;
+}
+
+/** What is being written at a place; undefined where nothing can be: behind a value, beside the text. */
+export function writtenAt(state: EditorState, position: number): Written | undefined {
+  const tree = treeOf(state);
+  if (tree === null) return undefined;
+  const line = state.doc.lineAt(position);
+  const before = line.text.slice(0, position - line.from);
+  const after = line.text.slice(position - line.from);
+  // No string goes over the end of its line, so the line alone says whether the caret is in one.
+  const inString = /^(?:[^"]|"(?:[^"\\]|\\.)*")*?"((?:[^"\\]|\\.)*)$/.exec(before)?.[1];
+  const text = inString ?? /[\w.+-]*$/.exec(before)?.[0] ?? "";
+  const from = position - text.length - (inString === undefined ? 0 : 1);
+  // As far as a word goes: of a string without its end the rest of the line is not a part.
+  const rest = /^[^\s",:{}[\]]*"?/.exec(after)?.[0] ?? "";
+  const to = position + (inString === undefined ? rest.replace(/"$/, "") : rest).length;
+  const told = state.sliceDoc(0, from).trimEnd();
+  const around = aroundOf(tree, told.length);
+  const written = { text, from, to };
+  if (told.endsWith(":")) {
+    const property = tree.resolveInner(told.length, -1);
+    return { ...written, part: "value", at: pathOf(state, property) };
+  }
+  if (around === null || !/[[{,]$/.test(told)) return undefined;
+  const at = pathOf(state, around);
+  return around.name === "Object"
+    ? { ...written, part: "key", at }
+    : { ...written, part: "value", at: [...at, valuesBefore(around, from)] };
+}
+
 /**
  * Which value the caret is in. Before the first letter of a line, or behind its last, it is in what the line says: that
  * is where a press beside the text puts it.
@@ -133,22 +213,7 @@ export function pathAt(state: EditorState, position: number): TextPath {
   const { from, text } = state.doc.lineAt(position);
   const before = text.slice(0, position - from).replace(/[\s,]+$/, "");
   const at = from + (before === "" ? text.search(/\S|$/) : before.length);
-  const path: (string | number)[] = [];
-  const blank = text.trim() === "";
-  let node: SyntaxNode | null = tree.resolveInner(blank ? position : at, before === "" ? 1 : -1);
-  for (; node !== null; node = node.parent) {
-    const { parent } = node;
-    if (node.name === "Property") {
-      const name = nameOf(state, node);
-      if (name !== undefined) path.unshift(name);
-    } else if (parent?.name === "Array" && isValue(node)) {
-      let index = 0;
-      for (let one = parent.firstChild; one !== null && one.from < node.from; one = one.nextSibling)
-        if (isValue(one)) index += 1;
-      path.unshift(index);
-    }
-  }
-  return path;
+  return pathOf(state, tree.resolveInner(text.trim() === "" ? position : at, before === "" ? 1 : -1));
 }
 
 /** Where a text stops being JSON: the first thing its reader did not expect. */
