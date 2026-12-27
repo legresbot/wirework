@@ -3,7 +3,7 @@
  * session or without the permission; a session replays its ops on the
  * shown page and commits them on Save (`committed`), commits nothing when
  * untouched (`unchanged`), and is refused when the permission went away
- * (`refused`); Cancel drops everything. Edits route to the shared page or
+ * (`refused`: it stays open); Cancel drops everything. Edits route to the shared page or
  * the user's own overlay by `target`.
  */
 import { act, renderHook } from "@testing-library/react";
@@ -131,13 +131,14 @@ describe("usePageEditing — the session", () => {
       act(() => {
         outcome = result.current.save();
       });
-      return { outcome, commits: commit.mock.calls.length };
+      return { outcome, commits: commit.mock.calls.length, left: result.current.pendingChanges };
     };
     const asItIs = { engine: "list", cells: [cell()] };
-    expect(saved(() => true, asItIs)).toEqual({ outcome: "unchanged", commits: 0 });
-    expect(saved(() => false, emptyList)).toEqual({ outcome: "refused", commits: 1 });
+    expect(saved(() => true, asItIs)).toEqual({ outcome: "unchanged", commits: 0, left: 0 });
+    // Refused, the change is nowhere but in the session: it stays open with it.
+    expect(saved(() => false, emptyList)).toEqual({ outcome: "refused", commits: 1, left: 1 });
     // A write path of before says nothing, and is taken to have written.
-    expect(saved(() => undefined, emptyList)).toEqual({ outcome: "committed", commits: 1 });
+    expect(saved(() => undefined, emptyList)).toEqual({ outcome: "committed", commits: 1, left: 0 });
   });
 
   it("a change the engine refuses throws at the moment it is made, and counts nothing", () => {
@@ -160,7 +161,27 @@ describe("usePageEditing — the session", () => {
     });
     expect(outcome).toBe("refused");
     expect(commit).not.toHaveBeenCalled();
+    // The session keeps what it could not save: back with the permission, it is saved after all.
+    expect(result.current.pendingChanges).toBe(1);
+    rerender(initialProps);
+    act(() => {
+      outcome = result.current.save();
+    });
+    expect(outcome).toBe("committed");
     expect(result.current.editing).toBe(false);
+  });
+
+  it("saves nothing of a session that ended in the same press", () => {
+    const { result, commit } = setup();
+    act(() => result.current.startEditing());
+    act(() => result.current.changeLayout(emptyList));
+    let outcome;
+    act(() => {
+      result.current.cancel();
+      outcome = result.current.save();
+    });
+    expect(outcome).toBe("unchanged");
+    expect(commit).not.toHaveBeenCalled();
   });
 
   it("drops every op on Cancel", () => {

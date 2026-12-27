@@ -44,9 +44,16 @@ describe("useLayoutNavigation", () => {
   });
 
   it("passes on what became of the save it made on the way, for a host that says it", () => {
-    const { layout } = navigation({ save: () => "refused" });
+    const { layout } = navigation({ save: () => "committed" });
+    expect(layout.goTo(undefined)).toBe("committed");
+    expect(layout.editLayout("card-1", "content")).toBe("committed");
+  });
+
+  it("regression: stays where it is when the save is refused — the edit is open there, with its changes", () => {
+    const { layout, order } = navigation({ at: "card-1", save: () => "refused" });
     expect(layout.goTo(undefined)).toBe("refused");
-    expect(layout.editLayout("card-1", "content")).toBe("refused");
+    expect(layout.editLayout("card-2", "content")).toBe("refused");
+    expect(order).toEqual([]);
   });
 
   it("regression: a move made after a question saves the page as it is by then, not as it was when it was asked", () => {

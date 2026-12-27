@@ -25,7 +25,7 @@ const commit = useCommit({ store, save });
 and the page on screen keeps its change; what to tell the user is your
 decision. `commit` answers `false` when nothing was written (what is stored is
 of a newer version), and one of your own may too: the session's `save` then
-answers `"refused"`, and nobody is told "Saved". Read the trees back when your
+answers `"refused"` and stays open, and nobody is told "Saved". Read the trees back when your
 application boots and start the store from them — nothing in this package
 restores anything.
 
@@ -197,8 +197,8 @@ are kept.
   free one (`page-ids.ts`; `savedId(cellId)` says which — give it to
   `useLayoutNavigation`). `chooseEngine` is an empty layout's,
   and `arrived` names the cell a change brought (`PageView`'s prop). `save`
-  answers `"committed"`, `"unchanged"` or `"refused"`. An open session stays
-  for whom it was begun, whatever `target` and `roles` the input says
+  answers `"committed"`, `"unchanged"` or `"refused"` — then the session is
+  still open, with everything in it. An open session stays for whom it was begun, whatever `target` and `roles` the input says
   meanwhile: give your toolbar and views the `target` and `roles` of the
   `context` this hook RETURNS. The ops
   themselves are `page-edits.ts`, pure functions of an `EditContext` (the
@@ -244,8 +244,9 @@ are kept.
   `onAdded` (for `useBuilder`: a container just placed opens at once),
   `adding` (whether to offer the palette here) and `addAt` (`useBuilder`'s
   `at`). Every move saves the open session first, and `goTo` and
-  `editLayout` answer what the save did — ask before them while changes are
-  unsaved (antd-builder's `useSaveGuard`); widgets are added inside a
+  `editLayout` answer what the save did, and move nowhere when it was
+  refused — ask before them while changes are unsaved (antd-builder's
+  `useSaveGuard`); widgets are added inside a
   container on the shared page only.
 - `usePageToolbar` — what the toolbar above a page offers: the breadcrumb
   from the page down to the layout shown (`crumbs`, `goTo`), the engine

@@ -190,7 +190,7 @@ describe("usePageStructure — Save, back to the page, Discard", () => {
     expect(hook.commit).not.toHaveBeenCalled();
   });
 
-  it("refuses to commit a text whose permission went away", () => {
+  it("refuses to commit a text whose permission went away, and keeps it", () => {
     const hook = setup();
     editAs(hook, EMPTY);
     hook.rerender({ ...hook.initialProps, canEdit: false });
@@ -200,6 +200,9 @@ describe("usePageStructure — Save, back to the page, Discard", () => {
     });
     expect(outcome).toBe("refused");
     expect(hook.commit).not.toHaveBeenCalled();
+    expect(hook.result.current.structure.open).toBe(true);
+    expect(JSON.parse(hook.result.current.structure.text)).toEqual(EMPTY);
+    expect(hook.result.current.structure.pendingChanges).toBe(1);
   });
 
   it("gives a copy of the shown view what the text changed", () => {

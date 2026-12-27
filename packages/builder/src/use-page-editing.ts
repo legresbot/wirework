@@ -19,7 +19,7 @@
  * first (save or cancel), because a session left open locks Add on every
  * layout.
  */
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { PageViewModel, WidgetBindings } from "@wirework/schema";
 import {
   pageTemplates,
@@ -76,9 +76,9 @@ export interface TemplateChoice {
 /**
  * What Save did: the session's changes were COMMITTED (and handed to the
  * host), there was nothing to commit (no session, or one whose changes come
- * to nothing), or the permission — or the write path — REFUSED it. The
- * session ends either way, and the host decides what to say and whether to
- * reload.
+ * to nothing), or the permission — or the write path — REFUSED it: then the
+ * session stays open with everything in it, and Cancel is the way out. The
+ * host decides what to say and whether to reload.
  */
 export type SaveOutcome = "committed" | "unchanged" | "refused";
 
@@ -256,13 +256,21 @@ export function usePageEditing({
 
   /* ---- session ---- */
 
+  /** Whether the session is open NOW: one press may end it and go on to what saves first, before the next render. */
+  const open = useRef(false);
   const startEditing = useCallback(() => {
     if (!canEdit) return;
     setSelected(null);
     setArrived(undefined);
+    open.current = true;
     begin();
     setSession((count) => count + 1);
   }, [canEdit, begin]);
+  const cancel = useCallback(() => {
+    open.current = false;
+    end();
+    setSelected(null);
+  }, [end]);
   /** Save, with one last edit that is not among the session's yet: the layout changed as text. */
   const finish = useCallback(
     (last: Op | undefined): SaveOutcome => {
@@ -274,23 +282,19 @@ export function usePageEditing({
       // "Saved" is said of what was written, and of nothing else.
       const next = writtenBy(target, wouldSave(last));
       let outcome: SaveOutcome;
-      if (steps === null || (steps.length === 0 && last === undefined)) outcome = "unchanged";
+      if (!open.current || steps === null || (steps.length === 0 && last === undefined)) outcome = "unchanged";
       else if (!canEdit) outcome = "refused";
       else if (sameContent(next, writtenBy(target, trees))) outcome = "unchanged";
       else outcome = commit(next) === false ? "refused" : "committed";
-      end();
-      setSelected(null);
+      // Refused, the changes are nowhere but here: the session keeps them.
+      if (outcome !== "refused") cancel();
       return outcome;
     },
-    [steps, canEdit, wouldSave, trees, target, commit, end],
+    [steps, canEdit, wouldSave, trees, target, commit, cancel],
   );
   // Takes nothing: a host may give it to a button as it is, and a press is no edit.
   const save = useCallback(() => finish(undefined), [finish]);
   const saveWith = useCallback((last: Op) => finish(last), [finish]);
-  const cancel = useCallback(() => {
-    end();
-    setSelected(null);
-  }, [end]);
 
   /** The last change taken back, the others stay — and brought again. An editor open on a cell closes: the cell may be gone. */
   const undo = useCallback(() => {

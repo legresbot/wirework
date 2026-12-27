@@ -380,6 +380,12 @@ or a closed tab gets the browser's own question (`beforeunload`).
 A question may stand for a while, and the page may change under it. The answer
 acts on the page as it is by then, and Delete on the view the question named.
 
+What cannot be written is not called saved, and is not lost: when the
+permission went, or the host's write path answers that it wrote nothing, a
+toast says "Not saved", and the edit stays open with its changes — on Save and
+on the way into a layout and back up, which then leads nowhere. Discard is
+left.
+
 The strip says when a NEW version is made: a layout changed in a view that is
 not the audience's own — the team's "default" for oneself — is kept as a new
 view, and the strip says so before it happens. Saved, a
@@ -469,7 +475,8 @@ The logic stays in `@wirework/builder`:
   settings, views without a name, named ones — and `backToOriginal`.
 - `usePageEditing` returns `undo`, `redo`, `canUndo`, `canRedo`,
   `hiddenCells`, `restoreCell`, `placeWidget`, `chooseEngine` and `arrived`,
-  and `save` answers what became of it: `committed`, `unchanged`, `refused`.
+  and `save` answers what became of it: `committed`, `unchanged`, or
+  `refused`, which leaves the session open.
 
 What is the screen's — toasts, the questions, the clipboard, reading a
 dropped file, the keyboard's place — is `useCustomizeUi` in the antd

@@ -162,7 +162,7 @@ layout, shown AS the page:
   (`useSaveGuard`, ADR-0026): the strip says that nothing is kept until
   Save. "Edit content" then opens the layout inside in edit mode, with a
   session of its own; a breadcrumb opens the layout above in view mode. A
-  save that is refused opens nothing.
+  save that is refused opens nothing: the edit stays, with its changes.
 - A layout's engine is chosen in the bar while the layout is empty
   and locked once a widget is placed. A card may hold a gridstack grid on
   a react-grid-layout page; there is no conversion between engines.
