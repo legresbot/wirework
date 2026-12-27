@@ -165,6 +165,13 @@ describe("the ops, by target", () => {
     expect(changeLayoutOp(context({ view: undefined }), emptyList)(trees)).toBe(trees);
   });
 
+  it("remove a cell and leave its template where another page shows the same widget", () => {
+    const trees = treesWithCounter();
+    const pages = { ...trees.viewModels.pages, other: { default: { engine: "list", cells: [cell({ id: "theirs" })] } } };
+    const shared = { ...trees, viewModels: { ...trees.viewModels, pages } };
+    expect(removeCellOp(context(), "custom-1")(shared).viewModels.widgets).toEqual(trees.viewModels.widgets);
+  });
+
   it("remove a cell with its orphaned template on the shared page; hide it in an overlay, which keeps its entry", () => {
     const trees = treesWithCounter();
     expect(removeCellOp(context(), "custom-1")(trees).viewModels.widgets["custom"]).toEqual({});
