@@ -60,7 +60,7 @@ An action (`packages/schema/src/contracts/actions.ts`) has a `name`, a
 - The name may have a namespace, `table-view/load`. That keeps many
   actions apart.
 - `params` says what `with` may hold. Wrong arguments, and a call to an
-  action nobody registered, are problems of the page: reported when the
+  action nobody registered, are problems of the cell: reported when the
   application starts, not when somebody clicks. The handler gets the
   checked arguments, with defaults filled in.
 - The builder shows a field for each parameter; a list or an object is a
@@ -72,7 +72,7 @@ An action (`packages/schema/src/contracts/actions.ts`) has a `name`, a
   page closes, or when the same event comes again (ADR-0002).
 - Not built: `scope`, which says on which pages an action may be used.
   The builder would offer only those, and any other call would be a
-  problem of the page.
+  problem of the cell.
 
 ### Registration
 
@@ -87,7 +87,7 @@ given them, such as `createTableViewActions` in `@wirework/table-view`.
   state, waits, and writes the data or the error.
 - What a page's author wants to follow is the next reaction. An action
   is awaited before the next one starts:
-  `[{ "call": "runs/load" }, { "call": "nav/go", "with": { "to": "/demo/pagination" } }]`
+  `[{ "call": "run/load" }, { "call": "nav/go", "with": { "to": "/demo/pagination" } }]`
   goes to the page after the load. A failure ends the chain. Nothing but
   order can be said.
 - Results go through the store. Widgets bound to those paths show
@@ -154,11 +154,14 @@ description: "Load runs of the last 7 days", not
 `runs/load with { window: "last-7d" }`. It is what users pick and what
 an AI copies.
 
-- Presets are data, in a root of their own, `actionPresets`. Only the
-  configuration writes it, and it is shared by all pages.
+- Presets are data, in a root of their own, `actionPresets`. It is
+  configuration: only `setConfig` writes it, and a `set` into it is
+  refused. All pages share it.
 - The host writes its presets in a typed file. `preset(action, body)`
   takes name and `params` from the action itself, so they cannot drift
-  apart, and lets only JSON through. A mistake does not compile.
+  apart, and lets only JSON through. A mistake does not compile. Nothing
+  runs when the file is loaded, and a wrong preset is reported, never
+  thrown.
 - A server may send presets too. They are merged by id, the server's
   over the host's, and the result is checked. A server's preset that
   fails is dropped, and the host's stays: a server cannot break a page
@@ -173,10 +176,13 @@ A reaction refers to a preset and may change some of its arguments:
 { "call": "table-view/load", "preset": "runs/table", "with": { "pageSize": 20 } }
 ```
 
-- `preset` is one more key of a call, not a third verb.
+- `preset` is one more key of a call, not a third verb. The schema does
+  not take it yet.
+- The reaction's arguments are laid over the preset's, and the result is
+  checked.
 - `call` stays required. The page can then be read without the list of
   presets, and a preset of another action is found as a mistake.
-- An unknown preset is a problem of the page, as an unknown action is.
+- An unknown preset is a problem of the cell, as an unknown action is.
 
 An example of such a file is in `apps/playground/src/common/presets/`.
 It compiles; nothing loads it and no test covers it.
@@ -199,9 +205,9 @@ The cheapest step first, each measured before the next.
 #### 4. A model as the user
 
 An AI has no way of its own. It reads the catalogue, writes a reaction,
-and gets the same sentences about mistakes that a person gets. A test
-checks that every action has a valid JSON Schema and that every preset
-fits its action.
+and gets the same sentences about mistakes that a person gets. It should
+prefer the actions that the picker recommends. A test checks that every
+action has a valid JSON Schema and that every preset fits its action.
 
 ### Phases
 
