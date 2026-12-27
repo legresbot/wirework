@@ -63,11 +63,14 @@ function SideBySide({ editor, saved, differences, problem, labels }: Omit<Compar
 const FIRST = { width: "var(--ww-compare-width)", style: { top: "var(--ww-compare-top)", paddingBottom: 0 } };
 
 export function CompareDialog({ open, onClose, labels, ...comparison }: CompareDialogProps) {
-  const { box, grip } = useResizable();
+  const { box, grip, element, bringIntoSight } = useResizable();
   return (
     <Modal
       open={open}
       onCancel={onClose}
+      afterOpenChange={(shown) => {
+        if (shown) bringIntoSight();
+      }}
       // The button that opened it takes no focus once nothing differs any more; the text does.
       afterClose={comparison.editor.refocus}
       title={labels.compareTitle}
@@ -84,7 +87,11 @@ export function CompareDialog({ open, onClose, labels, ...comparison }: CompareD
             style: { top: box.top, left: box.left, margin: 0, maxWidth: "none", paddingBottom: 0 },
             styles: { container: { height: box.height } },
           })}
-      modalRender={(dialog) => <div data-resizable="">{dialog}</div>}
+      modalRender={(dialog) => (
+        <div ref={element} data-resizable="">
+          {dialog}
+        </div>
+      )}
     >
       <SideBySide {...comparison} labels={labels} />
       {EDGES.map((edge) =>

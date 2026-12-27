@@ -120,6 +120,16 @@ describe.each([
     expect(inTheDialog()).toBe("Difference 1 of 2");
   });
 
+  it("regression: is brought into sight when it opens, on a phone that shows a part of the page only", async () => {
+    const brought = vi.spyOn(Element.prototype, "scrollIntoView");
+    const { again } = drawn({ value });
+    expect(brought).not.toHaveBeenCalled();
+    again({ value, comparing: true });
+    await waitFor(() => expect(brought).toHaveBeenCalledTimes(1));
+    expect(brought.mock.contexts[0]).toBe(screen.getByTestId(NOW).closest("[data-resizable]"));
+    expect(brought).toHaveBeenCalledWith({ block: "nearest", inline: "center" });
+  });
+
   it("opens on the difference the editor is at, and on the first where it is at none", async () => {
     const { again } = drawn({ value });
     viewIn(EDITOR).dispatch({ selection: { anchor: value.indexOf('"b"') } });

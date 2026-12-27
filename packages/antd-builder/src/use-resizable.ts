@@ -126,5 +126,11 @@ export function useResizable() {
     [],
   );
 
-  return { box, grip };
+  /**
+   * A window can show a part of its page only — a phone, of a page wider than it — and what stands in the middle of the
+   * page is then cut off. The part that is shown is moved to it.
+   */
+  const element = useRef<HTMLDivElement>(null);
+  const bringIntoSight = useCallback(() => element.current?.scrollIntoView({ block: "nearest", inline: "center" }), []);
+  return { box, grip, element, bringIntoSight };
 }
