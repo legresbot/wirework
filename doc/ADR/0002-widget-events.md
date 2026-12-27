@@ -192,7 +192,8 @@ the templates, not inside one:
 ```json
 "viewModels": {
   "on": { "run": { "load": [{ "call": "run/load" }] } },
-  "pages": {}
+  "pages": {},
+  "widgets": {}
 }
 ```
 
