@@ -11,7 +11,8 @@ state comes from `@wirework/builder`'s hooks, which this package is the
 reference implementation of.
 
 Peers: `react`, `antd`, `@ant-design/icons`. Depends on `@wirework/builder`,
-`@wirework/react`, `@wirework/engine`, `@wirework/schema`.
+`@wirework/react`, `@wirework/engine`, `@wirework/schema` and CodeMirror
+(`@codemirror/*`).
 
 ```ts
 import "@wirework/antd-builder/styles.css"; // after antd's reset and @wirework/react/styles.css
@@ -36,13 +37,33 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   as a file (export, import). While editing, a banner under it says what is
   edited, for whom and how many changes are unsaved, with Discard and Save.
   Every action asks in a dialog, every success is a toast, and nothing that
-  would throw changes away happens without asking.
-- `useDiscardGuard(toolbar, texts)` is that question on its own, for what
-  ends an edit from OUTSIDE the bar — a host's sign-in, its router leaving
+  would throw changes away happens without asking. The dialogs' code is a
+  chunk of its own, asked for when the first of them opens.
+- `PageStructure` (doc/ADR/0033-page-structure-as-text.md) goes AROUND the
+  page, and takes what `usePageStructure` returns (`structure`) — which the
+  bar is given too. Edit layout then opens on the page's structure as text, a
+  CodeMirror editor in the page's place, with Copy, Compare side by side and
+  Visual editor in the banner. Visual editor shows the page itself, to move,
+  resize, add and hide widgets, and to change their settings and what they
+  read; the page, and whatever else is inside, stays mounted under the text,
+  and Text editor leads from there to the text again. So put `WidgetEditor`
+  inside it: what is half typed there is kept, and a text that takes that
+  widget away asks before its settings close. What differs from the
+  saved layout is marked in the text — changed, added and removed lines, and
+  the characters inside a changed one —, each group of lines with a button
+  that undoes it alone; above the text stand Previous and Next difference,
+  which one it is, and Bring back. Compare side by side shows the saved layout
+  and the text beside each other in a dialog that is resized by its edges, and
+  one above the other where there is no room; the text can be changed there
+  too. The editor's code is a chunk of its own, asked for when it is first
+  shown.
+- `useDiscardGuard(toolbar, texts, asText)` is that question on its own, for
+  what ends an edit from OUTSIDE the bar — a host's sign-in, its router leaving
   the page: `guarded(action)` asks before running it while changes are
   unsaved, `ask(discard, keep)` says which was answered, `holder` is
   rendered once; while changes are unsaved the browser asks before the page
-  is reloaded or closed.
+  is reloaded or closed. `asText`, the structure's `open`, leaves the number
+  out of the question, as the banner does while the text is shown.
 - `WidgetBuilder` takes the registries, the store, the actions, the
   predicates a condition may pick (optional: the standard ones alone), the
   page name, `addLock` (why adding is not offered right now, or
@@ -73,6 +94,19 @@ through: `layout-toolbar` (with `data-mode`), `layout-crumbs`,
 `layout-crumb`, `engine-select`, `engine`, `page-edit`, `edit-lock-reason`
 (its reason when locked, the button's `aria-describedby`), `edit-banner`,
 `edit-banner-note`, `page-save`, `page-cancel`, `pending-changes`,
+`page-structure`, `page-structure-text` (the editor's text field),
+`page-structure-copy`, `page-structure-compare`, `page-structure-back`,
+`page-structure-show`, `page-structure-problem`, `page-structure-page` (what is under the text),
+`structure-undo` (one for each group of changed lines, with `data-kind`:
+`changed`, `added` or `removed`; the lines themselves carry
+`data-change`), `structure-differences` (which one it is, or how many there
+are), `structure-previous`, `structure-next` and `structure-bring-back`
+(in the dialog too), the dialog's `structure-compare` with
+`structure-compare-saved` and `structure-compare-now` (its two sides; the
+saved one is not there where there is room for one text only),
+`structure-compare-differences`, `structure-compare-problem` and
+`structure-compare-grip` (with `data-edge`: `n`, `e`, `se` …; the element
+they resize carries `data-resizable`),
 `edit-target` (with `data-audience`), `edit-audience`, `audience-option`
 (with `data-audience`), `add-role`, `add-role-problem`, `page-views`, `page-view-select` (with
 `data-kind`), `page-view-kind`, `view-actions` (three dots and no word) and

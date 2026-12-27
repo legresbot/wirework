@@ -122,14 +122,15 @@ the page's word.
 - **Role layers and the shared page are exempt**: page authors write them,
   and a role's view adds widgets on purpose (ADR-0012).
 - **It is decided in resolution.** The page, the layouts inside its
-  containers, the builder and boot validation ask one function (engine
-  `given.ts`). The personal layer carries where it is being read — on which
-  page, in which container, with which roles (`Layer.own`, put on by
-  `overlayLayers` and narrowed by `innerOverlays`) —, also while a layout
-  inside a container is opened as a page of its own; a stored document cannot
-  say it — the schema refuses the key. **It holds for a layer that carries
-  it:** a host that builds the list of layers by hand, without
-  `overlayLayers`, has the person's layer read as a page author's.
+  containers, the builder — Import and the layout edited as text (ADR-0033)
+  with it — and boot validation ask one function (engine `given.ts`). The
+  personal layer carries where it is being read — on which page, in which
+  container, with which roles (`Layer.own`, put on by `overlayLayers` and
+  narrowed by `innerOverlays`) —, also while a layout inside a container is
+  opened as a page of its own; a stored document cannot say it — the schema
+  refuses the key. **It holds for a layer that carries it:** a host that builds
+  the list of layers by hand, without `overlayLayers`, has the person's layer
+  read as a page author's.
 - **A document the page refuses is refused for everybody who reads it.** A
   personal document is refused WHOLE when it is not what the schema says —
   wiring among a widget's settings, a key nobody knows — or of a format this
@@ -153,6 +154,10 @@ the page's word.
   template that only another version of the outer container shows it in is
   refused too, although the builder can write such a file where two views show
   the outer container in different templates.
+- **A layout edited as text is refused in the same way** (ADR-0033): in a
+  person's own view the text is not taken with such a cell, or with one in
+  such a template, and names the first. One the view holds already may stay, so
+  that the rest can be edited and it can be taken out.
 - **Boot validation does not know who is looking**, so it reports a personal
   view's cell that no role at all would give — as an error, like every cell
   that cannot be shown: `ok` is false for a personal view that still holds a

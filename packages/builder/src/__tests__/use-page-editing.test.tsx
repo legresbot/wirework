@@ -729,6 +729,39 @@ describe("usePageEditing — layouts inside containers (doc/ADR/0009-containers.
     expect(Object.keys(result.current.shownViewModels.widgets["custom"] as object)).toEqual(["custom-1"]);
   });
 
+  it("counts no change of a layout that is the saved one again, and makes no view of it", () => {
+    const trees = treesWithCounter();
+    const { result, commit } = setup({ target: "user", trees });
+    act(() => result.current.startEditing());
+    act(() => result.current.changeLayout(emptyList));
+    expect(result.current.pendingChanges).toBe(1);
+    act(() => result.current.changeLayout(trees.viewModels.pages["demo"]?.["default"]));
+    expect(result.current.pendingChanges).toBe(0);
+    let outcome;
+    act(() => {
+      outcome = result.current.save();
+    });
+    expect(outcome).toBe("unchanged");
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it("saves the reset of a container though the page's layout, moved before it, is the saved one again", () => {
+    const trees = treesWithBoxedCounter();
+    const page = trees.viewModels.pages["demo"]?.["default"];
+    const content = { settings: { default: { content: emptyList } } };
+    trees.userViewModels = { pages: { demo: { viewCells: { default: { "custom-2": content } } } } };
+    const { result, commit } = setup({ target: "user", trees });
+    act(() => result.current.startEditing());
+    expect(result.current.ownLayoutCells).toEqual(["custom-2"]);
+    act(() => result.current.changeLayout(emptyList));
+    act(() => result.current.changeLayout(page));
+    act(() => result.current.resetLayout("custom-2"));
+    expect(result.current.pendingChanges).toBe(1);
+    act(() => void result.current.save());
+    expect(JSON.stringify(commit.mock.calls[0]?.[0])).not.toContain("viewCells");
+    expect(JSON.stringify(commit.mock.calls[0]?.[0])).not.toContain("my-own");
+  });
+
   it("wraps a cell in a container: a new container cell holding the cell on an empty layout of the same engine", () => {
     const { result } = setup();
     act(() => result.current.startEditing());

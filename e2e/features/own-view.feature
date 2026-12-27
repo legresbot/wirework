@@ -135,6 +135,38 @@ Feature: A personal view stays within what the page gives me
     When I sign in as "admin"
     Then the container "card-roles" holds the cells "input-note, button-approve, echo-approval, label-how"
 
+  Scenario: In the text of my view I take out what the page does not show, and can put in nothing like it
+    # The text is held to the page's own rule: what I have already may stay until I take it out, and no more of it comes in.
+    Given my saved views are:
+      """
+      {
+        "pages": {
+          "settings": {
+            "view": "mine",
+            "templates": {
+              "mine": {
+                "engine": "react-grid-layout",
+                "cells": [
+                  { "id": "echo-demo", "widget": "antd-input", "model": "widgets.settings.echoAll", "template": "default", "x": 0, "y": 0, "w": 6, "h": 2 },
+                  { "id": "label-main", "widget": "antd-label", "model": "widgets.settings.banner", "template": "default", "x": 6, "y": 0, "w": 6, "h": 1 }
+                ]
+              }
+            }
+          }
+        }
+      }
+      """
+    When I open the "settings" page
+    Then the cell "echo-demo" shows the problem "in your own view only"
+    When I open the page's structure with Edit layout
+    And I make the cell "label-main" a "antd-input" in the structure
+    Then the structure's problem says "The page does not have the cell “label-main” here for you"
+    And the page cannot be saved
+    When I make the cell "label-main" a "antd-label" in the structure
+    And I take the cell "echo-demo" out of the structure
+    And I save the page
+    Then the page has 1 cell
+
   Scenario: A view file that brings a widget of its own is not imported
     # The administrator's button, in a view a colleague sent.
     Given I open the "settings" page

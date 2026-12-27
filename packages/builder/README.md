@@ -207,13 +207,32 @@ are kept.
   (optional, for a host's administrators) a widget edit made from an
   overlay's session writes the form's wiring into the SHARED template and
   its settings to the target; without it an overlay's session saves
-  settings only. With `at`
+  settings only. `changesBeside` counts what is not the layout's own — a
+  widget's settings; a layout that is the saved one again leaves only those
+  unsaved. With `at`
   (doc/ADR/0009-containers.md — a chain of containers, `card-1`,
   `tabs-1/tabs.0.content`) the session edits the layout INSIDE a container's
   template, shown as the page under its nested name (`layoutPage`); every
   op remembers where it was made, and a host saves or cancels the session
   before it changes `at` (a session is one layout's); a location inside a
   container is the shared page's (keep `at` clear while the overlay is on).
+- `usePageStructure` — the shown layout as text (doc/ADR/0033-page-structure-as-text.md):
+  given what `usePageEditing` returns, `edit` opens the session on the
+  layout's JSON (`open`, `text`; `savedText` is the same layout as it is
+  saved, to compare it with), `change` takes what was typed, `goBack`
+  shows the page with the change among the session's, `show` leads to the
+  text again. A text that says the same as `savedText`, in whatever spacing,
+  is no unsaved change, nor is what was done to the layout before it.
+  `differs` says whether `text` is another than `savedText`, and `compare` /
+  `stopComparing` open and close the two side by side (`comparing`). A text
+  the page cannot take has a `problem` (a `StructureProblem` code) and
+  `save` answers `"invalid"`. With the target `"user"` that is also a cell
+  the page does not give the person there, or not in that template
+  (`foreign-cell`): the rule a view file is imported by. `formLost` is the
+  cell whose open settings (`editingCell`) `goBack` closes, since the text
+  leaves it out or makes another of it: ask before. Use its `save`,
+  `pendingChanges` and `shownTrees` in place of the session's, and `edit`
+  for Edit layout.
 - `useBuilder` — the layout being built (the page, or the one `at` a chain),
   its engine choice while it is empty, and placing a widget — a container's
   layouts started empty on the same engine, its cell appended tall, and

@@ -85,6 +85,9 @@ and do not mark is read as a page author's, unchecked. A container's layout
 is found in its template or in its schema's default, by `contains`; one that
 the widget makes in its code is given to `innerOverlays` as its last
 argument, and counts while the person has no setting of that widget.
+`givenAt(input, place)` answers for one cell — `holds`, and `shows` in a
+template — where a person's layer stands: `ownPlace(plan.overlays)`, nothing on
+a page read without one.
 `viewLayoutCells` reports a view file's such cells, the ones in another
 template, and a container with a layout for a template it is not shown in, as
 `foreign`; give it the `roles` of who it is for.

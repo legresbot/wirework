@@ -1,11 +1,12 @@
 /** The FlexLayout plugin: the shared engine promises, and its tree helpers. */
+import { Actions, DockLocation, Model, type Action, type IJsonModel } from "flexlayout-react";
 import { describe, expect, it } from "vitest";
 import { layoutEngineProblems } from "@wirework/engine";
 import { flexLayoutEngine } from "../engine";
 import type { FlexLayoutModelJson } from "../schema";
-import { addTab, emptyModel, reconcile, removeTab, tabIds } from "../tree";
+import { addTab, asWritten, emptyModel, reconcile, removeTab, tabIds } from "../tree";
 
-const withTabs = (ids: string[], selected: number): FlexLayoutModelJson => ({
+const withTabs = (ids: string[], selected: number) => ({
   global: {},
   layout: {
     type: "row",
@@ -38,6 +39,150 @@ describe("flexLayoutEngine", () => {
     // The library reports a model that still has a tab for a removed cell and lacks "a".
     const changed = flexLayoutEngine.applyChange(template, withTabs(["gone"], 0));
     expect(tabIds(changed.model)).toEqual(["a"]);
+  });
+});
+
+describe("validate", () => {
+  const cell = (id: string) => ({ id, widget: "w", model: `widgets.${id}`, template: "default" });
+  const template = (model: FlexLayoutModelJson, ...ids: string[]) => ({
+    engine: "flexlayout" as const,
+    cells: ids.map(cell),
+    model,
+  });
+
+  it("says nothing about a document the library shows, whose tabs are the cells", () => {
+    expect(flexLayoutEngine.validate?.(template(withTabs(["a", "b"], 0), "a", "b"))).toEqual([]);
+  });
+
+  it("names a tab without a cell and a cell without a tab", () => {
+    expect(flexLayoutEngine.validate?.(template(withTabs(["a", "gone"], 0), "a", "b"))).toEqual([
+      'tab "gone" has no cell',
+      'cell "b" has no tab in the model',
+    ]);
+  });
+
+  it("finds a document the library cannot build its model from: the page would crash on it", () => {
+    const model = withTabs(["a"], 0);
+    const nonsense = {
+      ...model,
+      layout: { ...model.layout, children: [...model.layout.children, { type: "nonsense" }] },
+    };
+    const problems = flexLayoutEngine.validate?.(template(nonsense, "a")) ?? [];
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("the model is not one FlexLayout can show");
+  });
+});
+
+describe("a change of the library's document", () => {
+  const tab = (id: string) => ({ type: "tab", id, name: id, component: "cell" });
+  /** As a person writes it: no ids but those of the cells, a default spelled out, one setting. */
+  const written: FlexLayoutModelJson = {
+    global: { tabSetEnableTabStrip: true },
+    layout: {
+      type: "row",
+      children: [
+        { type: "tabset", weight: 100, children: [tab("a"), tab("b")] },
+        {
+          type: "row",
+          weight: 60,
+          children: [
+            { type: "tabset", weight: 30, selected: 0, children: [tab("c")] },
+            { type: "tabset", id: "main", children: [tab("d")] },
+          ],
+        },
+      ],
+    },
+  };
+  /** The document after the actions, which are given the ids that the library made up for this reading. */
+  const after = (
+    document: FlexLayoutModelJson,
+    ...actions: ((model: Model, parentOf: (tab: string) => string) => Action)[]
+  ) => {
+    const model = Model.fromJson({
+      ...(structuredClone(document) as unknown as IJsonModel),
+      global: { ...document.global, tabEnableClose: false, tabEnableDrag: false },
+    });
+    const writing = () => model.toJson() as unknown as FlexLayoutModelJson;
+    const drawn = writing();
+    // Edit layout is pressed: the tabs may be dragged from now on.
+    model.doAction(Actions.updateModelAttributes({ tabEnableDrag: true }));
+    const parentOf = (id: string) => model.getNodeById(id)?.getParent()?.getId() ?? "";
+    for (const action of actions) model.doAction(action(model, parentOf));
+    return asWritten(document, drawn, writing());
+  };
+  const tabsets = (model: FlexLayoutModelJson) => {
+    const [first, right] = (model.layout as { children: Record<string, unknown>[] }).children;
+    const [second, third] = (right as { children: Record<string, unknown>[] }).children;
+    return { first, right, second, third };
+  };
+
+  it("regression: a document nobody changed is the one that was written, to the letter", () => {
+    expect(JSON.stringify(after(written))).toBe(JSON.stringify(written));
+  });
+
+  it("regression: a tabset that was pressed is no change", () => {
+    const pressed = after(written, (_, parentOf) => Actions.setActiveTabset(parentOf("c"), Model.MAIN_LAYOUT_ID));
+    expect(JSON.stringify(pressed)).toBe(JSON.stringify(written));
+  });
+
+  it("regression: a splitter that was moved changes the weights beside it, and nothing else", () => {
+    const moved = after(written, (model, parentOf) =>
+      Actions.adjustWeights(model.getNodeById(parentOf("c"))?.getParent()?.getId() ?? "", [70, 30]),
+    );
+    const expected = structuredClone(written);
+    Object.assign(tabsets(expected).second ?? {}, { weight: 70 });
+    Object.assign(tabsets(expected).third ?? {}, { weight: 30 });
+    expect(moved).toEqual(expected);
+    expect(Object.keys(tabsets(moved).second ?? {})).toEqual(["type", "weight", "selected", "children"]);
+  });
+
+  it("a value that becomes the default is taken out of the document, not left as it was", () => {
+    const chosen = after(written, () => Actions.selectTab("b"));
+    expect(tabsets(chosen).first).toMatchObject({ selected: 1 });
+    expect(tabsets(after(chosen, () => Actions.selectTab("a"))).first).toEqual(tabsets(written).first);
+  });
+
+  it("a tab moved to an edge gets a tabset without the id that the library made up; one's own ids stay", () => {
+    const moved = after(written, () => Actions.moveNode("b", "main", DockLocation.RIGHT, -1));
+    expect(JSON.stringify(moved)).not.toContain("#");
+    expect(tabIds(moved)).toEqual(["a", "c", "d", "b"]);
+    expect(tabsets(moved).first).toEqual({ type: "tabset", weight: 100, children: [tab("a")] });
+    expect(JSON.stringify(moved)).toContain('"id":"main"');
+    const cells = ["a", "b", "c", "d"].map((id) => ({ id, widget: "w", model: `widgets.${id}`, template: "default" }));
+    expect(flexLayoutEngine.validate?.({ engine: "flexlayout", cells, model: moved })).toEqual([]);
+  });
+
+  it("regression: a row that holds nothing but another row is not taken for it", () => {
+    const inner = { type: "row", weight: 100, children: [{ type: "tabset", id: "main", children: [tab("a")] }] };
+    const two = { ...inner, children: [...inner.children, { type: "tabset", weight: 40, children: [tab("b")] }] };
+    const document: FlexLayoutModelJson = { layout: { type: "row", children: [two] } };
+    expect(after(document)).toEqual(document);
+  });
+
+  it("two empty tabsets keep the ids they were written with, made up or not: the library refuses one id twice", () => {
+    const empty = (id: string) => ({ type: "tabset", id, enableDeleteWhenEmpty: false, children: [] });
+    const document: FlexLayoutModelJson = {
+      layout: { type: "row", children: [empty("#1"), empty("#2"), { type: "tabset", children: [tab("a")] }] },
+    };
+    expect(after(document)).toEqual(document);
+  });
+
+  it("a row that the library dissolves leaves its weight to what stood in it", () => {
+    const document: FlexLayoutModelJson = {
+      layout: {
+        type: "row",
+        children: [
+          { type: "row", weight: 25, children: [{ type: "tabset", weight: 100, children: [tab("a")] }] },
+          { type: "row", weight: 35, children: [{ type: "tabset", children: [tab("b")] }] },
+          { type: "tabset", weight: 40, children: [tab("c")] },
+        ],
+      },
+    };
+    expect((after(document).layout as { children: unknown[] }).children).toEqual([
+      { type: "tabset", weight: 25, children: [tab("a")] },
+      { type: "tabset", weight: 35, children: [tab("b")] },
+      { type: "tabset", weight: 40, children: [tab("c")] },
+    ]);
   });
 });
 
