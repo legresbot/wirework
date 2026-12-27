@@ -201,13 +201,17 @@ describe("“Save as a new view” from an open edit keeps everything the edit h
 });
 
 describe("an added widget keeps its own place when somebody else's is saved under its id meanwhile", () => {
-  /** What another administrator saved on the shared page while the edit was open: a widget of theirs, under the first free id. */
-  const saveTheirs = (result: Customizing) =>
+  /** What another administrator saved on the shared page while the edit was open: a widget of theirs, under the first free id — and one more. */
+  const saveTheirs = (result: Customizing, oneMore = false) =>
     act(() =>
       result.current.setTrees((now) => {
         const { pages, widgets } = now.viewModels;
-        const cells = [placed("a"), placed("b"), placed("card", "box"), theirCell];
-        const custom = { "custom-1": { default: { label: "Theirs", ...wired("demo.custom-1.value") } } };
+        const second = cell({ id: "custom-2", widget: "counter", model: "widgets.custom.custom-2" });
+        const cells = [placed("a"), placed("b"), placed("card", "box"), theirCell, ...(oneMore ? [second] : [])];
+        const custom = {
+          "custom-1": { default: { label: "Theirs", ...wired("demo.custom-1.value") } },
+          ...(oneMore ? { "custom-2": { default: { label: "Second", ...wired("demo.second") } } } : {}),
+        };
         return {
           ...now,
           viewModels: {
@@ -270,6 +274,23 @@ describe("an added widget keeps its own place when somebody else's is saved unde
       "custom-1": { default: { label: "Theirs" } },
       [saved]: { default: { title: "Mine", content: list(placed("a")) } },
     });
+  });
+
+  it("regression: what was done to theirs stays done to that one, also when they save one more", () => {
+    const { result } = customizing(treesOf(), { target: "base" });
+    act(() => result.current.editing.startEditing());
+    act(() => void result.current.editing.placeWidget("counter", wired("demo.new"), { label: "Mine" }));
+    saveTheirs(result);
+    const labels = () => result.current.editing.cells.map((shown) => says(result, shown.key));
+    const [first] = result.current.editing.cells.filter((shown) => says(result, shown.key) === "Theirs");
+    act(() => result.current.editing.removeCellById(first?.key ?? ""));
+    expect(labels()).toEqual(["A", "B", undefined, "Mine"]);
+
+    saveTheirs(result, true);
+    expect(labels()).toEqual(["A", "B", undefined, "Second", "Mine"]);
+    act(() => void result.current.structure.save());
+    expect(labels()).toEqual(["A", "B", undefined, "Second", "Mine"]);
+    expect(Object.keys(result.current.trees.viewModels.widgets["custom"] ?? {})).toEqual(["custom-2", "custom-3"]);
   });
 
   it("copies the page under a new name with both", () => {

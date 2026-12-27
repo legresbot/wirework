@@ -57,7 +57,7 @@ import {
   type Op,
 } from "./page-edits";
 import { hiddenCells, layoutIn, newWidget, placeOf, placeWidgetOp, restoreCellOp } from "./page-cells";
-import { exchanged, exchangedId, placedIds, takenMeanwhile } from "./page-ids";
+import { asEdited, asSaved, idAsSaved, placedIds, takenMeanwhile } from "./page-ids";
 import { readStructure, structureText, type StructureReading } from "./page-structure";
 import { sameContent } from "./same-content";
 import type { BuilderNaming, PlacedWidget } from "./use-builder";
@@ -180,23 +180,23 @@ export function usePageEditing({
   );
   /**
    * The store's current trees with the session's ops replayed — live rebase. An id the session gave a widget it added
-   * may be somebody else's in the store by now: theirs goes by a free one here, and has its own in what is saved.
+   * may be somebody else's in the store by now: theirs goes by another one here, and has its own in what is saved.
    */
-  const renamed = useMemo(() => {
+  const takenIds = useMemo(() => {
     const added = (steps ?? []).flatMap((step) => step.added ?? []);
     if (added.length === 0) return [];
     const onPage = layoutIn(where, trees)?.cells.map((cell) => cell.id) ?? [];
     return takenMeanwhile(naming, added, [...placedIds(naming, trees), ...onPage]);
   }, [steps, naming, trees, where]);
-  const base = useMemo(() => exchanged(trees, renamed), [trees, renamed]);
+  const base = useMemo(() => asEdited(trees, takenIds), [trees, takenIds]);
   const states = useMemo(() => statesOf(base, steps ?? []), [steps, base]);
   const shown = states.at(-1) ?? base;
   /** The trees as Save would write them now — with one edit more, when there is one that is not the session's yet. */
   const wouldSave = useCallback(
-    (last?: Op) => exchanged(last === undefined ? shown : last(shown), renamed),
-    [shown, renamed],
+    (last?: Op) => asSaved(last === undefined ? shown : last(shown), takenIds),
+    [shown, takenIds],
   );
-  const savedId = useCallback((cellId: string) => exchangedId(cellId, renamed), [renamed]);
+  const savedId = useCallback((cellId: string) => idAsSaved(cellId, takenIds), [takenIds]);
   const planned = useMemo(() => plannedInput(where, shown), [where, shown]);
   const plan = usePagePlan({ ...planned, registry, layoutEngines, actions, predicates, appearances, migrations });
   const activeView = plan.problem === undefined ? plan.view : undefined;
