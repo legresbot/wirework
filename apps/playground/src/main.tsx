@@ -10,6 +10,7 @@ import "@wirework/engine-gridstack/styles.css";
 import "@wirework/engine-flexlayout/styles.css";
 import "@wirework/antd-widgets/styles.css";
 import "@wirework/ag-grid/styles.css";
+import "@wirework/text-editor/styles.css";
 import "@wirework/antd-builder/styles.css";
 import "./index.css";
 import { RouterProvider } from "react-router/dom";
