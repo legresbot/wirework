@@ -12,6 +12,7 @@ import type { EventBus, Store, ViewModels } from "@wirework/schema";
 import type {
   ActionRegistry,
   AppearanceRegistry,
+  Container,
   LayoutEngineRegistry,
   Overlays,
   PredicateRegistry,
@@ -23,7 +24,7 @@ export interface PageScope {
   /** The page's name — with the containers' ids appended for the layouts inside (`overview/card-1`). */
   page: string;
   viewModels: ViewModels;
-  /** The overlay layers — the user's roles' entries, then the user's own — as the cells of THIS layout see them (narrowed for the ones inside a container). */
+  /** The overlay layers — the user's roles' entries, then the user's own — as the cells of THIS layout see them (narrowed for the ones inside a container), under the name in `page`. */
   overlays: Overlays;
   registry: WidgetRegistry;
   layoutEngines: LayoutEngineRegistry;
@@ -40,8 +41,11 @@ export interface PageScope {
 
 export const PageContext = createContext<PageScope | undefined>(undefined);
 
-/** The cell a widget is rendered in — what a container needs to name the layouts it holds. */
-export const CellKeyContext = createContext<string | undefined>(undefined);
+/**
+ * The cell a widget is rendered in — what a container needs to name the layouts it holds, and to say which template
+ * they are of: what the page gives a person inside it is read from that template.
+ */
+export const CellContext = createContext<Container | undefined>(undefined);
 
 export const usePageScope = (): PageScope | undefined => useContext(PageContext);
-export const useCellKey = (): string | undefined => useContext(CellKeyContext);
+export const useCell = (): Container | undefined => useContext(CellContext);

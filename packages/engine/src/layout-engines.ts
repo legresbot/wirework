@@ -81,6 +81,10 @@ export function resolveTemplate(engines: LayoutEngineRegistry, raw: unknown): Te
   return { engine, template, cells, warnings: engineWarnings(engine, template) };
 }
 
+/** The cells of every template the engines accept, in order. */
+export const cellsOf = (engines: LayoutEngineRegistry, templates: readonly unknown[]): CellBase[] =>
+  templates.flatMap((template) => resolveTemplate(engines, template).cells ?? []);
+
 /** A third-party `validate` that throws is itself a warning, never a crash. */
 function engineWarnings(engine: AnyLayoutEngine, template: PageViewModel): string[] {
   try {

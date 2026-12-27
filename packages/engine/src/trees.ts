@@ -6,6 +6,7 @@
  */
 import {
   getPath,
+  isPlainObject,
   setPath,
   type PageUserViewModel,
   type PageViewModel,
@@ -33,6 +34,17 @@ export function pageTemplates(
     .filter((templates) => templates !== undefined);
   return base === undefined && own.length === 0 ? undefined : Object.assign({}, base, ...own);
 }
+
+/**
+ * Whether a map of templates has one of this name. Own properties only:
+ * "valueOf" or "toString" would otherwise be found as an inherited function
+ * and fail later with a confusing message.
+ */
+export const hasTemplate = (templates: unknown, name: string): boolean =>
+  isPlainObject(templates) &&
+  Object.hasOwn(templates, name) &&
+  templates[name] !== undefined &&
+  templates[name] !== null;
 
 /**
  * One ROLE's entry of the view models (doc/ADR/0012-roles.md), rebuilt

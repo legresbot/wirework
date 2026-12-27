@@ -200,6 +200,16 @@ Then("the state editor {string} does not contain {string}", async ({ page }, key
   await expect.poll(() => stateEditor(page, key).inputValue()).not.toContain(fragment);
 });
 
+/** Who is signed in, not what roles there are: the section lists the application's roles too. */
+Then("the roles of the session are {string}", async ({ page }, roles: string) => {
+  const held = async () => {
+    // The boundary: the inspector's text is the session's part of the store, as boot.ts makes it.
+    const session = JSON.parse(await stateEditor(page, "session").inputValue()) as { user?: { roles?: string[] } };
+    return session.user?.roles?.join(", ");
+  };
+  await expect.poll(held).toBe(roles);
+});
+
 Then("the state panel has {int} editor(s)", async ({ page }, count: number) => {
   await expect(page.getByTestId("state-editor")).toHaveCount(count);
 });

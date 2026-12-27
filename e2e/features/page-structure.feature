@@ -262,11 +262,11 @@ Feature: The page's structure as text — what Edit layout opens on
     Then the page's structure is shown in the page's place
 
   Scenario: In my own view the text cannot put another widget over what the page shows
-    # doc/ADR/0019-security.md, finding 1: a view of one's own rearranges the page's cells.
+    # doc/ADR/0019-security.md: a view of one's own arranges what the page gives (own-view.feature).
     Given I open the "settings" page
     When I open the page's structure with Edit layout
     And I make the cell "echo-demo" a "antd-input" in the structure
-    Then the structure's problem says "is not one of this page's"
+    Then the structure's problem says "The page does not have the cell “echo-demo” here for you"
     And the page cannot be saved
 
   Scenario: What I typed in a widget's settings is still there after the structure was shown, whatever I changed in it

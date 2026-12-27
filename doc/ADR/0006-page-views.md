@@ -139,10 +139,25 @@ stays version 1 and a file written before it reads as it did.
 - A file of an older data format is brought forward whole, its `cells`
   with its template, through the same door.
 
-A layout inside a container places cells as the page's layout does, so
-ADR-0019's first finding (a layout places any widget over any template)
-applies to it exactly as to `template`: the file opens no new way in, and
-closes none.
+### A personal view arranges what the page gives
+
+A user's own view holds the page's cells: other places, fewer of them,
+other settings. A cell the page does not have there for this person — by
+id, widget and model — is not shown: its place says it is in their own view
+only, and Edit layout removes it (ADR-0019, "A personal view arranges what
+the page gives"). So a personal view that still holds a cell the page's
+authors have removed or renamed shows that note in the cell's place. A cell
+the page has is shown in a template the page shows it in.
+
+- **A file is refused** when `template` or a layout in `cells` holds such a
+  cell, shows one of the page's in a template the page does not, or holds a
+  layout for a template its container is not shown in; the dialog names the
+  first. It is held to what the people it is imported for are given: the
+  person's roles for "Only me", the roles up to it for a role, the shared page for everyone. A view of an admin's page
+  that shows an admin's button is therefore not imported by somebody
+  without the role.
+- **A role's view is not held to it**: page authors write it, and it adds
+  widgets on purpose (ADR-0012).
 
 ### A view holds the layouts inside its containers
 
@@ -238,6 +253,7 @@ Two limits are accepted:
 - A shared view carries LAYOUTS only — the page's and the ones inside its
   containers. Cell settings are keyed by page, not by view, so a shared
   view loses the author's widget tweaks.
-- A shared file names the page's widgets and models. On a page changed
-  since, those cells show as problems: resolve reports them loudly and
-  nothing is dropped.
+- A shared file names the page's widgets, models and templates. A page that
+  has lost one of them since refuses the file; in a view somebody has already,
+  those cells show as problems, or in the page's new template, and nothing is
+  dropped.

@@ -53,12 +53,13 @@ import {
 } from "@wirework/schema";
 import {
   cellsWithin,
+  checkOverlay,
   foldViewCells,
   holdsUserCellSettings,
-  innerOverlaysAt,
   layoutPathAt,
   locateLayoutAt,
   overlayLayers,
+  overlaysNamed,
   pageTemplates,
   putUserViewCells,
   removeUserCell,
@@ -67,6 +68,7 @@ import {
   selectUserCellView,
   shownLayers,
   shownView,
+  stampProblem,
   updateRole,
   updateUserCellSettings,
   updateUserLayoutAt,
@@ -74,10 +76,12 @@ import {
   updateWidgetTemplate,
   widgetTemplates,
   type LayoutEngineRegistry,
+  type Migrations,
   type Overlays,
   type ResolveLayers,
   type WidgetRegistry,
 } from "@wirework/engine";
+import type { EditLock } from "./locks";
 import { freeTemplateName } from "./page-views";
 import { modelNamespaceOf, withEmptyLayouts, type BuilderNaming } from "./naming";
 import type { EditableTrees } from "./use-commit";
@@ -109,13 +113,21 @@ export interface OverlayTarget {
   copyName: string;
 }
 
-/** The overlay a target writes — none for the shared page. */
-export const overlayTargetOf = (target: EditTarget): OverlayTarget | undefined => {
+/**
+ * The overlay a target writes — none for the shared page. The user's own
+ * document is read as the page reads it: one the page refuses
+ * (`checkOverlay`) holds nothing, and is not written over — it stays as it
+ * is for whoever can repair it (`personalDocumentLock` says so beforehand).
+ */
+export const overlayTargetOf = (target: EditTarget, migrations?: Migrations): OverlayTarget | undefined => {
   if (target === "base") return undefined;
   if (target === "user") {
     return {
-      read: (trees) => trees.userViewModels,
-      write: (trees, update) => ({ ...trees, userViewModels: update(trees.userViewModels) }),
+      read: (trees) => checkOverlay(trees.userViewModels, migrations).overlay ?? {},
+      write: (trees, update) =>
+        checkOverlay(trees.userViewModels, migrations).problem === undefined
+          ? { ...trees, userViewModels: update(trees.userViewModels) }
+          : trees,
       copyName: USER_PAGE_TEMPLATE,
     };
   }
@@ -126,6 +138,18 @@ export const overlayTargetOf = (target: EditTarget): OverlayTarget | undefined =
     copyName: role,
   };
 };
+
+/**
+ * Why nothing can be saved to the user's own document: it was saved by a
+ * version this one cannot read, or the page refuses it for what is in it.
+ * For a host's `editLock` while the user overlay is on.
+ */
+export function personalDocumentLock(userViewModels: UserViewModels, migrations?: Migrations): EditLock | undefined {
+  if (checkOverlay(userViewModels, migrations).problem === undefined) return undefined;
+  // The boundary: a refused document may be anything, `null` too.
+  const stored = userViewModels as { versions?: unknown } | null;
+  return stampProblem(stored?.versions, migrations) === undefined ? "refused-data" : "newer-data";
+}
 
 /** One pure edit, replayed onto the store's current trees on every render and on Save. */
 export type Op = (trees: EditableTrees) => EditableTrees;
@@ -140,6 +164,8 @@ export interface EditLocation {
   readonly target: EditTarget;
   /** The roles the page is shown AS (doc/ADR/0012-roles.md): the viewer's, or the application's up to the role edited for. */
   readonly roles: readonly string[] | undefined;
+  /** The data formats this version reads (doc/ADR/0017-versioning-and-upgrades.md): a user's document of another one is refused. Absent: format 1 alone. */
+  readonly migrations?: Migrations | undefined;
 }
 
 /** The eight facts an op is made from: the location, the widgets, the builder's naming, and the view the shown layout resolved to. */
@@ -160,10 +186,10 @@ export const chained = (...parts: (string | undefined)[]): string =>
  * reads them: what a layer holds for that view alone (the layouts inside
  * its containers) on top of its cells.
  */
-export const layersOf = ({ page, target, roles }: EditLocation, source: EditableTrees): Overlays =>
+export const layersOf = ({ page, target, roles, migrations }: EditLocation, source: EditableTrees): Overlays =>
   shownLayers(
     source.viewModels,
-    overlayLayers(source.viewModels, roles, target === "user" ? source.userViewModels : undefined),
+    overlayLayers(source.viewModels, roles, target === "user" ? source.userViewModels : undefined, migrations),
     page,
   );
 
@@ -173,16 +199,16 @@ export const layersOf = ({ page, target, roles }: EditLocation, source: Editable
  * page's layout, or through the overlays the one the viewer sees (their own
  * copy, held as the container's setting), with the inner cells' overlay
  * entries under their own ids. A chain that leads nowhere is a page without
- * a template, and the plan says so. The page keeps the user's overlay as
- * such: that is the way a broken overlay is checked and reported on the plan.
+ * a template, and the plan says so. A user's document the page refuses is
+ * refused here too, and the plan of the layout inside says it as the page's.
  */
 export function plannedInput(
   where: EditLocation,
   shown: EditableTrees,
 ): { page: string; viewModels: ViewModels } & ResolveLayers {
-  const { layoutEngines, page, at, target, roles } = where;
+  const { layoutEngines, page, at, target, roles, migrations } = where;
+  const userViewModels = target === "user" ? shown.userViewModels : undefined;
   if (at === undefined) {
-    const userViewModels = target === "user" ? shown.userViewModels : undefined;
     return { page, viewModels: shown.viewModels, userViewModels, roles };
   }
   const layoutPage = chained(page, at);
@@ -194,7 +220,12 @@ export function plannedInput(
     ...shown.viewModels,
     pages: { [layoutPage]: template === undefined ? {} : { default: template } },
   };
-  return { page: layoutPage, viewModels, overlays: innerOverlaysAt(overlays, page, at, layoutPage) };
+  return {
+    page: layoutPage,
+    viewModels,
+    overlays: overlaysNamed(located?.overlays ?? [], page, layoutPage),
+    overlayProblem: checkOverlay(userViewModels, migrations).problem,
+  };
 }
 
 /**
@@ -235,8 +266,8 @@ const ownTemplateFor = (overlay: OverlayTarget, trees: EditableTrees, layers: Ov
 export const pageOp =
   (ctx: EditContext, edit: (engine: AnyLayoutEngine, template: PageViewModel) => PageViewModel): Op =>
   (source) => {
-    const { layoutEngines, page, at, target } = ctx;
-    const overlay = overlayTargetOf(target);
+    const { layoutEngines, page, at, target, migrations } = ctx;
+    const overlay = overlayTargetOf(target, migrations);
     if (overlay === undefined) {
       // The shared page: a layout inside a container is the widget template's, the same in every prebuilt view.
       const located = locateShown(ctx, source);
@@ -283,7 +314,10 @@ export const pageOp =
     return overlay.write(source, (entry) => intoOwn(entry, edited));
   };
 
-/** Every widget template a cell of the page references — in any view of any layer, down into its containers. */
+/**
+ * Every widget template a cell of the page references — in any view of any layer, down into its containers. The
+ * user's document counts as it is stored, refused or not: it is read here to KEEP a template, never to show anything.
+ */
 const referencedModels = ({ registry, layoutEngines, page }: EditContext, source: EditableTrees): Set<string> => {
   const everyLayer = [...Object.values(source.viewModels.roles ?? {}), source.userViewModels];
   return new Set(
@@ -316,7 +350,7 @@ export const changeLayoutOp = (ctx: EditContext, checked: unknown): Op =>
 
 /** A cell gone from the shown layout — and in an overlay's view its entry, on the shared page the templates nobody uses any more. */
 export const removeCellOp = (ctx: EditContext, cellId: string): Op => {
-  const overlay = overlayTargetOf(ctx.target);
+  const overlay = overlayTargetOf(ctx.target, ctx.migrations);
   const remove = pageOp(ctx, (plugin, template) => plugin.removeCell(template, cellId));
   const key = chained(ctx.at, cellId);
   return (source) =>
@@ -330,8 +364,8 @@ export const removeCellOp = (ctx: EditContext, cellId: string): Op => {
  * the cells inside it, in an overlay its entry — as they are `saved`, and only where nothing stands in their place.
  */
 function broughtBack(ctx: EditContext, template: PageViewModel, saved: EditableTrees, source: EditableTrees) {
-  const { registry, layoutEngines, page, at, target } = ctx;
-  const overlay = overlayTargetOf(target);
+  const { registry, layoutEngines, page, at, target, migrations } = ctx;
+  const overlay = overlayTargetOf(target, migrations);
   if (overlay === undefined) {
     return cellsWithin(registry, layoutEngines, saved.viewModels, template).reduce((next, { model }) => {
       const was = getPath(saved.viewModels, model);
@@ -361,7 +395,7 @@ export const replaceLayoutOp = (
   gone: readonly string[],
   saved: EditableTrees,
 ): Op => {
-  const overlay = overlayTargetOf(ctx.target);
+  const overlay = overlayTargetOf(ctx.target, ctx.migrations);
   const replace = pageOp(ctx, () => template);
   return (source) =>
     broughtBack(
@@ -386,7 +420,7 @@ const pageViewOf = (ctx: EditContext, source: EditableTrees): string | undefined
  * Never on the shared page: there the layout IS the original.
  */
 export function holdsOwnLayout(ctx: EditContext, source: EditableTrees, cellId: string, widget: string): boolean {
-  const overlay = overlayTargetOf(ctx.target);
+  const overlay = overlayTargetOf(ctx.target, ctx.migrations);
   const contains = ctx.registry.get(widget)?.contains ?? [];
   if (overlay === undefined || contains.length === 0) return false;
   const key = chained(ctx.at, cellId);
@@ -400,7 +434,7 @@ export function holdsOwnLayout(ctx: EditContext, source: EditableTrees, cellId: 
  * shared page's, or a role's). Nothing on the shared page.
  */
 export function resetLayoutOp(ctx: EditContext, cellId: string, widget: string): Op | undefined {
-  const overlay = overlayTargetOf(ctx.target);
+  const overlay = overlayTargetOf(ctx.target, ctx.migrations);
   const contains = ctx.registry.get(widget)?.contains ?? [];
   if (overlay === undefined || contains.length === 0) return undefined;
   const key = chained(ctx.at, cellId);
@@ -420,7 +454,7 @@ export function resetLayoutOp(ctx: EditContext, cellId: string, widget: string):
  */
 export function wrapCellOp(ctx: EditContext, cellId: string, widget: string): Op | undefined {
   const inside = ctx.registry.get(widget)?.contains?.[0];
-  if (inside === undefined || overlayTargetOf(ctx.target) !== undefined) return undefined;
+  if (inside === undefined || overlayTargetOf(ctx.target, ctx.migrations) !== undefined) return undefined;
   const { naming } = ctx;
   const namespace = modelNamespaceOf(naming);
   return (source) => {
@@ -471,7 +505,7 @@ export function saveWidgetOp(
   settings: WidgetSettings,
   rewires = false,
 ): Op {
-  const overlay = overlayTargetOf(ctx.target);
+  const overlay = overlayTargetOf(ctx.target, ctx.migrations);
   const { model, template, key, definition } = cell;
   const overlayKey = chained(ctx.at, key);
   const settingNames = settingFields(definition.viewModel).map((field) => field.name);
@@ -507,7 +541,7 @@ export function saveWidgetOp(
  * there the cell's own `template` is edited as configuration.
  */
 export function setCellViewOp(ctx: EditContext, cellId: string, view: string | undefined): Op | undefined {
-  const overlay = overlayTargetOf(ctx.target);
+  const overlay = overlayTargetOf(ctx.target, ctx.migrations);
   if (overlay === undefined) return undefined;
   const key = chained(ctx.at, cellId);
   return (source) => overlay.write(source, (entry) => selectUserCellView(entry, ctx.page, key, view));

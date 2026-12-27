@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_BUILDER_NAMING } from "../use-builder";
 import {
   changeLayoutOp,
+  personalDocumentLock,
   plannedInput,
   removeCellOp,
   saveWidgetOp,
@@ -51,7 +52,26 @@ describe("plannedInput", () => {
   });
 });
 
+describe("personalDocumentLock", () => {
+  it("says why the user's own document takes no edit: a newer version saved it, or the page refuses what is in it", () => {
+    expect(personalDocumentLock({})).toBeUndefined();
+    expect(personalDocumentLock({ pages: { demo: { view: "mine" } } })).toBeUndefined();
+    expect(personalDocumentLock({ versions: { wirework: 99 } })).toBe("newer-data");
+    const wiring = { settings: { default: { on: {} } } };
+    expect(personalDocumentLock({ pages: { demo: { cells: { "custom-1": wiring } } } })).toBe("refused-data");
+  });
+});
+
 describe("the ops, by target", () => {
+  it("regression: leave a document the page refuses as it is, whoever replays them", () => {
+    const trees = treesWithCounter();
+    trees.userViewModels = { pages: { demo: { cells: { "custom-1": { settings: { default: { on: {} } } } } } } };
+    const mine = context({ target: "user" });
+    expect(changeLayoutOp(mine, emptyList)(trees)).toEqual(trees);
+    expect(removeCellOp(mine, "custom-1")(trees)).toEqual(trees);
+    expect(setCellViewOp(mine, "custom-1", "loud")?.(trees)).toEqual(trees);
+  });
+
   it("edit the shared page in place, an overlay as its own copy, and nothing where the view does not resolve", () => {
     const trees = treesWithCounter();
     expect(changeLayoutOp(context(), emptyList)(trees).viewModels.pages["demo"]).toEqual({ default: emptyList });

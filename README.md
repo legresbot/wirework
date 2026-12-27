@@ -30,6 +30,24 @@ without writing code, and a host application decides where pages are kept.
 `apps/playground` is the demo host and the e2e harness; `e2e` the Gherkin
 suite; `doc/` the engine's design decisions and coding guidelines.
 
+## Who is trusted with what
+
+The browser is made honest, not a judge: **your server decides every
+permission and every row**, whatever a page shows or hides.
+
+- **Your code** (widgets, actions) may do everything.
+- **A page author** lays out pages, binds widgets and wires them to the
+  actions you registered. Give that right to people you trust with the
+  sessions of everyone who opens the page.
+- **A user** arranges a page for themselves: places, views, settings. Their
+  own view brings no widget the page does not give them.
+- **A file from somebody else** is read as data and checked before it is
+  used.
+- **A server's answer** is shown as text.
+
+The full table, what was found against it and what is still open:
+doc/ADR/0019-security.md.
+
 ## Developing
 
 ```

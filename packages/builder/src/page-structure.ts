@@ -5,22 +5,23 @@
  *
  * The text is checked for what a person can get wrong in it: it is JSON, the layout's own engine takes it, finds no
  * fault it did not find before and has a place for every word of it, and no cell shows a problem that it did not show
- * before. In a user's OWN view there is one rule more — the cells are the layout's own: a view of one's own rearranges
- * what is there, and never places a widget over a template it was not written for (doc/ADR/0019-security.md, finding 1).
+ * before. In a user's OWN view the cells are held to what the page gives the person there — by the rule the page itself
+ * is shown by and a view file is imported by (the engine's given.ts, doc/ADR/0019-security.md): the text has none of
+ * its own.
  */
 import { isPlainObject, type CellBase, type PageViewModel } from "@wirework/schema";
 import {
   cellProblemMessage,
   errorText,
-  locateLayoutAt,
-  pageTemplates,
+  givenAt,
+  ownPlace,
   resolvePage,
   resolveTemplate,
   type ResolveInput,
   type ResolvedPage,
 } from "@wirework/engine";
 import type { StructureProblem } from "./locks";
-import { layersOf, plannedInput, replaceLayoutOp, type EditContext, type EditLocation, type Op } from "./page-edits";
+import { plannedInput, replaceLayoutOp, type EditContext, type EditLocation, type Op } from "./page-edits";
 import type { EditableTrees } from "./use-commit";
 
 /** A layout as the text a person reads and edits. */
@@ -80,21 +81,20 @@ function firstOf<T>(items: readonly T[], find: (item: T, index: number) => strin
  */
 const identity = ({ id, widget, model, template }: CellBase): string => JSON.stringify([id, widget, model, template]);
 
+/** The cells of a plan's layout as the layout says them: a cell the plan shows in another template has its own here. */
+const cellsIn = (plan: ResolvedPage, layoutEngines: EditContext["layoutEngines"]): readonly CellBase[] =>
+  plan.problem === undefined ? (resolveTemplate(layoutEngines, plan.template).cells ?? []) : [];
+
 /**
- * The cells a person's own view of the shown layout may hold: those of the page in any view they have — or, inside a
- * container, those of the layout there, as it is for them and as it is without their own changes.
+ * Whether the page gives the person a cell where the shown layout stands, in the template it names: what a view of
+ * their own may hold. A role's view and the shared page are held to nothing.
  */
-function ownCells({ ctx, shown, plan }: StructureInput): Set<string> {
-  const { layoutEngines, page, at } = ctx;
-  const layouts: unknown[] =
-    at === undefined
-      ? Object.values(pageTemplates(shown.viewModels, layersOf(ctx, shown), page) ?? {})
-      : [
-          locateLayoutAt(layoutEngines, shown.viewModels, layersOf({ ...ctx, target: "base" }, shown), page, at)
-            ?.template,
-        ];
-  if (plan.problem === undefined) layouts.push(plan.template);
-  return new Set(layouts.flatMap((raw) => resolveTemplate(layoutEngines, raw).cells ?? []).map(identity));
+function givenHere({ ctx, shown, plan }: StructureInput): (cell: CellBase) => boolean {
+  const place = ownPlace(plan.overlays);
+  if (place === undefined) return () => true;
+  const { registry, layoutEngines, page } = ctx;
+  const given = givenAt({ viewModels: shown.viewModels, layoutEngines, registry, page }, place);
+  return (cell) => given.shows(cell, cell.template);
 }
 
 /** The problems a plan's cells show, each with its cell. */
@@ -104,6 +104,28 @@ const problemsOf = (plan: ResolvedPage, { registry }: EditContext): { cell: stri
     : plan.cells.flatMap((cell) =>
         cell.problem === undefined ? [] : [{ cell: cell.key, detail: cellProblemMessage(cell.problem, registry) }],
       );
+const problemKey = ({ cell, detail }: { cell: string; detail: string }): string => JSON.stringify([cell, detail]);
+
+/** What a layout holds, right or wrong: its cells, what its engine finds fault with, the problems its cells show. */
+interface Standing {
+  cells: ReadonlySet<string>;
+  faults: ReadonlySet<string>;
+  problems: ReadonlySet<string>;
+}
+const standing = (plan: ResolvedPage, ctx: EditContext): Standing => ({
+  cells: new Set(cellsIn(plan, ctx.layoutEngines).map(identity)),
+  faults: new Set(plan.problem === undefined ? plan.warnings : []),
+  problems: new Set(problemsOf(plan, ctx).map(problemKey)),
+});
+
+/** The shown layout as the page would show it with these trees. */
+const planOf = (
+  where: EditLocation,
+  trees: EditableTrees,
+  registry: EditContext["registry"],
+  checks: StructureInput["checks"],
+): ResolvedPage =>
+  resolvePage({ ...plannedInput(where, trees), registry, layoutEngines: where.layoutEngines, ...checks });
 
 /** What a text says, read as a layout and nothing more — whatever else keeps the page from taking it. */
 export interface StructureMeaning {
@@ -124,10 +146,11 @@ export function structureMeaning(
   const read = resolveTemplate(layoutEngines, parsed.value);
   if (read.problem !== undefined || droppedKey(parsed.value, read.template) !== undefined) return undefined;
   const said = new Set(read.cells.map(identity));
-  const shown = plan.problem === undefined ? (resolveTemplate(layoutEngines, plan.template).cells ?? []) : [];
   return {
     text: structureText(read.template),
-    parted: shown.filter((cell) => !said.has(identity(cell))).map(({ id }) => id),
+    parted: cellsIn(plan, layoutEngines)
+      .filter((cell) => !said.has(identity(cell)))
+      .map(({ id }) => id),
   };
 }
 
@@ -141,8 +164,7 @@ export function structureIn(
   registry: EditContext["registry"],
   checks: StructureInput["checks"],
 ): { text: string; cells: ReadonlySet<string> } | undefined {
-  const { layoutEngines } = where;
-  const plan = resolvePage({ ...plannedInput(where, trees), registry, layoutEngines, ...checks });
+  const plan = planOf(where, trees, registry, checks);
   return plan.problem === undefined
     ? { text: structureText(plan.template), cells: new Set(plan.cells.map(({ key }) => key)) }
     : undefined;
@@ -160,25 +182,30 @@ export function readStructure(text: string, input: StructureInput): StructureRea
   const dropped = droppedKey(parsed.value, read.template);
   if (dropped !== undefined) return { problem: { kind: "unknown-key", key: dropped } };
 
-  if (ctx.target === "user") {
-    const own = ownCells(input);
-    const foreign = read.cells.find((cell) => !own.has(identity(cell)));
-    if (foreign !== undefined) return { problem: { kind: "foreign-cell", cell: foreign.id } };
-  }
+  // What is wrong with the layout already may stay, and may come back: it is so as the layout is shown, or — asked only
+  // where that is no answer — as it is saved.
+  const asShown = standing(plan, ctx);
+  let asSaved: Standing | undefined;
+  const already = (kind: keyof Standing, one: string): boolean => {
+    if (asShown[kind].has(one)) return true;
+    asSaved ??= standing(planOf(ctx, saved, registry, checks), ctx);
+    return asSaved[kind].has(one);
+  };
+
+  const isGiven = givenHere(input);
+  const foreign = read.cells.find((cell) => !isGiven(cell) && !already("cells", identity(cell)));
+  if (foreign !== undefined) return { problem: { kind: "foreign-cell", cell: foreign.id } };
 
   const kept = new Set(read.cells.map((cell) => cell.id));
   const gone = plan.cells.map((cell) => cell.key).filter((id) => !kept.has(id));
   const op = replaceLayoutOp(ctx, read.template, gone, saved);
-  // The page as it would be: a cell that is broken today may stay so, and no other may become it.
-  const next = resolvePage({ ...plannedInput(ctx, op(shown)), registry, layoutEngines, ...checks });
+  // The page as it would be: a cell that is broken already may stay so, and no other may become it.
+  const next = planOf(ctx, op(shown), registry, checks);
   if (next.problem !== undefined) return { problem: { kind: "invalid-layout", detail: next.problem } };
   // What the engine finds fault with — a tab without a cell, a cell without a place — is refused as Import refuses it.
-  const fault = next.warnings.find((warning) => !plan.warnings.includes(warning));
+  const fault = next.warnings.find((warning) => !already("faults", warning));
   if (fault !== undefined) return { problem: { kind: "invalid-layout", detail: fault } };
-  const known = problemsOf(plan, ctx);
-  const broken = problemsOf(next, ctx).find(
-    ({ cell, detail }) => !known.some((was) => was.cell === cell && was.detail === detail),
-  );
+  const broken = problemsOf(next, ctx).find((problem) => !already("problems", problemKey(problem)));
   if (broken !== undefined) return { problem: { kind: "broken-cell", ...broken } };
   return { op, same: structureText(read.template) === structureText(plan.template) };
 }
