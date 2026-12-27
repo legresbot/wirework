@@ -1247,6 +1247,38 @@ describe("usePageEditing — what is hidden, and shown again", () => {
         mine: list(page("one"), two),
       });
     });
+
+    it("a widget does not come back in a template the page shows it in no more, or never did", () => {
+      const loud = { ...page("two"), template: "loud" };
+      const withTwo = (...two: unknown[]): EditableTrees => {
+        const trees = treesWithThree();
+        trees.viewModels.pages = { demo: { default: list(page("one")), weekly: list(page("one"), ...two) } };
+        trees.viewModels.widgets["page"] = {
+          ...(getPath(trees.viewModels.widgets, "page") as object),
+          two: { default: wired, loud: wired },
+        };
+        return trees;
+      };
+      // Another version of the page has the widget, in its plain template: the person's loud one is not the page's.
+      const own = { view: "mine", templates: { mine: list(page("one"), loud) } };
+      const hook = edited({ ...withTwo(page("two")), userViewModels: { pages: { demo: own } } }, []);
+      press(() => hook.result.current.removeCellById("two"));
+      expect(ids(hook.result.current.hiddenCells)).toEqual([]);
+      press(() => hook.result.current.restoreCell("two"));
+      expect(keys(hook.result.current)).toEqual(["one"]);
+
+      // Shown again while the page had it so, and somebody saves the page with the loud one before the person saves.
+      const plain = { view: "mine", templates: { mine: list(page("one"), page("two")) } };
+      const later = edited({ ...withTwo(page("two")), userViewModels: { pages: { demo: plain } } }, []);
+      press(() => later.result.current.removeCellById("two"));
+      press(() => later.result.current.restoreCell("two"));
+      expect(keys(later.result.current)).toEqual(["one", "two"]);
+      later.rerender({
+        ...later.initialProps,
+        trees: { ...withTwo(loud), userViewModels: { pages: { demo: plain } } },
+      });
+      expect(keys(later.result.current)).toEqual(["one"]);
+    });
   });
 
   it("does not save a widget shown again that the page lost meanwhile", () => {
