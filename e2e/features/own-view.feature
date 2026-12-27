@@ -5,7 +5,7 @@ Feature: A personal view stays within what the page gives me
   a control over a value the page only shows, or hold a button that only
   another role is given (doc/ADR/0019-security.md). Such a widget is not
   shown: its place says so, the rest of the view works, and I take it out
-  with Edit layout. A file with one is not imported at all.
+  with Customize. A file with one is not imported at all.
 
   Scenario: A control put over the session's roles is not shown, and I can take it out
     # The page shows the roles in an echo, inside the card "Session on a CSS grid".
@@ -39,8 +39,8 @@ Feature: A personal view stays within what the page gives me
       """
     When I open the "flexlayout" page
     And the server has had time to answer
-    Then the page uses the "mine" view, which is "Personal"
-    And the cell "roles" shows the problem "in your own view only"
+    Then the page uses the "mine" view, which is "Only yours"
+    And the cell "roles" shows the problem "in your own version only"
     And the container "card-session" holds the cells "label-session-name, tag-session-title, echo-session-roles"
     When I edit the page
     And I remove the cell "roles"
@@ -82,7 +82,7 @@ Feature: A personal view stays within what the page gives me
       """
     When I open the "flexlayout" page
     And the server has had time to answer
-    Then the cell "echo-session-roles" shows the problem "in your own view only"
+    Then the cell "echo-session-roles" shows the problem "in your own version only"
     And the container "card-session" holds the cells "label-session-name"
 
   Scenario: A view of mine that says what only the page may say is not used, inside a card either
@@ -110,6 +110,7 @@ Feature: A personal view stays within what the page gives me
     When I edit for everyone
     And I edit the page
     And I edit the content of the cell "card-counter"
+    And I press Discard in the edit banner
     And I enable the user overlay
     And I click the button "Reset"
     Then the roles of the session are "qa"
@@ -117,12 +118,68 @@ Feature: A personal view stays within what the page gives me
     # The way back is open, and leads to the page as everybody has it.
     When I follow the breadcrumb "flexlayout"
     Then the page has 3 cells
-    And the page uses the "default" view, which is "Shared"
+    And the page uses the "default" view, which is "For everyone"
     And the cell "echo-session-roles" reads 'Roles (from the session):["qa"]'
     And the page says my own views were not applied: "user settings may not contain"
-    And the page cannot be edited because "Your own view could not be applied"
+    And the page cannot be edited because "Your own version of this page cannot be used"
     When I disable the user overlay
     Then the page can be edited
+
+  Scenario: Back to the original leads out of a view of mine that cannot be used, and says first that all of it goes
+    Given my saved views are:
+      """
+      {
+        "pages": {
+          "settings": {
+            "view": "mine",
+            "templates": { "mine": { "engine": "react-grid-layout", "cells": [] } },
+            "cells": { "label-main": { "settings": { "default": { "inputs": { "text": "app.user.id" } } } } }
+          }
+        }
+      }
+      """
+    When I open the "settings" page
+    Then the page says my own views were not applied: "user settings may not contain"
+    And the page cannot be edited because "Your own version of this page cannot be used. To change the page again, choose “Back to the original”"
+    And the bar only says which view it is: "default"
+    And the bar says "without your own version"
+    When I press "Back to the original" in the bar
+    Then I am asked whether to go back to the original, and told "What is stored for you on “Settings” cannot be used. All of it is deleted, also what you saved under a name"
+    When I keep my version
+    Then the page cannot be edited because "Your own version of this page cannot be used"
+    And the state JSON contains '"text": "app.user.id"'
+    When I press "Back to the original" in the bar
+    And I go back to the original
+    Then a toast says "This is the original page again"
+    And the page has 12 cells
+    And the state JSON does not contain '"text": "app.user.id"'
+    And the page can be edited
+    And the way back to the original is not offered
+
+  Scenario: What cannot be used is another page's, and a page's that is gone: the way out is on every page, and takes only that
+    Given my saved views are:
+      """
+      {
+        "pages": {
+          "pagination": { "cells": { "label-main": { "settings": { "default": { "inputs": { "text": "app.user.id" } } } } } },
+          "settings": {
+            "view": "mine",
+            "templates": { "mine": { "engine": "react-grid-layout", "cells": [] } }
+          },
+          "old-page": { "cells": { "label-main": { "settings": { "default": { "inputs": { "text": "app.user.id" } } } } } }
+        }
+      }
+      """
+    When I open the "settings" page
+    Then the page cannot be edited because "What is stored for you on “Pagination”, “old-page” cannot be used. To change this page again, choose “Delete what cannot be used”"
+    And the page uses the "default" view, which is "For everyone"
+    When I press "Delete what cannot be used" in the bar
+    Then I am asked whether to delete what cannot be used, and told "on “Pagination”, “old-page” cannot be used. All of it is deleted"
+    When I delete what cannot be used
+    Then a toast says "Deleted. You can change this page for yourself again"
+    And the page uses the "mine" view, which is "Only yours"
+    And the page can be edited
+    And the state JSON does not contain '"text": "app.user.id"'
 
   Scenario: Another role's template of a card is not mine to choose
     Given my saved views are:
@@ -157,8 +214,8 @@ Feature: A personal view stays within what the page gives me
       }
       """
     When I open the "settings" page
-    Then the cell "echo-demo" shows the problem "in your own view only"
-    When I open the page's structure with Edit layout
+    Then the cell "echo-demo" shows the problem "in your own version only"
+    When I open the page's structure with Customize
     And I make the cell "label-main" a "antd-input" in the structure
     Then the structure's problem says "The page does not have the cell “label-main” here for you"
     And the page cannot be saved
@@ -190,4 +247,4 @@ Feature: A personal view stays within what the page gives me
       }
       """
     Then the view panel says "button-reset-settings"
-    And the page uses the "default" view, which is "Shared"
+    And the page uses the "default" view, which is "For everyone"

@@ -2,10 +2,10 @@ Feature: Layout engines
   A page view model DECLARES its layout engine by name; the engine is a
   registered plugin that owns the template shape and the layout operations,
   and the playground never converts between engines. "react-grid-layout"
-  places cells on a 12-column grid by x/y/w/h. "Edit page" opens ONE
+  places cells on a 12-column grid by x/y/w/h. "Customize" opens ONE
   session: cells can be dragged, resized, edited and removed through the
-  chrome the engine places on each cell; "Save page" keeps everything,
-  "Cancel" drops everything.
+  chrome the engine places on each cell; Save keeps everything, Discard
+  drops everything.
 
   Scenario: The settings page renders on the grid engine
     Given I open the "settings" page
@@ -114,7 +114,8 @@ Feature: Layout engines
     And I add the widget
     Then the page layout uses the "flexlayout" engine
     And the engine is locked as "flexlayout"
-    When I select the tab "custom-1"
+    # A tab goes by what its widget says, never by an id: the counter's button reads "Increment".
+    When I select the tab "Increment"
     And I click the counter 1 time
     Then the echo widget at "demo.f" shows "1"
     And the page has 2 cells

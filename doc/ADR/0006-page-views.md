@@ -69,11 +69,12 @@ user view, and the other way round.
 
 ### The controls
 
-- **Choosing** a view writes the overlay's `view`. It needs no permission:
-  it is a preference.
+- **Choosing** a view for oneself writes the overlay's `view`. It needs no
+  permission: it is a preference. What a ROLE sees is chosen in an edit for
+  the role (ADR-0012).
 - **Save as, Rename, Delete, Share, Import** open a panel above the page
   (for the name or the JSON). Creating, renaming, deleting and importing
-  need `editPages`, like Edit page.
+  need `editPages`, like changing the page.
 - **Writes follow the edit target** the toolbar shows: with the overlay on,
   Save as and Import make a user view; with it off, a prebuilt one.
 - The host's `save` is the one persistence seam.
@@ -84,6 +85,17 @@ With the overlay on, a page-template op edits what the user SEES. A user
 view is edited in place. A prebuilt view is copied first: the copy is named
 "my-own" — or the first free "my-own-2", "my-own-3", … — and selected as the
 view. With the overlay off, ops rewrite the base template.
+
+Those names say that NOBODY gave one (`isUnnamedView`): the screen calls such
+a view "My version", and "Back to the original" (ADR-0026) takes it away with
+the settings the user gave the page's widgets, while a view with a name
+stays. So a person cannot type one: Save as, Rename and Import refuse it
+(`reserved-name`) — and the words the screen says for a view nobody named
+("My version", "Original page"), whoever the view is for. A FILE that carries one — somebody shared their "My
+version" — is imported without being asked for a name: nobody gave it one
+here either, so it gets the name an edit would give, a free one ("My version"
+or "My version 2" for oneself, the role's for a role, `shared-view` for
+everyone), and the versions that are there stay.
 
 ### The file
 
@@ -144,7 +156,7 @@ stays version 1 and a file written before it reads as it did.
 A user's own view holds the page's cells: other places, fewer of them,
 other settings. A cell the page does not have there for this person — by
 id, widget and model — is not shown: its place says it is in their own view
-only, and Edit layout removes it (ADR-0019, "A personal view arranges what
+only, and an edit removes it (ADR-0019, "A personal view arranges what
 the page gives"). So a personal view that still holds a cell the page's
 authors have removed or renamed shows that note in the cell's place. A cell
 the page has is shown in a template the page shows it in.
@@ -180,7 +192,10 @@ One view is the page's layout AND the layouts inside its cards.
 - Rename and Delete move and drop the view's `viewCells` with it.
 - Save as copies what is ON SCREEN (`usePageViews`' `shownTrees`: the
   session's trees with its pending ops replayed) — the template and the
-  view's cells — into the new view only. The editing session then ends.
+  view's cells — into the new view only. The rest of what an open edit holds
+  is the page's and not a view's, and is written with it: what was set in a
+  widget, the templates of widgets that were added (`withCopy`). The view
+  the edit was of stays as it is stored. The editing session then ends.
 - The views row names the PAGE's view also from inside a container
   (`usePageEditing().pageView`; the nested plan has a view of its own).
 - "Reset to original" (`cell-reset-layout`) is in the chrome of every
@@ -207,9 +222,9 @@ What stays outside a view:
   problem), the file format, the `ViewProblem` and `ViewsLock` codes,
   `usePageViews` (list, selection, the five actions, the panel's state) and
   the routing in `usePageEditing`.
-- `@wirework/antd-builder`: `PageViews` — a Select grouped into _Prebuilt_
-  and _Mine_, the five buttons, and the panel. Problems and locks are codes;
-  their words are `DEFAULT_PAGE_VIEW_TEXTS`.
+- `@wirework/antd-builder`: the list and the actions are a part of
+  `CustomizeBar` (ADR-0026). Problems and locks are codes; their words are
+  `DEFAULT_CUSTOMIZE_TEXTS`.
 - The playground composes them in `use-playground.ts`.
 
 Every control is reachable from a test: the list's options carry the view's

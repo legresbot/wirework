@@ -21,15 +21,8 @@ import { useWidgetBuilder, type AddLock, type WidgetSettings } from "@wirework/b
 import { WidgetPreview } from "@wirework/react";
 import { WidgetForm } from "./widget-form";
 import { WidgetPalette } from "./widget-palette";
-import { usePickFocus } from "./use-pick-focus";
-import { stillNeeded, TOAST, widgetTitle } from "./widget-words";
-
-export const DEFAULT_ADD_LOCK_TEXTS: Record<AddLock, string> = {
-  permission: "Your permissions do not include changing pages.",
-  editing: "Save or discard the layout you are editing to add widgets.",
-  "user-view":
-    "You are customizing for “Only me” — a new widget goes on the shared page. Choose “Everyone” under Customizing for to add one.",
-};
+import { useAskedFocus, usePickFocus } from "./use-pick-focus";
+import { DEFAULT_ADD_LOCK_TEXTS, stillNeeded, TOAST, widgetTitle } from "./widget-words";
 
 export interface WidgetBuilderProps {
   registry: WidgetRegistry;
@@ -46,7 +39,15 @@ export interface WidgetBuilderProps {
   addLock?: AddLock | undefined;
   /** The words for the lock codes; the defaults are English. */
   lockTexts?: Partial<Record<AddLock, string>> | undefined;
-  onAdd: (widgetType: string, bindings: WidgetBindings, settings: WidgetSettings) => void;
+  /** Takes the widget; answering `false`, it did not go in, and the form stays. */
+  onAdd: (widgetType: string, bindings: WidgetBindings, settings: WidgetSettings) => unknown;
+  /** Told whether a widget is chosen and not on the page yet: `usePageEditing().setUnplaced`, where the form goes with the edit. */
+  onSetUp?: ((settingUp: boolean) => void) | undefined;
+  /**
+   * Given while the card is there because somebody ASKED for it — "Add a widget" in the strip of an open edit —, a new
+   * object each time: its catalog opens, it takes the keyboard's focus, and what it adds is said to wait for Save.
+   */
+  asked?: object | undefined;
 }
 
 /** A step's title: a heading a screen reader's heading keys find, under the card's own. */
@@ -69,6 +70,8 @@ export function WidgetBuilder({
   addLock,
   lockTexts,
   onAdd,
+  onSetUp,
+  asked,
 }: WidgetBuilderProps) {
   const { widgetType, selectWidget, form, search, addDisabled, add } = useWidgetBuilder({
     registry,
@@ -80,10 +83,13 @@ export function WidgetBuilder({
     page,
     onAdd,
     addLock,
+    onSetUp,
     titleOf: widgetTitle,
   });
   const [toast, toastHolder] = message.useMessage();
   const { chosenRef, pick } = usePickFocus(selectWidget);
+  const cardRef = useAskedFocus(asked, widgetType === "" ? search.browse : undefined);
+  const titleId = useId();
   const chooseId = useId();
   const setupId = useId();
   const neededId = useId();
@@ -97,11 +103,15 @@ export function WidgetBuilder({
 
   return (
     <Card
+      ref={cardRef}
+      tabIndex={-1}
+      role="region"
+      aria-labelledby={titleId}
       size="small"
       className="ww-builder ww-add"
       data-testid="widget-builder"
       title={
-        <Typography.Title level={4} className="ww-add-title">
+        <Typography.Title level={4} id={titleId} className="ww-add-title">
           Add a widget
         </Typography.Title>
       }
@@ -170,7 +180,12 @@ export function WidgetBuilder({
               // Its reason: the lock, when there is one — else what is still needed.
               aria-describedby={lockText === undefined ? neededId : lockId}
               onClick={() => {
-                if (add()) void toast.success({ content: `Added “${title}” to the page`, className: TOAST });
+                if (!add()) {
+                  void toast.error({ content: "Not added: this page cannot be changed now.", className: TOAST });
+                  return;
+                }
+                const kept = asked === undefined ? "" : ". It is kept when you save";
+                void toast.success({ content: `Added “${title}” to the page${kept}`, className: TOAST });
               }}
             >
               Add to page

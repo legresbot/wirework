@@ -12,10 +12,16 @@ import "@wirework/react/styles.css";
 
 - `PageView` (`PageViewProps`) — renders a resolved page with its layout
   engine, binds its reactions and fires its load events; `editable` adds the
-  cell chrome (`onEditCell`, `onRemoveCell`, `onLayoutChange`); `reloadKey`
+  cell chrome (`onEditCell`, `onRemoveCell`, `onLayoutChange`), whose
+  handles and buttons name their widget when `cellTitle` is given (a handle
+  shows the cell's id without it) and say `removeLabel` where "Remove" is not
+  the word — one word, or a function that says it for each cell by its id;
+  `arrived` (`ArrivedCell`) is
+  the cell the last edit brought: scrolled into view, framed, its tools
+  given the focus (`useCellPlace.ts`, doc/ADR/0026-customization-ux.md); `reloadKey`
   makes the page load again in place; `focusable` gives every cell of the
   page a "Show alone" button that shows that widget alone across the page,
-  under a bar with "Show all widgets" (Escape too; never in edit mode —
+  under a bar with its name and "Show all widgets" (Escape too; never in edit mode —
   `useCellFocus`, doc/ADR/0027-one-widget-alone.md); `onError` reports a `PageError` — a
   widget's or the layout renderer's crash, or a predicate that threw — that
   the page isolated; `predicates` is the registry a cell's `when` may name
@@ -35,7 +41,8 @@ ww-<name>` in the host's stylesheet.
 - `CellChrome` (`CellChromeProps`) — the Edit / Remove actions an engine
   places per cell in edit mode; for a container, "Edit content" per layout
   it holds (`onEditLayout(cellId, layoutPath)`), and a host's wrap action
-  (`WrapCell`: `{ label, onWrap }`, `PageView.wrapCell`).
+  (`WrapCell`: `{ label, onWrap }`, `PageView.wrapCell`), which on a narrow
+  cell is the sign of a card instead of the label.
 - `NestedLayout` (`NestedLayoutProps`: `template`, `path`) — a layout INSIDE
   a widget (doc/ADR/0009-containers.md): a container renders the page
   template its own view model holds with the page's registries, store and
@@ -86,7 +93,9 @@ export const codeEditor = implementContract(codeEditorContract, {
   problem (`data-problem="load-failed"`) with "Load again", reported to
   `PageView`'s `onError`.
 - `lazyComponent(load, { name })` is the same thing as a plain component —
-  for `defineWidget`, or a layout engine's `renderer`.
+  for `defineWidget`, or a layout engine's `renderer`. `failed` is a sentence
+  of your own for when the code does not arrive; without it the name and the
+  reason are said.
 - `preloadPage({ page, viewModels, registry, layoutEngines, … })` starts a
   page's code before it opens — on a menu item's hover, say.
 - The contract's module must not import the component's module, not even

@@ -32,6 +32,36 @@ describe("flexRowsEngine", () => {
     expect(ids(flexRowsEngine.removeCell(template, "a"))).toEqual([["b"]]);
   });
 
+  describe("placeCell — a cell that was taken out, where another layout has it", () => {
+    const put = (template: FlexRowsPage, id: string, like = page()) =>
+      flexRowsEngine.placeCell?.(template, id, like) ?? template;
+
+    it.each(["a", "b", "c"])("brings %s back to its place in its row, its classes and its row's with it", (id) => {
+      const like: FlexRowsPage = {
+        ...page(),
+        rows: [...page().rows.slice(0, 1), { classes: "justify-end", cells: [cell("c", "w-1/2")] }],
+      };
+      expect(put(flexRowsEngine.removeCell(like, id), id, like)).toEqual(like);
+    });
+
+    it("goes to the row its neighbour stands in now, on the side it stood on", () => {
+      const moved: FlexRowsPage = { engine: "flex-rows", rows: [{ cells: [cell("c"), cell("a")] }] };
+      expect(ids(put(moved, "b"))).toEqual([["c", "a", "b"]]);
+      const other: FlexRowsPage = { engine: "flex-rows", rows: [{ cells: [cell("c"), cell("b")] }] };
+      expect(ids(put(other, "a"))).toEqual([["a", "c", "b"]]);
+    });
+
+    it("takes a row of its own below the rows that were above it, once its neighbours are gone", () => {
+      const rows: FlexRowsPage = {
+        engine: "flex-rows",
+        rows: [{ cells: [cell("x")] }, { cells: [cell("y"), cell("z")] }, { cells: [cell("w")] }],
+      };
+      const left: FlexRowsPage = { engine: "flex-rows", rows: [{ cells: [cell("w")] }, { cells: [cell("x")] }] };
+      expect(ids(put(left, "y", rows))).toEqual([["w"], ["x"], ["y"]]);
+      expect(ids(put({ engine: "flex-rows", rows: [] }, "y", rows))).toEqual([["y"]]);
+    });
+  });
+
   it("lists cells across rows in reading order", () => {
     expect(flexRowsEngine.cells(page()).map((c) => c.id)).toEqual(["a", "b", "c"]);
   });

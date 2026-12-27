@@ -27,24 +27,67 @@
 .ww-grid-container .ww-grid-handle {
   cursor: move;
   user-select: none;
+  /* A finger that starts here takes the widget: the page does not scroll, also when it lands on a button. */
+  touch-action: none;
   flex: 0 0 auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--ww-gap, 0.5rem);
+  gap: 0 var(--ww-gap, 0.5rem);
   padding: 0 var(--ww-gap, 0.5rem);
   font-size: 0.75rem;
   line-height: 1.5rem;
   color: var(--ww-color-handle-text, var(--ant-color-primary-text, #1e3a8a));
   background: var(--ww-color-handle, var(--ant-color-primary-bg, #dbeafe));
   border-radius: 0.25rem 0.25rem 0 0;
+  /* How narrow it is decides how its buttons sit (@wirework/react's styles). */
+  container: ww-handle / inline-size;
 }
 
+/* A cell is taken by its name, so there always is one: beside the buttons, or on a line of its own under them. */
 .ww-grid-container .ww-grid-handle-label {
-  flex: 1 1 auto;
+  flex: 1 1 2rem;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/*
+ * A finger is wide, and what it touches goes to the nearest element that answers a press. The name has to answer too —
+ * a rule for `:active` is what makes it — or a finger in the middle of it is given to the button beside it.
+ */
+.ww-grid-container .ww-grid-handle-label:active {
+  cursor: grabbing;
+}
+
+/*
+ * On a narrow cell it has its own line, under the buttons: the corner that resizes the cell lies over the end of the
+ * name and never over a button. Both lines fit into a cell one row high; a higher one has room for the padding too,
+ * and so for a finger.
+ */
+@container ww-handle (max-width: 7rem) {
+  .ww-grid-container .ww-grid-handle-label {
+    order: 1;
+    flex-basis: 100%;
+    padding-bottom: 0.5rem;
+    line-height: 1.125rem;
+  }
+}
+
+/* The corner that resizes a cell is there to be seen: without a mouse the library never showed it. */
+.ww-grid-container .react-grid-item > .react-resizable-handle {
+  opacity: 1;
+  touch-action: none;
+}
+
+.ww-grid-container .react-grid-item > .react-resizable-handle::after {
+  right: 0;
+  bottom: 0;
+  width: 0.625rem;
+  height: 0.625rem;
+  border: 0;
+  background: linear-gradient(135deg, transparent 50%, var(--ww-color-edit, var(--ant-color-primary, #2563eb)) 50%);
 }
 
 .ww-page[data-layout-mode="edit"] .ww-grid-container .ww-grid-item {

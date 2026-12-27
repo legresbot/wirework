@@ -16,6 +16,7 @@ import { useCallback, useMemo, useState } from "react";
 import { importPageFile, pageFileModels, type PageImportInput } from "@wirework/engine";
 import type { EditLock } from "./locks";
 import type { Commit } from "./use-commit";
+import type { SaveOutcome } from "./use-page-editing";
 
 export interface PageImportHookInput extends PageImportInput {
   page: string;
@@ -103,12 +104,14 @@ export function usePageImport({
   const readFile = useCallback((file: Blob) => {
     void file.text().then(setText);
   }, []);
-  const apply = useCallback(() => {
-    if (!canImport || checked === undefined || "problem" in checked) return;
+  /** Answers what became of it, as Save does: refused, the panel stays with the file. */
+  const apply = useCallback((): SaveOutcome => {
+    if (checked === undefined || "problem" in checked) return "unchanged";
+    if (!canImport || commit({ viewModels: checked.viewModels }) === false) return "refused";
     cancelEditing?.();
-    commit({ viewModels: checked.viewModels });
     close();
     onImported?.();
+    return "committed";
   }, [canImport, checked, cancelEditing, commit, close, onImported]);
 
   return { canImport, editLock, panel, open: openPanel, close, setText, readFile, apply };

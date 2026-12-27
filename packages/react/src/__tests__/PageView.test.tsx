@@ -89,7 +89,12 @@ describe("PageView", () => {
   it("says when the user's overlay is ignored, and still shows the shared page", () => {
     const broken = { pages: { demo: { veiw: "compact" } } } as unknown as UserViewModels;
     renderPage({ userViewModels: broken });
-    expect(screen.getByTestId("overlay-ignored").textContent).toContain("shared page is shown");
+    // The sentence is for the person; why, with its path, is for a developer, and closed until it is asked for.
+    const said = screen.getByText("Your own version could not be used, so the shared page is shown.");
+    expect(said.getAttribute("role")).toBe("status");
+    const why = screen.getByText(/veiw/);
+    expect(why.tagName).toBe("DETAILS");
+    expect(why.hasAttribute("open")).toBe(false);
     expect(screen.getByTestId("echo").textContent).toBe("hello");
   });
 
@@ -276,6 +281,13 @@ describe("PageView", () => {
       fireEvent.click(button("c1"));
       fireEvent.keyDown(window, { key: "Escape" });
       expect(shown()).toEqual(["c1", "c2"]);
+    });
+
+    it("calls the widget by its name, on its button and in the bar, where the host gives one", () => {
+      renderPage({ viewModels: twoCells(), focusable: true, cellTitle: (of) => `The ${of.key}` });
+      fireEvent.click(button("The c2"));
+      expect(screen.getByTestId("alone-bar").textContent).toContain("Showing The c2 alone");
+      expect(screen.getByTestId("page").getAttribute("data-alone")).toBe("c2");
     });
 
     it("leaves Escape to a field of the widget", () => {

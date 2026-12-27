@@ -41,6 +41,61 @@ export interface GridTemplate extends PageViewModel {
 /** The column count of a template, with the default applied. */
 export const gridCols = (template: GridTemplate): number => template.cols ?? DEFAULT_GRID_COLS;
 
+const overlap = (a: GridPlacement, b: GridPlacement): boolean =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/** The cell where nothing placed is in its way: down until it is free, then up as far as it stays so. */
+function settled<C extends GridPlacement>(cell: C, placed: readonly GridPlacement[]): C {
+  const free = (y: number) => !placed.some((other) => overlap({ ...cell, y }, other));
+  let { y } = cell;
+  while (!free(y)) y += 1;
+  while (y > 0 && free(y - 1)) y -= 1;
+  return { ...cell, y };
+}
+
+/**
+ * The cells with every gap closed upwards, as the drawing libraries close them after a drop; where two want one
+ * place, `first` has it and the other goes below. The order of the list stays: it is not a place.
+ */
+function closed<C extends GridCell>(cells: readonly C[], first?: string): C[] {
+  const byPlace = [...cells].sort(
+    (a, b) => a.y - b.y || Number(b.id === first) - Number(a.id === first) || a.x - b.x || a.id.localeCompare(b.id),
+  );
+  const placed = byPlace.reduce<C[]>((above, cell) => [...above, settled(cell, above)], []);
+  return cells.map((cell) => placed.find((other) => other.id === cell.id) ?? cell);
+}
+
+const placementsOf = (cells: readonly GridCell[]): string =>
+  JSON.stringify(cells.map(({ id, x, y, w, h }) => [id, x, y, w, h]).sort());
+
+/**
+ * The cell `like` has, put among `others` where `like` has it. When the others only moved up into the gap it left,
+ * each goes back to its own place; when something else was changed since, they make room.
+ */
+function placedLike(others: readonly GridCell[], cell: GridCell, like: readonly GridCell[], cols: number): GridCell[] {
+  const before = like.slice(0, like.indexOf(cell)).map(({ id }) => id);
+  const index = others.reduce((after, { id }, at) => (before.includes(id) ? at + 1 : after), 0);
+  const rest = like.filter((other) => other !== cell);
+  if (placementsOf(closed(others)) === placementsOf(closed(rest))) {
+    const back = others.map((other) => {
+      const { x, y, w, h } = rest.find(({ id }) => id === other.id) ?? other;
+      return { ...other, x, y, w, h };
+    });
+    return [...back.slice(0, index), cell, ...back.slice(index)];
+  }
+  const w = Math.min(cell.w, cols);
+  const fitted = { ...cell, w, x: Math.min(cell.x, cols - w) };
+  // The cell first, then the others around it: one that stands higher and reaches into its place goes below it.
+  const around = [...others]
+    .sort((a, b) => a.y - b.y || a.x - b.x)
+    .reduce<GridCell[]>(
+      (placed, other) => [...placed, placed.some((up) => overlap(up, other)) ? settled(other, placed) : other],
+      [fitted],
+    );
+  const moved = others.map((other) => around.find(({ id }) => id === other.id) ?? other);
+  return closed([...moved.slice(0, index), fitted, ...moved.slice(index)], cell.id);
+}
+
 export interface GridOperationsOptions<T extends GridTemplate> {
   /** A template with no cells — what a builder starts from. */
   empty: () => T;
@@ -51,7 +106,8 @@ export interface GridOperationsOptions<T extends GridTemplate> {
 /**
  * The layout operations of a grid template, pure and library-free: an
  * appended cell is a full-width band below the lowest one (a "tall" one
- * twice as high — room for a layout inside), a change moves the cells it
+ * twice as high — room for a layout inside), a cell another layout has
+ * comes back to its place there (`placeCell`), a change moves the cells it
  * names (unknown ids are ignored), and a cell wider than the grid is a
  * problem the renderer would otherwise clamp silently.
  */
@@ -71,6 +127,12 @@ export function gridOperations<T extends GridTemplate>({
       ...template,
       cells: template.cells.filter((cell) => cell.id !== cellId),
     }),
+    placeCell: (template: T, cellId: string, like: T): T => {
+      const cell = like.cells.find((candidate) => candidate.id === cellId);
+      if (cell === undefined) return template;
+      const others = template.cells.filter((other) => other.id !== cellId);
+      return { ...template, cells: placedLike(others, cell, like.cells, gridCols(template)) };
+    },
     applyChange: (template: T, placements: GridPlacements): T => ({
       ...template,
       cells: template.cells.map((cell) => ({ ...cell, ...placements[cell.id] })),

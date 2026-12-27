@@ -13,10 +13,15 @@ import { Button, Card, Flex, Form, Select, Typography } from "antd";
 import type { Store, WidgetBindings } from "@wirework/schema";
 import type { ActionRegistry, AppearanceRegistry, PredicateRegistry } from "@wirework/engine";
 import { useWidgetEditor, type EditableCell, type TemplateChoice, type WidgetSettings } from "@wirework/builder";
+import { useAskedFocus, useFocusBack } from "./use-pick-focus";
 import { WidgetForm } from "./widget-form";
 import { stillNeeded, widgetTitle } from "./widget-words";
 
 export interface WidgetEditorProps {
+  /**
+   * The cell `usePageEditing` opened (`editingCell`). It says itself what the edit does with inputs, reactions and
+   * conditions (`wiring`): the form shows them locked, or says that they change for everyone.
+   */
   cell: EditableCell;
   store: Store;
   actions: ActionRegistry;
@@ -24,11 +29,12 @@ export interface WidgetEditorProps {
   predicates?: PredicateRegistry | undefined;
   /** The animations a conditional widget may pick; the standard ones alone when absent. */
   appearances?: AppearanceRegistry | undefined;
-  /** Editing a user's own view: settings only, inputs, reactions and conditions read-only. */
-  bindingsLocked: boolean;
+  /** Settings only, inputs, reactions and conditions read-only — also where the cell does not say so. */
+  bindingsLocked?: boolean | undefined;
   /** The cell's templates to pick from, when the editing hook offers them (a role's `view` for the cell). */
   templates?: TemplateChoice | undefined;
-  onSave: (cell: EditableCell, bindings: WidgetBindings, settings: WidgetSettings) => void;
+  /** `rewired`: whether inputs, reactions or conditions were changed at all. */
+  onSave: (cell: EditableCell, bindings: WidgetBindings, settings: WidgetSettings, rewired: boolean) => void;
   onCancel: () => void;
 }
 
@@ -38,7 +44,7 @@ export function WidgetEditor({
   actions,
   predicates,
   appearances,
-  bindingsLocked,
+  bindingsLocked = false,
   templates,
   onSave,
   onCancel,
@@ -46,9 +52,13 @@ export function WidgetEditor({
   const { form, canSave, save } = useWidgetEditor({ cell, store, actions, predicates, appearances, onSave });
   const neededId = useId();
   const needed = stillNeeded(form.missing);
+  // Something was pressed that takes along what is typed here, and it is not finished: the line that says why comes into sight.
+  const neededRef = useAskedFocus<HTMLSpanElement>(cell.asked);
+  const formRef = useFocusBack();
 
   return (
     <Card
+      ref={formRef}
       size="small"
       className="ww-builder"
       data-testid="widget-editor"
@@ -75,10 +85,21 @@ export function WidgetEditor({
               />
             </Form.Item>
           ) : null}
-          <WidgetForm form={form} bindingsLocked={bindingsLocked} />
+          <WidgetForm
+            form={form}
+            bindingsLocked={bindingsLocked || cell.wiring === "locked"}
+            wiringIsEveryones={cell.wiring === "everyones"}
+          />
           {/* What is still needed — always there, so a change of it is announced, and Save's description. */}
           <Flex gap="small" justify="end" align="center" wrap className="ww-add-footer">
-            <span id={neededId} className="ww-add-quiet" data-testid="widget-save-missing" aria-live="polite">
+            <span
+              ref={neededRef}
+              tabIndex={-1}
+              id={neededId}
+              className={cell.asked === undefined ? "ww-add-quiet" : "ww-add-needed"}
+              data-testid="widget-save-missing"
+              aria-live="polite"
+            >
               {needed ?? ""}
             </span>
             <Button data-testid="widget-cancel" onClick={onCancel}>

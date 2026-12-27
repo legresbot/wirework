@@ -1,7 +1,8 @@
 /**
- * The page's STRUCTURE as text (doc/ADR/0033-page-structure-as-text.md): what "Edit layout" opens on — a CodeMirror
- * editor in the page's place, with Copy, "Compare side by side" and "Visual editor" in the banner beside the edit's
- * Discard and Save. The editor draws only the lines in sight, so the whole text is read the way a person takes it: with Copy.
+ * The page's STRUCTURE as text (doc/ADR/0033-page-structure-as-text.md): what "Customize for me" opens on — a
+ * CodeMirror editor in the page's place with the page's widgets listed beside it, and Copy, "Compare side by side" and
+ * "Visual editor" in the banner beside the edit's Undo, Discard and Save. The editor draws only the lines in sight, so
+ * the whole text is read the way a person takes it: with Copy.
  */
 import { expect, type Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
@@ -28,7 +29,7 @@ async function write(page: Page, text: string): Promise<void> {
   await page.keyboard.insertText(text);
 }
 
-When("I open the page's structure with Edit layout", async ({ page }) => {
+When("I open the page's structure with Customize", async ({ page }) => {
   await page.getByTestId("page-edit").click();
   await expect(editor(page)).toBeVisible();
 });
@@ -274,6 +275,23 @@ Then("the structure's problem says {string}", async ({ page }, words: string) =>
   await expect(editor(page)).toHaveAttribute("aria-invalid", "true");
 });
 
+/** The keys an editor undoes with, pressed in the text. */
+When("I press the undo keys in the text", async ({ page }) => {
+  await editor(page).click();
+  await page.keyboard.press("ControlOrMeta+z");
+});
+
+/** The whole text as it is now, to compare with later: what came back is where it was, or it is not. */
+const keptStructures = new WeakMap<Page, string>();
+
+When("I keep the structure", async ({ page }) => {
+  keptStructures.set(page, await structureOf(page));
+});
+
+Then("the structure is the one I kept", async ({ page }) => {
+  expect(await structureOf(page)).toBe(keptStructures.get(page));
+});
+
 Then("the page cannot be saved", async ({ page }) => {
   await expect(page.getByTestId("page-save")).toBeDisabled();
 });
@@ -282,8 +300,8 @@ Then("I am asked to discard what I changed in the text", async ({ page }) => {
   await expect(page.getByRole("dialog")).toContainText("Discard what you changed in the text?");
 });
 
-Then("I am asked to close the settings of the cell {string}", async ({ page }, id: string) => {
-  await expect(page.getByRole("dialog")).toContainText(`Close the settings of “${id}”?`);
+Then("I am asked to close the settings of {string}", async ({ page }, name: string) => {
+  await expect(page.getByRole("dialog")).toContainText(`Close the settings of “${name}”?`);
 });
 
 When("I keep the settings", async ({ page }) => {

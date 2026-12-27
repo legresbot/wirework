@@ -36,7 +36,7 @@ is reported by `validate` (a warning above the page, an error at boot)
 and does nothing.
 
 In edit mode every row has a bar with a field for its classes, and every
-cell a handle with its id and a field for its own classes; Enter or
+cell a handle with its name and a field for its own classes; Enter or
 leaving the field commits ONE change. A cell is MOVED by dragging its
 handle (`flex-handle`): let go on another cell's middle the two swap
 places, on its left or right quarter the dragged one goes before or after

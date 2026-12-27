@@ -6,7 +6,7 @@
 import { CopyOutlined, DownloadOutlined, InboxOutlined } from "@ant-design/icons";
 import { Alert, Button, Flex, Input, Modal, Typography, Upload } from "antd";
 import { downloadTextFile, type PageViewsState } from "@wirework/builder";
-import { filled, viewProblemText, type CustomizeTexts } from "./customize-texts";
+import { filled, isViewTitle, viewProblemText, viewTitle, type CustomizeTexts } from "./customize-texts";
 import type { CustomizeUi } from "./use-customize-ui";
 
 export interface ViewDialogProps {
@@ -23,11 +23,15 @@ export function ViewDialog({ views, audience, texts, ui }: ViewDialogProps) {
   const kind = panel?.kind ?? "save-as";
   const problem = panel?.problem === undefined ? undefined : viewProblemText(panel.problem, texts);
   const fileName = `${views.page}.${panel?.name ?? "view"}.view.json`;
+  /** No view is given a name the bar itself says, in the bar's own language. */
+  const submit = () => views.submitUnless((name) => isViewTitle(name, texts));
   const title = {
     "save-as": labels.saveAsTitle,
     rename: labels.renameTitle,
     import: labels.importViewTitle,
-    share: filled(labels.shareTitle, { name: panel?.name ?? "" }),
+    share: filled(labels.shareTitle, {
+      name: views.shown === undefined ? (panel?.name ?? "") : viewTitle(views.shown, texts),
+    }),
   }[kind];
   const apply = {
     "save-as": labels.saveView,
@@ -49,7 +53,7 @@ export function ViewDialog({ views, audience, texts, ui }: ViewDialogProps) {
         >
           {labels.download}
         </Button>
-        <Button type="primary" data-testid="view-apply" onClick={views.submit}>
+        <Button type="primary" data-testid="view-apply" onClick={submit}>
           {apply}
         </Button>
       </Flex>
@@ -58,7 +62,7 @@ export function ViewDialog({ views, audience, texts, ui }: ViewDialogProps) {
         <Button data-testid="view-cancel" onClick={views.close}>
           {labels.cancel}
         </Button>
-        <Button type="primary" data-testid="view-apply" onClick={views.submit}>
+        <Button type="primary" data-testid="view-apply" onClick={submit}>
           {apply}
         </Button>
       </Flex>
@@ -69,6 +73,7 @@ export function ViewDialog({ views, audience, texts, ui }: ViewDialogProps) {
       open={panel !== undefined}
       title={title}
       onCancel={views.close}
+      afterClose={ui.dialogClosed}
       footer={footer}
       destroyOnHidden
       width={kind === "share" || kind === "import" ? 640 : 440}
@@ -100,15 +105,29 @@ export function ViewDialog({ views, audience, texts, ui }: ViewDialogProps) {
               value={panel?.name ?? ""}
               status={problem === undefined ? "" : "error"}
               aria-invalid={problem !== undefined}
+              // A name offered is there to be typed over.
+              onFocus={(event) => event.target.select()}
               onChange={(event) => views.setName(event.target.value)}
-              onPressEnter={views.submit}
+              onPressEnter={(event) => {
+                // The dialog closes and the edit ends at the key's press: left alone, the same press would go on to
+                // "Customize", which has the focus by then — and begin the next edit.
+                event.preventDefault();
+                submit();
+              }}
             />
           </label>
         )}
-        {kind === "save-as" ? (
-          <span className="ww-customize-quiet" data-testid="view-audience">
-            {filled(labels.savedFor, { audience })}
-          </span>
+        {/* A new view: for whom, and what follows for them — before it is made. */}
+        {kind === "save-as" || kind === "import" ? (
+          <div>
+            <span className="ww-customize-quiet" data-testid="view-audience">
+              {filled(labels.savedFor, { audience })}
+            </span>
+            {ui.newView.follows === "" ? null : <div data-testid="view-follows">{ui.newView.follows}</div>}
+          </div>
+        ) : null}
+        {kind === "save-as" && ui.newView.also !== undefined ? (
+          <Alert type="warning" showIcon data-testid="view-also" title={ui.newView.also} />
         ) : null}
         {kind === "import" || kind === "share" ? (
           <label className="ww-customize-field">

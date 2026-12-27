@@ -21,6 +21,8 @@ export interface LayoutRendererProps<T extends PageViewModel = PageViewModel, C 
   renderCell: (cell: ResolvedCell) => ReactNode;
   /** Edit-mode chrome (edit/remove actions) to place per cell; absent outside edit mode. */
   renderChrome?: ((cell: ResolvedCell) => ReactNode) | undefined;
+  /** A cell's name as a person reads it — on its handle, its tab —, where the host has one; the cell's id otherwise. */
+  titleOf?: ((cellId: string) => string | undefined) | undefined;
 }
 
 export type ReactLayoutEngine<T extends PageViewModel = PageViewModel, C = unknown> = LayoutEngine<

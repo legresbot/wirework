@@ -17,6 +17,7 @@ import type { UserViewModels, ViewModels, WidgetUserViewModel } from "@wirework/
 import type { Migrations } from "./migrations";
 import { checkOverlay } from "./overlay";
 import { deepMerge } from "./paths";
+import { cellsOfView } from "./trees";
 
 /**
  * The chain step for a layout inside a container cell: the cell's id, with
@@ -101,7 +102,7 @@ export const overlayLayers = (
 export const viewLayers = (overlays: Overlays, page: string, view: string | undefined): Overlays =>
   overlays.map((overlay) => {
     const entry = overlay.pages?.[page];
-    const own = view === undefined ? undefined : entry?.viewCells?.[view];
+    const own = view === undefined ? undefined : cellsOfView(entry, view);
     if (entry === undefined || own === undefined) return overlay;
     const cells = { ...entry.cells };
     for (const [key, cell] of Object.entries(own)) {
@@ -120,7 +121,7 @@ export const foldViewCells = (
   overlays.reduce<Record<string, WidgetUserViewModel> | undefined>(
     // The one cast: maps of cell entries merged are a map of cell entries.
     (merged, overlay) =>
-      deepMerge(merged, overlay.pages?.[page]?.viewCells?.[view]) as Record<string, WidgetUserViewModel> | undefined,
+      deepMerge(merged, cellsOfView(overlay.pages?.[page], view)) as Record<string, WidgetUserViewModel> | undefined,
     undefined,
   );
 

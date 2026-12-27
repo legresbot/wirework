@@ -1,21 +1,21 @@
-# ADR-0033: The page's structure as text — what "Edit layout" opens on
+# ADR-0033: The page's structure as text — what "Customize" opens on
 
 - **Status:** Proposed — built, waiting for the owner's review
 - **Deciders:** the product owner
 
 ## 1. Decision
 
-"Edit layout" opens on the page's current STRUCTURE: the shown layout as
-JSON, in a CodeMirror editor where the page was. It is read, copied and
-changed there. **Visual editor** shows the page itself: there widgets are
-moved, resized, added and hidden, and their settings and what they read are
-changed. **Text editor** leads to the text again. What differs from the saved
-layout is marked in the text, line by line and character by character, and
-each group of changed lines has its own undo. **Compare side by side** shows
-the saved layout and the text beside each other, in a dialog of any size.
-**Discard** and **Save changes** are the edit's own. A text the page cannot
-take says why and is not saved. The editor's code is loaded when it is first
-shown.
+"Customize for me" — or for everyone, or a role (ADR-0026) — opens on the
+page's current STRUCTURE: the shown layout as JSON, in a CodeMirror editor
+where the page was. It is read, copied and changed there. What differs from
+the saved layout is marked in the text, line by line and character by
+character, and each group of changed lines has its own undo. **Compare side by
+side** shows the saved layout and the text beside each other, in a dialog of
+any size. **Visual editor** shows the page itself: there widgets are moved,
+resized, added and hidden, and their settings and what they read are changed.
+**Text editor** leads to the text again. **Undo**, **Discard** and **Save**
+are the edit's own. A text the page cannot take says why and is not saved. The
+editor's code is loaded when it is first shown.
 
 ## 2. Problem
 
@@ -41,18 +41,21 @@ replaces the whole page. To set three widths, that is a long way round.
 
 **Acceptance criteria.**
 
-- Edit layout shows the structure of what is on the screen, at once.
+- Customize shows the structure of what is on the screen, at once.
 - One press copies the whole text; one press, on a button that says so,
   leads to the page itself, to edit it by eye.
+- A widget is hidden, and shown again, without reading a line of the text: in
+  the Visual editor.
 - What was changed in the text is then on the page, and is one of the unsaved
-  changes the banner counts.
+  changes the strip counts there.
 - What was changed in this edit, in the text or by dragging, is seen in the
   text at once — nothing else is —, and any one change of it can be taken back
   alone.
 - The saved layout and the text can be seen beside each other, as large as the
   window allows; on a phone, one above the other.
 - A layout that is the saved one again is no unsaved change.
-- Discard leaves the page as it was, and asks first.
+- Undo takes back what was typed, a broken text too. Discard leaves the page
+  as it was, and asks first.
 - A text the page cannot take is never saved, and says what is wrong.
 - Nobody can do more through the text than they could without it.
 - A page nobody customizes downloads nothing more.
@@ -72,19 +75,20 @@ changed the text it follows the page.
 There is one edit session, `usePageEditing`'s, and the text is a part of it:
 
 - A changed text is ONE unsaved change, however much was typed, and everything
-  that asks before changes are lost — another view, another audience, the
-  menu, "Sign in as", a reload — asks for it too.
-- While the text is shown, the banner says **Unsaved changes** and no number,
-  and the question "Discard unsaved changes?": the differences are counted
-  above the text, and two numbers of two things contradict each other.
-- A text that says what is saved, however it came to that — an undo arrow, Undo,
-  typed back, in whatever spacing —, is no change, and neither are the changes
-  of the layout made before it was opened: nothing is asked, and Save is not
-  offered, so nobody gets a view of their own that is the shared one. A changed
-  setting of a widget is not in the text; it stays counted and is saved, and
-  beside "Nothing differs from the saved layout" the banner says **Unsaved
-  settings of a widget**. But the settings of a card which this edit put around
-  a widget, and which is gone with the rest, are nobody's and are not saved.
+  that asks before changes are lost — Discard, the menu, "Sign in as", a
+  reload — asks for it too.
+- While the text is shown, the strip says **Changes, not saved yet.** and no
+  number, and the question "Discard unsaved changes?": the differences are
+  counted above the text, and two numbers of two things contradict each other.
+- A text that says what is saved, however it came to that — an undo arrow, a
+  key, typed back, in whatever spacing —, is no change, and neither are the
+  changes of the layout made before it was opened: nothing is asked, and the
+  button says Done, so nobody gets a view of their own that is the shared one.
+  A changed setting of a widget is not in the text; it stays counted and is
+  saved, and beside "Nothing differs from the saved layout" the strip says
+  **Settings of a widget, not saved yet.** But the settings of a card which
+  this edit put around a widget, and which is gone with the rest, are nobody's
+  and are not saved.
 - Visual editor makes a changed text a change of the session like a drag: the
   shown layout replaced whole (`replaceLayoutOp`). So what somebody else
   changes on the page between that press and Save is replaced too; while the
@@ -92,19 +96,38 @@ There is one edit session, `usePageEditing`'s, and the text is a part of it:
 - Save commits it with the others. It goes where the edit target says
   (ADR-0003, ADR-0012): the shared page, the role's own view, or the
   person's own.
-- Save as a new view takes it along, and so does Share: what is copied is
+- Save as a new version takes it along, and so does Share: what is copied is
   the view the session's trees show, with the text's change in them.
 - A text that says the same in other spacing is no change of the page. It is
-  marked all the same, and the banner says why there is nothing to save: "The
-  text differs, the page does not".
+  marked all the same, and the strip says why there is nothing to save: "The
+  text differs, the page does not."
 - The end of the edit is the end of the text — also when the next edit
   begins at once, as it does after a layout engine is chosen.
 
-A cell left out of the text goes as a removed cell does: with its entry in
-an overlay, with the builder's own templates on the shared page. A cell
-under another id is another cell: the settings kept for the old id go. An
+A cell left out of the text goes as a removed cell does: on the shared page
+with the builder's own templates; in an overlay it is hidden, and what the
+overlay holds for it stays (ADR-0026, "Hidden, not gone"). A cell under
+another id is another cell: the settings stay with the old id. An
 engine that places its cells in a part of its own — FlexLayout's `model`,
 css-grid's `areas` — wants the cell taken out of both, and says so.
+
+### Two ways to take something back
+
+- The strip's **Undo** (`page-undo`) takes back the last change of the EDIT.
+  A typed text is one: it goes first, whole, then the changes before it, one a
+  press. **Redo** gives it back as it was typed. So a text that is broken is
+  one press from the last good one.
+- In the text, Ctrl or Cmd+Z, the undo at a difference and Bring back are
+  steps of the TEXT: they take back what was typed, or bring it back, and
+  nothing else. What somebody else saves comes into a text that nobody changed
+  where it differs, and is no step: the caret stays in its line, and each step
+  can still be undone where it was done.
+- A step of the edit — the strip's Undo or Redo — ends the text's own steps:
+  they begin anew there. Else the key would bring the old text back, as a
+  change nobody made.
+- A text put back to the saved layout to the letter is on the page at once, as
+  one change that the strip's Undo takes back. So nothing waits for Visual
+  editor.
 
 ### What changed
 
@@ -138,9 +161,6 @@ engine keeps it out of the layout (ADR-0003, FlexLayout).
   text, at that difference. Bring back is the way back after an undo arrow,
   for who has no Ctrl or Cmd+Z. A button with nothing to do is off, and stays
   where it is.
-- Undo takes back the person's own steps and no others. What somebody else saves
-  comes into a text that nobody changed where it differs, and is no step: the
-  caret stays in its line, and each step can still be undone where it was done.
 - The text opens at its first difference. Without one it opens at its start.
 - On the way to a difference only the text scrolls, to the middle of what the
   window shows of it; the page stays, and the buttons with it. So the text
@@ -165,7 +185,7 @@ cells. Ours takes less than 20 ms for each of these.
 
 **Compare side by side** opens a dialog over the text: the saved layout on the
 left, to read, and on the right the text as it is now, to change. Without a
-difference the button is disabled, not gone: the banner's buttons do not move
+difference the button is disabled, not gone: the strip's buttons do not move
 while somebody types, and it is seen that there is such a thing.
 
 - The marks are the text's own, for lines and characters. Both sides scroll
@@ -193,7 +213,7 @@ while somebody types, and it is seen that there is such a thing.
   dialog neither keeps nor drops anything. Pressed before the editor is there,
   the dialog waits for it.
 - Above the sides stand the same buttons and count as above the text; below
-  them, why the page cannot take the text, as in the banner.
+  them, why the page cannot take the text, as in the strip.
 - It opens on the difference the text is at, or on the first. Every edge and
   corner can be pulled; the opposite one stays. It never leaves the window, and
   is no smaller than 480 by 320 pixels unless the window is. The lower right
@@ -251,29 +271,32 @@ text is held to that. A view that holds another cell already can be edited
 around it, and is rid of it by leaving it out. A role's view and the shared
 page are not held to this: whoever edits those may place widgets.
 
-While the page refuses a person's whole document, Edit layout is locked for
-"Only me", and with it the text (`refused-data`, ADR-0019). Customizing for a
-role or for everyone stays open.
+While the page refuses a person's whole document, "Customize for me" is locked,
+and with it the text (`refused-data`, ADR-0019). Customizing for a role or for
+everyone stays open.
 
 ### On the screen
 
-- The banner holds the buttons, so there is one Discard and one Save:
-  **Copy** (`page-structure-copy`), **Compare side by side**
-  (`page-structure-compare`) and **Visual editor**
-  (`page-structure-back`) while the text is shown, **Text editor**
-  (`page-structure-show`) while the page is. Visual editor is outlined
-  in the theme's accent: it is seen before Copy and Discard, and Save stays
-  the one filled button. The keyboard's focus stays with the banner when the
-  two change places. Tab leaves the editor, as it leaves any field.
+- The strip holds the buttons, so there is one Undo, one Discard and one
+  Save: **Visual editor** (`page-structure-back`), **Copy**
+  (`page-structure-copy`) and **Compare side by side**
+  (`page-structure-compare`) while the text is shown, **Text editor**
+  (`page-structure-show`) while the page is. Visual editor comes first and is
+  outlined in the theme's accent: it is seen before every other, and Save
+  stays the one filled button. The keyboard's focus stays with the strip when
+  the two change places. Tab leaves the editor, as it leaves any field.
 - The page stays mounted under the text, unseen and inert, as wide as it
   was: its widgets ask for nothing again on the way back, and a form half
   filled in is kept. So what a host shows beside the page — the form that
-  adds a widget, the widget editor — goes into `PageStructure` with it. The
-  text closes a widget's open settings only when it leaves that widget out or
-  makes another of it, and Visual editor asks before: "Close the settings of
-  “label-main”?". Save and Discard end them without asking, as they did before.
-- "Edit content" of a container and the edit that goes on after a widget is
-  added open on the page, not on the text: the person is at work in it.
+  adds a widget, the widget editor — goes into `PageStructure` with it.
+- A widget's form that stands open stays open under the text. What is typed in
+  it is a change already (ADR-0026) and is saved with the rest. A form that is
+  not finished is no change, so Save and a copy under a name lead to it first,
+  on the page. Only a text that leaves its widget out, or makes another of it,
+  would lose what is typed there. So Visual editor, Save, a copy and a step up
+  the breadcrumb ask before: "Close the settings of “Visits”?".
+- "Edit content" of a container and a widget added open the page, not the
+  text: the person is at work in it.
 
 ### The editor
 
@@ -286,25 +309,26 @@ looks as before. The dialog (`compare-dialog.tsx`) is the
 comparison; it is resized by a small hook of our own (`use-resizable.ts`),
 since antd's dialog cannot be. `structure-editor.tsx` is loaded by
 `PageStructure` with the adapter's `lazyComponent`, so it is a chunk of its
-own, the dialog in it; `pnpm check:bundle` fails when it gets into the entry.
+own, with the dialog and the words of both (`structure-texts.ts`) in it; `pnpm
+check:bundle` fails when it gets into the entry.
 
 ### Packages
 
 - `@wirework/builder`: `usePageStructure` (given what `usePageEditing`
   returns), `readStructure`, `structureText`, `replaceLayoutOp`.
 - `@wirework/antd-builder`: `PageStructure` around the page, the
-  `structure` prop of `CustomizeBar`. A host that gives neither keeps an
-  Edit layout that opens on the page.
+  `structure` prop of `CustomizeBar`. A host that gives neither has a
+  Customize that opens on the page.
 - `@wirework/engine`: `cellProblemMessage`, the boot report's words for a
   cell's problem; `givenAt` and `ownPlace`, what the page gives a person where
   a plan's layout stands.
 
 Tested by `use-page-structure.test.tsx`, `use-page-editing.test.tsx`,
-`compare-texts.test.ts`, `structure-marks.test.ts`, `structure-editor.test.tsx`,
-`one-text.test.ts`, `use-resizable.test.ts` and `use-resizable-pull.test.tsx`,
-the stories of `page-structure.stories.tsx` and `structure-editor.stories.tsx`,
-`e2e/features/page-structure.feature` and, for a person's own view,
-`e2e/features/own-view.feature`.
+`page-structure.test.tsx`, `compare-texts.test.ts`, `structure-marks.test.ts`,
+`structure-editor.test.tsx`, `one-text.test.ts`, `use-resizable.test.ts` and
+`use-resizable-pull.test.tsx`, the stories of `page-structure.stories.tsx` and
+`structure-editor.stories.tsx`, `e2e/features/page-structure.feature` and, for a
+person's own view, `e2e/features/own-view.feature`.
 
 ### For the owner to decide
 
@@ -326,9 +350,11 @@ the stories of `page-structure.stories.tsx` and `structure-editor.stories.tsx`,
 | Where it stands                 | A dialog; beside the page; in the page's place              | In its place: it is what the edit opens on, and it needs the width. A dialog over the page would be a second Share.                         |
 | When a change reaches the page  | On every key; a button of its own; leaving the text or Save | Leaving the text or Save. A page redrawn at every key shows half-typed layouts and loads their data; a third button is one more to explain. |
 | Discard                         | One for the text and one for the edit; the edit's alone     | The edit's alone. Two buttons of one name side by side, doing different things, lose somebody's work.                                       |
+| Undo                            | One history for the text and the edit; one each             | One each: the key in a text takes back what was typed, as everywhere; the strip's button what was done, also on the page.                   |
 | What an own view may hold       | A rule of the text's own; the one of the page and of Import | The one rule (ADR-0019): with two, the text would refuse what the page shows, or take what it does not.                                     |
 | The editor                      | A plain text area; CodeMirror; Monaco                       | CodeMirror: folding, search and colours for a layout of hundreds of lines, at a fraction of Monaco's size and without its workers.          |
 | What the text is compared with  | The page's text when it was opened; the saved layout        | The saved layout: it is what Discard brings back and Save replaces, so what was dragged before the text was opened shows as well.           |
 | Where the change is seen        | A list of changes; beside the text; in the text             | In the text, without pressing anything: a person sees it where they made it. Beside it in a dialog, for who asks.                           |
 | The right side of the dialog    | To read, with the undo; to change as well                   | To change: a difference seen is put right where it is seen. It is a second view of the one text, not a second text.                         |
 | The page while the text is seen | Taken away; kept, unseen                                    | Kept: taken away, every widget would ask the server again on the way back.                                                                  |
+| For who does not read JSON      | The page first; a list beside the text; one line per widget | The Visual editor, one press away: widgets go by their names there. A list beside the text was built, seen and taken out again.             |

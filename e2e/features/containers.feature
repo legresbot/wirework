@@ -54,7 +54,7 @@ Feature: Containers — a card that holds other widgets
     And the container "custom-1" holds the cells "custom-2"
     And the cell "custom-2" reads "Inside"
     # Back in later: "Edit content" saves the page (one session is one layout's) and opens the content
-    # in EDIT mode — pressed to edit, it edits; Add waits for Save page, as on any page being edited.
+    # in EDIT mode — pressed to edit, it edits; Add waits for Save, as on the builder's page being edited.
     When I edit the page
     And I edit the content of the cell "custom-1"
     Then the breadcrumb reads "builder › custom-1"
@@ -102,16 +102,41 @@ Feature: Containers — a card that holds other widgets
     And I edit for everyone
     And I edit the page
     And I edit the content of the cell "card-preferences"
+    And I ask to add a widget
     And I choose the "antd-label" widget
     And I set the setting "text" to "Added by the admin"
     And I add the widget
     Then the page has 6 cells
     And the page mode is "editing"
     And the cell "custom-1" reads "Added by the admin"
-    # Out of edit mode the palette is gone.
+    # A change of the edit like any other: kept with Save. Out of edit mode the palette is gone.
+    And the edit banner counts 1 change
     When I save the page
     Then widgets cannot be added to the page
     And the page has 6 cells
+
+  Scenario: The way into a card, and back up, saves the page — so with changes unsaved it asks first
+    Given I open the "flexlayout" page
+    And the server has had time to answer
+    When I edit the page
+    And I remove the cell "card-counter"
+    And I edit the content of the cell "card-profile"
+    Then I am asked to save what I changed first
+    When I keep editing instead
+    Then there is no breadcrumb
+    And the edit banner counts 1 change
+    When I edit the content of the cell "card-profile"
+    And I save and go on
+    Then a toast says "Saved. Only you see the page like this."
+    And the breadcrumb reads "flexlayout › card-profile"
+    And the edit banner counts no changes
+    When I set the flex classes of the cell "label-greeting" to "w-full order-first"
+    And I follow the breadcrumb "flexlayout"
+    Then I am asked to save what I changed first
+    When I save and go on
+    Then there is no breadcrumb
+    And the page has 2 cells
+    And the cell "label-greeting" has the flex classes "w-full order-first"
 
   Scenario: With the user overlay on, a card's content is edited into the user's own view — layout and widgets inside — and the shared page is untouched
     Given I open the "flexlayout" page
@@ -158,7 +183,7 @@ Feature: Containers — a card that holds other widgets
     And I save the view as "mine"
     Then the cell "label-greeting" has the flex classes "w-full order-first"
     When I follow the breadcrumb "flexlayout"
-    Then the page uses the "mine" view, which is "Personal"
+    Then the page uses the "mine" view, which is "Only yours"
     And the cell "label-greeting" has the flex classes "w-full order-first"
     # The card's layout belongs to the view: the prebuilt one shows the card as it was, mine as I left it.
     When I choose the view "default"
@@ -172,7 +197,7 @@ Feature: Containers — a card that holds other widgets
     When I reset the content of the cell "card-profile" to the original
     And I save the page
     Then the cell "label-greeting" has the flex classes "w-full"
-    And the page uses the "mine" view, which is "Personal"
+    And the page uses the "mine" view, which is "Only yours"
 
   Scenario: A shared view carries the layouts inside its cards — a colleague who imports it sees the cards as they were left
     Given I open the "flexlayout" page
@@ -182,7 +207,7 @@ Feature: Containers — a card that holds other widgets
     And I set the flex classes of the cell "label-greeting" to "w-full order-first"
     And I save the page
     And I follow the breadcrumb "flexlayout"
-    Then the page uses the "my-own" view, which is "Personal"
+    Then the page uses the "my-own" view, which is "Only yours"
     When I share the view
     # The file holds the page's layout and, under the card's name, the layout I gave the card.
     Then the shared view JSON contains '"card-profile"'
@@ -199,8 +224,8 @@ Feature: Containers — a card that holds other widgets
     When I press Escape in the import dialog
     And I enable the user overlay
     And I import the kept view as "from-a-colleague"
-    Then a toast confirms "Imported the view “from-a-colleague”"
-    And the page uses the "from-a-colleague" view, which is "Personal"
+    Then a toast confirms "Imported the version “from-a-colleague”"
+    And the page uses the "from-a-colleague" view, which is "Only yours"
     And the cell "label-greeting" has the flex classes "w-full order-first"
     # The card's layout came with the VIEW: the team's own shows the card as it was.
     When I choose the view "default"
@@ -238,7 +263,7 @@ Feature: Containers — a card that holds other widgets
     And I add the widget
     Then the breadcrumb reads "builder › custom-1"
     And the cell "custom-3" is placed at x 0 y 2 w 12 h 2
-    # Inside the card the layout is the page: Edit page gives its cells the same handles as any page's.
+    # Inside the card the layout is the page: an edit gives its cells the same handles as any page's.
     When I edit the page
     And I drag the cell "custom-3" onto the cell "custom-2"
     Then the cell "custom-3" is placed at x 0 y 0 w 12 h 2

@@ -138,8 +138,8 @@
 /*
  * ---- the customize bar (doc/ADR/0026-customization-ux.md) ----
  *
- * One card above the page: the view on the left, who it is for and Edit layout on the right, the banner of an
- * open edit under them. Quiet labels, one primary button at a time — Edit layout, or Save in the banner.
+ * One card above the page: what it is shown as at the left, Customize at the right — or, while the page is changed,
+ * the strip in their place. Quiet labels, one primary button at a time: Customize, or Save in the strip.
  */
 .ww-customize {
   display: grid;
@@ -155,22 +155,26 @@
   row-gap: 0.5rem;
 }
 
+/* What begins a change, and the three dots: always at the right, also on a line of their own. */
+.ww-customize-begin {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+
 /* Under what is said of dialogs whose code did not arrive. */
 .ww-customize-dismiss {
   justify-self: start;
 }
 
-.ww-customize-spacer {
-  flex: 1 1 0;
-}
-
 .ww-customize-label {
-  margin-inline-end: 0.5rem;
   color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
 }
 
 .ww-customize-views,
-.ww-customize-audience,
 .ww-customize-engine {
   display: inline-flex;
   flex-wrap: wrap;
@@ -178,18 +182,13 @@
   gap: 0.5rem;
 }
 
-.ww-customize-views > .ww-customize-label,
-.ww-customize-audience > .ww-customize-label,
-.ww-customize-engine > .ww-customize-label {
-  margin-inline-end: 0;
+/* A way back, beside what it leads back from: a link among words. */
+.ww-customize-link.ant-btn {
+  padding-inline: 0.25rem;
 }
 
 .ww-customize-view-select.ww-customize-view-select {
-  min-width: 12rem;
-}
-
-.ww-customize-audience-select.ww-customize-audience-select {
-  min-width: 9rem;
+  min-width: 10rem;
 }
 
 .ww-customize-engine-select.ww-customize-engine-select {
@@ -204,10 +203,6 @@
   color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
 }
 
-.ww-customize-engine-name {
-  font-size: 0.85em;
-}
-
 .ww-customize-edit {
   display: inline-flex;
   flex-wrap: wrap;
@@ -219,41 +214,12 @@
   font-size: 0.85em;
 }
 
-/* Said to a screen reader, not shown. */
-.ww-visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.ww-customize-kind.ww-customize-kind {
-  margin-inline-end: 0;
-}
-
-/* An option of the view list: the name, its kind at the right. */
-.ww-customize-option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-/* An option of the audience list: the name over a line that says what choosing it means. */
-.ww-customize-option-block {
-  display: grid;
-  max-width: 18rem;
-  white-space: normal;
-}
-
 .ww-customize-hint {
   font-size: 0.85em;
   line-height: 1.35;
 }
 
-/* A menu action: its words, and — when it cannot be used — why, in a quieter line under them. */
+/* A menu action: its words, and in a quieter line under them what it means — or, when it cannot be used, why. */
 .ww-customize-action {
   display: grid;
   max-width: 20rem;
@@ -267,23 +233,31 @@
   color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
 }
 
-.ww-customize-popup-divider.ww-customize-popup-divider {
-  margin: 0.25rem 0;
-}
-
-.ww-customize-add-role {
-  display: grid;
-  gap: 0.25rem;
-  padding: 0.25rem 0.5rem 0.5rem;
-}
-
 /* The way back up from a layout inside a container: the page, then a crumb per container (doc/ADR/0009-containers.md). */
+.ww-customize-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  font-size: var(--ant-font-size, 14px);
+  line-height: var(--ant-line-height, 1.5714);
+  list-style: none;
+}
+
+/* (A second time with nothing to read aloud, for the browsers that know how to say so.) */
+.ww-customize-crumbs li + li::before {
+  content: "/";
+  content: "/" / "";
+  margin-inline: var(--ant-margin-xs, 8px);
+  color: var(--ant-color-text-description, rgba(0, 0, 0, 0.45));
+}
+
 .ww-customize-crumb.ant-btn {
   padding: 0;
   height: auto;
 }
 
-/* While the layout is edited: a band in the theme's accent, Save and Discard at its end. */
+/* While the page is changed: a band in the theme's accent, Discard and Save at its end. */
 .ww-customize-banner {
   display: flex;
   flex-wrap: wrap;
@@ -295,20 +269,31 @@
   background: var(--ant-color-primary-bg, #e6f4ff);
 }
 
+/* For others than oneself in another colour: nobody changes everybody's page in the belief that it is their own. */
+.ww-customize-banner:not([data-audience="me"]) {
+  border-color: var(--ant-color-warning-border, #ffe58f);
+  background: var(--ant-color-warning-bg, #fffbe6);
+}
+
 .ww-customize-banner-icon {
   color: var(--ant-color-primary, #1677ff);
 }
 
-.ww-customize-banner-text {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
+.ww-customize-banner:not([data-audience="me"]) .ww-customize-banner-icon {
+  color: var(--ant-color-warning-text, #d48806);
 }
 
-/* The count of unsaved changes is the banner's news: full text colour. */
-.ww-customize-banner-count {
-  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+/* Whose page it is, which version, what waits: lines of their own over the buttons. */
+.ww-customize-banner-text {
+  display: grid;
+  flex: 1 0 100%;
+  gap: 0.15rem;
+}
+
+.ww-customize-banner-tools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 /* In a narrow window the buttons take a second line: Save never leaves the screen. */
@@ -330,13 +315,6 @@
   overflow: hidden;
   visibility: hidden;
   content: attr(data-other);
-}
-
-/* "Saving keeps your changes as a new view of its own": a line of its own under the rest. */
-.ww-customize-banner-note {
-  flex: 1 0 100%;
-  font-size: 0.85em;
-  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
 }
 
 .ww-customize-banner:focus-visible {
@@ -441,6 +419,11 @@
   color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
 }
 
+/* What a form still needs, once something waits for it: the red of a text the page cannot take. */
+.ww-add-needed {
+  color: var(--ant-red-7, #cf1322);
+}
+
 /* The foot of the card: what is still needed, then Add. A line above it says the form is over. */
 .ww-add-footer {
   padding-top: 0.75rem;
@@ -482,8 +465,8 @@
 /*
  * ---- the page's structure as text (doc/ADR/0033-page-structure-as-text.md) ----
  *
- * The editor in the page's place: a box of its own that scrolls inside itself, so the banner's buttons stay in
- * sight. `.cm-*` are CodeMirror's documented class names.
+ * The editor in the page's place: a box of its own that scrolls inside itself, so the strip's buttons stay in sight.
+ * `.cm-*` are CodeMirror's documented class names.
  */
 .ww-structure {
   overflow: hidden;
@@ -504,7 +487,7 @@
 }
 
 /* The focus is seen as every other field's is. */
-.ww-structure:focus-within {
+.ww-structure:has(.cm-focused) {
   border-color: var(--ant-color-primary, #1677ff);
 }
 
