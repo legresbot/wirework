@@ -5,15 +5,12 @@
 
 ## 1. Decision
 
-The value is in three ANSWERS, not in the protocol: what may this page
-use, is this draft right, what does a role's person get. They cut what
-an agent reads about four times — as a command just as well. The server,
-`wirework mcp`, is those functions for whoever has no shell, saving no
-tokens over the command. A running page is left to a browser server; a
-stored application gets proposals, never writes. The owner asked for the
-server: its first cut is built — the protocol as a package of its own and
-five tools that only read, over the application's own catalog and its own
-check ("What is built"). The rest is proposed.
+The value is in three answers: what may this page use, is this draft
+right, what does a role's person get. They cut what an AI agent reads to
+a quarter, from a command as well as from a server. The server is for an
+agent without a shell. Built: the protocol and five tools that only
+read. Proposed: the rest. A running page is left to a browser server. A
+stored application gets proposals, never writes.
 
 ## 2. Problem
 
@@ -24,25 +21,26 @@ more often — before we spend time building one.
 **Context.** MCP (Model Context Protocol) is a standard way to give an
 AI assistant extra abilities:
 
-- **tools** — functions it can call, such as "check this page";
-- **resources** — documents it can read;
-- **prompts** — ready-made instructions a person can pick.
+- **tools**: functions it can call, such as "check this page";
+- **resources**: documents it can read;
+- **prompts**: ready-made instructions a person can pick.
 
 A server runs on the developer's machine or on the internet, and most AI
 assistants can use one.
 
-Today an assistant working with Wirework can only read files and run
-commands. To learn which widgets exist it reads the library's source
-code — about fifty thousand tokens before it writes anything. To check a
-page it has to start the application. An MCP server sounds like the
-answer. It is also one more thing to build and to maintain, so the
-question is what it really adds.
+Without such help an assistant that works with Wirework can only read
+files and run commands. To learn which widgets exist it reads the
+library's source code: about fifty thousand tokens before it writes
+anything. To check a page it has to start the application. An MCP server
+sounds like the answer. It is also one more thing to build and to
+maintain, so the question is what it really adds.
 
 **Scope.**
 
 - In: what an MCP server could offer; how much it saves, measured; who
   benefits; what has to come first; security.
-- Not in: building it. This record is the investigation and a proposal.
+- Not in: building all of it. This record is the investigation and a
+  proposal. A first part is built.
 
 **Acceptance criteria.**
 
@@ -55,504 +53,494 @@ question is what it really adds.
   allowed to do.
 - It names the measurement that decides whether to build it.
 
-What an agent has today when it works with Wirework:
+What the question rests on:
 
-- **Files and a shell.** What a host registered is known by reading
-  `install.ts` and the packages. ADR-0014's catalog and `pages:check` are
-  not built.
-- **One file carries the facts.** `CLAUDE.md` lists every e2e step and
-  what every demo page shows, in lines tens of thousands of characters
-  long, loaded into every session whether the work needs them or not.
-- **A check means a boot.** Validation's sentences appear in the browser
-  or in a unit test. A draft cannot be checked before it is on disk.
-- **What a role sees is computed** — the base, the roles, the user's own
-  — by pure functions nothing outside a page can call.
-- **A running page says much** (`data-*` on everything,
+- `CLAUDE.md` is the one file with the facts. It lists every e2e step
+  and what every demo page shows. Every session loads it, whether the
+  work needs it or not.
+- What a role sees is computed by pure functions from the base, the
+  roles and the person's own settings. Nothing outside a page can call
+  them.
+- A running page says much (`data-*` on everything,
   `wirework.requests()`), and only the e2e suite reads it.
-- **A shell command is approved by its text.** `CLAUDE.md` needs a page
-  of rules to keep an agent's commands from stopping the work, and every
-  one-off question becomes a script file.
+- A shell command is approved by its text. `CLAUDE.md` needs a page of
+  rules to keep an agent's commands from stopping the work, and every
+  small question becomes a script file.
 
-ADR-0014 put an MCP server off "until a second host embeds Wirework".
-ADR-0029 makes an agent the usual author of a client's page: that is the
+ADR-0014 put a server off until a second host embeds Wirework. ADR-0029
+makes an agent the usual author of a client's page, and that is the
 second host.
 
 ## 3. Details
 
+"What is built" says what exists. "The rest of the design" says what is
+proposed. The other topics hold for both.
+
 ### What it is worth, in numbers
 
-One task, three ways: "an invoices page with a grid table, its own cell,
-a row action and a filter in the filters menu". What the agent reads
-before it writes — the files' sizes are measured in this repository, at
-about four characters a token; the answers' sizes are estimates until
-the core exists.
+One task was compared in four ways: "an invoices page with a grid table,
+its own cell, a row action and a filter in the filters menu". The
+question is what the agent reads before it writes. The sizes of files
+were measured in this repository, before ADR-0032 made a catalog from
+the registries. A token is about four characters. The sizes of answers
+are estimates.
 
-| The agent has                                                     | It reads                                                                                                                                                                                                        | About                           |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| **A. The library's files** (today)                                | the tables' contracts (49 k characters), the table-view loader (37 k), the page's and reactions' schemas (41 k), how things register (25 k), five READMEs (28 k), ADR-0024 (13 k), one page as an example (8 k) | 200 k characters, 50 000 tokens |
-| **B. The playbook and the catalog as files** (ADR-0014, ADR-0029) | the playbook (5 000 tokens), the catalog whole (15–22 000) or the right parts of it (4–6 000), an example page (2 000)                                                                                          | 11 000–29 000 tokens            |
-| **C. The answers, by a command**                                  | the playbook, eight answers of a few hundred tokens each, the page                                                                                                                                              | 11 000–13 000 tokens            |
-| **D. The answers, by the server**                                 | the same, and the twelve tools' descriptions in every session                                                                                                                                                   | 13 000–16 000 tokens            |
+- **A. The library's files.** 50,000 tokens: the tables' contracts
+  (49,000 characters), the loader of the table view (37,000), the
+  schemas of the page and its reactions (41,000), how things register
+  (25,000), five READMEs (28,000), ADR-0024 (13,000) and one page as an
+  example (8,000).
+- **B. A guide and the catalog as files** (ADR-0014, ADR-0029). 11,000
+  to 29,000 tokens: the guide (5,000), the whole catalog (15,000 to
+  22,000) or the right parts of it (4,000 to 6,000), and an example page
+  (2,000).
+- **C. The answers, by a command.** 11,000 to 13,000 tokens: the guide,
+  eight answers of a few hundred tokens each, and the page.
+- **D. The answers, by a server.** 13,000 to 16,000 tokens: the same,
+  and the descriptions of twelve tools in every session.
 
-- **From A to C is the saving: about four times less read**, some
-  forty thousand tokens a task. A session sends its whole context again
-  at every step, so over forty steps it is forty thousand tokens carried
-  forty times — at a cached price, a dollar or two a page.
-- **From C to D is nothing, or a little worse.** A tool answers what the
-  command answers; the tools' descriptions cost two or three thousand
-  tokens whether they are used or not.
-- **So tokens are not the reason for a server, and money is not the
-  reason for any of it.** A dollar a page does not pay for a week of
-  work.
+What follows:
 
-What is worth the work, and has no number yet:
+- From A to C is the saving: about four times less, some 40,000 tokens a
+  task. An agent sends its whole context again at every step. Over forty
+  steps these tokens are carried forty times. At a cached price that is
+  a dollar or two a page.
+- From C to D nothing is saved. A tool answers what the command answers,
+  and the descriptions of the tools cost 2,000 to 3,000 tokens whether
+  they are used or not.
+- So tokens are no reason for a server, and money is no reason for any
+  of it. A dollar a page does not pay for a week of work.
 
-- **Right at the first try.** A page that fails its check costs a round —
-  minutes and a step each — and a page that passes while using another
-  page's piece costs a review. The draft check and the answer by scope
-  are aimed at exactly these. How many rounds they save is what
-  ADR-0029's five fixed requests measure; nobody knows before.
-- **What is true of THIS application.** The library's files say what
-  CAN be registered. Only the registries say what IS, and under which
-  name.
-- **Room in the context.** Fifty thousand tokens of reading crowd the
-  work out: the session forgets its beginning sooner and is summarised
-  sooner. In this repository `CLAUDE.md` alone is 139 k characters —
-  some 35 000 tokens in every session, used or not.
+What is worth the work has no number yet:
 
-The order that follows: the catalog, the check and the command first —
-they hold the value for a client with a shell. The server after, for
-those who have none.
+- **Right at the first try.** A page that fails its check costs a round
+  of minutes and one step for each mistake. A page that passes but uses
+  another page's piece costs a review. The check of a draft and the
+  names by page are for these. Nobody knows how many rounds they save.
+  The five fixed requests of ADR-0029 measure it.
+- **What is true of this application.** The library's files say what can
+  be registered. Only the registries say what is registered, and under
+  which name.
+- **Room in the context.** An agent that has read 50,000 tokens forgets
+  the beginning of its session sooner. In this repository `CLAUDE.md`
+  alone has about 180,000 characters, some 45,000 tokens in every
+  session, used or not.
+
+By these numbers the catalog, the check and the command come first, and
+the server after them, for those without a shell. It was decided
+otherwise: the server is built before the command and before the
+measurement, which is still owed.
 
 ### What a server adds, and what it does not
 
-| An agent needs to           | With the library's files (today)        | With the answers — a command or a tool                                       |
-| --------------------------- | --------------------------------------- | ---------------------------------------------------------------------------- |
-| know what exists            | reads the contracts and the READMEs     | asks, and gets the three entries that match                                  |
-| know what THIS page may use | reads `install.ts` and works it out     | `catalog_find` with the page: the common pieces and the page's own, by scope |
-| check a draft               | boots the application, or writes a test | hands the JSON over; gets the problems with codes and places                 |
-| know what a manager gets    | boots, signs in as one, looks           | `page_resolve`: the view, each cell's widget template, where each came from  |
+Whether a command or a tool gives them, the answers save an agent work:
 
-What the server adds to the command:
+- What exists: the entries that match, in place of reading the contracts
+  and the READMEs.
+- What this page may use: the common pieces and the page's own, in place
+  of working it out from the host's files.
+- Whether a draft is right: the problem and its place, in place of a
+  start of the application or a test.
+- What a manager gets: the view, the widget template of each cell, and
+  where each came from, in place of signing in as a manager to look.
+  This answer is not built.
 
-| An agent needs to     | With the command                  | With the server                                                       |
-| --------------------- | --------------------------------- | --------------------------------------------------------------------- |
-| find the tools at all | must have read `AGENTS.md`        | they are listed to it, with their inputs, when the session starts     |
-| work with no shell    | cannot                            | a desktop assistant, a chat, an editor's assistant                    |
-| be allowed            | each command approved by its text | each tool by its name; the read-only ones say so and are allowed once |
+The server adds three things to a command:
 
-What it does not add:
+- The tools are listed with their inputs when a session starts. A
+  command is found only by an agent that has read about it.
+- It works without a shell: for a desktop assistant, a chat or the
+  assistant of an editor.
+- A person allows a tool by its name, and a tool that only reads says so
+  and is allowed once. A shell command is approved by its text, each
+  time.
 
-- **Nothing an agent with a shell cannot do** with `wirework … --json`
-  and a good playbook. The server is a shorter road, not a new place.
-- **No control.** An agent with a shell goes around a tool. The checks in
-  CI, the review and CODEOWNERS (ADR-0029 "Security") stop a wrong
-  change; the server only makes a right one more likely at the first try.
-- **One more public surface**: tool names and the shape of their answers
-  are depended on the day somebody's playbook names them.
+It gives an agent with a shell nothing that a command and a good guide
+do not give. It is a shorter road, not a new place.
+
+**It is no control.** An agent with a shell goes around a tool. What
+stops a wrong change is the checks in CI, the review and CODEOWNERS
+(ADR-0029, "Security"). The server only makes a right change more likely
+at the first try.
+
+Its price is one more public surface. As soon as somebody's guide names
+a tool, its name and the shape of its answers are depended on.
 
 ### Who it helps
 
-| Who                                                  | With                                                  |
-| ---------------------------------------------------- | ----------------------------------------------------- |
-| An agent adding a client's page (ADR-0029)           | the catalog by page, the draft check, the scaffolds   |
-| A reviewer                                           | what a page uses, what a role gets, who names a piece |
-| A tester writing a scenario, who writes no code      | which steps exist; whether a scenario uses only those |
-| Whoever builds Wirework itself, in this repository   | the steps and the demo's facts asked for, not loaded  |
-| An administrator with an assistant and no repository | a stored application read, and a change PROPOSED      |
-
-### The source server: `wirework mcp`
-
-The client starts it in the repository; it talks over standard input
-and output, with no network and no secret. It reads the application as
-the check does: the registries built the way `boot.ts` builds them —
-registered, never rendered (ADR-0014's script) — and the pages' folders.
-
-| Tool             | Takes                                         | Answers                                                                                           | Writes |
-| ---------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------ |
-| `catalog_find`   | `query?`, `sort?`, `page?`                    | at most twenty entries, a line each: sort, name, scope, description                               | no     |
-| `catalog_get`    | `sort`, `name`                                | the whole entry (below)                                                                           | no     |
-| `page_get`       | `page`                                        | the page's file, its list of pieces, its scenario's path                                          | no     |
-| `page_check`     | `page`, `files?` (a draft of any of the four) | what boot would say: `{ code, severity, at, sentence, fix }` each                                 | no     |
-| `page_resolve`   | `page`, `roles`, `view?`                      | the view chosen; a cell: widget, widget template, settings, `when` — and the layer each came from | no     |
-| `pieces_check`   | `page?`                                       | `wirework check --json`                                                                           | no     |
-| `piece_usage`    | `name`                                        | the pages, templates and roles that name it; its scope; whether a use needs it widened            | no     |
-| `steps_find`     | `query`                                       | the scenario steps that match: the words, the file, a line that uses it                           | no     |
-| `scenario_check` | a feature's text or path                      | the steps that do not exist, and the nearest that do                                              | no     |
-| `page_new`       | `page`                                        | the files written                                                                                 | yes    |
-| `piece_new`      | `sort` or point, `name`, `template?`          | the files written and the line added to `pieces.ts`                                               | yes    |
-| `piece_move`     | `name`, `to`                                  | the folder moved, the lists changed                                                               | yes    |
-
-- **What `catalog_get` answers** is ADR-0014's `Catalog` entry, with
-  ADR-0029's additions. A widget: its ports, events, settings with their
-  defaults, an example. An action: its parameters and the services it
-  `uses`. An extension point: what its component is given and may do,
-  the widgets that accept it, its standard names and the registered
-  ones.
-- **`page_check` with `files` checks a draft**: the JSON handed over
-  stands in for the file on disk, and nothing is written. `at` is a file
-  and a JSON pointer; `fix` is one sentence. It is the reason to have
-  the server at all: an agent gets it right before it writes.
-- **`page_resolve` is the engine's resolution**, run with the roles
-  given. It answers "what does the manager see" and "why is this cell's
-  template `admin`" without a browser.
-- **Twelve tools, and no more without a reason.** Every tool's
-  description is in every session's context.
-
-Resources — whole documents, for a client that wants them:
-
-| Address                   | Is                                                                      |
-| ------------------------- | ----------------------------------------------------------------------- |
-| `wirework://playbook`     | ADR-0029's tree, tables, steps and ten rules — the one text, not a copy |
-| `wirework://catalog`      | the catalog whole, as ADR-0014 writes it                                |
-| `wirework://pages/<page>` | a page's file                                                           |
-| `wirework://schema/page`  | the page file's JSON Schema                                             |
-| `wirework://codes/<code>` | a refusal: what it means, how to mend it                                |
-| `wirework://runtime`      | what a running page says of itself (below)                              |
-
-Prompts — a person picks one; it is ADR-0029's "What an agent does" with
-the page filled in: `add-page`, `add-piece`, `change-page`.
-
-Rules of the server:
-
-1. **One core, two faces.** Every tool is a function the command-line
-   tool has. The server holds no logic of its own, so the command and
-   the tool cannot disagree.
-2. **Answers are small**: a cap on entries and on characters, `more`
-   when there is more, and the fields named — data, not prose.
-3. **Codes are the command's** (`WW-P012`), stable in both.
-4. **A read-only tool says so**, and is one: no file, no network, no
-   code of a page run.
-5. **The three that write** write what the scaffold writes, to a path
-   made from a name that passed the grammar, inside the application's
-   `src/`. They say every file they touched.
-6. **Tool names and answers are a public surface** — part of ADR-0017's
-   source-layout surface: experimental at first, then never changed in
-   a patch.
-
-### An exchange
-
-"The invoices page needs an Overdue switch in the filters menu."
-
-1. `catalog_find({ query: "overdue", page: "invoices" })` — nothing.
-   `catalog_get({ sort: "table/menu-filters" })` — what a menu filter is
-   given, that the grid table alone accepts it, the standard `values`,
-   `text`, `dates`.
-2. `piece_new({ sort: "table/menu-filters", name: "invoices-overdue" })`
-   — four files, and the line under `extends.table`.
-3. The agent fills the component, the hook and the test, in its editor.
-4. `page_check({ page: "invoices", files: { widgets: … } })` — "WW-V031
-   at `widgets.json#/widgets.invoices.table/default/filtersMenu/0`: the
-   filter `invoices-overdu` is not registered; the page may use
-   `invoices-overdue`". Mended before anything is saved.
-5. `page_resolve({ page: "invoices", roles: ["manager"] })` — the
-   manager's table is the widget template `manager`; the filter is in it.
-6. `pieces_check({ page: "invoices" })` — nothing to report.
-
-### A running page: a browser server, and a page that can be read
-
-What only a running page knows — what is on the screen, what the store
-holds, which events fired — is not this server's. Browser servers exist
-(Playwright's, Chrome DevTools'): they open a page for an agent, press,
-read the accessibility tree and the console. Wirework's part is to be
-READABLE to them, and it nearly is:
-
-- **Every fact is an attribute or a role already**, because the e2e
-  suite reads them: `data-page`, `data-view`, `data-when`,
-  `data-problem`, `data-loading`, the test ids.
-- **The console's `wirework` grows and moves to the host template's
-  `devtools/`**: beside `requests()` and `loaded()`, `problems()` (the
-  page's problems and warnings), `plan()` (the resolved page), `events()`
-  (the log), `state(path)`. A development build only; `devtools/` stays
-  deletable.
-- `wirework://runtime` lists those attributes and calls, generated from
-  the code that sets them.
-
-The browser server runs the one approved browser, without a window,
-against a development server of its own port — never the e2e suite's.
-
-### Scenarios' steps
-
-`steps_find` and `scenario_check` read the application's step
-definitions. A tester asks an assistant "which steps are there for a
-table's filters" and "does my scenario use only steps that exist" and
-writes no code; a new step is still a tester's to approve (ADR-0029).
-
-In this repository the same tools — with the demo's facts as a
-resource — let `CLAUDE.md` shrink to rules: what each feature's steps
-are and what each demo page shows is asked for when a task needs it.
-
-### A stored application: proposals, not writes
-
-When ADR-0028 is built, a second, REMOTE server stands beside the
-application's own server, over the `AppStorage` port, signed in as the
-person:
-
-- **Reads**: `app_list`, `app_read`, `app_history`, `app_diff`,
-  `upgrade_report` (the rehearsal: which documents upgrade clean and
-  which are locked), `name_usage` (the stored pages that name a piece —
-  what ADR-0029 needs before a piece is removed).
-- **One write, `app_propose`**: a document and the revision it was made
-  from. The server runs Import's plan (ADR-0028) and keeps it as a
-  PROPOSAL with a link. A person opens the link in the application,
-  reads the plan and applies it there — through `write`, with its
-  compare-and-swap and every rule.
-- **Never**: a revision written, a Restore, `upgradeAll`, `rollbackAll`.
-
-This is how the requests that need JSON alone ("a Due date column for
-the managers") are done with no developer and no release — and why the
-assistant must not write. A stored page holds other people's text —
-titles, labels, notes — and an assistant that reads it and may write
-live can be led by it. Reading and proposing keeps a person between.
-
-### Security
-
-- **The local server runs as the developer.** It ships inside
-  `@wirework/cli` — no new package to trust, pinned by the lockfile.
-  `.mcp.json` is code: under CODEOWNERS, and each person approves a
-  repository's server once.
-- **What a tool answers is data.** A piece's description is written by
-  its author, an agent included: capped, plain text, in a field. A
-  tool's OWN description is the library's fixed text, never made from an
-  application's data.
-- **The source server has no network and no secret**, and runs no code
-  of a page: widgets are registered, never rendered.
-- **The remote server acts as the signed-in person**, never as an
-  account of its own; the application's server is the judge (ADR-0028
-  rule); a proposal's `cause` says an assistant made it.
-- **A browser server is for a development build with development
-  data.** Never a signed-in production session.
-- **None of it is a control** — said above, and again here.
-
-### Setting it up
-
-```json
-// .mcp.json — in the client's repository
-{
-  "mcpServers": {
-    "wirework": { "command": "pnpm", "args": ["exec", "wirework", "mcp"] }
-  }
-}
-```
-
-`AGENTS.md` (ADR-0014) says both roads once: with the server, ask it;
-without, the same answers are `wirework … --json` and `doc/authoring/`.
-
-### How it is tested
-
-A parity test calls every tool and its command and compares the
-answers; ADR-0029's fixture application gives every refusal's code
-through `page_check`; a protocol test starts the server, lists the tools
-and calls each; a size test holds every answer under its cap and the
-tools' descriptions under a budget.
-
-### Phases, each measured
-
-0. **ADR-0029's baseline** — the five fixed requests on today's
-   structure — also counts the context spent and the commands that
-   stopped for approval.
-1. **The core with `--json`** (ADR-0029's phase 2). Needed with or
-   without a server.
-2. **The read tools and the steps.** The five requests again. The server
-   is kept only if it moves the numbers: checks green at the first try,
-   context spent, hand-overs.
-3. **The scaffolds as tools, the prompts, the console's `wirework`.**
-4. **The stored application's server** — after ADR-0028.
+- An agent that adds a client's page (ADR-0029): the catalog by page,
+  the check of a draft, the tools that write a skeleton.
+- A reviewer: what a page uses, what a role gets, who names a piece.
+- A tester who writes a scenario and no code: which steps exist, and
+  whether a scenario uses only those.
+- Whoever builds Wirework in this repository: the steps and the facts
+  about the demo are asked for, not loaded.
+- An administrator with an assistant and no repository: a stored
+  application is read, and a change is proposed.
 
 ### What is built
 
-The owner's word decided point 1 below: the server is built, before the
-measurement. What is built is the part every later phase needs.
+**The protocol** is the package `@wirework/mcp`.
 
-- **`@wirework/mcp`** — the protocol and nothing else: `createMcpServer({
-name, version, instructions, tools, resources })` gives `handle(message)`,
-  pure, and `serveLines` carries it over standard input and output, one
-  JSON message a line. It speaks `initialize`, `ping`, `tools/list`,
-  `tools/call`, `resources/list`, `resources/read`. No dependency: the
-  official SDK was not needed for these six methods, and is one package
-  less to trust. A tool that throws is an ANSWER (`isError`) the model
-  reads; arguments are checked against what the tool declares — its own
-  names only, never one every object answers to. What the client asked
-  wrongly is refused by JSON-RPC's code for it; a failure of the server's
-  own is an internal error (-32603). A batch — which one of the three
-  protocol versions spoken lets a client send — is answered as a list. A
-  tool's data goes out as JSON on one line: an indent is paid for by
-  every session.
-- **`freshServer(current)`** — a server made anew for every message, for
-  answers that come from files which change while it runs. When it cannot
-  be made, a request is answered with why and the next one asks again.
-- **The application's tools** — `apps/playground/src/ai/tools.ts`, plain
-  functions over what ADR-0032's instructions are made of:
+- `createMcpServer({ name, version, instructions, tools, resources })`
+  gives `handle(message)`, a pure function. `serveLines` carries the
+  messages over standard input and output, one JSON message a line.
+- It speaks `initialize`, `ping`, `tools/list`, `tools/call`,
+  `resources/list` and `resources/read`, in three versions of the
+  protocol. It has no dependency. The official SDK was not needed for
+  six methods, and is one package less to trust.
+- A tool that throws gives an answer (`isError`), so the model reads
+  why.
+- Arguments are checked against the names the tool declares, and only
+  those names. An argument is a text, a number, a flag or an object,
+  never a list.
+- A wrong request is refused with the code JSON-RPC has for it. A
+  failure of the server itself is an internal error (-32603). A batch,
+  which one of the three versions lets a client send, is answered as a
+  list.
+- Data goes out as JSON on one line, because every session pays for an
+  indent.
 
-  | Tool           | Takes             | Answers                                                                                               |
-  | -------------- | ----------------- | ----------------------------------------------------------------------------------------------------- |
-  | `guide`        | —                 | how a page works, the rules, the recipes — the instructions without the catalog                       |
-  | `catalog_find` | `query?`, `sort?` | at most twenty entries, a line each, `more` counting the rest, and the sorts there are                |
-  | `catalog_get`  | `sort`, `name`    | the whole entry: a widget's inputs, events and settings; an action; a recipe; a page's route          |
-  | `page_get`     | `page`            | the page's file from its folder                                                                       |
-  | `page_check`   | `page`, `file`    | `{ ok, warnings }` or `{ ok: false, problem }` — the engine's `importPageFile`, the check Import runs |
+**The tools** are plain functions over what the instructions of ADR-0032
+are made of (`apps/playground/src/ai/tools.ts`):
 
-  The sorts are `widget`, `action`, an extension point's id
-  (`table/row-actions`), `predicate`, `appearance`, `layout-engine`,
-  `recipe`, `page`. Resources: `wirework://instructions`,
-  `wirework://catalog`, `wirework://pages/<page>`.
+| Tool           | Takes             | Answers                                                                                       |
+| -------------- | ----------------- | --------------------------------------------------------------------------------------------- |
+| `guide`        | nothing           | how a page works, the rules, the recipes: the instructions without the catalog                |
+| `catalog_find` | `query?`, `sort?` | at most twenty entries, a line each, `more` with the number left out, and the sorts there are |
+| `catalog_get`  | `sort`, `name`    | the whole entry, such as a widget's inputs, events and settings, or the route of a page       |
+| `page_get`     | `page`            | the page's file from its folder                                                               |
+| `page_check`   | `page`, `file`    | `{ ok, warnings }` or `{ ok: false, problem }`                                                |
 
-- **`page_check` is the application's own check**, not a second one: a
-  draft is checked as a file from somebody else is at Import — this page,
-  only what a page may write, no error the page did not have — against the
-  registries the host booted. Nothing is written. It answers the FIRST
-  thing wrong, as Import does; a page whose source cannot be read is an
-  error, never checked against an empty page in its place.
-- **The process** — `node apps/playground/scripts/mcp.mjs`, named in
-  `.mcp.json` at the repository's root. It loads the host's own modules
-  through Vite (`scripts/host.mjs`, ADR-0032) and boots the host as the
-  browser does: registered, nothing rendered, no page opened. There is no
-  package script for it: pnpm writes its own lines to the standard
-  output, which carries the protocol alone.
-- **No port is opened.** Vite runs in middleware mode with its WebSocket
-  server off (`ws: false` — without it Vite listens for a browser's hot
-  updates even here).
-- **The answers follow the source.** An agent asks, writes a page file,
-  and asks again: the second answer must be of the file it wrote. Vite
-  watches the files it loaded, the process asks it for the application's
-  server at every message (`freshServer`), and a module is loaded anew
-  once a file under it changed — the host boots again only then. It
-  follows a moment after the write, when the file watcher has told of it:
-  nothing at an agent's pace, and not nothing. A source that cannot be
-  loaded (a JSON file left broken) is an answer that names the file
-  (`host.mjs` puts the file Vite's error carries into its message); once
-  it is mended the server answers again.
-  The part that carries the messages (`src/ai/serve.ts`) imports nothing
-  of the application, so a broken page cannot end the process. A file
-  CHANGED is Vite's to notice — it forgets the module and whatever
-  imports it; tried by hand for a page's JSON, a piece of the application
-  and a contract of a workspace package. A file ADDED or REMOVED changes
-  what a glob finds (a new page's folder), and telling the globs' modules
-  of it is part of the hot updates this process turns off: `host.mjs`
-  forgets every module instead — so the host boots again at the next
-  message after ANY file is added or removed under the playground, an
-  editor's save through a temporary file among them: a second or two,
-  paid at an agent's pace. (Turning the hot updates on would forget only
-  the globs' modules; it was left off, with the port they open.) Files
-  added outside the playground's
-  folder are not watched — they matter only once a file already loaded
-  imports them, which is a change.
-- **Every tool only reads**, and says so (`readOnlyHint`). The tools' own
-  descriptions are fixed text, about 2 600 characters in all — what every
-  session pays.
-- **Tested**: the protocol and the transport by unit tests
-  (`@wirework/mcp`); the server as a client meets it by
-  `scripts/mcp-check.mjs` — the process started, greeted, every tool
-  called with a page of the application, a draft that works and three
-  that do not, the descriptions held under a budget; an answer that does
-  not come within a minute, a server that does not end with its input
-  and one that ends badly fail it. It only reads. That the answers follow
-  the files is proven beside it, end to end, by `scripts/host-check.mjs`:
-  the very function that serves the application (`serveFollowing`,
-  `scripts/serve.mjs` — `mcp.mjs` is one call of it) serves a small
-  application of the check's own making — a glob over JSON files and a
-  tool that reads it, in `.claude-tmp/host-check/`, ignored by git and
-  removed when the check ends — and is asked over its streams as a client
-  asks: a file changed, broken (the answer is the error, naming the
-  file), mended, added, removed. NEVER on the real application's source:
-  a dev server that is running, an agent's own MCP server and a suite in
-  another terminal all watch those files. Both are part of `pnpm
-ai:check` and so of `pnpm check`.
+- The sorts are `widget`, `action`, the id of an extension point such as
+  `table/row-actions`, `predicate`, `appearance`, `layout-engine`,
+  `recipe` and `page`.
+- The resources, whole documents for a client that wants them, are
+  `wirework://instructions`, `wirework://catalog` and
+  `wirework://pages/<page>`.
+- Every tool only reads, and says so (`readOnlyHint`).
 
-Departures from the design above: the server is a package and a script of
-the application, not `@wirework/cli`, which does not exist yet; "one core,
-two faces" holds in that the tools, the build-time script and the builder's
-export call the same functions, but there is no `--json` command beside
-them; codes (`WW-P012`) are not built — a problem is the engine's
-sentence.
+**`page_check` is the application's own check**, not a second one: the
+engine's `importPageFile`, which Import runs, against the registries the
+host booted.
+
+- A draft is checked before it is on disk, and that is the main reason
+  to have the tools. Nothing is written.
+- It is checked like a file from somebody else. It must be this page,
+  hold only what a page may write, and have no error the page did not
+  have before.
+- It takes the whole page file, not the four files of the page's folder.
+- It answers the first thing wrong, not all, in the engine's own
+  sentence.
+- A page whose source cannot be read is an error. A draft is never
+  checked against an empty page in its place.
+
+**The process** is `node apps/playground/scripts/mcp.mjs`, named in
+`.mcp.json` at the root of the repository.
+
+- It loads the host's own modules through Vite (`host.mjs`, ADR-0032)
+  and boots the host as the browser does. Nothing is rendered and no
+  page is opened.
+- It has no package script. pnpm writes lines of its own to the standard
+  output, which must carry the protocol alone.
+- It opens no port. Vite runs in middleware mode with its WebSocket
+  server off (`ws: false`). Without that setting Vite would listen even
+  here, for a browser's hot updates.
+
+**The answers follow the source.** An agent asks, writes a page file and
+asks again. The second answer must be about the file it wrote.
+
+- `freshServer(current)` asks for the application's server at every
+  message. Vite watches the files it loaded and loads a module anew once
+  a file under it changed, one of a workspace package too. Only then
+  does the host boot again.
+- It follows a moment after the write, when the file watcher has told of
+  it.
+- A source that cannot be loaded, such as a broken JSON file, gives an
+  answer that names the file. Once it is mended the server answers
+  again. The part that carries the messages
+  (`apps/playground/src/ai/serve.ts`) imports nothing of the
+  application, so a broken page cannot end the process.
+- When a file under the playground is added or removed, every module is
+  forgotten, and the host boots again at the next message. This takes a
+  second or two. It also happens when an editor saves through a
+  temporary file. Hot updates would forget fewer modules, but they are
+  off together with the port they open.
+- A file added outside the playground's folder is not watched. It
+  matters only once a loaded file imports it, and that is a change.
+
+**Where it departs from the design below.** `@wirework/cli` does not
+exist, so the server is a package and a script of the application. The
+tools, the script at build time and the builder's export call the same
+functions, but no `--json` command does. A problem has a sentence and no
+code. An answer's size has no cap, since a page's file is as long as the
+page.
+
+### How it is tested
+
+- Unit tests of `@wirework/mcp` cover the protocol and the transport.
+- `apps/playground/scripts/mcp-check.mjs` meets the server as a client.
+  It starts the process, greets it and calls every tool: with a page of
+  the application, a draft that works and drafts that do not. The tools'
+  descriptions must stay under a budget of 4,000 characters, because
+  every session pays for them. An answer later than a minute, or a
+  server that does not end with its input or ends badly, fails the
+  check. It only reads.
+- `apps/playground/scripts/host-check.mjs` checks that the answers
+  follow the files. The function that serves the application
+  (`serveFollowing` in `serve.mjs`) serves a small application of the
+  check's own, in `.claude-tmp/host-check/`. A file is changed, broken,
+  mended, added and removed. This never happens in the real source: a
+  running dev server, an agent's own MCP server and a test suite all
+  watch those files.
+
+Both checks are part of `pnpm ai:check`, and so of `pnpm check`.
+
+Designed for the rest: a parity test calls every tool and its command
+and compares the answers. The fixture application of ADR-0029 gives
+every code through `page_check`. A size test holds every answer under
+its cap.
+
+### Security
+
+- **The local server runs as the developer.** It brings no new package
+  to trust: `@wirework/mcp` has no dependency, and in the design the
+  server ships inside `@wirework/cli`, pinned by the lockfile.
+  `.mcp.json` is code. It belongs under CODEOWNERS, and each person
+  approves a repository's server once.
+- **What a tool answers is data.** A piece's description is written by
+  its author, and that may be an agent. It is plain text in a field. In
+  the design its length is capped too. A tool's own description is fixed
+  text, never made from an application's data.
+- **The source server has no network and no secret.** It opens no port.
+  It runs no component and no action of a page: they are registered,
+  never rendered or called. It does load the application's modules, as
+  the start in a browser does.
+- **The remote server** for a stored application, which is not built,
+  acts as the person who is signed in, never as an account of its own.
+  The application's server is the judge (ADR-0028). The `cause` of a
+  proposal says that an assistant made it.
+- **A browser server** is for a development build with development data,
+  never for a production session somebody is signed in to.
+- **None of it is a control.**
+
+### The rest of the design: more tools
+
+`wirework mcp` would be a part of `@wirework/cli`, and a client starts
+it in the repository. It reads the application as the check does: from
+registries built like the host's, and from the pages' folders. These
+eight tools would come beside the four that look up and check:
+
+| Tool             | Takes                                          | Answers                                                                                         |
+| ---------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `page_resolve`   | `page`, `roles`, `view?`                       | the view; for each cell its widget, template, settings and `when`, and the layer each came from |
+| `pieces_check`   | `page?`                                        | what `wirework check --json` says                                                               |
+| `piece_usage`    | `name`                                         | the pages, templates and roles that name it, its scope, and whether a use needs a wider one     |
+| `steps_find`     | `query`                                        | the steps of scenarios that match: the words, the file, a line that uses it                     |
+| `scenario_check` | a feature's text or path                       | the steps that do not exist, and the nearest that do                                            |
+| `page_new`       | `page`                                         | writes the files, and names them                                                                |
+| `piece_new`      | `sort` or extension point, `name`, `template?` | writes the files and the line in `pieces.ts`                                                    |
+| `piece_move`     | `name`, `to`                                   | moves the folder and changes the lists                                                          |
+
+`page_resolve` is the engine's own resolution. It answers "what does the
+manager see" and "why is this cell's template `admin`" without a
+browser.
+
+The tools that exist would also do more. `catalog_find` takes a `page`
+and answers what that page may use. `catalog_get` also says which
+services an action `uses`, and what the component of an extension point
+is given and may do. `page_get` also gives the page's list of pieces and
+the path of its scenario. `page_check` takes a draft of any of the four
+files and answers every problem as
+`{ code, severity, at, sentence, fix }`: `at` is a file and a JSON
+pointer, `fix` is one sentence. For example: "WW-V031 at
+`widgets.json#/widgets.invoices.table/default/filtersMenu/0`: the filter
+`invoices-overdu` is not registered; the page may use
+`invoices-overdue`".
+
+Twelve tools, and no more without a reason: the description of each is
+in the context of every session.
+
+More resources: `wirework://playbook` (the playbook of ADR-0029, the
+same text and no copy), `wirework://schema/page` (the JSON Schema of a
+page file), `wirework://codes/<code>` (what a refusal means and how to
+mend it) and `wirework://runtime` (what a running page says of itself).
+
+Prompts, of which a person picks one: `add-page`, `add-piece` and
+`change-page`. They are "What an agent does" of ADR-0029 with the page
+filled in.
+
+The rules of the server:
+
+1. **One core, two faces.** Every tool is a function the command has
+   too. The server holds no logic of its own, so the two cannot
+   disagree.
+2. **Answers are small.** Entries and characters have a cap, `more` says
+   there is more, and the fields are named. An answer is data, not
+   prose.
+3. **The codes are the command's** (`WW-P012`), and stable in both.
+4. **A tool that only reads says so.** It writes no file, uses no
+   network and runs no component and no action of a page.
+5. **The three that write** write what the skeleton command writes. The
+   path is made from a name that passed the grammar, and lies inside the
+   application's `src/`. They name every file they touched.
+6. **Names and answers of tools are a public surface**, a part of the
+   source-layout surface of ADR-0017. They are experimental at first,
+   and then never changed in a patch.
+
+In this repository the tools for steps, with the facts about the demo as
+a resource, would let `CLAUDE.md` shrink to rules. A new step is still a
+tester's to approve (ADR-0029).
+
+### The rest of the design: a running page
+
+What is on the screen, what the store holds and which events fired is
+known only by a running page. That is not this server's work. Browser
+servers exist, such as Playwright's and Chrome DevTools'. They open a
+page for an agent, press, and read the accessibility tree and the
+console. Wirework's part is to be readable to them:
+
+- Every fact is an attribute or a role already, because the e2e suite
+  reads them: `data-page`, `data-view`, `data-when`, `data-problem`,
+  `data-loading` and the test ids.
+- The console's `wirework` has `requests()` and `loaded()` today. It
+  would also get `problems()` (the page's problems and warnings),
+  `plan()` (the resolved page), `events()` (the log) and `state(path)`.
+  It would move to a `devtools/` folder of the host's template, only in
+  a development build, and that folder stays deletable.
+- `wirework://runtime` lists these attributes and calls. It is made from
+  the code that sets them.
+
+The browser server runs the one approved browser, without a window,
+against a development server with a port of its own, never the e2e
+suite's.
+
+### The rest of the design: a stored application
+
+When ADR-0028 is built, a second, remote server stands beside the
+application's own server. It works over the `AppStorage` port, signed in
+as the person.
+
+- **It reads** with `app_list`, `app_read`, `app_history`, `app_diff`,
+  `upgrade_report` (the rehearsal: which documents upgrade clean and
+  which are locked) and `name_usage` (the stored pages that name a
+  piece, which ADR-0029 needs before a piece is removed).
+- **It has one write, `app_propose`.** It takes a document and the
+  revision it was made from. The server runs the plan of Import
+  (ADR-0028) and keeps it as a proposal with a link. A person opens the
+  link in the application, reads the plan and applies it there, through
+  `write` with its compare-and-swap and every rule.
+- **It never** writes a revision, restores one, or runs `upgradeAll` or
+  `rollbackAll`.
+
+So a request that needs only JSON, such as "a Due date column for the
+managers", is done with no developer and no release. The assistant must
+not write, because a stored page holds other people's text: titles,
+labels, notes. An assistant that reads such text and may write live can
+be led by it. Reading and proposing keeps a person between.
+
+### Phases, each measured
+
+0. **The baseline of ADR-0029**, the five fixed requests on today's
+   structure. It also counts the context spent and the commands that
+   stopped for an approval.
+1. **The core with `--json`** (phase 2 of ADR-0029). It is needed with a
+   server or without.
+2. **The tools that read, and the steps.** The five requests again. The
+   server is kept only if it moves the numbers: checks green at the
+   first try, context spent, times a person had to take over.
+3. **The tools that write, the prompts, the console's `wirework`.**
+4. **The server for a stored application**, after ADR-0028.
+
+What is built is the first part of phase 2, ahead of phases 0 and 1.
 
 ### Not built, and not in this record
 
-- `page_resolve`, `pieces_check`, `piece_usage`, `steps_find`,
-  `scenario_check`, the three scaffolds that write, the prompts, the
-  refusal codes, a parity test with a command, the measurement.
-- The console's `wirework` that says more, and the stored application's
-  server.
-- An assistant INSIDE the builder — a panel that changes the page being
-  built. A product of its own; `app_propose` is the door it would use.
-- A hosted server for Wirework's own documentation — when the packages
-  are public.
-- A tool that asks the person a question or the client's model for text.
-- Left from the reviews of what is built, on purpose: no cap on an
-  answer's size (a page's file is as long as the page; only the indent
-  went); `page_check` takes the page file whole, not the four files of
-  its folder, and answers the first thing wrong, not all of them; a
-  tool's argument is a text, a number, a flag or an object — no list.
+Everything under "The rest of the design" is not built, nor are the
+parity test and the measurement. Not in this record:
+
+- An assistant inside the builder, a panel that changes the page being
+  built. That is a product of its own. `app_propose` is the door it
+  would use.
+- A hosted server for Wirework's own documentation, for when the
+  packages are public.
+- A tool that asks the person a question, or asks the client's model for
+  text.
 
 ### For the owner to decide
 
-1. **Whether to build it**: DECIDED — the owner asked for it; the first
-   cut is built ("What is built"). The measurement is still owed.
-2. **Where it lives**: `wirework mcp` inside `@wirework/cli` (proposed)
-   or a package of its own — today the protocol is `@wirework/mcp` and the
-   server a script of the application.
-3. **The scaffolds as tools** (proposed: they write what the command
-   writes) or a server that only reads.
-4. **A running page**: a browser server and a console that says more
+1. **Whether to build it.** Decided: yes, and the first part is built.
+   The measurement is still owed.
+2. **Where it lives.** `wirework mcp` inside `@wirework/cli` (proposed),
+   or a package of its own. Today the protocol is `@wirework/mcp` and
+   the server a script of the application.
+3. **The tools that write a skeleton.** Offered (proposed, since they
+   write what the command writes), or a server that only reads.
+4. **A running page.** A browser server and a console that says more
    (proposed), or a bridge of Wirework's own.
-5. **`CLAUDE.md`'s steps and demo facts moved** to where the tools read
-   them (proposed) — it changes how agents work in this repository.
-6. **A stored application**: proposals only (proposed), or no server
+5. **`CLAUDE.md`'s steps and facts about the demo.** Moved to where the
+   tools read them (proposed). It changes how agents work in this
+   repository.
+6. **A stored application.** Proposals only (proposed), or no server
    there at all.
 
 ## 4. Options weighed
 
-### Whether a server is needed
+**Whether a server is needed.**
 
-- **No server: the command and the files** (ADR-0014 as it stands). The
-  cheapest, and right until a measurement says otherwise. It leaves out
-  whoever has no shell, and spends context on whole files.
-- **The server as the only door.** CI needs the command anyway, and an
+- No server, only the command and the files (ADR-0014). Dropped. It is
+  the cheapest, and right until a measurement says otherwise. It leaves
+  out whoever has no shell, and spends context on whole files.
+- The server as the only door. Dropped. CI needs the command, and an
   agent without MCP would have nothing.
-- **Both, one core** (chosen): the command for CI and for scripts, the
+- Both, with one core. Chosen. The command is for CI and scripts, the
   tools for a conversation.
 
-### What it serves
+**What it serves.**
 
-- **Documents only** (the catalog as a resource, no tools): whole files
-  again, no question answered, no draft checked.
-- **A server a package** (`@wirework/ag-grid` its own): several to set
-  up, and the catalog built from the registries holds every package
-  already.
-- **The playbook as a skill or a file, in place of a server**: right for
-  the HOW — the steps and the rules cost nothing to serve — and it
-  cannot say what THIS application registered or check a draft. So
-  both: the playbook is a text (the server's resource is the same
-  file), the facts are tools.
-- **The JSON Schema in an editor**: it completes and catches a wrong
-  shape; it cannot follow a widget template (ADR-0014) or know a scope.
-- **A language server**: the same facts for an editor's squiggles.
-  People build pages in the builder, agents in a conversation; nobody
+- Documents only, the catalog as a resource and no tools. Dropped. An
+  agent reads whole files again. No question is answered and no draft
+  checked.
+- One server for each package, such as `@wirework/ag-grid`. Dropped.
+  There would be several to set up, and the catalog from the registries
+  holds every package already.
+- The guide as a skill or a file, in place of a server. Chosen for how
+  to work: steps and rules cost nothing to serve. It cannot say what
+  this application registered, or check a draft. So the guide is a text,
+  and the facts are tools.
+- The JSON Schema in an editor. Not enough. It completes and catches a
+  wrong shape. It cannot follow a widget template (ADR-0014) or know a
+  scope.
+- A language server. Dropped. It gives the same facts to an editor.
+  People build pages in the builder and agents in a conversation. Nobody
   types the JSON long enough to need it.
 
-### A running page
+**A running page.**
 
-- **A bridge of Wirework's own** — the server talking to the open page
-  through the development server: a second remote control into a
-  running application, to secure and to keep, for what a browser server
-  already gives.
-- **Nothing**: an agent would check its page by the tests alone. The
-  scenario is the proof; a look at the page finds what a scenario did
-  not think of.
+- A bridge of Wirework's own, through which the server talks to the open
+  page. Dropped. It is a second remote control into a running
+  application, to secure and to keep, for what a browser server gives
+  already.
+- Nothing. Dropped. An agent would check its page by the tests alone.
+  The scenario is the proof, but a look at the page finds what a
+  scenario did not think of.
+- A browser server and a readable page. Proposed.
 
-### A stored application
+**A stored application.**
 
-- **Tools that write a revision**: one misled assistant away from
-  everybody's page. The history would undo it; the proposal prevents it.
-- **Read only, no proposal**: safe, and the assistant's work ends in a
-  JSON file somebody pastes into Import — the same plan, by hand.
+- Tools that write a revision. Dropped. One misled assistant would reach
+  everybody's page. The history would undo it, the proposal prevents it.
+- Reading only, with no proposal. Dropped. It is safe, but the
+  assistant's work ends in a JSON file that somebody pastes into Import:
+  the same plan, by hand.
+- Reading and proposing. Proposed.
 
-### Risks accepted
+**Risks accepted.**
 
-- **Two faces to keep in step.** The parity test is the answer.
-- **A dozen descriptions in every session's context.** Short, and
-  counted by a test.
-- **It will be taken for a control.** The record says twice that it is
-  not.
-- **A protocol that still changes.** The server is an adapter of a few
-  hundred lines over a core that does not know the protocol.
+- Two faces must be kept in step. The parity test is the answer.
+- A dozen descriptions are in the context of every session. They are
+  short, and a test counts them.
+- People will take it for a control. "What a server adds" and "Security"
+  both say it is none.
+- The protocol still changes. The server is an adapter of a few hundred
+  lines over a core that does not know the protocol.
