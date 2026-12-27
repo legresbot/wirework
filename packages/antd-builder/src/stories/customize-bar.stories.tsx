@@ -177,7 +177,7 @@ export const MyVersionOfAnotherPageIsRefused: Story = {
     await userEvent.click(canvas.getByRole("button", { name: /Delete what cannot be used/ }));
     const question = await page().findByRole("dialog");
     await userEvent.click(within(question).getByRole("button", { name: "Delete what cannot be used" }));
-    await waitFor(() => expect(canvas.getByTestId("page-views")).toHaveTextContent("Showing mine"));
+    await waitFor(() => expect(canvas.getByTestId("page-views")).toHaveTextContent(/Showing\s*mine/));
     await expect(canvas.getByRole("button", { name: /Customize for me/ })).toBeEnabled();
   },
 };
