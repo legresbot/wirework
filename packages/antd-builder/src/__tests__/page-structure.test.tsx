@@ -126,6 +126,24 @@ describe("the list beside the text", () => {
     expect(rows()).toEqual(["VisitsHide", "OrdersHide"]);
   });
 
+  it("regression: lists a widget that Undo brings back on everyone's page where it stands in the text, too", async () => {
+    const trees = twoCounters();
+    const [first, second] = trees.viewModels.pages["demo"]?.["default"]?.["cells"] as object[];
+    const three = { engine: "list", cells: [first, second, { ...second, id: "last" }] };
+    trees.viewModels.pages["demo"] = { default: three };
+    await open({ trees, target: "base" });
+    fireEvent.click(button(/Visual editor/));
+    fireEvent.click(button("Take off visits"));
+    fireEvent.click(button("Take off orders"));
+    fireEvent.click(button(/Text editor/));
+    await screen.findByTestId("page-structure-list");
+    const listed = () => screen.getAllByTestId("list-row").map((row) => row.dataset["cell"]);
+    expect(listed()).toEqual(["last"]);
+    undo();
+    undo();
+    expect(listed()).toEqual(["visits", "orders", "last"]);
+  });
+
   it("regression: calls a widget by the words just typed in its form, which stands open under the text", async () => {
     await open({ forms: true });
     fireEvent.click(button(/Visual editor/));

@@ -41,21 +41,21 @@ export function useFind() {
   return { find, onFind };
 }
 
+/** A row that is new, after the one it follows — at the top when it follows none. */
+function withRow(order: readonly string[], id: string, after: string | undefined): readonly string[] {
+  if (order.includes(id)) return order;
+  const place = after === undefined ? 0 : order.indexOf(after) + 1;
+  return [...order.slice(0, place), id, ...order.slice(place)];
+}
+
 /**
- * The rows' order: the layout's, and a hidden widget after the one it follows where it stands. A row that is there
- * keeps its place, whatever becomes of its widget: the next one must not slide under the same press.
+ * The rows' order: each widget after the one it follows in the layout, and a hidden one after the one it follows where
+ * it stands. A row that is there keeps its place, whatever becomes of its widget: the next one must not slide under the
+ * same press.
  */
 function withNewRows(order: readonly string[], { cells, hiddenCells }: StructureListSession): readonly string[] {
-  const shown = cells.map((cell) => cell.key).filter((id) => !order.includes(id));
-  const hidden = hiddenCells.filter(({ id }) => !order.includes(id));
-  if (shown.length + hidden.length === 0) return order;
-  return hidden.reduce(
-    (rows, { id, after }) => {
-      const place = after === undefined ? 0 : rows.indexOf(after) + 1;
-      return [...rows.slice(0, place), id, ...rows.slice(place)];
-    },
-    [...order, ...shown],
-  );
+  const shown = cells.reduce((rows, { key }, index) => withRow(rows, key, cells[index - 1]?.key), order);
+  return hiddenCells.reduce((rows, { id, after }) => withRow(rows, id, after), shown);
 }
 
 export function useStructureList({ session, structure, cellTitle, onFind }: StructureListInput) {
