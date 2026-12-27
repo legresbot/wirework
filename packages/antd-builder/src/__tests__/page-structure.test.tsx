@@ -1,16 +1,26 @@
 /**
  * The page's structure as text with the page's widgets beside it (doc/ADR/0033-page-structure-as-text.md), on live
  * hooks and the real editor: the list hides and shows again, waits while the text is changed and says why, and never
- * loses the keyboard; what it changes is the session's, never something the editor's own Undo brings back.
+ * loses the keyboard; what it changes is the session's, never something the editor's own Undo brings back. What differs
+ * from the saved layout is marked and counted at the text, so the strip says no number beside it; and a widget's form
+ * that stands open under the text is led to, or asked about, before anything typed in it is lost.
  */
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { EditorView } from "@codemirror/view";
-import { beforeAll, describe, expect, it } from "vitest";
+import { ConfigProvider } from "antd";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { getPath } from "@wirework/schema";
+import { reactionFieldId, settingFieldId } from "../widget-form";
 import { Customized, twoCounters, type CustomizedProps } from "./customized";
 
-/** The editor is loaded when a text is first shown: once here, so that no test waits for the code. */
-beforeAll(() => import("../structure-editor"));
+/** The editor is loaded when a text is first shown, the dialogs with the first of them: once here, so that no test waits for the code. */
+beforeAll(() => Promise.all([import("../structure-editor"), import("../customize-dialogs")]));
+
+/** Without motions: jsdom never says that one has ended, and a question is gone only then. */
+const unmoved = ({ children }: { children: ReactNode }) => (
+  <ConfigProvider theme={{ token: { motion: false } }}>{children}</ConfigProvider>
+);
 
 const pending = () => screen.getByTestId("pending-changes").textContent;
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
@@ -20,7 +30,7 @@ const rows = () =>
     .map((row) => `${row.textContent}${row.dataset["hidden"] === "true" ? " (hidden)" : ""}`);
 
 async function open(props: CustomizedProps = {}) {
-  render(<Customized text {...props} />);
+  render(<Customized text {...props} />, { wrapper: unmoved });
   fireEvent.click(screen.getByTestId("page-edit"));
   const field = await screen.findByTestId("page-structure-text");
   const view = EditorView.findFromDOM(field);
@@ -42,7 +52,7 @@ describe("the list beside the text", () => {
 
     button("Hide: Visits").focus();
     fireEvent.click(button("Hide: Visits"));
-    expect(pending()).toBe("1 change, not saved yet.");
+    expect(pending()).toBe("Changes, not saved yet.");
     expect(rows()).toEqual(["VisitsShow again (hidden)", "OrdersHide"]);
     expect(text()).not.toContain('"visits"');
     // The same button, with the other word: the keyboard is where it was.
@@ -121,7 +131,7 @@ describe("the list beside the text", () => {
     expect(button("Hide: Visits").disabled).toBe(true);
     expect(screen.getByTestId("page-structure-list-hint").textContent).toContain("You changed the text");
     type("x");
-    expect(pending()).toBe("1 change, not saved yet.");
+    expect(pending()).toBe("Changes, not saved yet.");
     expect(screen.getByTestId("page-structure-list-hint").textContent).toContain("cannot be used as it is");
     fireEvent.click(button(/Undo/));
     expect(text()).toBe(before);
@@ -142,7 +152,7 @@ describe("two histories, the session's and the editor's", () => {
     const hidden = text();
     undoKey();
     expect(text()).toBe(hidden);
-    expect(pending()).toBe("1 change, not saved yet.");
+    expect(pending()).toBe("Changes, not saved yet.");
   });
 
   it("regression: the Undo key takes back what was typed, and nothing from before the page changed under it", async () => {
@@ -157,6 +167,13 @@ describe("two histories, the session's and the editor's", () => {
     undoKey();
     expect(text()).toBe(before);
     expect(pending()).toBe("No changes yet.");
+
+    // … nor is what was written over put in a second time, where the strip's Undo has brought it back.
+    write(listOf("orders"));
+    fireEvent.click(button(/^undo Undo/));
+    undoKey();
+    expect(text()).toBe(before);
+    expect(pending()).toBe("No changes yet.");
   });
 
   it("regression: Redo brings the typed text back after Undo took it: the editor following is not somebody typing", async () => {
@@ -168,5 +185,178 @@ describe("two histories, the session's and the editor's", () => {
     expect(button(/Redo/).disabled).toBe(false);
     fireEvent.click(button(/Redo/));
     await waitFor(() => expect(text()).toBe(`x${before}`));
+  });
+});
+
+/** The whole text put in place of what the editor shows, as a paste does it. */
+const write = (value: unknown) => {
+  const view = EditorView.findFromDOM(screen.getByTestId("page-structure-text"));
+  if (view === null) throw new Error("no editor in the page");
+  const insert = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+  act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert }, userEvent: "input.paste" }));
+};
+const cellNamed = (id: string) => ({ id, widget: "counter", model: `widgets.${id}`, template: "default" });
+const listOf = (...ids: string[]) => ({ engine: "list", cells: ids.map(cellNamed) });
+const differences = () => screen.getByTestId("structure-differences").textContent;
+
+describe("what differs, in the text and around it", () => {
+  it("regression: hidden in the list a widget is marked as removed; put back at its mark, the list has it again", async () => {
+    await open();
+    fireEvent.click(button("Hide: Visits"));
+    expect(differences()).toBe("1 difference from the saved layout");
+    fireEvent.click(await screen.findByRole("button", { name: /^Undo what was removed/ }));
+    expect(differences()).toBe("Nothing differs from the saved layout");
+    expect(rows()).toEqual(["VisitsHide", "OrdersHide"]);
+    expect(button("Hide: Visits").disabled).toBe(false);
+    expect(pending()).toBe("No changes yet.");
+    // Two ways back, each for its own: the text's brings its last step again, the strip's the edit's.
+    fireEvent.click(button(/^Bring back/));
+    expect(differences()).toBe("Difference 1 of 1");
+    fireEvent.click(button(/^undo Undo/));
+    expect(differences()).toBe("Nothing differs from the saved layout");
+    fireEvent.click(button(/^undo Undo/));
+    expect(rows()).toEqual(["VisitsShow again (hidden)", "OrdersHide"]);
+  });
+
+  it("frames the line a name showed, until the caret goes on", async () => {
+    await open();
+    const framed = () => [...document.querySelectorAll(".ww-structure-found")].map((line) => line.textContent.trim());
+    fireEvent.click(button("Hide: Visits"));
+    fireEvent.click(button("Orders"));
+    expect(framed()).toEqual(['"id": "orders",']);
+    fireEvent.click(button("Next difference"));
+    expect(framed()).toEqual([]);
+  });
+
+  it("says no number in the strip and its questions, but what the text does not show", async () => {
+    await open({ forms: true, target: "base" });
+    const compare = button(/Compare side by side/);
+    expect(compare.disabled).toBe(true);
+    write(JSON.stringify(listOf("visits", "orders")));
+    expect(pending()).toBe("The text differs, the page does not.");
+    expect(compare.disabled).toBe(false);
+    write(listOf("orders"));
+    expect(pending()).toBe("Changes, not saved yet.");
+    fireEvent.click(button("Discard"));
+    const question = await screen.findByRole("dialog");
+    expect(question.textContent).toContain("Discard unsaved changes?");
+    fireEvent.click(within(question).getByRole("button", { name: "Discard changes" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    fireEvent.click(screen.getByTestId("page-edit"));
+    fireEvent.click(button(/Visual editor/));
+    fireEvent.click(button("Edit visits"));
+    fireEvent.change(screen.getByTestId(settingFieldId("label")), { target: { value: "Guests" } });
+    expect(pending()).toBe("1 change, not saved yet.");
+    fireEvent.click(button(/Text editor/));
+    expect(differences()).toBe("Nothing differs from the saved layout");
+    expect(pending()).toBe("Settings of a widget, not saved yet.");
+  });
+
+  it("says none in the question before a view is deleted, nor where a step up cannot save any more", async () => {
+    const goUp = vi.fn();
+    const mine = { view: "mine", templates: { mine: listOf("visits", "orders") } };
+    const props: CustomizedProps = { text: true, trees: twoCounters({ pages: { demo: mine } }), goUp };
+    const { rerender } = render(<Customized {...props} />, { wrapper: unmoved });
+    fireEvent.click(screen.getByTestId("page-edit"));
+    await screen.findByTestId("page-structure-text");
+    write(listOf("orders"));
+    fireEvent.click(button("More actions"));
+    fireEvent.click(await screen.findByText("Delete view…"));
+    const deleting = await screen.findByRole("dialog");
+    expect(deleting.textContent).toContain("and the unsaved changes of your open edit are discarded");
+    fireEvent.click(within(deleting).getByRole("button", { name: "Keep it" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    rerender(<Customized {...props} editLock="permission" />);
+    fireEvent.click(button("demo"));
+    expect((await screen.findByRole("dialog")).textContent).toContain("Discard unsaved changes?");
+    expect(goUp).not.toHaveBeenCalled();
+  });
+});
+
+describe("a form that stands open under the text", () => {
+  /** The settings of "Visits" are typed and not finished, and the text is over them. */
+  const unfinishedUnder = async (value?: unknown, props: CustomizedProps = {}) => {
+    const onCommit = vi.fn();
+    render(<Customized text forms target="base" onCommit={onCommit} {...props} />, { wrapper: unmoved });
+    fireEvent.click(screen.getByTestId("page-edit"));
+    fireEvent.click(button(/Visual editor/));
+    fireEvent.click(button("Edit visits"));
+    fireEvent.change(screen.getByTestId(reactionFieldId("changed", "set")), { target: { value: "" } });
+    fireEvent.click(button(/Text editor/));
+    await screen.findByTestId("page-structure-text");
+    if (value !== undefined) write(value);
+    return onCommit;
+  };
+  const needed = () => screen.queryByTestId("widget-save-missing");
+  const inText = () => screen.queryByTestId("page-structure") !== null;
+  const answer = async (name: string) => {
+    const question = await screen.findByRole("dialog");
+    expect(question.textContent).toContain("Close the settings of “Visits”?");
+    expect(question.textContent).toContain("is not finished, so it would be lost");
+    fireEvent.click(within(question).getByRole("button", { name }));
+    await waitFor(() => expect(question.isConnected).toBe(false));
+  };
+  const saveAs = async () => {
+    fireEvent.click(button("More actions"));
+    fireEvent.click(await screen.findByText("Save as a new view…"));
+  };
+
+  it("regression: is where Save leads, with what the text changed: nothing is saved without it", async () => {
+    const onCommit = await unfinishedUnder(listOf("orders", "visits"));
+    fireEvent.click(button("Save for everyone"));
+    expect(inText()).toBe(false);
+    expect(document.activeElement).toBe(needed());
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(screen.queryByText(/^Saved/)).toBeNull();
+  });
+
+  it("regression: is where a copy under a name leads, too", async () => {
+    await unfinishedUnder();
+    await saveAs();
+    await waitFor(() => expect(document.activeElement).toBe(needed()));
+    expect(inText()).toBe(false);
+    expect(screen.queryByTestId("view-name")).toBeNull();
+  });
+
+  it("regression: is asked about before a text that takes its widget away is shown, saved or copied", async () => {
+    const onCommit = await unfinishedUnder(listOf("orders"));
+    fireEvent.click(button(/Visual editor/));
+    await answer("Keep editing");
+    expect(inText()).toBe(true);
+    await saveAs();
+    await answer("Keep editing");
+    expect(screen.queryByTestId("view-name")).toBeNull();
+    fireEvent.click(button("Save for everyone"));
+    await answer("Keep editing");
+    expect(onCommit).not.toHaveBeenCalled();
+    fireEvent.click(button("Save for everyone"));
+    await answer("Close the settings");
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    expect(getPath(onCommit.mock.calls[0]?.[0], "viewModels.pages.demo.default")).toEqual(listOf("orders"));
+  });
+
+  it("is asked about before a step up, which saves on its way and asks about that next", async () => {
+    const goUp = vi.fn();
+    await unfinishedUnder(listOf("orders"), { goUp });
+    fireEvent.click(button("demo"));
+    await answer("Keep editing");
+    fireEvent.click(button("demo"));
+    await answer("Close the settings");
+    const next = await screen.findByRole("dialog");
+    expect(next.textContent).toContain("Save what you changed before you go on?");
+    expect(goUp).not.toHaveBeenCalled();
+    fireEvent.click(within(next).getByRole("button", { name: "Save for everyone" }));
+    expect(goUp).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes with the widget once that is answered", async () => {
+    await unfinishedUnder(listOf("orders"));
+    fireEvent.click(button(/Visual editor/));
+    await answer("Close the settings");
+    expect(inText()).toBe(false);
+    expect(needed()).toBeNull();
+    expect(pending()).toBe("1 change, not saved yet.");
   });
 });

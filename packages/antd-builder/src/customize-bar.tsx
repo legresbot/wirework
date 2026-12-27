@@ -27,7 +27,8 @@ import { CustomizeButton } from "./customize-button";
 import { ActionLabel, CustomizeMenu } from "./customize-menu";
 import { forAudience, textsOf, type CustomizeTexts, type CustomizeTextsInput } from "./customize-texts";
 import { EditStrip, type CustomizeSession } from "./edit-strip";
-import { useCustomizeUi, useDialogsAsked, type CustomizeUi } from "./use-customize-ui";
+import { useCustomizeUi, type CustomizeUi } from "./use-customize-ui";
+import { useLazyDialogs } from "./use-lazy-dialogs";
 import { audienceShown } from "./use-save-guard";
 import { ViewSwitcher } from "./view-switcher";
 import { cellTitle as titleOfCell, type CellTitle } from "./widget-words";
@@ -45,8 +46,9 @@ export interface CustomizeBarProps {
   /** The instructions for an AI agent that is to change the page — offered beside the page's file when given. */
   instructing?: PageInstructionsState | undefined;
   /**
-   * The page's structure as text (doc/ADR/0033-page-structure-as-text.md): the strip's Copy and "Visual editor" while
-   * the edit shows it, "Text editor" while it shows the page. The text itself is `PageStructure`'s, around the page.
+   * The page's structure as text (doc/ADR/0033-page-structure-as-text.md): the strip's Copy, "Compare side by side" and
+   * "Visual editor" while the edit shows it, "Text editor" while it shows the page. The text itself, and the comparison,
+   * are `PageStructure`'s, around the page.
    */
   structure?: PageStructureState | undefined;
   /**
@@ -134,9 +136,13 @@ export function CustomizeBar({
   const { labels } = words;
   // The text knows what was typed in it; without a text the session's changes are all there is.
   const history = structure ?? session;
-  const ui = useCustomizeUi(toolbar, views, words, structure, history, session);
-  const dialogs = useDialogsAsked([views, exporting, importing, instructing]);
+  const ui = useCustomizeUi(toolbar, views, words, structure, history, session, cellTitle);
   const { engineChoice, hasPage, editing } = toolbar;
+  const dialogs = useLazyDialogs(
+    CustomizeDialogs,
+    [views, exporting, importing, instructing],
+    editing ? ui.bannerId : ui.editId,
+  );
   const audience = audienceShown(toolbar);
 
   const fileLock = (lock: PageExportState["editLock"]): string | undefined =>
@@ -236,7 +242,7 @@ export function CustomizeBar({
           </span>
         </Flex>
       )}
-      {dialogs ? (
+      {dialogs.shown ? (
         <CustomizeDialogs
           views={views}
           exporting={exporting}
@@ -246,6 +252,11 @@ export function CustomizeBar({
           texts={words}
           ui={ui}
         />
+      ) : null}
+      {dialogs.failed ? (
+        <Button size="small" className="ww-customize-dismiss" data-testid="dialogs-dismiss" onClick={dialogs.dismiss}>
+          {labels.close}
+        </Button>
       ) : null}
     </section>
   );

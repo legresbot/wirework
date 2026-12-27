@@ -32,9 +32,16 @@ Then("the edit banner counts no changes", async ({ page }) => {
   await expect(page.getByTestId("pending-changes")).toHaveText("No changes yet.");
 });
 
-/** Some changes unsaved — how many is another step's ("the edit banner counts 2 changes"). */
+/**
+ * Some changes unsaved — how many is another step's ("the edit banner counts 2 changes"). While the page is shown as
+ * text the banner says no number: what differs in the text is counted there.
+ */
 Then("the edit banner counts unsaved changes", async ({ page }) => {
-  await expect(page.getByTestId("pending-changes")).toHaveText(/^\d+ changes?, not saved yet\.$/);
+  await expect(page.getByTestId("pending-changes")).toHaveText(/^(\d+ changes?|Changes), not saved yet\.$/);
+});
+
+Then("the edit banner reads {string}", async ({ page }, words: string) => {
+  await expect(page.getByTestId("pending-changes")).toHaveText(words);
 });
 
 /** One press is one change, whatever the engine made of it. */
@@ -51,10 +58,6 @@ const BANNER_COLOURS: Record<string, string> = { blue: "rgb(230, 244, 255)", yel
 Then(/^the edit banner is (blue|yellow)$/, async ({ page }, colour: string) => {
   await expect(page.getByTestId("edit-banner")).toHaveCSS("background-color", BANNER_COLOURS[colour] ?? "");
 });
-
-/** How many the banner says are unsaved — what a question about losing them must say too. */
-const unsavedCount = async (page: Page): Promise<number> =>
-  Number.parseInt((await page.getByTestId("pending-changes").textContent()) ?? "", 10);
 
 Then("the save button reads {string}", async ({ page }, label: string) => {
   await expect(page.getByTestId("page-save")).toHaveText(label);
@@ -81,11 +84,14 @@ When("I press Discard in the edit banner", async ({ page }) => {
 
 const discardQuestion = (page: Page) => page.getByRole("dialog").filter({ hasText: "unsaved change" });
 
-/** Asked, with the number the banner counts: "Discard 2 unsaved changes?". */
+/** Asked, with the number the banner says: "Discard 2 unsaved changes?" — of a text, "Discard unsaved changes?". */
 Then("I am asked to discard the unsaved changes", async ({ page }) => {
-  const count = await unsavedCount(page);
-  expect(count).toBeGreaterThan(0);
-  await expect(discardQuestion(page)).toContainText(`Discard ${count} unsaved change${count === 1 ? "" : "s"}?`);
+  const said = (await page.getByTestId("pending-changes").textContent()) ?? "";
+  expect(said).toMatch(/, not saved yet\.$/);
+  const count = Number.parseInt(said, 10);
+  await expect(discardQuestion(page)).toContainText(
+    Number.isNaN(count) ? "Discard unsaved changes?" : `Discard ${count} unsaved change${count === 1 ? "" : "s"}?`,
+  );
 });
 
 When("I keep editing", async ({ page }) => {

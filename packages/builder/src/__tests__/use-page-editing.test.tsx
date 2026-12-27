@@ -128,7 +128,7 @@ describe("usePageEditing — the session", () => {
       let outcome;
       act(() => result.current.startEditing());
       act(() => result.current.changeLayout(change));
-      expect(result.current.pendingChanges).toBe(1);
+      expect(result.current.pendingChanges).toBe(change === asItIs ? 0 : 1);
       act(() => {
         outcome = result.current.save();
       });
@@ -529,6 +529,104 @@ describe("usePageEditing — Undo and Redo", () => {
   });
 });
 
+describe("usePageEditing — a layout that is the saved one again", () => {
+  const turned = list(page("three"), page("two"), page("one"));
+  const asSaved = list(page("one"), page("two"), page("three"));
+  const wired = { inputs: { value: "demo.count" }, on: { changed: [{ set: "demo.count" }] } };
+  const giveWords = ({ result }: ReturnType<typeof setup>, id: string, label: string) => {
+    press(() => result.current.selectCell(id));
+    const { editingCell } = result.current;
+    if (editingCell === undefined) throw new Error("the editor did not open");
+    press(() => result.current.saveWidget(editingCell, wired, { label }));
+  };
+  const saved = ({ result }: ReturnType<typeof setup>) => {
+    let outcome;
+    act(() => {
+      outcome = result.current.save();
+    });
+    return outcome;
+  };
+
+  it("is no change, though Undo still takes back what was done last; the next change is the only one", () => {
+    const hook = setup({ target: "user", trees: treesWithThree() });
+    act(() => hook.result.current.startEditing());
+    press(() => hook.result.current.changeLayout(turned));
+    press(() => hook.result.current.changeLayout(asSaved));
+    expect(hook.result.current).toMatchObject({ pendingChanges: 0, canUndo: true });
+    press(() => hook.result.current.undo());
+    expect(keys(hook.result.current)).toEqual(["three", "two", "one"]);
+    expect(hook.result.current.pendingChanges).toBe(1);
+    press(() => hook.result.current.redo());
+    press(() => hook.result.current.removeCellById("two"));
+    expect(hook.result.current.pendingChanges).toBe(1);
+    press(() => hook.result.current.undo());
+    // No view of the person's own that is the shared one over again.
+    expect(saved(hook)).toBe("unchanged");
+    expect(hook.commit).not.toHaveBeenCalled();
+  });
+
+  it("leaves a widget's new words, which are saved alone — also where the layout answered to them", () => {
+    const hook = setup({ target: "user", trees: treesWithThree() });
+    act(() => hook.result.current.startEditing());
+    giveWords(hook, "one", "Mine");
+    // In the same press: the widget is taller now, say.
+    act(() => hook.result.current.changeLayout(turned));
+    press(() => hook.result.current.changeLayout(asSaved));
+    expect(hook.result.current.pendingChanges).toBe(1);
+    expect(hook.result.current).toMatchObject({ changesBeside: 1, settingsBeside: true });
+    expect(saved(hook)).toBe("committed");
+    expect(hook.commit.mock.calls[0]?.[0]).toEqual({
+      userViewModels: { pages: { demo: { cells: { one: { settings: { default: { label: "Mine" } } } } } } },
+    });
+  });
+
+  it("is told of the view that a role will see: what was moved in another one before it is a change still", () => {
+    const trees = treesWithThree();
+    const { default: full } = trees.viewModels.pages["demo"] ?? {};
+    trees.viewModels.pages = { demo: { ...(full === undefined ? {} : { default: full }), short: list(page("one")) } };
+    const hook = setup({ target: { role: "admin" }, roles: ["admin"], trees });
+    act(() => hook.result.current.startEditing());
+    press(() => hook.result.current.changeLayout(turned));
+    press(() => hook.result.current.chooseView("short"));
+    // The text is compared with the view it is of.
+    expect(hook.result.current.savedLayoutText).toBe(hook.result.current.layoutText);
+    expect(hook.result.current).toMatchObject({ pendingChanges: 2, changesBeside: 2, settingsBeside: false });
+    press(() => hook.result.current.removeCellById("one"));
+    expect(hook.result.current.pendingChanges).toBe(3);
+    press(() => hook.result.current.undo());
+    expect(saved(hook)).toBe("committed");
+    expect(hook.commit.mock.calls[0]?.[0]).toMatchObject({
+      viewModels: { roles: { admin: { pages: { demo: { view: "short", templates: { admin: turned } } } } } },
+    });
+  });
+
+  it("regression: what the layout reports when somebody else saved the page is nobody's change here", () => {
+    const hook = setup({ target: "user", trees: treesWithThree() });
+    const { result, rerender, initialProps } = hook;
+    /** Somebody took a widget off, and the layout closes the gap. */
+    const theirs = (...left: string[]) => {
+      const trees = treesWithThree();
+      trees.viewModels.pages = { demo: { default: list(...left.map((id) => page(id))) } };
+      return { ...initialProps, trees };
+    };
+    press(() => result.current.startEditing());
+    rerender(theirs("three", "two"));
+    act(() => result.current.changeLayout(list(page("two"), page("three"))));
+    expect(result.current.pendingChanges).toBe(0);
+    expect(saved(hook)).toBe("unchanged");
+
+    // A widget held while they saved, and put down after it, is moved all the same.
+    press(() => result.current.startEditing());
+    rerender(theirs("one", "two"));
+    act(() => {
+      window.dispatchEvent(new Event("pointerup"));
+      result.current.changeLayout(list(page("two"), page("one")));
+    });
+    expect(result.current.pendingChanges).toBe(1);
+    expect(keys(result.current)).toEqual(["two", "one"]);
+  });
+});
+
 /**
  * The editor's form is the UI's; what it holds it tells the session (`editingCell.typed`), as `useWidgetEditor` does:
  * here a new label, typed and not saved in the form.
@@ -783,8 +881,8 @@ describe("usePageEditing — what is hidden, and shown again", () => {
     expect(result.current.shownUserViewModels?.pages?.["demo"]?.cells).toEqual({ two: mine });
     expect(result.current.arrived).toEqual({ cellId: "two" });
     expect(result.current.hiddenCells).toEqual([]);
-    // Two presses, two changes — each with its own Undo.
-    expect(result.current.pendingChanges).toBe(2);
+    // The page is the saved one again: there is no change to save. Each press has its own Undo all the same.
+    expect(result.current.pendingChanges).toBe(0);
     press(() => result.current.undo());
     expect(ids(result.current.hiddenCells)).toEqual(["two"]);
   });
@@ -1207,6 +1305,39 @@ describe("usePageEditing — layouts inside containers (doc/ADR/0009-containers.
     act(() => result.current.startEditing());
     act(() => result.current.removeCellById("custom-2"));
     expect(Object.keys(result.current.shownViewModels.widgets["custom"] as object)).toEqual(["custom-1"]);
+  });
+
+  it("counts no change of a layout that is the saved one again, and makes no view of it", () => {
+    const trees = treesWithCounter();
+    const { result, commit } = setup({ target: "user", trees });
+    act(() => result.current.startEditing());
+    act(() => result.current.changeLayout(emptyList));
+    expect(result.current.pendingChanges).toBe(1);
+    act(() => result.current.changeLayout(trees.viewModels.pages["demo"]?.["default"]));
+    expect(result.current.pendingChanges).toBe(0);
+    let outcome;
+    act(() => {
+      outcome = result.current.save();
+    });
+    expect(outcome).toBe("unchanged");
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it("saves the reset of a container though the page's layout, moved before it, is the saved one again", () => {
+    const trees = treesWithBoxedCounter();
+    const page = trees.viewModels.pages["demo"]?.["default"];
+    const content = { settings: { default: { content: emptyList } } };
+    trees.userViewModels = { pages: { demo: { viewCells: { default: { "custom-2": content } } } } };
+    const { result, commit } = setup({ target: "user", trees });
+    act(() => result.current.startEditing());
+    expect(result.current.ownLayoutCells).toEqual(["custom-2"]);
+    act(() => result.current.changeLayout(emptyList));
+    act(() => result.current.changeLayout(page));
+    act(() => result.current.resetLayout("custom-2"));
+    expect(result.current.pendingChanges).toBe(1);
+    act(() => void result.current.save());
+    expect(JSON.stringify(commit.mock.calls[0]?.[0])).not.toContain("viewCells");
+    expect(JSON.stringify(commit.mock.calls[0]?.[0])).not.toContain("my-own");
   });
 
   it("wraps a cell in a container: a new container cell holding the cell on an empty layout of the same engine", () => {

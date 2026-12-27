@@ -18,6 +18,7 @@ import type {
   ViewProblem,
   ViewsLock,
 } from "@wirework/builder";
+import type { StructureLabels } from "./structure-texts";
 
 /** A text for each audience: for me, for everyone, for a role — whose name fills `{role}`. */
 export type ByAudience = Record<AudienceOption["kind"], string>;
@@ -124,10 +125,16 @@ export interface CustomizeTexts {
     startingFrom: string;
     roleWillSee: string;
     rolesApart: string;
-    /** Its counts; what can be done here — in the text, on the page —; that Save is what keeps it; and which widgets taken out cannot be shown again then. */
+    /**
+     * Its counts — and, over the text: of one that is written differently and means the same (other spaces, another
+     * order), and of one that is the saved layout while a widget's settings were changed, which are not in the text.
+     */
     noChanges: string;
     unsaved: string;
     unsavedMany: string;
+    samePage: string;
+    unsavedBeside: string;
+    /** What can be done here — in the text, on the page —; that Save is what keeps it; and which widgets taken out cannot be shown again then. */
     textHint: string;
     dragHint: string;
     saveHint: string;
@@ -142,12 +149,21 @@ export interface CustomizeTexts {
     /** Said when Save wrote nothing: it was refused — or what was changed comes to nothing. */
     notSaved: string;
     nothingSaved: string;
-    /** The page's structure as text: its name, the banner's ways to it (`showStructure`) and from it to the page itself (`goBack`), and the question before a text with a problem is dropped. */
+    /**
+     * The page's structure as text: its name; the strip's ways to it (`showStructure`), from it to the page itself
+     * (`goBack`) and to the comparison side by side — the editor's own words are loaded with it (structure-texts.ts) —;
+     * and the questions before a text with a problem is dropped, or what is typed and not finished in the settings of a
+     * widget the text takes away.
+     */
     structure: string;
     showStructure: string;
     goBack: string;
+    compare: string;
     dropTextTitle: string;
     dropTextOk: string;
+    dropFormTitle: string;
+    dropFormText: string;
+    dropFormOk: string;
     /** The list beside the text: its name, for the page and for the layout inside a widget; what it is for, why it waits, that it is empty; its buttons. */
     onThisPage: string;
     insideWidget: string;
@@ -375,6 +391,8 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     noChanges: "No changes yet.",
     unsaved: "{count} change, not saved yet.",
     unsavedMany: "{count} changes, not saved yet.",
+    samePage: "The text differs, the page does not.",
+    unsavedBeside: "Settings of a widget, not saved yet.",
     textHint: "Below is what the page is made of. To move, resize or set up its widgets, choose “Visual editor”.",
     dragHint: "Drag a widget by its name to move it, by the mark in its corner to resize it.",
     saveHint: "Nothing is kept until you save.",
@@ -390,8 +408,13 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     structure: "The page's structure",
     showStructure: "Text editor",
     goBack: "Visual editor",
+    compare: "Compare side by side",
     dropTextTitle: "Discard what you changed in the text?",
     dropTextOk: "Discard the text",
+    dropFormTitle: "Close the settings of “{cell}”?",
+    dropFormText:
+      "The text removes this widget or makes another of it. What you typed in its settings is not finished, so it would be lost.",
+    dropFormOk: "Close the settings",
     onThisPage: "On this page",
     insideWidget: "Inside this widget",
     listHint: "Hide what you do not need. A name shows its place in the text.",
@@ -475,8 +498,11 @@ type RetiredTexts = {
   >;
 };
 
-/** What a host may give: any of the texts — and of a group of them, as the labels, any one by one. */
-export type CustomizeTextsInput = RetiredTexts & {
+/**
+ * What a host may give: any of the texts — and of a group of them, as the labels, any one by one, the text editor's
+ * among them.
+ */
+export type CustomizeTextsInput = RetiredTexts & { labels?: Partial<StructureLabels> } & {
   [Key in keyof CustomizeTexts]?: CustomizeTexts[Key] extends string ? string : Partial<CustomizeTexts[Key]>;
 };
 
@@ -494,9 +520,16 @@ export function textsOf(own: CustomizeTextsInput | undefined): CustomizeTexts {
   return Object.fromEntries(laid) as CustomizeTexts;
 }
 
-/** A count's words: "1 change, not saved yet.", "3 changes, not saved yet.". */
-export const counted = (count: number, one: string, many: string): string =>
-  filled(count === 1 ? one : many, { count: String(count) });
+/**
+ * A count's words: "1 change, not saved yet.", "3 changes, not saved yet." — and "Changes, not saved yet." for some,
+ * how many not said: while the page is shown as text, what differs there is counted, and a second number beside that
+ * one would contradict it.
+ */
+export const counted = (count: number | undefined, one: string, many: string): string => {
+  if (count !== undefined) return filled(count === 1 ? one : many, { count: String(count) });
+  const some = many.replace(/\{count\}\s*/, "");
+  return some.charAt(0).toUpperCase() + some.slice(1);
+};
 
 /** A text for the audience given, its role filled in. */
 export const forAudience = (words: ByAudience, { kind, role }: Pick<AudienceOption, "kind" | "role">): string =>

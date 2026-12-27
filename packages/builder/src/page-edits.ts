@@ -356,7 +356,7 @@ export const changeLayoutOp = (ctx: EditContext, checked: unknown): Op =>
  * The view a ROLE sees, chosen for everybody who has it: a change of the edit like any other, seen by nobody before
  * Save. (For oneself it is a preference, and `usePageViews` keeps it at once.)
  */
-export const chooseViewOp = ({ target, page }: EditContext, name: string): Op => {
+export const chooseViewOp = ({ target, page }: Pick<EditContext, "target" | "page">, name: string): Op => {
   const overlay = overlayTargetOf(target);
   return (source) =>
     overlay === undefined ? source : overlay.write(source, (entry) => selectUserPageView(entry, page, name));
@@ -378,14 +378,36 @@ export const removeCellOp = (ctx: EditContext, cellId: string): Op =>
   );
 
 /**
- * The shown layout REPLACED whole by one its engine has validated — the page's structure edited as text
- * (doc/ADR/0033-page-structure-as-text.md). A cell that is not in it goes as a removed one does.
+ * What went with a cell taken off the shared page, brought back with the cell: its template and those of the cells
+ * inside it, as they are `saved`, and only where nothing stands in their place.
  */
-export const replaceLayoutOp = (ctx: EditContext, template: PageViewModel): Op =>
-  takingOut(
+const broughtBack = (
+  { registry, layoutEngines }: EditContext,
+  template: PageViewModel,
+  saved: EditableTrees,
+  source: EditableTrees,
+): EditableTrees =>
+  cellsWithin(registry, layoutEngines, saved.viewModels, template).reduce((next, { model }) => {
+    const was = getPath(saved.viewModels, model);
+    return was === undefined || getPath(next.viewModels, model) !== undefined
+      ? next
+      : { ...next, viewModels: setPath(next.viewModels, model, was) };
+  }, source);
+
+/**
+ * The shown layout REPLACED whole by one its engine has validated — the page's structure edited as text
+ * (doc/ADR/0033-page-structure-as-text.md). A cell that is not in it goes as a removed one does. One that the edit had
+ * taken out before, and the text puts back, is on the shared page as it was `saved`; in an overlay it never lost anything.
+ */
+export function replaceLayoutOp(ctx: EditContext, template: PageViewModel, saved?: EditableTrees): Op {
+  const replace = takingOut(
     ctx,
     pageOp(ctx, () => template),
   );
+  return saved === undefined || overlayTargetOf(ctx.target) !== undefined
+    ? replace
+    : (source) => broughtBack(ctx, template, saved, replace(source));
+}
 
 /** The PAGE's view an edit at a location belongs to — the plan's on the page, the page's own from inside a container. */
 const pageViewOf = (ctx: EditContext, source: EditableTrees): string | undefined =>
@@ -415,8 +437,10 @@ export function resetLayoutOp(ctx: EditContext, cellId: string, widget: string):
   const contains = ctx.registry.get(widget)?.contains ?? [];
   if (overlay === undefined || contains.length === 0) return undefined;
   const key = chained(ctx.at, cellId);
+  // The view shown in the trees it is given: one of the overlay's own that an edit before made may be undone by then.
+  const viewIn = (source: EditableTrees) => shownView(source.viewModels, layersOf(ctx, source), ctx.page);
   return (source) =>
-    overlay.write(source, (entry) => resetUserCellSettings(entry, ctx.page, pageViewOf(ctx, source), key, contains));
+    overlay.write(source, (entry) => resetUserCellSettings(entry, ctx.page, viewIn(source), key, contains));
 }
 
 /**

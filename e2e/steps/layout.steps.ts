@@ -287,8 +287,21 @@ Then(
   },
 );
 
+/** On its name: beside it stand, while the layout is edited, the widget's buttons. */
 When("I select the tab {string}", async ({ page }, name: string) => {
-  await page.locator(".flexlayout__tab_button", { hasText: name }).click();
+  await page.locator(".flexlayout__tab_button").getByText(name, { exact: true }).click();
+});
+
+/** In several steps, as a hand moves it: the panes follow each one, and all of them are one change. */
+When("I pull the line between the panes {int} pixels to the right", async ({ page }, right: number) => {
+  const line = page.locator(".flexlayout__splitter.flexlayout__splitter_horz").first();
+  await line.hover();
+  const box = await line.boundingBox();
+  if (box === null) throw new Error("no line between the panes");
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.down();
+  await page.mouse.move(x + right, y, { steps: 8 });
+  await page.mouse.up();
 });
 
 /* ---------------------------- edit session ---------------------------- */

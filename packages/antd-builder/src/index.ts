@@ -33,6 +33,7 @@ export type { PageStructureProps } from "./page-structure";
 export type { StructureListSession } from "./use-structure-list";
 export { AI_HAND_BACK, DEFAULT_CUSTOMIZE_TEXTS, textsOf, viewProblemText } from "./customize-texts";
 export type { CustomizeTexts, CustomizeTextsInput } from "./customize-texts";
+export type { StructureLabels } from "./structure-texts";
 // The question before unsaved changes are lost — for what ends an edit from outside the bar (a host's sign-in, its router).
 export { useDiscardGuard } from "./use-customize-ui";
 export type { DiscardGuard } from "./use-customize-ui";

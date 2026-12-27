@@ -46,6 +46,8 @@ export const twoCounters = (own: EditableTrees["userViewModels"] = {}): Editable
 
 export interface CustomizedProps {
   trees?: EditableTrees | undefined;
+  /** What somebody else saves while the edit is open, at the press of a button. */
+  theirs?: EditableTrees | undefined;
   target?: EditTarget | undefined;
   editLock?: EditLock | undefined;
   ownEditLock?: EditLock | undefined;
@@ -63,11 +65,14 @@ export interface CustomizedProps {
   /** The write path writes nothing, and says so. */
   refuses?: boolean | undefined;
   onCommit?: ((change: unknown) => void) | undefined;
+  /** As a layout inside a widget: the bar leads up from it with a breadcrumb. */
+  goUp?: (() => unknown) | undefined;
   bar?: Partial<CustomizeBarProps> | undefined;
 }
 
 export function Customized({
   trees: given,
+  theirs,
   target: first = "user",
   editLock,
   ownEditLock,
@@ -79,6 +84,7 @@ export function Customized({
   forms = false,
   refuses = false,
   onCommit,
+  goUp,
   bar,
 }: CustomizedProps) {
   const [trees, setTrees] = useState<EditableTrees>(() => given ?? twoCounters());
@@ -117,6 +123,7 @@ export function Customized({
   const save = text ? structure.save : editing.save;
   const toolbar = usePageToolbar({
     page: "demo",
+    ...(goUp === undefined ? {} : { at: "card-1", onGoTo: goUp }),
     engines: ["list"],
     engine: "list",
     engineLock: "configured",
@@ -225,6 +232,11 @@ export function Customized({
         session={tellsSession ? editing : undefined}
         {...bar}
       />
+      {theirs === undefined ? null : (
+        <button type="button" onClick={() => setTrees(theirs)}>
+          Somebody else saves
+        </button>
+      )}
       {text ? (
         <PageStructure structure={structure} session={tellsSession ? editing : undefined}>
           {page}

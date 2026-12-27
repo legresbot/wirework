@@ -218,11 +218,14 @@ with `data-audience`, stands in the line's place:
   changed layout becomes a new version." — or, once another version is chosen
   for a role, what that change is: "The admin role will see “Original page”."
 - **How many changes wait** (`pending-changes`, polite live region): "No
-  changes yet." / "3 changes, not saved yet.", what can be done here, and —
-  where the host gives the bar its `session` — "Nothing is kept until you
-  save."
-- **The ways between the page and its text** (ADR-0033): **Visual editor**
-  and **Copy** while the text is shown, **Text editor** while the page is. **Add a widget** (`page-add-widget`) where the host offers it.
+  changes yet." / "3 changes, not saved yet." — without a number while the
+  page is shown as text, where the differences are counted (ADR-0033) —, what
+  can be done here, and — where the host gives the bar its `session` —
+  "Nothing is kept until you save."
+- **The ways between the page and its text** (ADR-0033): **Visual editor**,
+  **Copy** and **Compare side by side** while the text is shown, **Text
+  editor** while the page is. **Add a widget** (`page-add-widget`) where the
+  host offers it.
 - **Undo** (`page-undo`), **Redo** (`page-redo`) and, beside the page,
   **Hidden (1)** (`page-hidden`): the widgets taken out of this layout, each
   brought back by its name.
@@ -348,11 +351,14 @@ could not be told from the one it is named after.
 
 ### The dialogs
 
-antd `Modal`s, their code loaded with the first one opened (`lazyComponent`:
-when it does not arrive, a problem with "Load again"): focus moves in, Escape
-and Cancel close, Enter submits the name. A refusal is said under the field
-(`view-problem`) and the field is marked invalid; the dialog stays for
-another try.
+antd `Modal`s: focus moves in, Escape and Cancel close, Enter submits the
+name. A refusal is said under the field (`view-problem`) and the field is
+marked invalid; the dialog stays for another try. Their code is a chunk of
+its own, asked for when the first of them opens (`customize-dialogs.tsx`, with
+`lazyComponent` as in ADR-0018); `pnpm check:bundle` fails when it gets into
+the entry. While it is on the way, a dialog asked for takes the place of the one
+before it. When it does not arrive, the bar says so, with **Load again** and
+**Close** (`dialogs-dismiss`); the next dialog asks for it again.
 
 - **Save as a new view** — the name offered is what the shown view is called
   with "copy" ("Original page copy"), focused; under it "Saved for: Only me"
@@ -418,27 +424,29 @@ see the page as everyone or a role has it (⋯ → See the page as).
 ### Nothing lost without asking
 
 An action that ends an edit — Discard, Import a view, Import a page file —
-asks first when changes are unsaved: "Discard 3 unsaved changes?" — **Keep
-editing** / **Discard changes** (danger). Delete view says in its own question
-that the open edit's changes go with it. With no changes nothing is asked. A
-step that SAVES on its way — into the layout inside a widget and back up
-(ADR-0009) — asks too, "Save what you changed before you go on?", because the
-strip says that nothing is kept until Save (`useSaveGuard`, exported for the
-host's "Edit content"). What cannot be saved any more is not promised to be:
-the question is then whether to discard it. What ends an edit from
-OUTSIDE the bar asks the same question through `useDiscardGuard`, which the
+asks first when changes are unsaved: "Discard 3 unsaved changes?" ("Discard
+unsaved changes?" over the text) — **Keep editing** / **Discard changes**
+(danger). Delete view says in its own question that the open edit's changes go
+with it. With no changes nothing is asked. A step that SAVES on its way — into
+the layout inside a widget and back up (ADR-0009) — asks too, "Save what you
+changed before you go on?", because the strip says that nothing is kept until
+Save (`useSaveGuard`, exported for the host's "Edit content"). What cannot be
+saved any more is not promised to be: the question is then whether to discard
+it. What ends an edit from OUTSIDE the bar asks the same question through `useDiscardGuard`, which the
 package exports: the playground asks before "Sign in as" and holds its
 router's navigation away (`useBlocker`) until the person answers; a reload
 or a closed tab gets the browser's own question (`beforeunload`).
 
 What is TYPED in a widget's form counts as a change before "Save widget" is
-pressed: the strip says so, and Save takes it along, as do the text, another
-widget and Save as (`use-open-editor.ts`). The button above the form was the one
-in sight, and pressing it lost the words. A form that is not finished cannot be
-taken along: then nothing closes it, and the line that says what it still needs
-gets the focus. Only its own Cancel, Undo and Discard let the words go. A widget
-set up in the form for new ones and not added yet counts too, and Save asks
-"Leave the new widget out?" first (`unplaced`).
+pressed: the strip says so, and Save takes it along, as do another widget and
+Save as (`use-open-editor.ts`). The button above the form was the one in sight,
+and pressing it lost the words. A form that is not finished cannot be taken
+along: then nothing closes it, and the line that says what it still needs gets
+the focus. Under the page's text the form stays open as it is (ADR-0033). Only
+its own Cancel, Undo, Discard and hiding its widget let the words go, and a
+text that takes the widget away, once the person has agreed. A widget set up in
+the form for new ones and not added yet counts too, and Save asks "Leave the new
+widget out?" first (`unplaced`).
 
 A question before something is thrown away has the keyboard on the button that
 keeps it, and the Enter that chose it in the menu does not go on to answer it.
@@ -552,7 +560,9 @@ What is the screen's — toasts, the questions, the clipboard, reading a
 dropped file, the keyboard's place — is `useCustomizeUi` in the antd
 package; its `useDiscardGuard` and `useSaveGuard` are exported. Every word is
 in `customize-texts.ts` (`DEFAULT_CUSTOMIZE_TEXTS`), which a host overrides
-through `texts` — each group word by word.
+through `texts` — each group word by word. The words of the text editor alone
+are in `structure-texts.ts`, loaded with it, and given through the same
+`labels`.
 
 ### A host that gives the bar less
 
@@ -561,9 +571,10 @@ Hidden, and Undo and Redo only where the host gives the page's structure as
 text, which knows them too — and it does not say "Nothing is kept until you
 save", because in such a host an added widget still may be. Without
 `onAddWidget` there is no Add a widget. Without `PageView`'s `cellTitle` and
-`removeLabel` the widgets go by their ids and the button says Remove. Words a host gave for controls that are gone are
-taken and not used; a host that translated the bar has new words to
-translate, and reads them in English until it does.
+`removeLabel` the widgets go by their ids and the button says Remove. Words a
+host gave for controls that are gone are taken and not used; a host that
+translated the bar has new words to translate, and reads them in English until
+it does.
 
 ### How it is proven
 
@@ -587,8 +598,7 @@ translate, and reads them in English until it does.
 - **Tools on the page itself**: moving and sizing by keyboard, a widget added
   under the one pointed at. The best next step.
 - **One line per widget in the text.** Beside the list the text is about 48
-  characters wide: the place would be out of sight. It wants line wrapping
-  first.
+  characters wide: a widget's line would be wrapped into several again.
 - **Settings of a widget per view**, so that Back to the original leaves the
   named ones as they were (ADR-0006).
 - **Undo** after a view is deleted, instead of the question: what is saved has

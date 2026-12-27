@@ -20,7 +20,8 @@ import {
   type ResolvedPage,
 } from "@wirework/engine";
 import type { StructureProblem } from "./locks";
-import { layersOf, plannedInput, replaceLayoutOp, type EditContext, type Op } from "./page-edits";
+import { layersOf, plannedInput, replaceLayoutOp, type EditContext, type EditLocation, type Op } from "./page-edits";
+import type { SavedLayout } from "./session-changes";
 import type { EditableTrees } from "./use-commit";
 
 /** A layout as the text a person reads and edits. */
@@ -34,6 +35,8 @@ export interface StructureInput {
   ctx: EditContext;
   /** The trees as the session shows them: what the text is an edit of. */
   shown: EditableTrees;
+  /** The trees without the layout's changes: what a cell the session took out, and the text puts back, comes back with. */
+  saved: EditableTrees;
   /** The shown layout, resolved. */
   plan: ResolvedPage;
   /** What a cell is checked against — the registries the plan was made with. */
@@ -103,8 +106,60 @@ const problemsOf = (plan: ResolvedPage, { registry }: EditContext): { cell: stri
         cell.problem === undefined ? [] : [{ cell: cell.key, detail: cellProblemMessage(cell.problem, registry) }],
       );
 
+/** What a text says, read as a layout and nothing more — whatever else keeps the page from taking it. */
+export interface StructureMeaning {
+  /** The layout it says, in the writing of `structureText`: one for all the texts that mean the same. */
+  text: string;
+  /** The cells of the shown layout that it leaves out, or makes another widget or template of. */
+  parted: readonly string[];
+}
+
+/** Undefined for a text that is no layout, or that has a word the layout would lose. */
+export function structureMeaning(
+  text: string,
+  layoutEngines: EditContext["layoutEngines"],
+  plan: ResolvedPage,
+): StructureMeaning | undefined {
+  const parsed = parse(text);
+  if ("problem" in parsed) return undefined;
+  const read = resolveTemplate(layoutEngines, parsed.value);
+  if (read.problem !== undefined || droppedKey(parsed.value, read.template) !== undefined) return undefined;
+  const said = new Set(read.cells.map(identity));
+  const shown = plan.problem === undefined ? (resolveTemplate(layoutEngines, plan.template).cells ?? []) : [];
+  return {
+    text: structureText(read.template),
+    parted: shown.filter((cell) => !said.has(identity(cell))).map(({ id }) => id),
+  };
+}
+
+/**
+ * What a changed text comes to: the edit it makes — none (`op` undefined) when it says the saved layout again — and the
+ * cells it takes from the shown layout (`StructureMeaning`).
+ */
+export interface StructureChange {
+  op: Op | undefined;
+  parted: readonly string[];
+}
+
+/**
+ * The shown layout as it is in the trees given: in the ones the session keeps its edits on top of, the layout as it is
+ * SAVED. Undefined when it does not resolve there.
+ */
+export function structureIn(
+  trees: EditableTrees,
+  where: EditLocation,
+  registry: EditContext["registry"],
+  checks: StructureInput["checks"],
+): SavedLayout | undefined {
+  const { layoutEngines } = where;
+  const plan = resolvePage({ ...plannedInput(where, trees), registry, layoutEngines, ...checks });
+  if (plan.problem !== undefined) return undefined;
+  const { template, cells } = plan;
+  return { text: structureText(template), template, cells: new Set(cells.map(({ key }) => key)) };
+}
+
 export function readStructure(text: string, input: StructureInput): StructureReading {
-  const { ctx, shown, plan, checks } = input;
+  const { ctx, shown, saved, plan, checks } = input;
   const { registry, layoutEngines } = ctx;
   const parsed = parse(text);
   if ("problem" in parsed) return parsed;
@@ -121,7 +176,7 @@ export function readStructure(text: string, input: StructureInput): StructureRea
     if (foreign !== undefined) return { problem: { kind: "foreign-cell", cell: foreign.id } };
   }
 
-  const op = replaceLayoutOp(ctx, read.template);
+  const op = replaceLayoutOp(ctx, read.template, saved);
   // The page as it would be: a cell that is broken today may stay so, and no other may become it.
   const next = resolvePage({ ...plannedInput(ctx, op(shown)), registry, layoutEngines, ...checks });
   if (next.problem !== undefined) return { problem: { kind: "invalid-layout", detail: next.problem } };

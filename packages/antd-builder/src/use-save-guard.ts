@@ -24,8 +24,8 @@ type Saving = Pick<PageToolbarState, "audience"> & Partial<Pick<PageToolbarState
 /** A question before something is thrown away has the keyboard on the button that keeps it: one Enter too many loses nothing. */
 export const KEEPS = { focusable: { autoFocusButton: "cancel" } } satisfies ModalFuncProps;
 
-/** The question before unsaved changes are thrown away, whoever asks it. */
-export const discardQuestion = (unsaved: number, { labels }: CustomizeTexts): ModalFuncProps => ({
+/** The question before unsaved changes are thrown away, whoever asks it. `undefined`: how many is not said (see `counted`). */
+export const discardQuestion = (unsaved: number | undefined, { labels }: CustomizeTexts): ModalFuncProps => ({
   ...KEEPS,
   title: counted(unsaved, labels.discardTitle, labels.discardTitleMany),
   content: labels.discardText,
@@ -93,11 +93,13 @@ export interface SaveGuard {
   guarded: (action: () => unknown) => void;
 }
 
+/** `asText`: the edit shows the page's structure as text, so the question before changes are let go names no number. */
 export function useSaveGuard(
   toolbar: Pick<PageToolbarState, "editing" | "pendingChanges"> &
     Partial<Pick<PageToolbarState, "editLock" | "cancel" | "unplaced">> &
     Saving,
   texts: CustomizeTexts,
+  asText = false,
 ): SaveGuard {
   const [modal, modalHolder] = Modal.useModal();
   const [toast, toastHolder] = message.useMessage();
@@ -116,7 +118,7 @@ export function useSaveGuard(
           cancel();
           action();
         };
-        void modal.confirm({ ...discardQuestion(unsaved, texts), onOk: discard });
+        void modal.confirm({ ...discardQuestion(asText ? undefined : unsaved, texts), onOk: discard });
         return;
       }
       const { saveFirstTitle, saveFirstText, unplacedText, keepEditing } = texts.labels;
@@ -129,7 +131,7 @@ export function useSaveGuard(
         onOk: () => sayOutcome(toast, action(), saved, texts),
       });
     },
-    [unsaved, unplaced, editLock, cancel, save, saved, texts, modal, toast],
+    [unsaved, asText, unplaced, editLock, cancel, save, saved, texts, modal, toast],
   );
   return { holder: createElement(Fragment, null, modalHolder, toastHolder), guarded };
 }

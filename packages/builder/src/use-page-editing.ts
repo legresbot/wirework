@@ -19,7 +19,7 @@
  * first (save or cancel), because a session left open locks Add on every
  * layout.
  */
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PageViewModel, WidgetBindings } from "@wirework/schema";
 import {
   pageTemplates,
@@ -58,8 +58,17 @@ import {
 } from "./page-edits";
 import { hiddenCells, lastingCells, layoutIn, newWidget, placeOf, placeWidgetOp, restoreCellOp } from "./page-cells";
 import { asEdited, asSaved, idAsSaved, placedIds, takenMeanwhile } from "./page-ids";
-import { readStructure, structureText, type StructureReading } from "./page-structure";
+import {
+  readStructure,
+  structureIn,
+  structureMeaning,
+  structureText,
+  type StructureChange,
+  type StructureMeaning,
+  type StructureReading,
+} from "./page-structure";
 import { sameContent } from "./same-content";
+import { sessionChanges, type SessionChanges } from "./session-changes";
 import type { BuilderNaming, PlacedWidget } from "./use-builder";
 import type { Commit, EditableTrees } from "./use-commit";
 import { useEditHistory, type ChangeNote } from "./use-edit-history";
@@ -88,6 +97,11 @@ export type SaveOutcome = "committed" | "unchanged" | "refused" | "invalid";
 /** The trees before the session's first change and after each: the last is what the page shows. */
 const statesOf = (trees: EditableTrees, steps: readonly { op: Op }[]): EditableTrees[] =>
   steps.reduce<EditableTrees[]>((states, { op }) => [...states, op(states.at(-1) ?? trees)], [trees]);
+/** … and after all of them. */
+const replayed = (trees: EditableTrees, steps: readonly { op: Op }[]): EditableTrees =>
+  steps.reduce((current, { op }) => op(current), trees);
+
+const NO_CHANGES: SessionChanges = { counted: [], beside: [], left: [] };
 
 /** Whom a page is shown and edited for. */
 interface Audience {
@@ -159,7 +173,7 @@ export function usePageEditing({
 }: PageEditingInput) {
   /** The session's changes, as a person counts them; `steps` is null in view mode, [] while nothing is changed yet. */
   const history = useEditHistory();
-  const { steps, begin, end, push: record, report, undo: takeBack, redo: bringBack, forgetUndone } = history;
+  const { steps, begin, end, push: record, savedAs, report, undo: takeBack, redo: bringBack, forgetUndone } = history;
   /** The cell the last change BROUGHT — a widget added, one shown again —, for a host to lead the eye to; a new object each time. */
   const [arrived, setArrived] = useState<{ cellId: string } | undefined>(undefined);
   /** Which session is open, counted: one that follows another at once — an engine chosen, a widget added — is a new one. */
@@ -211,6 +225,44 @@ export function usePageEditing({
     [where, registry, naming, activeView],
   );
 
+  /* ---- the shown layout as text, and as it is saved (doc/ADR/0033-page-structure-as-text.md) ---- */
+
+  /** The view as it is STORED that the open edit is of: the one it began on, or the last one chosen in it. */
+  const beganWith = useMemo(() => {
+    if (steps === null) return undefined;
+    const kept = pageTemplates(trees.viewModels, layersOf(where, trees), page) ?? {};
+    return [...states]
+      .reverse()
+      .map((state) => shownView(state.viewModels, layersOf(where, state), page))
+      .find((name) => name !== undefined && Object.hasOwn(kept, name));
+  }, [steps, trees, where, page, states]);
+  const layoutText = useMemo(() => (plan.problem === undefined ? structureText(plan.template) : undefined), [plan]);
+  /** The layout as it is saved: read from the trees the edits are kept on top of. With no edit it is the shown one. */
+  const savedLayout = useMemo(() => {
+    if (steps === null || steps.length === 0) return undefined;
+    const chosen = beganWith !== undefined && steps.some((step) => step.chose === true);
+    const source = chosen ? chooseViewOp({ target, page }, beganWith)(base) : base;
+    return structureIn(source, where, registry, { actions, predicates, appearances, migrations });
+  }, [steps, beganWith, target, page, base, where, registry, actions, predicates, appearances, migrations]);
+  const savedLayoutText = steps === null || steps.length === 0 ? layoutText : savedLayout?.text;
+  useEffect(() => savedAs(savedLayoutText), [savedAs, savedLayoutText]);
+  /** What the session's changes come to against it (session-changes.ts). */
+  const changes = useMemo(() => {
+    if (steps === null || steps.length === 0) return NO_CHANGES;
+    const texts = states.map((state) => layoutIn(where, state)?.template);
+    return sessionChanges(steps, {
+      at,
+      saved: savedLayout,
+      texts: texts.map((template) => (template === undefined ? undefined : structureText(template))),
+    });
+  }, [steps, states, where, at, savedLayout]);
+  /** The trees with what was changed beside the layout alone: what a widget the text puts back comes back with. */
+  const withoutLayout = useMemo(() => replayed(base, changes.beside), [base, changes]);
+  /** … and what of it is saved once the layout is the saved one again: no view of the target's own that is the one it was made from. */
+  const restored = useMemo(() => replayed(base, changes.left), [base, changes]);
+  /** What there is to save. */
+  const kept = layoutText !== undefined && layoutText === savedLayoutText ? restored : shown;
+
   /** An overlay takes settings alone: wiring is written on the shared page — and by a ROLE's edit that `rewires`, for everyone. */
   const writesWiring = target === "base" || (rewires && target !== "user");
   const editable = useCallback(
@@ -235,10 +287,10 @@ export function usePageEditing({
   const push = useCallback(
     (op: Op | undefined, { brings, ...note }: ChangeNote & { brings?: string } = {}) => {
       if (op === undefined) return;
-      record(op, note);
+      record(op, { ...note, at });
       setArrived(brings === undefined ? undefined : { cellId: brings });
     },
-    [record],
+    [record, at],
   );
 
   /** What a widget's form comes to. Told that the wiring was left alone (`rewired`), it writes none. */
@@ -249,7 +301,7 @@ export function usePageEditing({
       const wires = rewires && rewired;
       return {
         op: saveWidgetOp(ctx, { ...cell, template }, bindings, settings, wires),
-        note: wires ? { wires: { model, template } } : {},
+        note: { cell: cell.key, ...(wires ? { wires: { model, template } } : {}) },
       };
     },
     [ctx, rewires],
@@ -267,14 +319,23 @@ export function usePageEditing({
     leave: leaveCell,
     close: clearCell,
   } = editor;
-  const pending = (steps?.length ?? 0) + (typed ? 1 : 0) + (inSession && unplaced ? 1 : 0);
+  const setUp = inSession && unplaced ? 1 : 0;
+  const pending = changes.counted.length + (typed ? 1 : 0) + setUp;
+  /** What is typed for a widget the saved layout has, too: with the layout put back, it is a change still. */
+  const typedBeside = typed && editingCell !== undefined && savedLayout?.cells.has(editingCell.key) !== false;
+  const besideLayout = changes.left.length + (typedBeside ? 1 : 0) + setUp;
 
-  /** The shown trees with what is typed in the open editor: what is saved, and what is said of it, goes by these. */
-  const withTyped = useMemo(() => (waiting === undefined ? shown : waiting.op(shown)), [waiting, shown]);
-  /** The trees as Save would write them now — with one edit more, when there is one that is not the session's yet. */
+  /** The trees with what is typed in the open editor: what is saved, and what is said of it, goes by these. */
+  const withTyped = useMemo(() => (waiting === undefined ? kept : waiting.op(kept)), [waiting, kept]);
+  /** The trees as Save would write them now — with the text's change, when there is one that is not the session's yet. */
   const wouldSave = useCallback(
-    (last?: Op) => asSaved(last === undefined ? withTyped : last(withTyped), takenIds),
-    [withTyped, takenIds],
+    (last?: StructureChange) => {
+      const typedIn = (source: EditableTrees) => (waiting === undefined ? source : waiting.op(source));
+      if (last === undefined) return asSaved(withTyped, takenIds);
+      if (last.op !== undefined) return asSaved(last.op(typedIn(shown)), takenIds);
+      return asSaved(typedBeside ? typedIn(restored) : restored, takenIds);
+    },
+    [waiting, withTyped, shown, restored, typedBeside, takenIds],
   );
 
   /** Whether a role's session changed what a widget reads or does where that is everyone's (`rewires`): Save then reaches them. */
@@ -307,12 +368,19 @@ export function usePageEditing({
     end();
     clearCell();
   }, [end, clearCell]);
+  /** Whether a text takes away the widget whose form is open: with it goes what cannot be a change, because it is not finished. */
+  const parts = useCallback(
+    (change: StructureChange | undefined) =>
+      editingCell !== undefined && change?.parted.includes(editingCell.key) === true,
+    [editingCell],
+  );
   /** Save, with one last edit that is not among the session's yet: the layout changed as text — or a text it cannot take. */
   const finish = useCallback(
-    (last: Op | "invalid" | undefined): SaveOutcome => {
+    (last: StructureChange | "invalid" | undefined): SaveOutcome => {
       if (!open.current) return "unchanged";
+      if (last === "invalid") return "invalid";
       // Not finished, what is typed is nowhere but in its form: the session waits for it.
-      if (last === "invalid" || unfinished) {
+      if (unfinished && !parts(last)) {
         point();
         return "invalid";
       }
@@ -323,7 +391,7 @@ export function usePageEditing({
       // changes may come to nothing: a widget moved there and back).
       // "Saved" is said of what was written, and of nothing else.
       const next = writtenBy(target, wouldSave(last));
-      const changed = pending > 0 || last !== undefined;
+      const changed = last === undefined ? pending > 0 : last.op !== undefined || besideLayout > 0;
       let outcome: SaveOutcome;
       if (changed && !canEdit) outcome = "refused";
       else if (!changed || sameContent(next, writtenBy(target, trees))) outcome = "unchanged";
@@ -332,11 +400,11 @@ export function usePageEditing({
       if (outcome !== "refused") cancel();
       return outcome;
     },
-    [pending, unfinished, point, canEdit, wouldSave, trees, target, commit, cancel],
+    [pending, besideLayout, unfinished, parts, point, canEdit, wouldSave, trees, target, commit, cancel],
   );
   // Takes nothing: a host may give it to a button as it is, and a press is no edit.
   const save = useCallback(() => finish(undefined), [finish]);
-  const saveWith = useCallback((last: Op | "invalid") => finish(last), [finish]);
+  const saveWith = useCallback((last: StructureChange | "invalid") => finish(last), [finish]);
 
   /**
    * The last change taken back, the others stay — and brought again. An editor open on a cell closes: the cell may be
@@ -373,9 +441,9 @@ export function usePageEditing({
       const op = changeLayoutOp(ctx, plugin.change.parse(change));
       takeTyped();
       // Reported by the layout, not pressed: the answer to a change of the same press belongs to it (use-edit-history.ts).
-      report(op);
+      report(op, { at, over: savedLayoutText });
     },
-    [mayEdit, engine, layoutEngines, ctx, takeTyped, report],
+    [mayEdit, engine, layoutEngines, ctx, takeTyped, report, at, savedLayoutText],
   );
 
   /**
@@ -387,34 +455,33 @@ export function usePageEditing({
       if (!canEdit || roleOf(target) === undefined) return;
       if (!inSession) startEditing();
       else if (!leaveCell()) return;
-      push(chooseViewOp(ctx, name));
+      push(chooseViewOp(ctx, name), { chose: true });
     },
     [canEdit, target, inSession, startEditing, leaveCell, push, ctx],
   );
-  /** The view as it is STORED that the open edit is of: the one it began on, or the last one chosen in it. */
-  const beganWith = useMemo(() => {
-    if (!inSession) return undefined;
-    const kept = pageTemplates(trees.viewModels, layersOf(where, trees), page) ?? {};
-    return [...states]
-      .reverse()
-      .map((state) => shownView(state.viewModels, layersOf(where, state), page))
-      .find((name) => name !== undefined && Object.hasOwn(kept, name));
-  }, [inSession, trees, where, page, states]);
 
-  /* The shown layout as TEXT (doc/ADR/0033-page-structure-as-text.md): what it says, what a changed one would do, the change. */
-  const layoutText = useMemo(() => (plan.problem === undefined ? structureText(plan.template) : undefined), [plan]);
+  /* The shown layout changed as text: what a changed one would do, what it says, the change. */
   const readLayout = useCallback(
-    (text: string): StructureReading =>
-      readStructure(text, { ctx, shown, plan, checks: { actions, predicates, appearances, migrations } }),
-    [ctx, shown, plan, actions, predicates, appearances, migrations],
+    (text: string): StructureReading => {
+      const checks = { actions, predicates, appearances, migrations };
+      return readStructure(text, { ctx, shown, saved: withoutLayout, plan, checks });
+    },
+    [ctx, shown, withoutLayout, plan, actions, predicates, appearances, migrations],
+  );
+  const readMeaning = useCallback(
+    (text: string): StructureMeaning | undefined => structureMeaning(text, layoutEngines, plan),
+    [layoutEngines, plan],
   );
   const changeWhole = useCallback(
-    (op: Op) => {
+    (change: StructureChange) => {
       if (!mayEdit) return;
-      clearCell();
-      push(op);
+      // Typed in a widget's form before the text was changed: a change of its own, and the first of the two.
+      takeTyped();
+      if (parts(change)) clearCell();
+      const back = savedLayout === undefined ? undefined : replaceLayoutOp(ctx, savedLayout.template, withoutLayout);
+      push(change.op ?? back);
     },
-    [mayEdit, clearCell, push],
+    [mayEdit, takeTyped, parts, clearCell, savedLayout, ctx, withoutLayout, push],
   );
 
   const removeCellById = useCallback(
@@ -499,7 +566,7 @@ export function usePageEditing({
       const widget = cells.find((cell) => cell.key === cellId)?.widget;
       if (!mayEdit || widget === undefined) return;
       takeTyped();
-      push(resetLayoutOp(ctx, cellId, widget));
+      push(resetLayoutOp(ctx, cellId, widget), { cell: cellId });
     },
     [mayEdit, cells, ctx, takeTyped, push],
   );
@@ -523,7 +590,7 @@ export function usePageEditing({
   const setCellView = useCallback(
     (cellId: string, view: string | undefined) => {
       // The open form is another template's then: what is typed in it stays with the one it was typed for.
-      if (mayEdit && settleTyped()) push(setCellViewOp(ctx, cellId, view));
+      if (mayEdit && settleTyped()) push(setCellViewOp(ctx, cellId, view), { cell: cellId });
     },
     [mayEdit, settleTyped, ctx, push],
   );
@@ -572,9 +639,16 @@ export function usePageEditing({
     session,
     /**
      * Changes made in the open session, as a person counts them: one press is one, and what is typed in a widget's
-     * form, or a widget set up and not on the page yet, one more (0 when nothing changed yet).
+     * form, or a widget set up and not on the page yet, one more (0 when nothing changed yet, and when what was changed
+     * is undone by hand: the layout is the saved one again).
      */
     pendingChanges: pending,
+    /**
+     * Those that are not of the shown layout: what is left when its text is the saved one again. `settingsBeside`:
+     * they are the settings of widgets, and nothing else is among them.
+     */
+    changesBeside: besideLayout,
+    settingsBeside: setUp === 0 && changes.left.every((step) => step.cell !== undefined),
     /** A widget is set up in the form for new ones and not on the page: Save would leave it out. The form says so (`setUnplaced`). */
     unplaced: inSession && unplaced,
     setUnplaced,
@@ -604,13 +678,18 @@ export function usePageEditing({
     arrived,
     changeLayout,
     layoutText,
+    /** The same layout as it is saved, without the session's changes: what a changed text is compared with. */
+    savedLayoutText,
     readLayout,
+    readMeaning,
     changeWhole,
     removeCellById,
     wrapCell,
     resetLayout,
     ownLayoutCells,
     editingCell,
+    /** What is typed in the open editor cannot be a change yet: the form is not finished. */
+    unfinished,
     selectCell,
     /** Close the editor with what is typed in it — its own Cancel. */
     clearCell,

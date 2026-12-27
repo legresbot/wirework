@@ -30,7 +30,7 @@ import {
   useSaveGuard,
   type NewViewWords,
 } from "./use-save-guard";
-import { TOAST } from "./widget-words";
+import { cellTitle as titleOfCell, TOAST, type CellTitle } from "./widget-words";
 
 /** The text onto the clipboard; false where the browser refuses (a page not served over https, a denied permission). */
 async function writeClipboard(text: string): Promise<boolean> {
@@ -67,11 +67,13 @@ function whenKept(gone?: () => void, keep?: () => void): Pick<ModalFuncProps, "o
 
 /**
  * The question asked before unsaved changes are lost — and, while there are any, the browser's own question before
- * the page is left or reloaded. `onKept` is called once the question is gone and everything stayed as it was.
+ * the page is left or reloaded. `asText`: the edit shows the page's structure as text, so the question names no number
+ * (see `counted`). `onKept` is called once the question is gone and everything stayed as it was.
  */
 export function useDiscardGuard(
   toolbar: Pick<PageToolbarState, "editing" | "pendingChanges">,
   texts: CustomizeTexts,
+  asText = false,
   onKept?: () => void,
 ): DiscardGuard {
   const [modal, holder] = Modal.useModal();
@@ -92,12 +94,12 @@ export function useDiscardGuard(
         return;
       }
       void modal.confirm({
-        ...discardQuestion(unsaved, texts),
+        ...discardQuestion(asText ? undefined : unsaved, texts),
         onOk: discard,
         ...whenKept(onKept, keep),
       });
     },
-    [unsaved, modal, texts, onKept],
+    [unsaved, asText, modal, texts, onKept],
   );
   const guarded = useCallback((action: () => void) => ask(action), [ask]);
   return { holder, guarded, ask };
@@ -131,7 +133,8 @@ export interface CustomizeUi {
   redo: () => void;
   /**
    * From the page's structure as text to the page, and then on to what the person wants there — asking first when
-   * the text has a problem and is dropped. From the page itself: on at once.
+   * the text has a problem and is dropped, or takes away a widget whose settings are typed and not finished. From the
+   * page itself: on at once.
    */
   leaveStructure: (then?: () => void) => void;
   /** Ask for the name of a copy of the shown view, offering one made from what the view is called on screen. */
@@ -216,7 +219,8 @@ export function useCustomizeUi(
   texts: CustomizeTexts,
   structure?: PageStructureState,
   history?: EditHistory,
-  session?: Pick<CustomizeSession, "leaveCell">,
+  session?: Pick<CustomizeSession, "leaveCell" | "cells">,
+  cellTitle: CellTitle = titleOfCell,
 ): CustomizeUi {
   const [toast, toastHolder] = message.useMessage();
   const [modal, modalHolder] = Modal.useModal();
@@ -226,8 +230,9 @@ export function useCustomizeUi(
   const dialogClosed = useCallback(() => {
     if (focusLost()) focusFirst(menuId, editId);
   }, [menuId, editId]);
-  const guard = useDiscardGuard(toolbar, texts, dialogClosed);
-  const saveGuard = useSaveGuard(toolbar, texts);
+  const inText = structure?.open === true;
+  const guard = useDiscardGuard(toolbar, texts, inText, dialogClosed);
+  const saveGuard = useSaveGuard(toolbar, texts, inText);
   const stepping = useStepping(history);
   const { labels } = texts;
 
@@ -262,7 +267,7 @@ export function useCustomizeUi(
   // content" went with the page it was on — the layout inside the widget is changed now, in an edit of its own.
   const bannerId = useId();
   const { editing } = toolbar;
-  const mode = editing ? (structure?.open === true ? "structure" : "page") : "view";
+  const mode = editing ? (inText ? "structure" : "page") : "view";
   const at = toolbar.crumbs.at(-1)?.at;
   const was = useRef({ mode, at });
   useEffect(() => {
@@ -322,30 +327,50 @@ export function useCustomizeUi(
     },
     [unplaced, modal, labels, dialogClosed],
   );
+  // Settings that are not finished are no change, so nothing keeps them where the text takes their widget away.
+  const formLost = structure?.formLost;
+  const cells = session?.cells;
+  const closingForm = useCallback(
+    (action: () => void) => {
+      if (formLost === undefined) return action();
+      const cell = cells?.find(({ key }) => key === formLost);
+      void modal.confirm({
+        ...KEEPS,
+        title: filled(labels.dropFormTitle, { cell: cell === undefined ? formLost : cellTitle(formLost, cell) }),
+        content: labels.dropFormText,
+        okText: labels.dropFormOk,
+        okButtonProps: { danger: true },
+        cancelText: labels.keepEditing,
+        onOk: action,
+      });
+    },
+    [formLost, cells, cellTitle, modal, labels],
+  );
   const leaveCell = session?.leaveCell;
   const keepingEdit = useCallback(
     (action: () => void) => {
       if (problem !== undefined) return endingEdit(action);
-      // What is typed in a widget's form comes along; not finished, it comes first.
+      if (formLost !== undefined) return closingForm(() => leavingOut(action));
+      // What is typed in a widget's form comes along; not finished, it comes first — on the page, where it stands.
       if (leaveCell?.() !== false) leavingOut(action);
+      else if (inText) goBack?.();
     },
-    [problem, endingEdit, leaveCell, leavingOut],
+    [problem, endingEdit, formLost, closingForm, leaveCell, leavingOut, inText, goBack],
   );
   const { guarded: savingFirst } = saveGuard;
   // A text the page cannot take cannot be saved: the question is whether to let it go, as the guard's own is where the
   // permission went.
   const savingEdit = useCallback(
-    (action: () => unknown) => (problem === undefined ? savingFirst(action) : endingEdit(action)),
-    [problem, savingFirst, endingEdit],
+    (action: () => unknown) => (problem === undefined ? closingForm(() => savingFirst(action)) : endingEdit(action)),
+    [problem, closingForm, savingFirst, endingEdit],
   );
-  const inText = structure?.open === true;
   const leaveStructure = useCallback(
     (then?: () => void) => {
       const leave = () => {
         if (inText) goBack?.();
         then?.();
       };
-      if (problem === undefined) return leave();
+      if (problem === undefined) return closingForm(leave);
       void modal.confirm({
         ...KEEPS,
         title: labels.dropTextTitle,
@@ -356,7 +381,7 @@ export function useCustomizeUi(
         onOk: leave,
       });
     },
-    [inText, goBack, problem, modal, labels, texts],
+    [inText, goBack, problem, closingForm, modal, labels, texts],
   );
 
   const unsaved = toolbar.editing ? toolbar.pendingChanges : 0;
@@ -368,11 +393,13 @@ export function useCustomizeUi(
   }, [commitEdit]);
   const save = useCallback(
     () =>
-      leavingOut(() => {
-        const outcome = latestSave.current();
-        if (unsaved > 0) sayOutcome(toast, outcome, saved, texts);
-      }),
-    [leavingOut, unsaved, saved, texts, toast],
+      leavingOut(() =>
+        closingForm(() => {
+          const outcome = latestSave.current();
+          if (unsaved > 0) sayOutcome(toast, outcome, saved, texts);
+        }),
+      ),
+    [leavingOut, closingForm, unsaved, saved, texts, toast],
   );
 
   const name = views?.shown === undefined ? undefined : viewTitle(views.shown, texts);
@@ -408,14 +435,16 @@ export function useCustomizeUi(
       ...KEEPS,
       title: filled(labels.deleteTitle, { name }),
       content:
-        unsaved === 0 ? labels.deleteText : counted(unsaved, labels.deleteTextUnsaved, labels.deleteTextUnsavedMany),
+        unsaved === 0
+          ? labels.deleteText
+          : counted(inText ? undefined : unsaved, labels.deleteTextUnsaved, labels.deleteTextUnsavedMany),
       okText: labels.deleteOk,
       okButtonProps: { danger: true },
       cancelText: labels.keepIt,
       onOk: () => settled(latest.current?.remove(asked)),
       afterClose: keepPlace,
     });
-  }, [asked, name, modal, labels, unsaved, settled, keepPlace]);
+  }, [asked, name, modal, labels, unsaved, inText, settled, keepPlace]);
 
   const confirmOriginal = useCallback(() => {
     if (customized === undefined) return;

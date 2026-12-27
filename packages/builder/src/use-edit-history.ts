@@ -4,15 +4,22 @@
  *
  * A layout library answers a change with one of its own: a cell is hidden, the grid closes the gap and reports where
  * the others went. That is the same press, so it joins the change it came from (`report`) — and what the library
- * reports after an Undo or a Redo is its echo of the page it was just given, and no change at all. Which press
- * something came from is known by counting them on the window; where none was seen (a script, a test that calls the
- * hook) every report is a change of its own.
+ * reports after an Undo or a Redo is its echo of the page it was just given, and no change at all. Nor is it one when
+ * somebody else saved the page and nothing was pressed since: nobody here did a thing. Which press something came from
+ * is known by counting them on the window; where none was seen (a script, a test that calls the hook) every report is a
+ * change of its own.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Op } from "./page-edits";
 
 /** What a change says of itself beside what it does. */
 export interface ChangeNote {
+  /** The layout it was made in: the page's own when absent, else the one inside the containers chained here. */
+  at?: string | undefined;
+  /** The cell whose WIDGET it changes — its settings, its template —; absent when it changes the layout: what is moved, taken out, wrapped. */
+  cell?: string;
+  /** It chose another view of the page: the changes after it are of that one's layout. */
+  chose?: true;
   /** The widget template whose wiring it writes: the model's path and the template's name. */
   wires?: { model: string; template: string };
   /** The id of the widget it added: chosen then, and perhaps somebody else's by the time it is saved (page-ids.ts). */
@@ -22,8 +29,10 @@ export interface ChangeNote {
 }
 
 /** One change: what it does, the press it came from, and which one of the session it is. */
-interface Step extends ChangeNote {
+export interface Step extends ChangeNote {
   op: Op;
+  /** … without what the layout answered to it. */
+  own: Op;
   /** 0: none that was seen. */
   press: number;
   revision: number;
@@ -41,27 +50,44 @@ const STARTED: History = { done: [], undone: [], revision: 0 };
 
 const joined = (first: Step, op: Op): Step => ({ ...first, op: (trees) => op(first.op(trees)) });
 
-/** The person's presses — a pointer put down, a key —, counted before anything on the page hears of them. */
+/**
+ * The person's presses — a pointer put down, a key —, counted before anything on the page hears of them; and what the
+ * layout was saved as when they last did something. Letting go is doing something: a widget was dragged meanwhile.
+ */
 function usePresses() {
   const presses = useRef(0);
+  const saved = useRef<string | undefined>(undefined);
+  const savedThen = useRef<string | undefined>(undefined);
   useEffect(() => {
+    const seen = () => {
+      savedThen.current = saved.current;
+    };
     const next = () => {
       presses.current += 1;
+      seen();
     };
-    window.addEventListener("pointerdown", next, true);
-    window.addEventListener("keydown", next, true);
+    const listened = [
+      ["pointerdown", next],
+      ["keydown", next],
+      ["pointerup", seen],
+      ["drop", seen],
+    ] as const;
+    for (const [name, listener] of listened) window.addEventListener(name, listener, true);
     return () => {
-      window.removeEventListener("pointerdown", next, true);
-      window.removeEventListener("keydown", next, true);
+      for (const [name, listener] of listened) window.removeEventListener(name, listener, true);
     };
   }, []);
-  return presses;
+  /** What the shown layout is saved as by now. */
+  const savedAs = useCallback((text: string | undefined) => {
+    saved.current = text;
+  }, []);
+  return { presses, savedThen, savedAs };
 }
 
 export function useEditHistory() {
   /** null = no open session. */
   const [history, setHistory] = useState<History | null>(null);
-  const presses = usePresses();
+  const { presses, savedThen, savedAs } = usePresses();
   /** The press that was an Undo or a Redo. */
   const steppedAt = useRef<number | undefined>(undefined);
 
@@ -75,17 +101,20 @@ export function useEditHistory() {
       setHistory((current) => {
         if (current === null) return null;
         const revision = current.revision + 1;
-        return { done: [...current.done, { ...note, op, press, revision }], undone: [], revision };
+        return { done: [...current.done, { ...note, op, own: op, press, revision }], undone: [], revision };
       });
     },
     [presses],
   );
 
-  /** A change the LAYOUT reports: a drag, a resize — or its answer to the change the same press has made already. */
+  /**
+   * A change the LAYOUT reports: a drag, a resize — or its answer: to the change the same press has made already, or to
+   * a layout that is `over` another saved one than the person last did something on.
+   */
   const report = useCallback(
-    (op: Op) => {
+    (op: Op, { over, ...note }: ChangeNote & { over?: string | undefined } = {}) => {
       const press = presses.current;
-      if (press !== 0 && press === steppedAt.current) return;
+      if (press !== 0 && (press === steppedAt.current || over !== savedThen.current)) return;
       setHistory((current) => {
         if (current === null) return null;
         const last = current.done.at(-1);
@@ -93,11 +122,11 @@ export function useEditHistory() {
         const done =
           press !== 0 && last?.press === press
             ? [...current.done.slice(0, -1), joined(last, op)]
-            : [...current.done, { op, press, revision }];
+            : [...current.done, { ...note, op, own: op, press, revision }];
         return { done, undone: [], revision };
       });
     },
-    [presses],
+    [presses, savedThen],
   );
 
   const undo = useCallback(() => {
@@ -137,6 +166,8 @@ export function useEditHistory() {
     begin,
     end,
     push,
+    /** To be told what the shown layout is saved as, for `report` to know whether that is what the person had before them. */
+    savedAs,
     report,
     undo,
     redo,

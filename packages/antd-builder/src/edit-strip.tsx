@@ -9,10 +9,11 @@ import { useId, type ReactNode } from "react";
 import {
   CodeOutlined,
   CopyOutlined,
-  DragOutlined,
+  DiffOutlined,
   EditOutlined,
   EyeInvisibleOutlined,
   EyeOutlined,
+  LayoutOutlined,
   LockOutlined,
   PlusOutlined,
   RedoOutlined,
@@ -36,7 +37,7 @@ export type CustomizeSession = Pick<
   ReturnType<typeof usePageEditing>,
   "undo" | "redo" | "canUndo" | "canRedo" | "hiddenCells" | "restoreCell"
 > &
-  Partial<Pick<ReturnType<typeof usePageEditing>, "leaveCell" | "goesForGood">>;
+  Partial<Pick<ReturnType<typeof usePageEditing>, "leaveCell" | "goesForGood" | "cells">>;
 
 export interface EditStripProps {
   toolbar: PageToolbarState;
@@ -69,6 +70,17 @@ function versionText({ shown, chosen, views }: PageViewsState, audience: Audienc
         : shown.kind === "role" && shown.role === audience.role;
   const { changingVersion, startingFrom } = texts.labels;
   return filled(own ? changingVersion : startingFrom, { name: viewTitle(shown, texts) });
+}
+
+/**
+ * How many changes wait. Over the text no number is said — what differs is counted beside it, and these are the edit's,
+ * which may be more or fewer —, but what is not in the text is: the settings of a widget.
+ */
+function changesText(pending: number, structure: PageStructureState | undefined, { labels }: CustomizeTexts): string {
+  const { noChanges, samePage, unsavedBeside, unsaved, unsavedMany } = labels;
+  if (structure?.open !== true) return pending === 0 ? noChanges : counted(pending, unsaved, unsavedMany);
+  if (pending === 0) return structure.differs ? samePage : noChanges;
+  return !structure.differs && structure.settingsBeside ? unsavedBeside : counted(undefined, unsaved, unsavedMany);
 }
 
 /** Hidden widgets by the names they had, each brought back by a press. */
@@ -122,6 +134,7 @@ export function EditStrip({
 }: EditStripProps) {
   const { labels } = texts;
   const { pendingChanges } = toolbar;
+  const { save: saveFor } = saveWords(toolbar, texts);
   const alsoEveryone = audience.kind === "role" && toolbar.reachesEveryone;
   const problem = structure?.problem;
   const inText = structure?.open === true;
@@ -155,7 +168,7 @@ export function EditStrip({
         </span>
         <span>
           <strong data-testid="pending-changes" aria-live="polite">
-            {pendingChanges === 0 ? labels.noChanges : counted(pendingChanges, labels.unsaved, labels.unsavedMany)}
+            {changesText(pendingChanges, structure, texts)}
           </strong>{" "}
           <span className="ww-customize-quiet">
             {inText ? labels.textHint : labels.dragHint}
@@ -172,7 +185,7 @@ export function EditStrip({
             <Button
               color="primary"
               variant="outlined"
-              icon={<DragOutlined />}
+              icon={<LayoutOutlined />}
               data-testid="page-structure-back"
               onClick={() => ui.leaveStructure()}
             >
@@ -180,6 +193,14 @@ export function EditStrip({
             </Button>
             <Button icon={<CopyOutlined />} data-testid="page-structure-copy" onClick={() => ui.copy(structure.text)}>
               {labels.copy}
+            </Button>
+            <Button
+              icon={<DiffOutlined />}
+              data-testid="page-structure-compare"
+              disabled={!structure.differs}
+              onClick={structure.compare}
+            >
+              {labels.compare}
             </Button>
           </>
         ) : (
@@ -232,7 +253,9 @@ export function EditStrip({
           {...(saveBlockedBy === undefined ? {} : { "aria-describedby": saveBlockedBy })}
           onClick={ui.save}
         >
-          {pendingChanges === 0 ? labels.done : saveWords(toolbar, texts).save}
+          <span className="ww-customize-save" data-other={pendingChanges === 0 ? saveFor : labels.done}>
+            {pendingChanges === 0 ? labels.done : saveFor}
+          </span>
         </Button>
       </div>
       {lock === undefined ? null : (

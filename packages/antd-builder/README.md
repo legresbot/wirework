@@ -39,8 +39,10 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   arrow, each with a line saying what it means, and "Add a role…" at the foot.
   While the page is changed, a strip in its place says for whom, who will see
   it and how many changes wait, with Discard and Save. Every action asks in a
-  dialog — loaded with the first one opened —, every success is a toast, and
-  nothing that would throw changes away happens without asking.
+  dialog, every success is a toast, and nothing that would throw changes away
+  happens without asking. The dialogs' code is a chunk of its own, asked for
+  when the first of them opens; when it does not arrive the bar says so, with
+  Load again and Close.
 - `CustomizeBar`'s `session` (what `usePageEditing` returns) puts **Undo**,
   **Redo** and **Hidden** into the strip, and the sentence "Nothing is kept
   until you save": give it only where that is true, an added widget included
@@ -52,23 +54,33 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
 - `PageStructure` (doc/ADR/0033-page-structure-as-text.md) goes AROUND the
   page, and takes what `usePageStructure` returns (`structure`) — which the
   bar is given too. An edit then opens on the page's structure as text, a
-  CodeMirror editor in the page's place, with Visual editor and Copy
-  in the strip; the page, and whatever else is inside, stays mounted under
-  it, and Text editor leads from there to the text again. With `session` and
-  `cellTitle` the page's widgets are listed beside the text, each with Hide
-  and Show again. The editor's code is a chunk of its own, asked for when it
-  is first shown.
-- `useSaveGuard(toolbar, texts)` asks before a step that SAVES on its way
-  (`guarded(step)`, `holder`): "Edit content" of a container. Give it the
+  CodeMirror editor in the page's place, with Visual editor, Copy and Compare
+  side by side in the strip. Visual editor shows the page itself; the page,
+  and whatever else is inside, stays mounted under the text, and Text editor
+  leads from there to the text again. So put `WidgetEditor` inside it: what is
+  half typed there is kept, and a text that takes that widget away asks before
+  its settings close. With `session` and `cellTitle` the page's widgets are
+  listed beside the text, each with Hide and Show again. What differs from the
+  saved layout is marked in the text — changed, added and removed lines, and
+  the characters inside a changed one —, each group of lines with a button
+  that undoes it alone; above the text stand Previous and Next difference,
+  which one it is, and Bring back. Compare side by side shows the saved layout
+  and the text beside each other in a dialog that is resized by its edges, and
+  one above the other where there is no room; the text can be changed there
+  too. The editor's code is a chunk of its own, asked for when it is first
+  shown.
+- `useSaveGuard(toolbar, texts, asText)` asks before a step that SAVES on its
+  way (`guarded(step)`, `holder`): "Edit content" of a container. Give it the
   whole toolbar: by its `editLock` and `cancel` it asks, once the permission
   went, whether to discard what cannot be saved.
-- `useDiscardGuard(toolbar, texts)` is the question before changes are
-  thrown away, on its own, for what
-  ends an edit from OUTSIDE the bar — a host's sign-in, its router leaving
-  the page: `guarded(action)` asks before running it while changes are
-  unsaved, `ask(discard, keep)` says which was answered, `holder` is
-  rendered once; while changes are unsaved the browser asks before the page
-  is reloaded or closed.
+- `useDiscardGuard(toolbar, texts, asText)` is the question before changes are
+  thrown away, on its own, for what ends an edit from OUTSIDE the bar — a
+  host's sign-in, its router leaving the page: `guarded(action)` asks before
+  running it while changes are unsaved, `ask(discard, keep)` says which was
+  answered, `holder` is rendered once; while changes are unsaved the browser
+  asks before the page is reloaded or closed. `asText`, the structure's `open`,
+  leaves the number out of both questions, as the strip does while the text is
+  shown.
 - `WidgetBuilder` takes the registries, the store, the actions, the
   predicates a condition may pick (optional: the standard ones alone), the
   page name, `addLock` (why adding is not offered right now, or
@@ -105,13 +117,25 @@ through: `layout-toolbar` (with `data-mode`), `layout-crumbs`,
 `edit-lock-reason` (its reason when locked, the button's
 `aria-describedby`), `edit-banner` (with `data-audience`: `me`, `everyone`
 or `role`), `edit-banner-note`, `page-save`, `save-lock-reason` (why Save is
-locked while changes wait), `page-cancel`, `pending-changes`, `page-undo`, `page-redo`, `page-hidden`, `hidden-widget`
-(with `data-cell`), `page-add-widget`, `page-structure`,
-`page-structure-text` (the editor's text field), `page-structure-copy`,
+locked while changes wait), `page-cancel`, `pending-changes`, `page-undo`,
+`page-redo`, `page-hidden`, `hidden-widget` (with `data-cell`),
+`page-add-widget`, `page-structure`, `page-structure-text` (the editor's text
+field), `page-structure-copy`, `page-structure-compare`,
 `page-structure-back`, `page-structure-show`, `page-structure-problem`,
 `page-structure-page` (what is under the text), `page-structure-list`,
 `page-structure-list-hint`, `list-row` (with `data-cell` and `data-hidden`),
-`list-find`, `list-hide`, `list-show`, `edit-target` (with `data-audience`,
+`list-find`, `list-hide`, `list-show`,
+`structure-undo` (one for each group of changed lines, with `data-kind`:
+`changed`, `added` or `removed`; the lines themselves carry
+`data-change`), `structure-differences` (which one it is, or how many there
+are), `structure-previous`, `structure-next` and `structure-bring-back`
+(in the dialog too), the dialog's `structure-compare` with
+`structure-compare-saved` and `structure-compare-now` (its two sides; the
+saved one is not there where there is room for one text only),
+`structure-compare-differences`, `structure-compare-problem` and
+`structure-compare-grip` (with `data-edge`: `n`, `e`, `se` …; the element
+they resize carries `data-resizable`), `dialogs-dismiss` (Close, when the
+dialogs' code did not arrive), `edit-target` (with `data-audience`,
 while nothing is edited), `edit-audience` (the arrow), `audience-option`
 (with `data-audience`), `add-role-open`, `add-role`, `add-role-problem`,
 `page-views` (with `data-audience`, `data-kind` and `data-shown`),

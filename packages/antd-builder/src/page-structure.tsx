@@ -1,9 +1,9 @@
 /**
  * The page's STRUCTURE as text, in the page's place — render-only (doc/ADR/0033-page-structure-as-text.md): while
  * the open edit shows the text (`usePageStructure`'s `open`) a CodeMirror editor stands where the page is; its
- * buttons — Copy, Visual editor, and the edit's own Undo, Discard and Save — are in the bar's strip above it.
- * Beside it, given the edit session, stand the page's widgets by their names, to hide and to show again
- * (structure-list.tsx).
+ * buttons — Copy, Compare side by side, Visual editor (the page itself), and the edit's own Undo, Discard and Save —
+ * are in the bar's strip above it. Beside it, given the edit session, stand the page's widgets by their names, to hide
+ * and to show again (structure-list.tsx).
  *
  * The page is its children — with whatever else a host shows only beside the page, such as the form that adds a
  * widget —, and STAYS under the text, unseen: its widgets keep what they loaded, a form what was typed, and nothing
@@ -13,7 +13,7 @@
 import { useMemo, type ReactNode } from "react";
 import { lazyComponent } from "@wirework/react";
 import type { PageStructureState } from "@wirework/builder";
-import { textsOf, type CustomizeTextsInput } from "./customize-texts";
+import { structureProblemText, textsOf, type CustomizeTextsInput } from "./customize-texts";
 import { StructureList } from "./structure-list";
 import { useFind, type StructureListSession } from "./use-structure-list";
 import { cellTitle as titleOfCell, type CellTitle } from "./widget-words";
@@ -38,7 +38,7 @@ export interface PageStructureProps {
 export function PageStructure({ structure, session, cellTitle = titleOfCell, texts, children }: PageStructureProps) {
   const words = useMemo(() => textsOf(texts), [texts]);
   const { labels } = words;
-  const { open, text, problem, problemId, change } = structure;
+  const { open, text, savedText, problem, problemId, change, comparing, stopComparing } = structure;
   const { find, onFind } = useFind(open);
   return (
     <>
@@ -55,11 +55,15 @@ export function PageStructure({ structure, session, cellTitle = titleOfCell, tex
           )}
           <StructureEditor
             value={text}
+            saved={savedText}
             onChange={change}
-            label={labels.structure}
-            invalid={problem !== undefined}
+            name={labels.structure}
+            labels={texts?.labels}
+            problem={problem === undefined ? undefined : structureProblemText(problem, words)}
             describedBy={problemId}
             find={find}
+            comparing={comparing}
+            onStopComparing={stopComparing}
           />
         </section>
       ) : null}

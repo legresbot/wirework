@@ -224,7 +224,9 @@ are kept.
   `wiring` is `"locked"` where none is written, `"everyones"` where a role's
   edit changes it for everyone. `reachesEveryone` says that such a change
   waits for Save — give it to `usePageToolbar`, whose UI says whom Save is
-  for. With `at`
+  for. `changesBeside` counts what is not the layout's own — a widget's
+  settings; a layout that is the saved one again leaves only those unsaved.
+  With `at`
   (doc/ADR/0009-containers.md — a chain of containers, `card-1`,
   `tabs-1/tabs.0.content`) the session edits the layout INSIDE a container's
   template, shown as the page under its nested name (`layoutPage`); every
@@ -233,13 +235,21 @@ are kept.
   container is the shared page's (keep `at` clear while the overlay is on).
 - `usePageStructure` — the shown layout as text (doc/ADR/0033-page-structure-as-text.md):
   given what `usePageEditing` returns, `edit` opens the session on the
-  layout's JSON (`open`, `text`), `change` takes what was typed, `goBack`
+  layout's JSON (`open`, `text`; `savedText` is the same layout as it is
+  saved, to compare it with), `change` takes what was typed, `goBack`
   shows the page with the change among the session's, `show` leads to the
-  text again. A text the page cannot take has a `problem` (a
-  `StructureProblem` code) and `save` answers `"invalid"`. `undo` takes the
-  typed text back first, `redo` gives it back. Use its `save`,
-  `pendingChanges`, `shownTrees`, `undo` and `redo` in place of the
-  session's, and `edit` for the button that begins an edit.
+  text again. A text that says the same as `savedText`, in whatever spacing,
+  is no unsaved change, nor is what was done to the layout before it.
+  `differs` says whether `text` is another than `savedText`, and `compare` /
+  `stopComparing` open and close the two side by side (`comparing`). A text
+  the page cannot take has a `problem` (a `StructureProblem` code) and
+  `save` answers `"invalid"` — as it does where a widget's open form is not
+  finished; the page is shown then, with the form. `formLost` is the cell
+  whose unfinished form `goBack` and `save` would close, since the text leaves
+  it out or makes another of it: ask before. `undo` takes the typed text back
+  first, `redo` gives it back. Use its `save`, `pendingChanges`, `shownTrees`,
+  `undo` and `redo` in place of the session's, and `edit` for the button that
+  begins an edit.
 - `useBuilder` — the layout being built (the page, or the one `at` a chain),
   its engine choice while it is empty, and placing a widget AT ONCE, with no
   edit open — a container's layouts started empty on the same engine, its

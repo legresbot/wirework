@@ -78,11 +78,10 @@ export async function lockedAction(page: Page, of: ActionOf, testId: string, rea
   await expect(menuLine(page, "view-save-as")).toBeHidden();
 }
 
-/** How many changes the open edit holds; 0 with no edit open. */
-async function unsaved(page: Page): Promise<number> {
+/** Whether the open edit holds changes — "2 changes, not saved yet.", of a text "Changes, …" —; not with no edit open. */
+async function hasUnsaved(page: Page): Promise<boolean> {
   const pending = page.getByTestId("pending-changes");
-  if ((await pending.count()) === 0) return 0;
-  return Number.parseInt((await pending.textContent()) ?? "", 10) || 0;
+  return (await pending.count()) > 0 && /, not saved yet\.$/.test((await pending.textContent()) ?? "");
 }
 
 /**
@@ -90,9 +89,9 @@ async function unsaved(page: Page): Promise<number> {
  * scenario said to do it. Without any, nothing is asked.
  */
 export async function discardingChanges(page: Page, act: () => Promise<void>): Promise<void> {
-  const changes = await unsaved(page);
+  const asks = await hasUnsaved(page);
   await act();
-  if (changes > 0) {
+  if (asks) {
     const discard = page.getByRole("button", { name: "Discard changes" });
     await expect(discard).toBeVisible();
     await discard.click();
