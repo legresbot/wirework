@@ -268,6 +268,19 @@
   }
 }
 
+/* On the narrowest — two columns of a page on a phone — Edit and Hide share one line that goes to the cell's edges. */
+@container ww-handle (max-width: 4rem) {
+  .ww-cell-actions {
+    flex: 1 1 100%;
+    margin-inline: calc(1px - var(--ww-gap, 0.5rem));
+  }
+
+  .ww-cell-action {
+    flex: 1 1 auto;
+    padding: 0;
+  }
+}
+
 .ww-cell-action:disabled {
   cursor: not-allowed;
   opacity: 0.5;

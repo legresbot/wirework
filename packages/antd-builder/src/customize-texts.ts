@@ -373,7 +373,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     unsaved: "{count} change, not saved yet.",
     unsavedMany: "{count} changes, not saved yet.",
     textHint: "Below is what the page is made of. To move, resize or set up its widgets, choose “Visual editor”.",
-    dragHint: "Drag a widget by its name to move it, or press Edit on it to set it up.",
+    dragHint: "Drag a widget by its name to move it, by the mark in its corner to resize it.",
     saveHint: "Nothing is kept until you save.",
     addWidget: "Add a widget",
     undo: "Undo",

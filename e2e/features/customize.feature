@@ -342,6 +342,20 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
     And every widget of the page shows the name it is dragged by
     And no button of the bar or the page is cut off
 
+  # As wide as a phone leaves it, beside the playground's menu of 240 pixels: two of the page's columns are 60 pixels.
+  Scenario: regression: In a window as narrow as a phone each widget has its buttons, its name for a finger, and its corner
+    Given I open the "settings" page
+    When the browser window is 575 pixels wide
+    And I open the page's structure with Customize
+    And I go back from the structure to the page
+    Then every widget of the page has a button that hides it
+    And no button of the bar or the page is cut off
+    And every widget of the page shows the corner it is resized by, beside its buttons
+    And the cell "label-welcome" is placed at x 3 y 3 w 6 h 1
+    When I drag the widget "label-welcome" down by its name with a finger
+    Then the cell "label-welcome" is placed at x 3 y 4 w 6 h 1
+    And the edit banner counts 1 change
+
   # A row whose cells are as wide as their content, and a tab of FlexLayout, which cuts off what does not fit.
   Scenario Outline: regression: neither is a button of a widget in a <what>, in a narrow window
     Given I open the "<page>" page

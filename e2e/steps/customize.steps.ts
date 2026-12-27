@@ -262,6 +262,45 @@ Then("no button of the bar or the page is cut off", async ({ page }) => {
   await expect.poll(() => cutOffButtons(page)).toEqual([]);
 });
 
+/** The strip's hint names the corner, so it shows without a mouse over the widget — and a press on a button is the button's. */
+Then("every widget of the page shows the corner it is resized by, beside its buttons", async ({ page }) => {
+  const names = page.getByTestId("page").getByTestId("grid-handle-label");
+  const corners = page.locator(".ww-grid-item:has(> .ww-grid-handle) > .react-resizable-handle");
+  await expect(corners).toHaveCount(await names.count());
+  const wrong = () =>
+    corners.evaluateAll((all) =>
+      all.flatMap((corner) => {
+        const { left, top } = corner.getBoundingClientRect();
+        const under = [...(corner.parentElement?.querySelectorAll(".ww-cell-action") ?? [])].filter((button) => {
+          const { right, bottom, height } = button.getBoundingClientRect();
+          return right > left + 1 && bottom > top + height / 4;
+        });
+        const hidden = getComputedStyle(corner).opacity === "1" ? [] : ["no corner"];
+        return [...hidden, ...under.map((button) => button.getAttribute("aria-label"))];
+      }),
+    );
+  await expect.poll(wrong).toEqual([]);
+});
+
+/**
+ * By the last line of its name, where the next thing may be a button: a finger is some 16 pixels wide, and the browser
+ * gives what it touches to the nearest element that answers a press.
+ */
+When("I drag the widget {string} down by its name with a finger", async ({ page }, id: string) => {
+  const name = page.locator(`[data-testid="grid-item"][data-cell="${id}"]`).getByTestId("grid-handle-label");
+  await name.scrollIntoViewIfNeeded();
+  const box = await name.boundingBox();
+  if (box === null) throw new Error(`The widget "${id}" shows no name`);
+  const client = await page.context().newCDPSession(page);
+  const [x, start] = [box.x + 15, box.y + 15];
+  const touch = (type: "touchStart" | "touchMove", y: number) =>
+    client.send("Input.dispatchTouchEvent", { type, touchPoints: [{ x, y, radiusX: 8, radiusY: 8 }] });
+  await touch("touchStart", start);
+  for (let step = 1; step <= 8; step += 1) await touch("touchMove", start + step * 10);
+  await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await client.detach();
+});
+
 /* ------------------------- a step that saves on its way ------------------------- */
 
 const saveQuestion = (page: Page) => page.getByRole("dialog").filter({ hasText: "Save what you changed" });

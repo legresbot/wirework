@@ -292,7 +292,16 @@ a widget call it by what a person knows it by: its title, label or text — or
 the data that stands in their place —, else its id in words (`cellTitle`).
 "custom-2" is "Infinite table 2". It is also what a widget is dragged by, so
 on a widget too narrow for its buttons beside it the name has a line of its
-own.
+own, under them: the corner that resizes the widget lies over the end of the
+name and never over a button. That corner shows as long as the page is
+changed, not only under a mouse, and the strip's hint names both: "Drag a
+widget by its name to move it, by the mark in its corner to resize it."
+
+A FINGER is wide, and a browser gives what it touches to the nearest element
+that answers a press. The name answers one too (a rule for `:active` in each
+engine's styles): before, a finger in the middle of it was the button's beside
+it, and the page scrolled. gridstack takes a widget once a finger has rested on
+it for a moment; FlexLayout drags the browser's own way.
 
 ### Back to the original
 
