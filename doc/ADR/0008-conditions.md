@@ -63,9 +63,9 @@ admin".
 - What is missing is added as a check with a name, never as an
   expression.
 - The condition belongs to the widget's view model, beside `inputs` and
-  `on`. It is not on the layout and not on a reaction. A user's own view
-  may not carry one: it cannot hide what the page shows. A user removes
-  the widget from their own view instead.
+  `on`. It is not on the layout and not on a reaction. In a user's own
+  view it is refused: such a view cannot hide what the page shows. A
+  user removes the widget from their own view instead.
 - Every sentence about a condition comes from one function, `whenText`:
   in the form, in the note while editing, in a problem.
 - A hidden widget's cell stays on the page, empty. So the layout does
@@ -90,9 +90,11 @@ admin".
   takes. `not: true` reads as "unless".
 - An empty list is refused. "Show when nothing" is a mistake, not
   "always". Without `when` the widget always shows.
+- A key the schema does not know is refused. So is a contract with a
+  setting named `when`, `appear` or `disappear`.
 - A `to` that is missing, or given to a check that takes none, is a
   problem of the cell. No default is guessed.
-- A path may not lead into the configuration.
+- A path that leads into the configuration is refused.
 
 The schema is in `packages/schema/src/contracts/when.ts`.
 
@@ -109,8 +111,8 @@ What the list cannot say is written in words, as a third kind of member:
   "and", "or", "not" and brackets are new. "And" binds tighter than
   "or". It joins checks; it never computes.
 - The engine reads the words into a tree (`expressions.ts`). Words it
-  cannot read are a problem of the cell, with a sentence that says what
-  is missing.
+  cannot read never hold, and are a problem of the cell, with a sentence
+  that says what is missing.
 
 In the builder it is the last entry in the list of checks,
 "constructor". The row becomes a tree of checks and groups, with buttons
@@ -121,11 +123,11 @@ cannot read are shown with their problem and are not overwritten.
 
 ### The predicates
 
-A predicate has a name, a description, a `phrase` for reading it ("is
-greater than"), a validator for `to`, and a `test`. The test is a pure
-function of the value and `to`. It sees no store, no clock and no
-request. What needs one of these is an action that writes a value, and
-the condition reads that.
+A predicate has a name, a description that says its one rule, a `phrase`
+for reading it ("is greater than"), a validator for `to`, and a `test`.
+The test is a pure function of the value and `to`. It sees no store, no
+clock and no request. What needs one of these is an action that writes a
+value, and the condition reads that.
 
 The standard ones, built into every registry:
 
@@ -186,7 +188,7 @@ curve. As with `when`, a user's own view may not carry them.
   (`useShowing`). Shown again before that, it simply stays.
 - On a system that asks for less motion nothing is played.
 - A name nobody registered is a problem of the cell.
-- The builder offers both only while there is a condition.
+- The builder offers and saves both only while there is a condition.
 
 ### Validation
 
@@ -209,8 +211,9 @@ The form has a section "Show when" under the reactions.
 - A row filled in half, or with a value the check refuses, holds back
   "Add". An empty row is dropped.
 - `any` cannot be made in the form. If the configuration has one, the
-  form shows it and keeps it.
-- In a user's own view the section can only be read.
+  form shows it, only to read, and keeps it.
+- In a user's own view the section can only be read, and a save there
+  never carries a condition.
 
 ### How it is tested
 
