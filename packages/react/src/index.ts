@@ -20,6 +20,7 @@ export { CellKeyContext, PageContext } from "./PageContext";
 export type { PageScope } from "./PageContext";
 export { PageView } from "./PageView";
 export type { PageError, PageViewProps } from "./PageView";
+export type { RemoveLabel } from "./usePageRenderers";
 export { WidgetPreview } from "./WidgetPreview";
 export type { WidgetPreviewProps } from "./WidgetPreview";
 export { WidgetMount } from "./WidgetMount";

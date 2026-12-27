@@ -52,6 +52,7 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
     wrapInCard,
     nameOf,
     titleOf,
+    removeLabel,
     templateChoice,
     toolbar,
     views,
@@ -217,9 +218,9 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
             onLayoutChange={changeLayout}
             onEditCell={selectCell}
             onRemoveCell={removeCellById}
-            /* A widget is called by what it says; taken out of a view of one's own or a role's it is hidden, not gone. */
+            /* A widget is called by what it says; taken out of a view of one's own or a role's it is hidden, not gone — unless only that view has it. */
             cellTitle={titleOf}
-            removeLabel={target === "base" ? "Remove" : "Hide"}
+            removeLabel={removeLabel}
             arrived={arrived}
             /* A container's content is edited as a layout — the user's own copy with the overlay on; a cell is wrapped in a card on the shared page only. */
             onEditLayout={openLayout}

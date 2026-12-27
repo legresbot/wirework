@@ -36,7 +36,7 @@ export type CustomizeSession = Pick<
   ReturnType<typeof usePageEditing>,
   "undo" | "redo" | "canUndo" | "canRedo" | "hiddenCells" | "restoreCell"
 > &
-  Partial<Pick<ReturnType<typeof usePageEditing>, "leaveCell">>;
+  Partial<Pick<ReturnType<typeof usePageEditing>, "leaveCell" | "goesForGood">>;
 
 export interface EditStripProps {
   toolbar: PageToolbarState;
@@ -127,6 +127,10 @@ export function EditStrip({
   const inText = structure?.open === true;
   const version = views === undefined ? undefined : versionText(views, audience, texts);
   const apart = audience.kind === "everyone" ? (views?.rolesApart ?? []) : [];
+  // Taken out of the only layout that has them: until Save they are under "Hidden" like the others, then nowhere.
+  const gone = (session?.hiddenCells ?? [])
+    .filter((cell) => session?.goesForGood?.(cell.id) === true)
+    .map((cell) => cellTitle(cell.id, cell));
   const lockId = useId();
   // The permission may go while the edit is open: what waits cannot be saved then, and Save says why.
   const lock = pendingChanges === 0 ? undefined : toolbar.editLock;
@@ -157,6 +161,7 @@ export function EditStrip({
             {inText ? labels.textHint : labels.dragHint}
             {/* Said only where it is so: a host that adds widgets at once does not give its session. */}
             {session === undefined ? null : ` ${labels.saveHint}`}
+            {gone.length === 0 ? null : ` ${filled(labels.goneHint, { names: gone.join(", ") })}`}
           </span>
         </span>
       </div>

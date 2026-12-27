@@ -22,6 +22,9 @@ import type { PageScope } from "./PageContext";
 import type { CellFocus } from "./useCellFocus";
 import type { PageError } from "./PageView";
 
+/** What the button that takes a cell out says: of all of them, or of each by its id. */
+export type RemoveLabel = string | ((cellId: string) => string);
+
 export interface PageRenderersInput {
   plan: ResolvedPage;
   viewModels: ViewModels;
@@ -42,7 +45,7 @@ export interface PageRenderersInput {
   onEditLayout?: ((cellId: string, layoutPath: string) => void) | undefined;
   wrapCell?: WrapCell | undefined;
   resetLayout?: ResetLayout | undefined;
-  removeLabel?: string | undefined;
+  removeLabel?: RemoveLabel | undefined;
   /** A cell's name as a person reads it. */
   cellTitle?: ((cell: ResolvedCell) => string) | undefined;
   onError?: ((report: PageError) => void) | undefined;
@@ -124,7 +127,7 @@ export function usePageRenderers({
               onEditLayout,
               wrapCell,
               resetLayout,
-              removeLabel,
+              removeLabel: typeof removeLabel === "function" ? removeLabel(cell.key) : removeLabel,
               title: cellTitle?.(cell),
             })
         : undefined,

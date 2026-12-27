@@ -6,7 +6,8 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { EditorView } from "@codemirror/view";
 import { beforeAll, describe, expect, it } from "vitest";
-import { Customized, type CustomizedProps } from "./customized";
+import { getPath } from "@wirework/schema";
+import { Customized, twoCounters, type CustomizedProps } from "./customized";
 
 /** The editor is loaded when a text is first shown: once here, so that no test waits for the code. */
 beforeAll(() => import("../structure-editor"));
@@ -76,6 +77,30 @@ describe("the list beside the text", () => {
     expect(document.activeElement).toBe(button("Remove: Orders"));
     fireEvent.click(button("Remove: Orders"));
     expect(document.activeElement).toBe(screen.getByTestId("page-structure-list"));
+  });
+
+  it("regression: says Remove of what only the role's page has, and that it is gone after Save; Undo brings it back", async () => {
+    const trees = twoCounters();
+    const own = (id: string) => ({ id, widget: "counter", model: `widgets.${id}`, template: "default" });
+    const admin = { engine: "list", cells: [own("visits"), own("extra")] };
+    trees.viewModels.roles = { admin: { pages: { demo: { view: "admin", templates: { admin } } } } };
+    trees.viewModels.widgets["extra"] = {
+      default: { ...(getPath(trees, "viewModels.widgets.orders.default") as object), label: "Extra" },
+    };
+    const strip = () => screen.getByTestId("edit-banner").textContent;
+    await open({ trees, target: { role: "admin" } });
+    expect(rows()).toEqual(["VisitsHide", "ExtraRemove", "OrdersShow again (hidden)"]);
+    expect(screen.getByTestId("page-structure-list-hint").textContent).toContain("it cannot be shown again");
+    expect(strip()).not.toContain("cannot be shown again");
+
+    fireEvent.click(button("Hide: Visits"));
+    expect(strip()).not.toContain("cannot be shown again");
+    fireEvent.click(button("Remove: Extra"));
+    expect(rows()).toEqual(["VisitsShow again (hidden)", "ExtraShow again (hidden)", "OrdersShow again (hidden)"]);
+    expect(strip()).toContain("Nothing is kept until you save. After that, this cannot be shown again: Extra.");
+    fireEvent.click(button(/Undo/));
+    expect(rows()).toEqual(["VisitsShow again (hidden)", "ExtraRemove", "OrdersShow again (hidden)"]);
+    expect(strip()).not.toContain("cannot be shown again");
   });
 
   it("regression: says that there is nothing on an empty page", async () => {

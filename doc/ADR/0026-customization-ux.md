@@ -286,15 +286,15 @@ widget taken from the page since, or never theirs, is not offered and does
 not come back (ADR-0019, finding 1). So a widget that only the layout being
 edited has — one added for a role, one of the role's own view — cannot be
 shown again once it is out and saved: its button says **Remove** as well
-(`goesForGood`), and the list beside the text and the menu of what is hidden
-say that this is so after Save. Until then it is in both, and Undo brings it
-back like any other.
+(`goesForGood`), the list beside the text says why, and once it is out the
+strip names it: after Save it cannot be shown again. Until then it is among
+the hidden ones, and Undo brings it back like any other.
 
 Hiding leaves the person's words and settings for the widget where they are:
 their other versions show the widget with them, and so does this one when it
 comes back. Only "Back to the original" takes them, and says so. A setting
-kept for a widget that no version shows is no problem of the page, no change
-of the next edit, and travels in the page's file.
+kept for a widget that no version shows is no problem of the page and no
+change of the next edit; a role's goes along in the page's file.
 
 Shown again, a widget is where it was, as wide and as high. When nothing else
 changed since, the layout is the old one itself — without what is still

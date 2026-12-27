@@ -16,9 +16,9 @@ export interface StructureListProps extends StructureListInput {
 
 export function StructureList({ texts: { labels }, ...input }: StructureListProps) {
   const titleId = useId();
-  const { rows, listRef, takeOff, showAgain, waits, hides, inside } = useStructureList(input);
-  const off = hides ? labels.hide : labels.remove;
-  const hint = rows.length === 0 ? labels.listEmpty : hides ? labels.listHint : labels.listHintShared;
+  const { rows, listRef, takeOff, showAgain, waits, shared, someForGood, inside } = useStructureList(input);
+  const hidesHint = someForGood ? `${labels.listHint} ${labels.listHintRemove}` : labels.listHint;
+  const hint = rows.length === 0 ? labels.listEmpty : shared ? labels.listHintShared : hidesHint;
   return (
     <aside
       ref={listRef}
@@ -36,31 +36,34 @@ export function StructureList({ texts: { labels }, ...input }: StructureListProp
       </span>
       {rows.length === 0 ? null : (
         <ul>
-          {rows.map(({ id, name, hidden }, index) => (
-            <li key={id} data-testid="list-row" data-cell={id} data-hidden={hidden}>
-              <button
-                type="button"
-                className="ww-structure-name"
-                data-testid="list-find"
-                title={name}
-                disabled={hidden}
-                onClick={() => input.onFind(id)}
-              >
-                {name}
-              </button>
-              <Button
-                size="small"
-                icon={hidden ? <EyeOutlined /> : hides ? <EyeInvisibleOutlined /> : <DeleteOutlined />}
-                data-testid={hidden ? "list-show" : "list-hide"}
-                data-cell={id}
-                disabled={waits !== undefined}
-                aria-label={`${hidden ? labels.showAgain : off}: ${name}`}
-                onClick={() => (hidden ? showAgain(id) : takeOff(id, index))}
-              >
-                {hidden ? labels.showAgain : off}
-              </Button>
-            </li>
-          ))}
+          {rows.map(({ id, name, hidden, forGood }, index) => {
+            const word = hidden ? labels.showAgain : forGood ? labels.remove : labels.hide;
+            return (
+              <li key={id} data-testid="list-row" data-cell={id} data-hidden={hidden}>
+                <button
+                  type="button"
+                  className="ww-structure-name"
+                  data-testid="list-find"
+                  title={name}
+                  disabled={hidden}
+                  onClick={() => input.onFind(id)}
+                >
+                  {name}
+                </button>
+                <Button
+                  size="small"
+                  icon={hidden ? <EyeOutlined /> : forGood ? <DeleteOutlined /> : <EyeInvisibleOutlined />}
+                  data-testid={hidden ? "list-show" : "list-hide"}
+                  data-cell={id}
+                  disabled={waits !== undefined}
+                  aria-label={`${word}: ${name}`}
+                  onClick={() => (hidden ? showAgain(id) : takeOff(id, index))}
+                >
+                  {word}
+                </Button>
+              </li>
+            );
+          })}
         </ul>
       )}
     </aside>

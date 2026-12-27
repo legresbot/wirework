@@ -170,6 +170,11 @@ describe("the cells' names in edit mode", () => {
     expect(screen.getAllByTestId("cell-remove").map((button) => button.textContent)).toEqual(["Hide", "Hide"]);
   });
 
+  it("says it for each cell where the host tells them apart", () => {
+    render(<Host ids={["a", "b"]} removeLabel={(id) => (id === "a" ? "Hide" : "Remove")} />);
+    expect(screen.getAllByTestId("cell-remove").map((button) => button.textContent)).toEqual(["Hide", "Remove"]);
+  });
+
   it("is as before for a host that gives no names: Edit and Remove", () => {
     render(<Host ids={["a"]} />);
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Edit", "Remove"]);

@@ -40,7 +40,7 @@ import { PageContext } from "./PageContext";
 import { PageReloadContext } from "./useAnnounce";
 import { usePageLoad } from "./usePageLoad";
 import { usePagePlan } from "./usePagePlan";
-import { usePageRenderers } from "./usePageRenderers";
+import { usePageRenderers, type RemoveLabel } from "./usePageRenderers";
 import { usePreload } from "./usePreload";
 import { useReactions } from "./useReactions";
 import { LayoutErrorBoundary } from "./WidgetErrorBoundary";
@@ -95,8 +95,11 @@ export interface PageViewProps {
   wrapCell?: WrapCell | undefined;
   /** "Reset to original" on a container that holds a layout of the viewer's own — the host names the button and resets. */
   resetLayout?: ResetLayout | undefined;
-  /** What the button of `onRemoveCell` says ("Remove" when absent): "Hide" where the cell only leaves one's own view. */
-  removeLabel?: string | undefined;
+  /**
+   * What the button of `onRemoveCell` says ("Remove" when absent): "Hide" where the cell only leaves one's own view. A
+   * function says it for each cell by its id; keep it stable.
+   */
+  removeLabel?: RemoveLabel | undefined;
   /** A cell's name as a person reads it, for its handle, its tab and its buttons in edit mode; its id when absent. Keep it stable. */
   cellTitle?: ((cell: ResolvedCell) => string) | undefined;
   /** The cell the last edit BROUGHT (added, shown again): scrolled into view, marked, and given the keyboard's focus. */

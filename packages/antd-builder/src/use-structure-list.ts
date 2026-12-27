@@ -11,7 +11,8 @@ import type { CellTitle } from "./widget-words";
 export type StructureListSession = Pick<
   ReturnType<typeof usePageEditing>,
   "cells" | "removeCellById" | "hiddenCells" | "restoreCell" | "context"
->;
+> &
+  Partial<Pick<ReturnType<typeof usePageEditing>, "goesForGood">>;
 
 export interface StructureListInput {
   session: StructureListSession;
@@ -26,6 +27,8 @@ export interface StructureRow {
   id: string;
   name: string;
   hidden: boolean;
+  /** Taken off and saved, it cannot be shown again: its button says Remove, not Hide. */
+  forGood: boolean;
 }
 
 /**
@@ -41,10 +44,12 @@ export function useFind(open: boolean) {
 
 export function useStructureList({ session, structure, cellTitle, onFind }: StructureListInput) {
   const { cells, hiddenCells, removeCellById, restoreCell, context } = session;
+  const shared = context.target === "base";
+  const { goesForGood = () => shared } = session;
   const listed: StructureRow[] = [
     ...cells.map((cell) => ({ id: cell.key, name: cellTitle(cell.key, cell), hidden: false })),
     ...hiddenCells.map((cell) => ({ id: cell.id, name: cellTitle(cell.id, cell), hidden: true })),
-  ];
+  ].map((row) => ({ ...row, forGood: goesForGood(row.id) }));
   // A row stays where it was when its widget is hidden: the next one must not slide under the same press.
   const [order, setOrder] = useState<readonly string[]>([]);
   const added = listed.map(({ id }) => id).filter((id) => !order.includes(id));
@@ -85,8 +90,9 @@ export function useStructureList({ session, structure, cellTitle, onFind }: Stru
     showAgain,
     /** Why nothing can be hidden or shown now: the text is changed and not yet the page's, or cannot be taken at all. */
     waits: structure.problem !== undefined ? ("broken" as const) : structure.changed ? ("changed" as const) : undefined,
-    /** What is taken off can be shown again — on the shared page it is removed, for everybody. */
-    hides: context.target !== "base",
+    /** On the shared page a widget is removed, for everybody; anywhere else hidden, but for one that goes for good. */
+    shared,
+    someForGood: rows.some(({ forGood, hidden }) => forGood && !hidden),
     /** The layout edited is one inside a widget, not the page's own. */
     inside: context.at !== undefined,
   };

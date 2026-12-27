@@ -124,13 +124,14 @@ export interface CustomizeTexts {
     startingFrom: string;
     roleWillSee: string;
     rolesApart: string;
-    /** Its counts; what can be done here — in the text, on the page —; and that Save is what keeps it. */
+    /** Its counts; what can be done here — in the text, on the page —; that Save is what keeps it; and which widgets taken out cannot be shown again then. */
     noChanges: string;
     unsaved: string;
     unsavedMany: string;
     textHint: string;
     dragHint: string;
     saveHint: string;
+    goneHint: string;
     /** Its buttons. */
     addWidget: string;
     undo: string;
@@ -151,6 +152,7 @@ export interface CustomizeTexts {
     onThisPage: string;
     insideWidget: string;
     listHint: string;
+    listHintRemove: string;
     listHintShared: string;
     listWaits: string;
     listWaitsBroken: string;
@@ -375,6 +377,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     textHint: "Below is what the page is made of. To move, resize or set up its widgets, choose “Visual editor”.",
     dragHint: "Drag a widget by its name to move it, by the mark in its corner to resize it.",
     saveHint: "Nothing is kept until you save.",
+    goneHint: "After that, this cannot be shown again: {names}.",
     addWidget: "Add a widget",
     undo: "Undo",
     redo: "Redo",
@@ -391,6 +394,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     onThisPage: "On this page",
     insideWidget: "Inside this widget",
     listHint: "Hide what you do not need. A name shows its place in the text.",
+    listHintRemove: "What says “Remove” is only in this version: once you save, it cannot be shown again.",
     listHintShared: "Remove takes a widget off everyone's page. A name shows its place in the text.",
     listWaits:
       "You changed the text, so this list waits. Undo takes your change back; “Visual editor” keeps it and shows the page.",

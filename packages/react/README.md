@@ -15,7 +15,8 @@ import "@wirework/react/styles.css";
   cell chrome (`onEditCell`, `onRemoveCell`, `onLayoutChange`), whose
   handles and buttons name their widget when `cellTitle` is given (a handle
   shows the cell's id without it) and say `removeLabel` where "Remove" is not
-  the word; `arrived` (`ArrivedCell`) is
+  the word — one word, or a function that says it for each cell by its id;
+  `arrived` (`ArrivedCell`) is
   the cell the last edit brought: scrolled into view, framed, its tools
   given the focus (`useCellPlace.ts`, doc/ADR/0026-customization-ux.md); `reloadKey`
   makes the page load again in place; `focusable` gives every cell of the

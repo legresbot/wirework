@@ -476,6 +476,8 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
   /** A placed widget by what it says on the page — its own words, or the data in the store that takes their place. */
   const nameOf = useCallback<CellTitle>((id, cell) => cellTitle(id, cell, (path) => store.get(path)), [store]);
   const titleOf = useCallback((cell: ResolvedCell) => nameOf(cell.key, cell), [nameOf]);
+  const { goesForGood } = editing;
+  const removeLabel = useCallback((cellId: string) => (goesForGood(cellId) ? "Remove" : "Hide"), [goesForGood]);
 
   /**
    * The page's VIEWS (doc/ADR/0006-page-views.md): the team's prebuilt
@@ -592,6 +594,7 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     wrapInCard,
     nameOf,
     titleOf,
+    removeLabel,
     toolbar,
     views,
     /**
