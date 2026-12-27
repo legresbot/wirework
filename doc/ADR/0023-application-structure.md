@@ -1,6 +1,6 @@
 # ADR-0023: The structure of an application that uses Wirework — the demo as the reference
 
-- **Status:** Proposed — not built
+- **Status:** Proposed — partly built by ADR-0029
 - **Deciders:** the product owner
 
 ## 1. Decision
