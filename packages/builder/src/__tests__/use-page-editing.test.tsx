@@ -34,6 +34,8 @@ interface Props {
   roles?: readonly string[] | undefined;
   trees: EditableTrees;
   at?: string | undefined;
+  registry?: ReturnType<typeof registryWith>;
+  layoutEngines?: ReturnType<typeof enginesWith>;
 }
 
 /**
@@ -1413,6 +1415,30 @@ describe("usePageEditing — a new widget waits for Save", () => {
     expect(result.current.shownViewModels.widgets["custom"]).toMatchObject({
       "custom-3": { default: { content: emptyList } },
     });
+  });
+
+  it("regression: gives a widget of many lines the tall cell it asks for, placed in the edit or shown again at the end", () => {
+    const appendCell = vi.fn(listEngine.appendCell);
+    const trees = treesWithThree();
+    // The role's own order, so the hidden one has no place to come back to.
+    trees.viewModels.roles = {
+      admin: { pages: { demo: { view: "admin", templates: { admin: list(page("three"), page("one")) } } } },
+    };
+    const { result } = setup({
+      target: admin,
+      roles: ["admin"],
+      trees,
+      registry: registryWith({ ...counter, cellSize: "tall" }, box),
+      layoutEngines: enginesWith({ ...listEngine, appendCell }),
+    });
+    act(() => result.current.startEditing());
+    appendCell.mockClear();
+    act(() => result.current.restoreCell("two"));
+    expect(keys(result.current)).toEqual(["three", "one", "two"]);
+    act(() => void result.current.placeWidget("counter", bindings, {}));
+    expect(new Set(appendCell.mock.calls.map(([, placed, size]) => `${placed.id} ${size}`))).toEqual(
+      new Set(["two tall", "custom-1 tall"]),
+    );
   });
 
   it("goes into the layout inside a container when that is the one edited", () => {

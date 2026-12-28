@@ -125,6 +125,9 @@ function widgetSection(widget: CatalogWidget): string {
     widget.contains.length === 0
       ? undefined
       : `A CONTAINER: ${widget.contains.map(code).join(", ")} hold${widget.contains.length === 1 ? "s" : ""} a layout, and its templates are nested in its cell.`,
+    widget.cellSize === "tall"
+      ? "It needs height: in a layout whose cells have an `h`, give its cell twice the `h` of that layout engine's example."
+      : undefined,
     listed(
       "**Inputs** (under `inputs`, each a store path):",
       widget.inputs.map(

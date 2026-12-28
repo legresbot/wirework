@@ -1119,7 +1119,7 @@ scenario of another page names it.
 
 ```
 apps/playground/src/
-  host/        boot.ts  router.tsx  routes.ts  app-state.ts  session-loader.ts  grid-table.ts
+  host/        boot.ts  router.tsx  routes.ts  app-state.ts  session-loader.ts  grid-table.ts  text-widgets.ts
   services.ts  migrations.ts  api/
   common/
     pieces.ts  names.json
@@ -1134,11 +1134,10 @@ apps/playground/src/
   pages/
     index.ts
     ag-grid/       table/toolbar-items/top/  table/row-actions/mark/  table/menu-filters/failed-only/
-    editor/        widgets/code-editor/                    the lazy widget
     pagination/    actions/   clear-selected-run  filters-sync-suites  runs-delete-selected  runs-open-selected
     run/           actions/   run-load  runs-retry          shared/load-run.ts
     settings/      actions/   settings-reset-all
-    flexlayout/  infinite-list/  roles/                    the common pieces alone
+    editor/  flexlayout/  infinite-list/  roles/           the common pieces alone
 ```
 
 - Every page has the four JSON files, `page.ts` and `pieces.ts`.

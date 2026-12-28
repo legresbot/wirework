@@ -11,8 +11,8 @@ state comes from `@wirework/builder`'s hooks, which this package is the
 reference implementation of.
 
 Peers: `react`, `antd`, `@ant-design/icons`. Depends on `@wirework/builder`,
-`@wirework/react`, `@wirework/engine`, `@wirework/schema` and CodeMirror
-(`@codemirror/*`).
+`@wirework/react`, `@wirework/engine`, `@wirework/schema` and
+`@wirework/text-editor` (the editor of a page's layout, on CodeMirror).
 
 ```ts
 import "@wirework/antd-builder/styles.css"; // after antd's reset and @wirework/react/styles.css
@@ -57,8 +57,8 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   `structure` alone, too.
 - `PageStructure` (doc/ADR/0033-page-structure-as-text.md) goes AROUND the
   page, and takes what `usePageStructure` returns (`structure`) — which the
-  bar is given too. An edit then opens on the page's structure as text, a
-  CodeMirror editor in the page's place, with Visual editor, Copy and Compare
+  bar is given too. An edit then opens on the page's structure as text, the
+  editor of `@wirework/text-editor` in the page's place, with Visual editor, Copy and Compare
   side by side in the strip. Visual editor shows the page itself; the page,
   and whatever else is inside, stays mounted under the text, and Text editor
   leads from there to the text again. So put `WidgetEditor` inside it: what is
@@ -132,8 +132,8 @@ inside a container in an edit for everyone, `save-as-new-reason` saying why),
 `page-add-widget`, `page-structure`, `page-structure-text` (the editor's text
 field), `page-structure-copy`, `page-structure-compare`,
 `page-structure-back`, `page-structure-show`, `page-structure-problem`,
-`page-structure-page` (what is under the text), `structure-undo` (one for each
-group of changed lines, with `data-kind`: `changed`, `added` or `removed`; the
+`page-structure-page` (what is under the text), `structure` (the editor with
+the buttons above it), `structure-undo` (one for each group of changed lines, with `data-kind`: `changed`, `added` or `removed`; the
 lines themselves carry `data-change`), `structure-differences` (which one it
 is, or how many there are), `structure-previous`, `structure-next` and
 `structure-bring-back` (in the dialog too), the dialog's `structure-compare`

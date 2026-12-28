@@ -29,6 +29,7 @@
     "@wirework/schema": "workspace:*",
     "@wirework/store": "workspace:*",
     "@wirework/table-view": "workspace:*",
+    "@wirework/text-editor": "workspace:*",
     "@wirework/view-data-models-examples": "workspace:*",
     "@wirework/widget-contracts": "workspace:*",
     "@ant-design/icons": "catalog:",
