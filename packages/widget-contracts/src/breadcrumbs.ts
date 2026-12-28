@@ -13,8 +13,11 @@
  *   a label it is text. A crumb with a place that nothing fills is LEFT OUT,
  *   so one list serves every depth of an application: where no run is open,
  *   the line ends before "Run {run}".
- * - The LAST crumb shown is where one is: text, no link, and marked as the
- *   current page. Every other crumb with an address is a link.
+ * - The LAST crumb shown is where one is, and marked as the current page —
+ *   unless it is a choice at which nothing is chosen yet: that one only
+ *   offers to go further. A crumb with an address is a link, the last one
+ *   too: a link pressed with the keyboard may become the last crumb, and the
+ *   keyboard stays on it.
  * - A CHOICE says `choice: true`. What is chosen is the value of its own key
  *   (`values.application` for the crumb `application`), and it is shown by
  *   the option's label; with nothing chosen it says `placeholder`. Any number
@@ -39,8 +42,8 @@
  *   anything; the page it leads to refuses the user itself.
  *
  * Implementations render a navigation named by `label` holding an ordered
- * list; every crumb is `data-testid="breadcrumb"` with `data-key`, the last
- * one with `aria-current="page"`. A choice is a combobox named by the crumb's
+ * list; every crumb is `data-testid="breadcrumb"` with `data-key`, and where
+ * one is has `aria-current="page"`. A choice is a combobox named by the crumb's
  * label whose value is what is chosen, and its options are a listbox. The
  * line never wraps: where there is no room the outermost crumbs are folded
  * into a button that lists them; the last crumb and the choices always stay.

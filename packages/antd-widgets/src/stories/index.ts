@@ -11,6 +11,7 @@ export type { PlaygroundOptions } from "./playground";
 export { inside, listEngine } from "./story-engine";
 export {
   alertConformance,
+  breadcrumbsConformance,
   buttonConformance,
   cardConformance,
   checkboxConformance,

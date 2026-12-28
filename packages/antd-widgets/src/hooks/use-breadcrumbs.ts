@@ -4,7 +4,7 @@
  * is, what a press or a pick says — and, in useCrumbFold, which crumbs are
  * folded while the line has no room for them.
  */
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from "react";
 import type { Emit, ReadableStore } from "@wirework/schema";
 import { usePort } from "@wirework/react";
 import {
@@ -46,7 +46,11 @@ export function useBreadcrumbs(
 
   // Where one is: the last crumb — but a choice nothing was chosen at yet is only an offer to go further.
   const current = crumbs.filter((crumb) => crumb.choice?.value !== "").at(-1)?.key;
-  const { holdLine, folded, tight } = useCrumbFold(crumbs, current);
+  const line = useRef<HTMLElement | null>(null);
+  const holdLine = useCallback((shown: { nativeElement: HTMLElement } | null) => {
+    line.current = shown?.nativeElement ?? null;
+  }, []);
+  const { folded, tight } = useCrumbFold(line, crumbs, current);
   const places = useMemo(() => placesOf(crumbs, folded, current), [crumbs, folded, current]);
 
   /** A crumb's link was pressed: the page is told — unless the browser answers it, by opening another tab. */
@@ -58,6 +62,28 @@ export function useBreadcrumbs(
     },
     [emit],
   );
+
+  /** The folded crumb followed last, until it is in the line. */
+  const followed = useRef<string | undefined>(undefined);
+  const followFolded = useCallback(
+    (crumb: Crumb) => {
+      followed.current = crumb.key;
+      follow(crumb);
+    },
+    [follow],
+  );
+  // Where one goes behind the button often leaves nothing to fold. The button the keyboard was on is gone then, and
+  // the keyboard goes to the crumb that was followed — unless something else has it by now.
+  useLayoutEffect(() => {
+    const { current: key } = followed;
+    if (key === undefined || places.some((place) => place.kind === "crumb" && place.crumb.key === key && place.folded))
+      return;
+    followed.current = undefined;
+    if (document.activeElement !== document.body) return;
+    const shown = line.current?.querySelector<HTMLElement>(`[data-crumb="${CSS.escape(key)}"] :is(a, button)`);
+    shown?.focus({ preventScroll: true });
+  }, [places]);
+
   const choose = useCallback(
     (crumb: Crumb, option: OfferedOption) => {
       if (option.disabled) return;
@@ -72,7 +98,7 @@ export function useBreadcrumbs(
     [emit, items, values],
   );
 
-  return { holdLine, tight, places, follow, choose, loading: paths.options !== undefined };
+  return { holdLine, tight, places, follow, followFolded, choose, loading: paths.options !== undefined };
 }
 
 /** The crumbs in order, with one button before each run of folded ones. */
@@ -120,13 +146,10 @@ function separatorWidth(list: Element): number {
  * the crumbs change, when a font arrives.
  */
 function useCrumbFold(
+  line: RefObject<HTMLElement | null>,
   crumbs: readonly Crumb[],
   current: string | undefined,
-): { holdLine: (shown: { nativeElement: HTMLElement } | null) => void; folded: ReadonlySet<string>; tight: boolean } {
-  const line = useRef<HTMLElement | null>(null);
-  const holdLine = useCallback((shown: { nativeElement: HTMLElement } | null) => {
-    line.current = shown?.nativeElement ?? null;
-  }, []);
+): { folded: ReadonlySet<string>; tight: boolean } {
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [tight, setTight] = useState(false);
 
@@ -153,7 +176,7 @@ function useCrumbFold(
     watch.observe(list);
     for (const place of list.children) watch.observe(place);
     return () => watch.disconnect();
-  }, [crumbs, current]);
+  }, [line, crumbs, current]);
 
-  return { holdLine, folded, tight };
+  return { folded, tight };
 }

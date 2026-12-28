@@ -827,6 +827,11 @@
   color: var(--ant-breadcrumb-last-item-color, rgba(0, 0, 0, 0.88));
 }
 
+/* Also where it is a link: antd greys every link of the line. */
+.ww-breadcrumbs .ww-crumb[data-current="true"] > a.ww-crumb__text {
+  color: inherit;
+}
+
 /* The last crumb gives way first — to LAST_WIDTH in use-breadcrumbs.ts —, a choice only when nothing else has room to give. */
 .ww-breadcrumbs .ant-breadcrumb-item:has(.ww-crumb[data-current="true"]) {
   flex-shrink: 1;

@@ -1,6 +1,9 @@
+import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { Breadcrumb, ConfigProvider, theme, type ThemeConfig } from "antd";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { antdBreadcrumbs } from "../widgets/antd-breadcrumbs";
+import { breadcrumbsConformance } from "./conformance";
 import { WidgetStory } from "./harness";
 import { playground } from "./playground";
 
@@ -11,6 +14,15 @@ type Story = StoryObj<typeof meta>;
 
 /** Change the crumbs in `items`, what fills their places in `values`, and the width of the cell to see the line fold. */
 export const Playground: Story = playground(antdBreadcrumbs);
+
+// The `breadcrumbs` contract's conformance set.
+const conformance = breadcrumbsConformance(antdBreadcrumbs);
+export const Links: Story = conformance.Links;
+export const ChoiceThatLeads: Story = conformance.ChoiceThatLeads;
+export const ChoiceWithoutAddress: Story = conformance.ChoiceWithoutAddress;
+export const NothingChosen: Story = conformance.NothingChosen;
+export const DisabledOption: Story = conformance.DisabledOption;
+export const OnItsWay: Story = conformance.OnItsWay;
 
 const APPLICATIONS = [
   { value: "billing", label: "Billing", group: "Money", icon: "file" },
@@ -31,81 +43,404 @@ const ITEMS = [
   { key: "run", label: "Run {run}" },
 ];
 
-const story = (key: string, more: { viewModel?: Record<string, unknown>; seed?: object; cellWidth?: number } = {}) => (
+/** With an address too the name is a link, and the arrow beside it opens the list. */
+const LINK_AND_CHOICE = ITEMS.map((item) =>
+  item.key === "application" ? { ...item, href: "/applications/{application}" } : item,
+);
+
+interface StoryWants {
+  viewModel?: Record<string, unknown>;
+  seed?: object;
+  cellWidth?: number;
+  showStore?: boolean;
+}
+
+const story = (key: string, { viewModel, seed, ...cell }: StoryWants = {}) => (
   <WidgetStory
     key={key}
     definition={antdBreadcrumbs}
-    seed={{ route: { application: "billing", run: "123456" }, applications: APPLICATIONS, ...more.seed }}
+    seed={{ route: { application: "billing", run: "123456" }, applications: APPLICATIONS, ...seed }}
     viewModel={{
       inputs: { values: "route", options: "applications" },
       on: { selected: [{ set: "went", from: "href" }], chosen: [{ set: "route", from: "values" }] },
       label: "Where you are",
       items: ITEMS,
-      ...more.viewModel,
+      ...viewModel,
     }}
-    {...(more.cellWidth === undefined ? {} : { cellWidth: more.cellWidth })}
+    {...cell}
   />
 );
 
 const page = () => within(document.body);
+type Canvas = ReturnType<typeof within>;
+const choiceOf = (canvas: Canvas, name = "Application") => canvas.getByRole("combobox", { name });
+const searchBox = () => page().getByRole("combobox", { name: "Search Application" });
+const store = (canvas: Canvas) => canvas.getByTestId("story-store");
 
-/** The line, and what a press and a pick say: the address of a crumb, and the address of the option with the run gone. */
-export const Line: Story = {
-  render: () => story("line"),
-  play: async ({ canvas }) => {
-    const line = canvas.getByRole("navigation", { name: "Where you are" });
-    await expect(within(line).getByText("Run 123456")).toHaveAttribute("aria-current", "page");
-    await userEvent.click(within(line).getByRole("link", { name: "Runs" }));
-    const store = canvas.getByTestId("story-store");
-    await waitFor(() => expect(store).toHaveTextContent('"went": "/applications/billing/runs"'));
-    await userEvent.click(within(line).getByRole("combobox", { name: "Application" }));
-    await userEvent.click(await page().findByRole("option", { name: "Shop" }));
-    await waitFor(() => expect(store).toHaveTextContent('"went": "/applications/shop/runs"'));
+/* ------------------------------ antd's look ------------------------------ */
+
+/** Something drawn in a line: a text or an icon, how it looks, and where it stands in its box, px. */
+interface Part {
+  look: string;
+  place: readonly number[];
+}
+
+/** All that is drawn in `box`, in order: every text and every icon — not what is only there to be read aloud. */
+function drawn(box: HTMLElement): Part[] {
+  const from = box.getBoundingClientRect();
+  const parts: Part[] = [];
+  const add = (what: string, element: Element, at: DOMRect) => {
+    const { color, fontSize, fontWeight, clipPath } = getComputedStyle(element);
+    if (clipPath !== "none") return;
+    const place = [at.left - from.left, at.top - from.top, at.width, at.height];
+    parts.push({ look: `${what} ${color} ${fontSize} ${fontWeight}`, place });
+  };
+  const walker = document.createTreeWalker(box, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    if (node instanceof SVGSVGElement) add("icon", node, node.getBoundingClientRect());
+    else if (node instanceof Text && node.parentElement !== null) {
+      const range = document.createRange();
+      range.selectNode(node);
+      add(node.data, node.parentElement, range.getBoundingClientRect());
+    }
+  }
+  return parts;
+}
+
+/** What of `ours` is not as in `own`: another look, or a pixel and more away. */
+function differences(ours: readonly Part[], own: readonly Part[]): string[] {
+  const said = (part: Part | undefined) => (part === undefined ? "nothing" : `${part.look} at ${part.place.join("/")}`);
+  const near = (one: Part | undefined, other: Part | undefined) =>
+    one?.look === other?.look &&
+    (one?.place ?? []).every((pixels, side) => Math.abs(pixels - (other?.place[side] ?? Infinity)) < 1);
+  return Array.from({ length: Math.max(ours.length, own.length) }, (_, index) => index)
+    .filter((index) => !near(ours[index], own[index]))
+    .map((index) => `${said(ours[index])}, in antd's: ${said(own[index])}`);
+}
+
+const link = (text: string, href: string) => ({ title: text, href });
+const applicationMenu = { items: [{ key: "shop", label: "Shop" }] };
+
+/** The same lines twice: the widget's, and antd's own Breadcrumb with the same crumbs. */
+const LINES = [
+  {
+    name: "whole",
+    widget: {},
+    antd: [
+      link("Applications", "/applications"),
+      { title: "Billing", menu: applicationMenu },
+      link("Runs", "/applications/billing/runs"),
+      { title: "Run 123456" },
+    ],
   },
+  {
+    name: "link-and-arrow",
+    widget: { viewModel: { items: LINK_AND_CHOICE } },
+    antd: [
+      link("Applications", "/applications"),
+      { ...link("Billing", "/applications/billing"), menu: applicationMenu },
+      link("Runs", "/applications/billing/runs"),
+      { title: "Run 123456" },
+    ],
+  },
+  {
+    // The last crumb is a link of the widget and none of antd's, and looks the same.
+    name: "ends-in-a-link",
+    widget: { seed: { route: { application: "billing" } } },
+    antd: [link("Applications", "/applications"), { title: "Billing", menu: applicationMenu }, { title: "Runs" }],
+  },
+];
+
+const beside = (own: ThemeConfig = {}) => (
+  <ConfigProvider theme={own}>
+    {LINES.map(({ name, widget, antd }) => (
+      <div key={name} data-testid={name} style={{ padding: 16 }}>
+        <div data-testid="widget">{story(name, { ...widget, showStore: false })}</div>
+        <div data-testid="antd" style={{ marginTop: 16 }}>
+          <Breadcrumb items={antd} />
+        </div>
+      </div>
+    ))}
+  </ConfigProvider>
+);
+
+const sameAsAntd: NonNullable<Story["play"]> = async ({ canvas }) => {
+  for (const { name, antd } of LINES) {
+    const pair = within(canvas.getByTestId(name));
+    const own = drawn(pair.getByTestId("antd"));
+    // Its crumbs, a separator between each two, and the arrow: the comparison compares something.
+    await expect(own).toHaveLength(2 * antd.length);
+    await waitFor(() => expect(differences(drawn(pair.getByTestId("widget")), own)).toEqual([]));
+  }
 };
 
-/** Without an address the choice is a value of the page: the page's own reaction keeps it, and the run is gone from the line. */
-export const ChoiceKeptByThePage: Story = {
+/** At rest the line looks as antd's own Breadcrumb: every text, separator and arrow in the same place, as wide and in the same colour. */
+export const LooksAsAntdDrawsIt: Story = { render: () => beside(), play: sameAsAntd };
+
+/** What an application sets for Breadcrumb in its theme shows in the widget as it does in antd's own. */
+export const TakesTheApplicationsTheme: Story = {
   render: () =>
-    story("kept", {
-      viewModel: { items: ITEMS.map((item) => (item.key === "application" ? { ...item, to: undefined } : item)) },
+    beside({
+      algorithm: theme.darkAlgorithm,
+      token: { fontSize: 16 },
+      components: { Breadcrumb: { separatorMargin: 14, lastItemColor: "#d4380d", linkColor: "#13a8a8" } },
     }),
-  play: async ({ canvas }) => {
-    const choice = canvas.getByRole("combobox", { name: "Application" });
-    choice.focus();
-    await userEvent.keyboard("{ArrowDown}");
-    await waitFor(() => expect(page().getByRole("combobox", { name: "Search Application" })).toHaveFocus());
-    await userEvent.keyboard("sea");
-    await expect(page().getAllByRole("option")).toHaveLength(1);
-    await userEvent.keyboard("{Enter}");
-    await waitFor(() => expect(choice).toHaveTextContent("Search"));
-    await expect(choice).toHaveFocus();
-    await expect(canvas.queryByText("Run 123456")).toBeNull();
-    await expect(canvas.getByText("Runs")).toHaveAttribute("aria-current", "page");
-  },
+  parameters: { backgrounds: { default: "dark" } },
+  play: sameAsAntd,
 };
 
-/** With an address too the name is a link and the arrow beside it opens the choice. */
-export const LinkAndChoice: Story = {
+/* ------------------------------ the keyboard ------------------------------ */
+
+/** A link pressed with the keyboard becomes the last crumb, and the keyboard is still on it: Tab goes on from there. */
+export const KeyboardStaysOnTheLastCrumb: Story = {
   render: () =>
-    story("both", {
+    story("keyboard-stays", {
       viewModel: {
-        items: ITEMS.map((item) =>
-          item.key === "application" ? { ...item, href: "/applications/{application}" } : item,
-        ),
+        on: {
+          selected: [
+            { set: "went", from: "href" },
+            { set: "route.run", value: "" },
+          ],
+        },
       },
     }),
+  play: async ({ canvas }) => {
+    const runs = canvas.getByRole("link", { name: "Runs" });
+    runs.focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(canvas.queryByText("Run 123456")).toBeNull());
+    await expect(canvas.getByRole("link", { name: "Runs" })).toHaveAttribute("aria-current", "page");
+    await expect(canvas.getByRole("link", { name: "Runs" })).toHaveFocus();
+  },
 };
 
-/** The list is on its way. */
-export const Loading: Story = { render: () => story("loading", { seed: { applications: undefined } }) };
+/** From eight options on there is a search: every word counts, the keyboard walks what was found, and Enter picks. */
+export const FoundByTyping: Story = {
+  render: () => story("found"),
+  play: async ({ canvas }) => {
+    choiceOf(canvas).focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await waitFor(() => expect(searchBox()).toHaveFocus());
+    await expect(page().getByRole("group", { name: "Storefront" })).toHaveTextContent("Shop");
+    await userEvent.keyboard("no such thing");
+    await expect(page().queryByRole("option")).toBeNull();
+    await expect(page().getByRole("status")).toHaveTextContent("Nothing found for “no such thing”");
+    await userEvent.clear(searchBox());
+    await userEvent.keyboard("catalog prod");
+    await expect(page().getAllByRole("option")).toHaveLength(1);
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(store(canvas)).toHaveTextContent('"went": "/applications/catalog/runs"'));
+    await expect(choiceOf(canvas)).toHaveFocus();
+  },
+};
 
-/** No room: the outermost are folded, where one is and the choice stay. */
+/** The arrow keys start at what is chosen, go around, and pass by what is disabled. */
+export const WalkedWithTheArrows: Story = {
+  render: () => story("walked"),
+  play: async ({ canvas }) => {
+    const at = () => document.getElementById(searchBox().getAttribute("aria-activedescendant") ?? "");
+    choiceOf(canvas).focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await waitFor(() => expect(searchBox()).toHaveFocus());
+    await expect(at()).toHaveTextContent("Billing");
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
+    await expect(at()).toHaveTextContent("Shop");
+    await userEvent.keyboard("{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}");
+    await expect(at()).toHaveTextContent("Deploys");
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(at()).toHaveTextContent("Billing");
+  },
+};
+
+/**
+ * A short list has no search box: a letter goes to the next option that starts with it. Escape closes the list and
+ * picks nothing; the keyboard is on the crumb again — and nothing around the line answers that Escape too.
+ */
+export const ShortListClosedByEscape: Story = {
+  render: () => story("closed", { seed: { applications: APPLICATIONS.slice(0, 3) } }),
+  play: async ({ canvas }) => {
+    const choice = choiceOf(canvas);
+    choice.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    const list = await page().findByRole("listbox", { name: "Application" });
+    await waitFor(() => expect(list).toHaveFocus());
+    await expect(page().queryByRole("combobox", { name: "Search Application" })).toBeNull();
+    await userEvent.keyboard("i");
+    const at = document.getElementById(list.getAttribute("aria-activedescendant") ?? "");
+    await expect(at).toHaveTextContent("Invoices");
+    const heard = fn();
+    window.addEventListener("keydown", heard);
+    await userEvent.keyboard("{Escape}");
+    window.removeEventListener("keydown", heard);
+    await expect(heard).not.toHaveBeenCalled();
+    await expect(choice).toHaveFocus();
+    await expect(choice).toHaveAttribute("aria-expanded", "false");
+    await expect(store(canvas)).not.toHaveTextContent("went");
+  },
+};
+
+/** regression: opened again while it still fades away, the list is the same element — and takes the keyboard all the same. */
+export const OpenedAgainAtOnce: Story = {
+  render: () => story("again"),
+  play: async ({ canvas }) => {
+    choiceOf(canvas).focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await waitFor(() => expect(searchBox()).toHaveFocus());
+    await userEvent.keyboard("shop{Escape}{ArrowDown}");
+    await waitFor(() => expect(searchBox()).toHaveFocus());
+    // With nothing typed: what was looked for is of the time before.
+    await expect(searchBox()).toHaveValue("");
+    await expect(page().getAllByRole("option")).toHaveLength(APPLICATIONS.length);
+  },
+};
+
+/** Going there may open the page anew, and the line on it: the keyboard comes back to the crumb it picked at. */
+function PageOpenedAnew() {
+  const [went, setWent] = useState("");
+  return (
+    <WidgetStory
+      key={went}
+      definition={antdBreadcrumbs}
+      seed={{ route: { application: went === "" ? "billing" : "shop" }, applications: APPLICATIONS }}
+      data={{ went }}
+      onData={(_, href) => setWent(String(href))}
+      viewModel={{
+        inputs: { values: "route", options: "applications" },
+        on: { selected: [{ set: "went", from: "href" }] },
+        items: ITEMS,
+      }}
+    />
+  );
+}
+export const PageOpensAnewAfterAPick: Story = {
+  render: () => <PageOpenedAnew />,
+  play: async ({ canvas }) => {
+    const before = choiceOf(canvas);
+    before.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await waitFor(() => expect(searchBox()).toHaveFocus());
+    await userEvent.keyboard("shop{Enter}");
+    await waitFor(() => expect(choiceOf(canvas)).toHaveTextContent("Shop"));
+    await expect(before).not.toBeInTheDocument();
+    await waitFor(() => expect(choiceOf(canvas)).toHaveFocus());
+  },
+};
+
+/* ------------------------------- the choice ------------------------------- */
+
+/** With an address the name leads there, and the arrow beside it opens the list — to a screen reader with what is chosen. */
+export const LinkAndChoice: Story = {
+  render: () => story("both", { viewModel: { items: LINK_AND_CHOICE } }),
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("link", { name: "Billing" }));
+    await waitFor(() => expect(store(canvas)).toHaveTextContent('"went": "/applications/billing"'));
+    await expect(page().queryByRole("listbox")).toBeNull();
+    const arrow = choiceOf(canvas);
+    await expect(arrow).toHaveTextContent("Billing");
+    await userEvent.click(arrow);
+    await userEvent.click(await page().findByRole("option", { name: "Shop" }));
+    await waitFor(() => expect(store(canvas)).toHaveTextContent('"went": "/applications/shop/runs"'));
+    await expect(arrow).toHaveFocus();
+  },
+};
+
+/** Two crumbs choose, each from its own list; what was chosen behind the first is gone when that one changes. */
+export const TwoChoices: Story = {
+  render: () =>
+    story("two", {
+      seed: {
+        route: { application: "billing", environment: "production" },
+        applications: {
+          application: APPLICATIONS.slice(0, 3),
+          environment: [
+            { value: "production", label: "Production" },
+            { value: "staging", label: "Staging" },
+          ],
+        },
+      },
+      viewModel: {
+        items: [
+          { key: "application", label: "Application", choice: true },
+          { key: "environment", label: "Environment", choice: true },
+        ],
+      },
+    }),
+  play: async ({ canvas }) => {
+    await userEvent.click(choiceOf(canvas, "Environment"));
+    await userEvent.click(await page().findByRole("option", { name: "Staging" }));
+    await waitFor(() => expect(choiceOf(canvas, "Environment")).toHaveTextContent("Staging"));
+    await expect(choiceOf(canvas)).toHaveTextContent("Billing");
+    await userEvent.click(choiceOf(canvas));
+    await userEvent.click(await page().findByRole("option", { name: "Checkout" }));
+    await waitFor(() => expect(choiceOf(canvas)).toHaveTextContent("Checkout"));
+    await expect(choiceOf(canvas, "Environment")).toHaveTextContent("Select…");
+  },
+};
+
+/** The list arrives while it is open: the options stand where "Loading…" stood. */
+function ListArrives() {
+  const [arrived, setArrived] = useState(false);
+  return (
+    <>
+      <WidgetStory
+        definition={antdBreadcrumbs}
+        seed={{ route: { application: "billing" } }}
+        data={{ applications: arrived ? APPLICATIONS : undefined }}
+        viewModel={{ inputs: { values: "route", options: "applications" }, items: ITEMS }}
+      />
+      <button type="button" onFocus={() => setArrived(true)}>
+        The list arrives
+      </button>
+    </>
+  );
+}
+export const ListArrivesWhileOpen: Story = {
+  render: () => <ListArrives />,
+  play: async ({ canvas }) => {
+    await userEvent.click(choiceOf(canvas));
+    // The list opens with a fade: visible when it ends.
+    await waitFor(() => expect(page().getByText("Loading…")).toBeVisible());
+    canvas.getByRole("button", { name: "The list arrives" }).focus();
+    await expect(await page().findByRole("option", { name: "Shop" })).toBeInTheDocument();
+    await expect(page().queryByText("Loading…")).toBeNull();
+    await expect(choiceOf(canvas)).toHaveTextContent("Billing");
+  },
+};
+
+/* -------------------------------- the room -------------------------------- */
+
+/** No room: the outermost are folded into one button, where one is and the choice stay — and come back with the room. */
 export const Narrow: Story = {
   render: () => story("narrow", { cellWidth: 260 }),
   play: async ({ canvas }) => {
-    await waitFor(() => expect(canvas.getByRole("button", { name: "Show Applications" })).toBeVisible());
-    await expect(canvas.getByRole("combobox", { name: "Application" })).toBeVisible();
+    const fold = await canvas.findByRole("button", { name: "Show Applications" });
+    await expect(choiceOf(canvas)).toBeVisible();
     await expect(canvas.getByText("Run 123456")).toBeVisible();
+    await expect(canvas.queryByRole("link", { name: "Applications" })).toBeNull();
+    await userEvent.click(fold);
+    await userEvent.click(await page().findByRole("menuitem", { name: "Applications" }));
+    await waitFor(() => expect(store(canvas)).toHaveTextContent('"went": "/applications"'));
+    const cell = canvas.getByRole("navigation").closest<HTMLElement>(".ww-cell");
+    if (cell === null) throw new Error("The line stands in no cell");
+    cell.style.width = "700px";
+    await waitFor(() => expect(canvas.getByRole("link", { name: "Applications" })).toBeVisible());
+    await expect(canvas.queryByRole("button", { name: /^Show / })).toBeNull();
+  },
+};
+
+/** A name longer than the line is cut and still whole in its tip; the choice before it can be pressed. */
+export const LongNames: Story = {
+  render: () =>
+    story("long", {
+      cellWidth: 320,
+      seed: { route: { application: "billing", run: "a run with a name as long as somebody likes to make it" } },
+    }),
+  play: async ({ canvas }) => {
+    const last = canvas.getByText("Run a run with a name as long as somebody likes to make it");
+    await expect(last).toHaveAttribute("title", last.textContent);
+    await waitFor(() => expect(last.scrollWidth).toBeGreaterThan(last.clientWidth));
+    const line = canvas.getByRole("navigation").getBoundingClientRect();
+    await expect(last.getBoundingClientRect().right).toBeLessThanOrEqual(line.right + 0.5);
+    await expect(choiceOf(canvas)).toBeVisible();
   },
 };

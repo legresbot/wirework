@@ -1415,6 +1415,127 @@ export function dialogConformance(
   };
 }
 
+const CRUMBS = [
+  { key: "applications", label: "Applications", href: "/applications" },
+  { key: "application", label: "Application", choice: true, to: "/applications/{application}/runs" },
+  { key: "runs", label: "Runs", href: "/applications/{application}/runs" },
+  { key: "run", label: "Run {run}" },
+];
+const CRUMB_OPTIONS = [
+  { value: "billing", label: "Billing" },
+  { value: "shop", label: "Shop" },
+  { value: "payroll", label: "Payroll", disabled: true },
+];
+
+/**
+ * `breadcrumbs` contract: a navigation named by the label with the crumbs in order, the last one the current page; a
+ * press on a link is `selected` with its address; a choice is a combobox named by its crumb, and what is picked is
+ * `selected` with an address — the values of the crumbs behind it gone — or `chosen` where it has none.
+ */
+export function breadcrumbsConformance(
+  definition: AnyWidgetDefinition,
+): Record<
+  "Links" | "ChoiceThatLeads" | "ChoiceWithoutAddress" | "NothingChosen" | "DisabledOption" | "OnItsWay",
+  Story
+> {
+  const story = (key: string, more: { seed?: object; items?: readonly object[] } = {}) => (
+    <WidgetStory
+      key={key}
+      definition={definition}
+      seed={{ route: { application: "billing", run: "123456" }, applications: CRUMB_OPTIONS, ...more.seed }}
+      viewModel={{
+        inputs: { values: "route", options: "applications" },
+        on: { selected: [{ set: "went", from: "href" }], chosen: [{ set: "route", from: "values" }] },
+        label: "Where you are",
+        items: more.items ?? CRUMBS,
+      }}
+    />
+  );
+  const line = (canvas: ReturnType<typeof within>) => canvas.getByRole("navigation", { name: "Where you are" });
+  const store = (canvas: ReturnType<typeof within>) => canvas.getByTestId("story-store");
+  return {
+    Links: {
+      render: () => story("links"),
+      play: async ({ canvas, userEvent }) => {
+        const crumbs = within(line(canvas)).getAllByTestId("breadcrumb");
+        await expect(crumbs.map((crumb) => crumb.dataset["key"])).toEqual([
+          "applications",
+          "application",
+          "runs",
+          "run",
+        ]);
+        await expect(within(line(canvas)).getByText("Run 123456")).toHaveAttribute("aria-current", "page");
+        await expect(line(canvas).querySelectorAll("[aria-current]")).toHaveLength(1);
+        const runs = within(line(canvas)).getByRole("link", { name: "Runs" });
+        await expect(runs).toHaveAttribute("href", "/applications/billing/runs");
+        await userEvent.click(runs);
+        await waitFor(() => expect(store(canvas)).toHaveTextContent('"went": "/applications/billing/runs"'));
+      },
+    },
+    ChoiceThatLeads: {
+      render: () => story("leads"),
+      play: async ({ canvas, userEvent }) => {
+        const choice = within(line(canvas)).getByRole("combobox", { name: "Application" });
+        await expect(choice).toHaveTextContent("Billing");
+        await userEvent.click(choice);
+        await expect(await page().findByRole("option", { name: "Billing" })).toHaveAttribute("aria-selected", "true");
+        await userEvent.click(page().getByRole("option", { name: "Shop" }));
+        await waitFor(() => expect(store(canvas)).toHaveTextContent('"went": "/applications/shop/runs"'));
+        // The widget says where to; where one IS stays what the page says.
+        await expect(store(canvas)).toHaveTextContent('"application": "billing"');
+      },
+    },
+    ChoiceWithoutAddress: {
+      render: () =>
+        story("without", { items: CRUMBS.map((item) => (item.choice === true ? { ...item, to: undefined } : item)) }),
+      play: async ({ canvas, userEvent }) => {
+        const choice = within(line(canvas)).getByRole("combobox", { name: "Application" });
+        await userEvent.click(choice);
+        await userEvent.click(await page().findByRole("option", { name: "Shop" }));
+        await waitFor(() => expect(choice).toHaveTextContent("Shop"));
+        // A run of Billing is not one of Shop: the line ends before it.
+        await expect(within(line(canvas)).queryByText("Run 123456")).toBeNull();
+        await expect(within(line(canvas)).getByText("Runs")).toHaveAttribute("aria-current", "page");
+        await expect(store(canvas)).not.toHaveTextContent("123456");
+      },
+    },
+    NothingChosen: {
+      render: () => story("nothing", { seed: { route: {} } }),
+      play: async ({ canvas }) => {
+        await expect(within(line(canvas)).getByRole("combobox", { name: "Application" })).toHaveTextContent("Select…");
+        await expect(within(line(canvas)).queryByText("Runs")).toBeNull();
+        // The choice only offers to go further: one is still at the crumb before it.
+        await expect(within(line(canvas)).getByText("Applications")).toHaveAttribute("aria-current", "page");
+      },
+    },
+    DisabledOption: {
+      render: () => story("disabled"),
+      play: async ({ canvas, userEvent }) => {
+        await userEvent.click(within(line(canvas)).getByRole("combobox", { name: "Application" }));
+        const payroll = await page().findByRole("option", { name: "Payroll" });
+        await expect(payroll).toHaveAttribute("aria-disabled", "true");
+        await userEvent.click(payroll);
+        // Neither gone to nor chosen, and the list is still there to choose from.
+        await expect(store(canvas)).not.toHaveTextContent("went");
+        await expect(store(canvas)).toHaveTextContent('"application": "billing"');
+        await expect(page().getByRole("option", { name: "Shop" })).toBeInTheDocument();
+      },
+    },
+    OnItsWay: {
+      render: () => story("on-its-way", { seed: { applications: undefined } }),
+      play: async ({ canvas, userEvent }) => {
+        const choice = within(line(canvas)).getByRole("combobox", { name: "Application" });
+        // Nobody has said what it is called: its value stands for it.
+        await expect(choice).toHaveTextContent("billing");
+        await userEvent.click(choice);
+        // The list opens with a fade: visible when it ends.
+        await waitFor(() => expect(page().getByText("Loading…")).toBeVisible());
+        await expect(page().queryByRole("option")).toBeNull();
+      },
+    },
+  };
+}
+
 const PIPELINE = [
   { key: "queued", label: "Queued" },
   { key: "running", label: "Running" },

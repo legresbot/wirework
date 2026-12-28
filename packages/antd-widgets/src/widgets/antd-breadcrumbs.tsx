@@ -10,12 +10,13 @@
  * A factory, like the menu: `createAntdBreadcrumbs({ icons })` for a host's
  * own icons by name — the same ones its menu has.
  */
+import { useRef } from "react";
 import { EllipsisOutlined } from "@ant-design/icons";
 import { Breadcrumb, Dropdown } from "antd";
 import type { ContractProps } from "@wirework/schema";
 import { implementContract } from "@wirework/react";
 import { breadcrumbsContract, type Crumb } from "@wirework/widget-contracts";
-import { useBreadcrumbs, type LinePlace } from "../hooks/use-breadcrumbs";
+import { forTheBrowser, useBreadcrumbs, type LinePlace } from "../hooks/use-breadcrumbs";
 import { STANDARD_MENU_ICONS, type AntdMenuOptions } from "./antd-menu";
 import { CrumbChoice, CrumbIcon } from "./crumb-choice";
 
@@ -24,10 +25,13 @@ export type BreadcrumbsEvents = (typeof breadcrumbsContract)["events"];
 
 /** The crumbs folded for want of room, behind one button in their place. */
 function FoldedCrumbs({ crumbs, follow }: { crumbs: readonly Crumb[]; follow: (crumb: Crumb) => void }) {
+  const button = useRef<HTMLButtonElement>(null);
   return (
     <Dropdown
       trigger={["click"]}
       placement="bottomLeft"
+      // The keyboard goes into the menu it opened: there is nothing else to do at a button that only opens one.
+      autoFocus
       menu={{
         items: crumbs.map((crumb) => ({
           key: crumb.key,
@@ -36,13 +40,15 @@ function FoldedCrumbs({ crumbs, follow }: { crumbs: readonly Crumb[]; follow: (c
         })),
         onClick: ({ key, domEvent }) => {
           const crumb = crumbs.find((candidate) => candidate.key === key);
-          if (crumb === undefined || domEvent.metaKey || domEvent.ctrlKey || domEvent.shiftKey) return;
+          if (crumb === undefined || forTheBrowser(domEvent)) return;
           domEvent.preventDefault();
+          button.current?.focus({ preventScroll: true });
           follow(crumb);
         },
       }}
     >
       <button
+        ref={button}
         type="button"
         className="ww-crumb__opener ww-crumb__opener--fold"
         aria-label={`Show ${crumbs.map((crumb) => crumb.text).join(", ")}`}
@@ -61,31 +67,27 @@ export function createAntdBreadcrumbs({ icons: own }: AntdMenuOptions = {}) {
   function AntdBreadcrumbs({ viewModel, store, emit }: ContractProps<typeof breadcrumbsContract>) {
     const { holdLine, ...view } = useBreadcrumbs(store, emit, viewModel.inputs, viewModel);
 
-    /** A crumb's own words: where one is, a link, or — without an address — text. */
+    /**
+     * A crumb's own words: a link where it has an address, else text. Where one is stays a link too: a link pressed
+     * with the keyboard often BECOMES the last crumb, and the keyboard is on it.
+     */
     const words = (crumb: Crumb, current: boolean) => {
+      const said = {
+        className: "ww-crumb__text",
+        "data-crumb-text": true,
+        title: crumb.text,
+        ...(current ? { "aria-current": "page" as const } : {}),
+      };
       const inside = (
         <>
           <CrumbIcon icons={icons} name={crumb.icon} />
           {crumb.text}
         </>
       );
-      return crumb.href === undefined || current ? (
-        <span
-          className="ww-crumb__text"
-          data-crumb-text
-          title={crumb.text}
-          {...(current ? { "aria-current": "page" as const } : {})}
-        >
-          {inside}
-        </span>
+      return crumb.href === undefined ? (
+        <span {...said}>{inside}</span>
       ) : (
-        <a
-          className="ww-crumb__text"
-          data-crumb-text
-          href={crumb.href}
-          title={crumb.text}
-          onClick={(event) => view.follow(crumb, event)}
-        >
+        <a {...said} href={crumb.href} onClick={(event) => view.follow(crumb, event)}>
           {inside}
         </a>
       );
@@ -93,7 +95,7 @@ export function createAntdBreadcrumbs({ icons: own }: AntdMenuOptions = {}) {
 
     const titleOf = (place: LinePlace) =>
       place.kind === "fold" ? (
-        <FoldedCrumbs crumbs={place.crumbs} follow={view.follow} />
+        <FoldedCrumbs crumbs={place.crumbs} follow={view.followFolded} />
       ) : (
         <span
           className="ww-crumb"
