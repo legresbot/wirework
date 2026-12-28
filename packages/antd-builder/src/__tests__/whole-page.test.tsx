@@ -493,6 +493,16 @@ describe("a mistake in the whole page", () => {
     expect(button("Save for everyone").disabled).toBe(true);
   });
 
+  it("is a widget or an action that another page made for itself", async () => {
+    const scopeOf = (sort: string, name: string) =>
+      sort === "widgets" && name === "panels" ? { page: "runs" } : undefined;
+    await open({ containers: true, pieces: { entries: [], scopeOf } });
+    show("Whole page");
+    write('"widget": "counter"', '"widget": "panels"');
+    expect(atLine()?.textContent).toBe("“panels” is only for the page “runs”.");
+    expect(button("Save for everyone").disabled).toBe(true);
+  });
+
   it("is where the text stops being JSON", async () => {
     await open();
     show("Whole page");

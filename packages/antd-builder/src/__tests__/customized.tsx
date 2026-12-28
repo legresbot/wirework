@@ -19,6 +19,7 @@ import {
   type SaveOutcome,
 } from "@wirework/builder";
 import { createAppearances, createPredicates, describeCatalog } from "@wirework/engine";
+import type { Pieces } from "@wirework/schema";
 import { createStore } from "@wirework/store";
 import { CustomizeBar, type CustomizeBarProps } from "../customize-bar";
 import { PageStructure } from "../page-structure";
@@ -80,6 +81,8 @@ export interface CustomizedProps {
   containers?: boolean | undefined;
   /** With the forms of a page: Edit on each widget opens its own, and one adds a new widget. */
   forms?: boolean | undefined;
+  /** Which page each action was made for. */
+  pieces?: Pieces | undefined;
   /** The write path writes nothing, and says so. */
   refuses?: boolean | undefined;
   onCommit?: ((change: unknown) => void) | undefined;
@@ -103,6 +106,7 @@ export function Customized({
   wholePage = false,
   containers = false,
   forms = false,
+  pieces,
   refuses = false,
   onCommit,
   goUp,
@@ -143,6 +147,7 @@ export function Customized({
     rewires,
     wholePage,
     knownRoles,
+    pieces,
   });
   const { target, roles } = editing.context;
   const structure = usePageStructure(editing);

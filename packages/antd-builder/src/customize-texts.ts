@@ -379,6 +379,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     "no-details": "Nothing says what this widget is. Give it its details here, under “templates”.",
     "no-template": "This widget has no details called “{name}”, only {has}.",
     "two-details": "The details of this widget stand here and somewhere above, and are not the same.",
+    "of-page": "“{name}” is only for the page “{page}”.",
     "same-id": "There is another “{id}” in this layout. Each widget needs an id of its own.",
     unused: "No widget of this page uses these details.",
     "details-elsewhere": "Details are not read here. Put them under “widgets”, at the end.",

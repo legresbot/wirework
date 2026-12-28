@@ -17,6 +17,7 @@ import {
   isPlainObject,
   type CellBase,
   type PageFile,
+  type Pieces,
   type ViewModels,
 } from "@wirework/schema";
 import {
@@ -257,6 +258,7 @@ export interface PageTextInput {
   checks: StructureInput["checks"] & {
     /** Every role the application has, where the host knows them. */
     knownRoles?: readonly string[] | undefined;
+    pieces?: Pieces | undefined;
   };
 }
 

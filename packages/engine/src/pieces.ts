@@ -53,10 +53,10 @@ interface ActionSpec {
   make: (services: Readonly<Record<string, unknown>>) => ActionDefinition;
 }
 
-const WIDGETS = piecesOf<WidgetPiece>("widgets");
+export const WIDGETS = piecesOf<WidgetPiece>("widgets");
 const ACTION_SPECS = piecesOf<ActionSpec>("actions");
 // What `collectPieces` leaves under the same sort: the action itself, made with the services it uses.
-const ACTIONS = piecesOf<ActionDefinition>("actions");
+export const ACTIONS = piecesOf<ActionDefinition>("actions");
 const PREDICATES = piecesOf<AnyPredicateDefinition>("predicates");
 const APPEARANCES = piecesOf<AppearanceDefinition>("appearances");
 

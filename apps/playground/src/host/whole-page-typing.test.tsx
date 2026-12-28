@@ -78,6 +78,7 @@ function Edited({ page, store }: { page: DemoPage; store: Store }) {
     naming: DEFAULT_BUILDER_NAMING,
     rewires: true,
     wholePage: true,
+    pieces: application.pieces,
   });
   const structure = usePageStructure(editing);
   const { target, roles } = editing.context;

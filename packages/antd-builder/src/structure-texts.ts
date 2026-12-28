@@ -74,7 +74,6 @@ export interface PlaceLabels {
   aNumber: string;
   aText: string;
   without: string;
-  onlyFor: string;
   hasNo: string;
   noAction: string;
   noKind: string;
@@ -192,7 +191,6 @@ export const DEFAULT_STRUCTURE_LABELS: Omit<StructureLabels, keyof TextLabels> &
   aNumber: "A number.",
   aText: "A text.",
   without: "Without it: {value}.",
-  onlyFor: "Only for {scope}.",
   hasNo: "{kind} has no “{name}”.",
   noAction: "There is no action “{name}”.",
   noKind: "There is no widget of the kind “{name}”.",

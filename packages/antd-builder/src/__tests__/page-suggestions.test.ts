@@ -98,10 +98,10 @@ describe("a key", () => {
 });
 
 describe("a value", () => {
-  it("is a kind of widget, with whose it is — also in a place that is only being written, and in a card", () => {
+  it("is a kind of widget, and none that another page made for itself — also in a place that is only being written, and in a card", () => {
     expect(offeredAt("value", "templates/default/cells/0/widget")).toEqual([
       { value: "antd-button", says: "Button" },
-      { value: "antd-input", says: 'Input. Only for the page "demo".' },
+      { value: "antd-input", says: "Input" },
       { value: "antd-card", says: "Card" },
     ]);
     expect(values("value", "templates/default/cells/9/widget")).toEqual(KINDS);
@@ -140,10 +140,10 @@ describe("a value", () => {
     expect(values("value", `${BUTTON}/on/clicked/1/set`, "", typed && { page: typed })).toEqual(["demo.list"]);
   });
 
-  it("is an action, what it is given, or a part of what happened", () => {
+  it("is an action — none of another page's —, what it is given, or a part of what happened", () => {
     expect(offeredAt("value", `${BUTTON}/on/clicked/0/call`)).toEqual([
       { value: "reset", says: "Set the counter back." },
-      { value: "load", says: 'Only for the page "demo". Load the rows!' },
+      { value: "load", says: "Load the rows!" },
     ]);
     expect(values("value", "on/load/0/call")).toEqual(["reset", "load"]);
     expect(values("value", `${BUTTON}/on/clicked/1/from`)).toEqual(["label", "at"]);

@@ -27,6 +27,7 @@ import {
 import type { ActionRegistry } from "./actions";
 import type { AppearanceRegistry } from "./appearances";
 import { errorText } from "./messages";
+import { ACTIONS, WIDGETS } from "./pieces";
 import type { LayoutEngineRegistry } from "./layout-engines";
 import type { PredicateRegistry } from "./predicates";
 import type { WidgetRegistry } from "./registry";
@@ -213,9 +214,9 @@ function layoutEngine(engine: AnyLayoutEngine): CatalogLayoutEngine {
 const pageScope = (scope: PieceScope | undefined): { scope?: string } =>
   scope !== undefined && "page" in scope ? { scope: `the page "${scope.page}"` } : {};
 
-/** The sorts the engine files an application's actions and widgets under (pieces.ts). */
-const ACTIONS = "actions";
-const WIDGETS = "widgets";
+/** Whether a page may use something of the catalog: what is everybody's, and its own. */
+export const isForPage = ({ scope }: { scope?: string }, page: string): boolean =>
+  scope === undefined || scope === pageScope({ page }).scope;
 
 /** A point's names in the order they are offered: the standard ones as the point lists them, then the application's as it registered them. */
 function extension(point: ExtensionPoint, pieces: Pieces | undefined): CatalogExtension {
@@ -253,7 +254,7 @@ export function describeCatalog(input: CatalogInput): Catalog {
       .list()
       .map(widget)
       // A widget piece's name is its type (pieces.ts).
-      .map((described) => ({ ...described, ...pageScope(input.pieces?.scopeOf(WIDGETS, described.type)) }))
+      .map((described) => ({ ...described, ...pageScope(input.pieces?.scopeOf(WIDGETS.sort, described.type)) }))
       .sort((a, b) => byText(a.type, b.type)),
     layoutEngines: input.layoutEngines.list().map(layoutEngine).sort(byName),
     actions: input.actions
@@ -262,7 +263,7 @@ export function describeCatalog(input: CatalogInput): Catalog {
         name,
         ...(description === undefined ? {} : { description }),
         params: fieldsOf(params),
-        ...pageScope(input.pieces?.scopeOf(ACTIONS, name)),
+        ...pageScope(input.pieces?.scopeOf(ACTIONS.sort, name)),
       }))
       .sort(byName),
     predicates: input.predicates

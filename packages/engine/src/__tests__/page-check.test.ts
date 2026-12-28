@@ -10,6 +10,7 @@ import {
   setPath,
   widgetBindingsSchema,
   type AnyWidgetDefinition,
+  type PieceScope,
 } from "@wirework/schema";
 import { createActions, pageFileFindings, pageFileInPlace, type FilePath } from "../index";
 import { cell, counter, enginesWith, listEngine, registryWith } from "./fixtures";
@@ -272,6 +273,30 @@ describe("pageFileFindings", () => {
     ]);
     const known = pageFileFindings({ ...input, knownRoles: ["admins"] }, file);
     expect(known).toMatchObject([{ at: ["roles", "admin"], fault: unknown("role", "admin", "admins") }]);
+  });
+
+  it("finds a widget and an action that another page made for itself", () => {
+    const own: Record<string, PieceScope> = {
+      "actions runs/load": { page: "other" },
+      "actions reset-counter": { page: "demo" },
+      "widgets box": { page: "other" },
+      "widgets counter": { common: true },
+    };
+    const pieces = { entries: [], scopeOf: (sort: string, name: string) => own[`${sort} ${name}`] };
+    const call = [...N, "on", "changed", 0];
+    const theirs = changed(call, { call: "runs/load", with: { page: 2 } });
+    const boxes = (cell: string) => ({ fault: { kind: "of-page", name: "box", page: "other" }, cell });
+    expect(pageFileFindings(input, theirs)).toEqual([]);
+    expect(pageFileFindings({ ...input, pieces }, theirs)).toMatchObject([
+      { at: [...call, "call"], fault: { kind: "of-page", name: "runs/load", page: "other" }, cell: "n" },
+      { ...boxes("outer"), at: [...CELLS, 1, "widget"] },
+      boxes("outer/inside"),
+    ]);
+    const load = changed(["on", "load", 0], { call: "runs/load", with: { page: 1 } });
+    expect(pageFileFindings({ ...input, pieces }, load).at(-1)).toMatchObject({
+      at: ["on", "load", 0, "call"],
+      fault: { kind: "of-page", name: "runs/load" },
+    });
   });
 
   it("knows what is in a card by the key of each cell that shows the card", () => {

@@ -44,6 +44,15 @@ export const KNOWN: KnownParts = {
       events: [],
       settings: [{ name: "content", kind: "json", required: true }],
     },
+    {
+      type: "runs-chart",
+      description: "What another page draws for itself",
+      contains: [],
+      inputs: [],
+      events: [],
+      settings: [],
+      scope: 'the page "runs"',
+    },
   ],
   actions: [
     { name: "reset", description: "Set the counter back", params: [] },
@@ -53,6 +62,7 @@ export const KNOWN: KnownParts = {
       params: [{ name: "url", kind: "text", required: true, description: "Where from" }],
       scope: 'the page "demo"',
     },
+    { name: "runs/retry", description: "Starts a run again", params: [], scope: 'the page "runs"' },
   ],
   predicates: [
     { name: "equal", description: "the value equals the given text", phrase: "equals", takesValue: true },

@@ -162,7 +162,7 @@ function shortly(value: unknown): string {
 function actionSays(name: unknown, { known, labels }: Words): string {
   const action = byName(known.actions, name);
   if (action === undefined) return known.actions.length === 0 ? "" : filled(labels.noAction, { name: String(name) });
-  return sentences(sentence(action.description), action.scope && filled(labels.onlyFor, { scope: action.scope }));
+  return sentence(action.description) ?? "";
 }
 
 function givenSays(action: CatalogAction | undefined, param: string | number | undefined, labels: StructureLabels) {
@@ -273,10 +273,7 @@ function cellPart({ widget, way, role, details }: Spot, kind: CatalogWidget | un
   if (key === "widget") {
     const type = widget?.cell.widget ?? "";
     if (kind === undefined) return said(key, known.widgets.length === 0 ? "" : filled(labels.noKind, { name: type }));
-    return said(
-      key,
-      sentences(sentence(kind.description), kind.scope && filled(labels.onlyFor, { scope: kind.scope })),
-    );
+    return said(key, sentence(kind.description));
   }
   const says: Record<string, string> = {
     id: labels.cellId,

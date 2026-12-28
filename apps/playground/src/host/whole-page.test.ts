@@ -47,6 +47,17 @@ describe("the whole page as text", () => {
     expect(pageFileFindings(input, JSON.parse(exportPageFile(exported)))).toEqual([]);
   });
 
+  it("an action that another page made for itself is a mistake where it stands", () => {
+    const input = { ...application, viewModels: pageViewModels("settings") };
+    const text = JSON.stringify(pageFileInPlace(input, "settings"));
+    const typed = text.replace('"call":"reset-counter"', '"call":"ai/describe"');
+    expect(typed).not.toBe(text);
+    const [found, ...others] = pageFileFindings(input, JSON.parse(typed));
+    expect(found).toMatchObject({ fault: { kind: "of-page", name: "ai/describe", page: "ai" } });
+    expect(found?.at.at(-1)).toBe("call");
+    expect(others).toEqual([]);
+  });
+
   it.each(DEMO_PAGES)(
     "%s is taken as it is written, for everyone and for each role, and changes where it is changed",
     (page) => {
@@ -67,7 +78,7 @@ describe("the whole page as text", () => {
           view,
         };
         const text = wholePageText(ctx, trees, { view }) ?? "";
-        const checks = { actions, predicates, appearances, migrations };
+        const checks = { actions, predicates, appearances, migrations, pieces: application.pieces };
         const read = pageTextReader({
           ctx: { ...ctx, migrations },
           shown: trees,
@@ -108,7 +119,7 @@ describe("a name with a letter less", () => {
       shown: trees,
       saved: trees,
       first: { view },
-      checks: { actions, predicates, appearances, migrations },
+      checks: { actions, predicates, appearances, migrations, pieces: application.pieces },
     };
     const text = wholePageText(input.ctx, trees, { view }) ?? "";
     const read = pageTextReader(input);

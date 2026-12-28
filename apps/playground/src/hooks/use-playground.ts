@@ -240,6 +240,7 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     // The whole page as text, with what its widgets read and do, is an administrator's, as its file is.
     wholePage: administers,
     knownRoles,
+    pieces: playground.pieces,
   });
   /**
    * Whom the page is shown and changed for: the choice above — or, while an edit is open, whom it was begun for, also

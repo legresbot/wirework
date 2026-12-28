@@ -78,7 +78,7 @@ describe("what stands at the caret", () => {
     ["on/clicked/1/set", "set", "Where it is written.", "demo.last"],
     ["on/clicked/1/from", "from", "Which part of what happened is written: label, at. Without it: all of it."],
     ["on/clicked/2/value", "value", "What is written, whatever happened."],
-    ["on/clicked/3/call", "call", 'Load the rows! Only for the page "demo".'],
+    ["on/clicked/3/call", "call", "Load the rows!"],
     ["on/clicked/3/with", "with", "What the action is given. It takes: url."],
     ["on/clicked/3/with/url", "url", "Where from."],
     ["on/clicked/3/with/nope", "nope", "load has no “nope”."],
@@ -131,8 +131,8 @@ describe("what stands at the caret", () => {
     expect(inCell(0, "templates/default").part?.name).toBe("default");
   });
 
-  it("says whose a kind of widget is, and that there is none of that name", () => {
-    expect(inCell(1, "widget").part?.says).toBe('Only for the page "demo".');
+  it("says that there is no kind of widget of that name", () => {
+    expect(inCell(1, "widget").part?.says).toBe("");
     expect(inCell(3, "widget").part?.says).toBe("There is no widget of the kind “antd-sofa”.");
   });
 
@@ -154,7 +154,7 @@ describe("what is in no widget", () => {
     ["templates/small/cells", "small", undefined, undefined],
     ["widgets", "The page", "widgets", "Details that stand in no widget's place."],
     ["on", "The page", "on", "What the page does by itself: load."],
-    ["on/load/0/call", "The page", "call", 'Load the rows! Only for the page "demo".'],
+    ["on/load/0/call", "The page", "call", "Load the rows!"],
     ["on/load/0/with/url", "The page", "url", "Where from."],
     ["roles", "The page", "roles", "What people with a role see differently, role by role."],
     ["roles/admin", "What the admin role sees", undefined, undefined],

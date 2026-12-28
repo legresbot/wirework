@@ -21,6 +21,7 @@ import {
   validatorKeys,
   type AnyWidgetDefinition,
   type EventBindings,
+  type Pieces,
   type Validator,
   type ViewModels,
   type When,
@@ -33,6 +34,7 @@ import { innerCellKey } from "./layers";
 import { problemText } from "./messages";
 import { MAX_LAYOUT_DEPTH } from "./nesting";
 import { deepMerge } from "./paths";
+import { ACTIONS, WIDGETS } from "./pieces";
 import { STANDARD_PREDICATES, whenProblems } from "./predicates";
 import { actionArguments, withDefaultReactions } from "./reactions";
 import { contractProblems, type CheckRegistries, type ResolveCommon } from "./resolve";
@@ -69,6 +71,8 @@ export type FileFault =
   /** The same widget's details stand here and elsewhere, and are not the same. */
   | { kind: "two-details" }
   | { kind: "same-id"; id: string }
+  /** A widget or an action that another page made for itself. */
+  | { kind: "of-page"; name: string; page: string }
   /** Details of a widget that nothing on the page shows. */
   | { kind: "unused" }
   /** Details in a cell of a layout that a role puts inside a card: they are not read there, but under `widgets`. */
@@ -91,6 +95,8 @@ export type FileCheckInput = Pick<ResolveCommon, "registry" | "layoutEngines"> &
     viewModels: ViewModels;
     /** Every role the application has; absent, any name is one. */
     knownRoles?: readonly string[] | undefined;
+    /** The application's pieces, which know the page each is for (doc/ADR/0029-client-pages-in-pieces.md); absent, all are for every page. */
+    pieces?: Pieces | undefined;
   };
 
 type Cell = Record<string, unknown>;
@@ -253,6 +259,13 @@ class FileCheck {
     this.report(at, { kind: "unknown", what, name, near: nearest(name, known) }, inside);
   }
 
+  /** Said of a widget or an action that is another page's own. */
+  private ownOf(sort: string, name: string, at: FilePath, inside?: { cell: string; at: FilePath }): void {
+    const scope = this.input.pieces?.scopeOf(sort, name);
+    if (scope === undefined || !("page" in scope) || scope.page === this.file["page"]) return;
+    this.report(at, { kind: "of-page", name, page: scope.page }, inside);
+  }
+
   /** What a schema says of a value that stands `at` a place. `known` answers which keys that place has. */
   private refusals(
     cause: unknown,
@@ -352,6 +365,7 @@ class FileCheck {
       this.cells.set(inside.cell, [...(this.cells.get(inside.cell) ?? []), cell]);
       const definition = registry.get(widget);
       if (definition === undefined) this.unknown([...place, "widget"], "widget", registry.keys(), inside);
+      this.ownOf(WIDGETS.sort, widget, [...place, "widget"], inside);
       const details = this.details.get(model);
       const held = this.detailsOf(cell);
       if (held === undefined) this.report([...place, "model"], { kind: "no-details" }, inside);
@@ -495,6 +509,7 @@ class FileCheck {
           this.unknown([...place, "call"], "action", actions.keys(), inside);
           continue;
         }
+        this.ownOf(ACTIONS.sort, reaction.call, [...place, "call"], inside);
         try {
           actionArguments(action, reaction.with);
         } catch (error) {

@@ -47,7 +47,7 @@ export {
   updateUserLayoutAt,
 } from "./nesting";
 export type { ChainStep, Container, HeldLayout, LocatedLayout } from "./nesting";
-export { describeCatalog } from "./catalog";
+export { describeCatalog, isForPage } from "./catalog";
 export type {
   Catalog,
   CatalogAction,

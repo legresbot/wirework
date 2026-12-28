@@ -20,7 +20,7 @@
  * layout.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { CellBase, PageViewModel, WidgetBindings } from "@wirework/schema";
+import type { CellBase, PageViewModel, Pieces, WidgetBindings } from "@wirework/schema";
 import {
   pageTemplates,
   resolveCells,
@@ -172,6 +172,8 @@ export interface PageEditingInput extends Audience {
   wholePage?: boolean | undefined;
   /** Every role the application has, as Import is told them: in that text, another name is a mistake. */
   knownRoles?: readonly string[] | undefined;
+  /** The application's pieces (`collectPieces`): in that text, what another page made for itself is a mistake. */
+  pieces?: Pieces | undefined;
 }
 
 export function usePageEditing({
@@ -190,6 +192,7 @@ export function usePageEditing({
   rewires = false,
   wholePage: administers = false,
   knownRoles,
+  pieces,
   ...asked
 }: PageEditingInput) {
   /** The session's changes, as a person counts them; `steps` is null in view mode, [] while nothing is changed yet. */
@@ -338,10 +341,10 @@ export function usePageEditing({
             shown: kept,
             saved: base,
             first: firstVersion,
-            checks: { actions, predicates, appearances, migrations, knownRoles },
+            checks: { actions, predicates, appearances, migrations, knownRoles, pieces },
           })
         : undefined,
-    [offersWhole, firstVersion, ctx, kept, base, actions, predicates, appearances, migrations, knownRoles],
+    [offersWhole, firstVersion, ctx, kept, base, actions, predicates, appearances, migrations, knownRoles, pieces],
   );
 
   /** An overlay takes settings alone: wiring is written on the shared page — and by a ROLE's edit that `rewires`, for everyone. */
