@@ -131,6 +131,12 @@ Feature: The breadcrumbs — where one is, in a bar across the window, and a cru
     Then the address is "/demo/applications"
     And the breadcrumbs read "Applications / Select…"
 
+  Scenario: With a finger the house at the start of the bar is as large to press as a crumb
+    Given I open the address "/demo/applications/billing/runs/123456"
+    When the browser window is 390 pixels wide
+    And the window is used with a finger
+    Then the house in the bar takes a press as high as the crumb "Applications", 40 pixels each way
+
   Scenario: The keyboard goes through the folded crumbs, and on to the one that is followed
     Given I open the address "/demo/applications/billing/runs/123456"
     When the browser window is 320 pixels wide

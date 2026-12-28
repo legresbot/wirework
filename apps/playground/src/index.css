@@ -64,6 +64,17 @@
   }
 }
 
+/* For a finger the name, or the house, is as large to press as a crumb: 40 px each way, taken from the bar around it. */
+@media (pointer: coarse) {
+  .pg-bar__home {
+    display: flex;
+    align-items: center;
+    height: 40px;
+    padding-inline: 1rem 0.5rem;
+    margin-inline: -1rem -0.5rem;
+  }
+}
+
 /* The menu at the left, the pages beside it. */
 .pg-shell {
   display: flex;

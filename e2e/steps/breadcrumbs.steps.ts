@@ -178,6 +178,34 @@ When("I press the name of the application in the bar", async ({ page }) => {
   await bar(page).getByRole("link", { name: "Wirework Playground" }).click();
 });
 
+/** The screen answers a finger from now on, as a phone's does: what is pressed is larger then. */
+When("the window is used with a finger", async ({ page }) => {
+  const client = await page.context().newCDPSession(page);
+  await client.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await expect.poll(() => page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+});
+
+/** Looked up at the edges, as a finger would find it: a box that something else lies over takes no press there. */
+Then(
+  "the house in the bar takes a press as high as the crumb {string}, {int} pixels each way",
+  async ({ page }, words: string, size: number) => {
+    const house = bar(page).getByRole("link", { name: "Wirework Playground" });
+    const crumb = breadcrumbsOf(page).getByRole("link", { name: words, exact: true });
+    await expect.poll(async () => (await crumb.boundingBox())?.height).toBe(size);
+    await expect
+      .poll(() =>
+        house.evaluate((own, least) => {
+          const { left, right, top, bottom, width, height } = own.getBoundingClientRect();
+          const edges = [left + 1, right - 1].flatMap((x) => [top + 1, bottom - 1].map((y) => [x, y] as const));
+          return (
+            width >= least && height >= least && edges.every(([x, y]) => own.contains(document.elementFromPoint(x, y)))
+          );
+        }, size),
+      )
+      .toBe(true);
+  },
+);
+
 /** The page is no wider than the window: a line that does not fit would push it. */
 Then("the bar is as wide as the window", async ({ page }) => {
   await expect
