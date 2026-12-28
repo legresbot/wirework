@@ -45,9 +45,30 @@ const documents: [string, FlexLayoutModelJson][] = [
     "one id in a window and on the page",
     page(row(tabset(tab("a"))), { subLayouts: { w: { layout: row(tabset(tab("a"))) } } }),
   ],
+  [
+    "one id on the page and in a window under its old name",
+    page(row(tabset(tab("a"))), { popouts: { w: { layout: row(tabset(tab("a"))) } } }),
+  ],
+  [
+    "one id on the page and in a window with the name of the page's own layout",
+    page(row(tabset(tab("a"))), { subLayouts: { __main_layout_id__: { layout: row(tabset(tab("a"))) } } }),
+  ],
   ["two ids that are null", page(row(tabset({ type: "tab", id: null }, { type: "tab", id: null })))],
   ["a border on no side", page(row(), { borders: [{ children: [] }] })],
   ["two borders on one side", page(row(), { borders: [{ location: "top" }, { location: "top" }] })],
+  // The library names a border by its side, whatever id is written on it.
+  [
+    "two borders on one side, each with an id of its own",
+    page(row(), {
+      borders: [
+        { location: "left", id: "one", children: [] },
+        { location: "left", id: "two", children: [] },
+      ],
+    }),
+  ],
+  ["a border with the id of a tab", page(row(tabset(tab("a"))), { borders: [{ location: "left", id: "a" }] })],
+  ["a tab with the name of a border", page(row(tabset(tab("border_left"))), { borders: [{ location: "left" }] })],
+  ["a border in the middle", page(row(), { borders: [{ location: "center", children: [] }] })],
   ["a row in a border", page(row(), { borders: [{ location: "top", children: [row()] }] })],
   ["children that are no list", page({ type: "row", children: 5 })],
   ["children that are an object", page({ type: "row", children: {} })],
@@ -77,10 +98,15 @@ function anyDocument(next: () => number): FlexLayoutModelJson {
     const children = Array.from({ length: Math.floor(next() * 4) }, () => node(inside, depth + 1));
     return { type, ...id(), ...(next() < 0.02 ? { children: pick<unknown>(null, 3, {}) } : { children }) };
   };
-  const borders = () => [{ location: pick("top", "left", "left", "middle"), children: [node(["tab"], 2)] }];
+  const border = () => ({
+    location: pick("top", "left", "right", "center", "middle"),
+    ...id(),
+    children: [node(["tab"], 2)],
+  });
+  const windows = () => ({ [pick("w", "w", "__main_layout_id__")]: { layout: node(["row"], 1) } });
   return page(node(["row"], 0) ?? {}, {
-    ...(next() < 0.15 ? { borders: borders() } : {}),
-    ...(next() < 0.1 ? { subLayouts: { w: { layout: node(["row"], 1) } } } : {}),
+    ...(next() < 0.15 ? { borders: next() < 0.5 ? [border()] : [border(), border()] } : {}),
+    ...(next() < 0.1 ? { [pick("subLayouts", "popouts")]: windows() } : {}),
   });
 }
 

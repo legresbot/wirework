@@ -5,6 +5,7 @@
  *
  * A test holds the two together (`model-check.test.ts`): whatever document it makes, this finds a problem exactly when
  * the library throws. A new version of the library that refuses something else fails there, not on somebody's page.
+ * Only `children` that are a text are refused here and not there, where each letter is taken for a child.
  */
 import type { FlexLayoutModelJson } from "./schema";
 
@@ -39,9 +40,9 @@ function childKind(parent: Exclude<Kind, "tab">, child: Json): Kind {
 /** Reads the document as the library would; throws what is wrong with it. */
 function read(model: FlexLayoutModelJson): void {
   const ids = new Set<unknown>();
-  const node = (kind: Kind, json: unknown, ownId?: string): void => {
+  const node = (kind: Kind, json: unknown, givenId?: string): void => {
     if (!isSomething(json)) throw new Error(`a ${kind} is missing where one is listed`);
-    const id = json["id"] === undefined ? ownId : json["id"];
+    const id = givenId ?? json["id"];
     if (id !== undefined && ids.has(id)) throw new Error(`two parts have the id "${String(id)}"`);
     // One without an id gets one of the library's making, which is nobody else's.
     if (id !== undefined) ids.add(id);
@@ -57,6 +58,7 @@ function read(model: FlexLayoutModelJson): void {
   for (const border of model.borders ?? []) {
     const side = (border as Json | null)?.["location"];
     if (!SIDES.some((name) => name === side)) throw new Error(`a border stands at "${String(side)}"`);
+    // The library names a border by its side, whatever id is written on it.
     node("border", border, `border_${String(side)}`);
   }
   // Layouts in windows of their own, under either of the library's names for them.
