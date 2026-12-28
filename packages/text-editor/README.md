@@ -110,6 +110,7 @@ path into the JSON (`["cells", 0, "id"]`).
 | `foldedAtFirst`, `foldedAs` | puts these places away when the text opens, and what stands in their room |
 | `opensAt`, `findsFirstIn`   | where the text opens, and where Find looks first                          |
 | `problemAt`                 | says `problem` under this place's line, too                               |
+| `onProblemLine`             | is told that line, and undefined once there is no problem                 |
 | `suggest`                   | is asked what could be written at the caret, and offers it                |
 | `onCaret`                   | is told which place the caret is in                                       |
 

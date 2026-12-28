@@ -291,8 +291,8 @@ are kept.
   a layout that is gone, which Save would have written and now leaves out),
   `gone`, a new object each time one was led up, and `everyVersion`: why what an
   edit for everyone changed cannot be a new version's alone (`here`, inside a
-  container; `inside`, a layout in one was changed; `taken`, a tab was taken
-  away). Give it to `usePageToolbar`. Without `onAt` nothing leads anywhere, and
+  container; `inside`, a layout in one was changed, by the whole page's text also
+  in a role's edit; `taken`, a tab was taken away). Give it to `usePageToolbar`. Without `onAt` nothing leads anywhere, and
   a host saves or cancels before it changes `at`.
 - `usePageStructure` — the shown layout as text (doc/ADR/0033-page-structure-as-text.md):
   given what `usePageEditing` returns, `edit` opens the session on the
@@ -319,12 +319,14 @@ are kept.
   with its details in its place: `showView("page")` and `showView("layout")` lead
   from one text to the other (`view`), both of one edit. It is offered for
   everyone and for a role that `rewires`, never for oneself: `wholePage` of what
-  the hook returns is `"offered"`, `"own"` (locked, for an administrator) or
-  undefined. `pageTextReader` and `wholePageText` are the same without a hook: they
-  take what `importPageFile` takes and no more, and refuse another role's part.
-  `usePageViews().sharedInside` says that something inside a container was
-  changed, which no version has for itself: `"also"`, or `"alone"` — then a copy
-  would be the same as the version it is made from.
+  the hook returns is `"offered"`, `"own"` (locked, for an administrator),
+  `"loading"`, `"failed"` or undefined. Its code is loaded when such an edit
+  begins; `loadWholePage` asks for it again. Give `usePageEditing` the
+  application's `knownRoles` and `pieces` as well: then a role that is not there,
+  and what another page made for itself, is a mistake. `pageTextReader` and
+  `wholePageText` of `@wirework/builder/page-text` are the same without a hook:
+  they take what `importPageFile` takes and no more, and refuse another role's
+  part.
 - `useBuilder` — the layout being built (the page, or the one `at` a chain),
   its engine choice while it is empty, and placing a widget AT ONCE, with no
   edit open — a container's layouts started empty on the same engine, its

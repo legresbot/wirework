@@ -145,7 +145,9 @@ module, `widget-forms.ts` — are asked for when an edit BEGINS
 opens at once. Forms that did not arrive are asked for again by the next edit
 as well as by "Load again", after which the keyboard is in the form. A host
 without the bar gets them with the first form it renders. The forms are 62 kB,
-which nobody who only looks at a page downloads any more. What does not arrive
+which nobody who only looks at a page downloads any more. The code of the whole
+page's text (ADR-0033) is asked for then too, where the edit offers it: it has no
+screen of its own, so a hook of the builder loads it. What does not arrive
 says so in a sentence, without a file's address: these are a person's to read.
 
 ### The demo and how it is tested

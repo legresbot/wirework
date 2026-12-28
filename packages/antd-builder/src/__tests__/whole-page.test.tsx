@@ -128,6 +128,25 @@ describe("the switch", () => {
     expect(strip()).not.toContain("set up its widgets");
   });
 
+  it("is of the page also where somebody is inside a widget, and leads back to the text of what is in there", async () => {
+    await open({ cards: true, trees: undefined });
+    press(/Visual editor/);
+    press("Edit content of team");
+    press(/Text editor/);
+    expect(strip()).toContain("You are changing what is inside “Team” for everyone.");
+    expect(strip()).toContain("Below is what is inside “Team”.");
+    show("Whole page");
+    expect(strip()).toContain("You are changing this page for everyone.");
+    expect(strip()).not.toContain("“Team”");
+    expect(text()).toContain('"label": "Visits"');
+    write('"label": "Visits"', '"label": "Guests"');
+    show("Layout");
+    expect(strip()).toContain("Below is what is inside “Team”.");
+    press(/Undo/);
+    expect(strip()).toContain("Below is what the page is made of.");
+    expect(screen.queryByTestId("layout-way")).toBeNull();
+  });
+
   it("has a name for a screen reader", async () => {
     await open();
     expect(screen.getByRole("radiogroup", { name: "What the text shows" })).toBeDefined();

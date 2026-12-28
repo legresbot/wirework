@@ -172,9 +172,10 @@ labels })`. What the two texts are called is the page author's: `label` and
   Customize does with the whole page (ADR-0033): names drawn in the text, parts
   put away at first, where the text opens, where a problem is, and what could be
   written at the caret. A place is a path in the JSON and never a line number, so
-  it holds while somebody types.
+  it holds while somebody types. The editor tells the line a problem is at.
 - Find is a panel of our own over `@codemirror/search`: it knows the drawn names
-  and says how many places it found. Suggestions are drawn by
+  and says how many places it found. In a narrow editor what replaces is behind a
+  button. Suggestions are drawn by
   `@codemirror/autocomplete`.
 - Wrapped lines keep their indentation.
 - The two contracts are here and not in `@wirework/widget-contracts`: nobody

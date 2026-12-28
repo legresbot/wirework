@@ -135,7 +135,11 @@ exported file can be pasted over it and is then rewritten in this form.
   above".
 - **One edit.** Both texts are drawn from the same edit, so what is changed in
   one is in the other, and Undo, the marks and Save are the same. Only the parts
-  that the text changed are written.
+  that the text changed are written. What it puts back, a word or a widget that
+  was taken out, is as it is stored when the edit is saved, also when somebody
+  else changed it meanwhile.
+- **Of the page.** Inside a card (ADR-0009) it is the whole page too. The strip
+  then speaks of the page, and Undo leads to the page.
 - **For whom.** In an edit for everyone all of the page can be changed, the
   roles' parts too. In an edit for a role it is that role's part and the
   widgets' details, which are everyone's. In an edit for oneself the switch is
@@ -168,8 +172,12 @@ they are loaded. And it says when something inside a card was changed, because
 every version shares that (ADR-0009).
 
 **Save as a new version.** The version it was made from keeps its layout. What is
-set in a widget, and what is inside a card, changes in both. If only the inside
-of a card was changed, the two would be the same, so it is locked and says why.
+set in a widget changes in both. Once the inside of a card was changed it is
+locked and says why, as after a change made in the card itself (ADR-0026).
+
+**When it is loaded.** Its code comes when an edit begins that offers it. Until
+then the switch is off. If the file does not arrive, the switch says so and
+**Load again** asks for it once more.
 
 ### Two ways to take something back
 
@@ -320,15 +328,19 @@ The whole page goes through Import itself, so the text takes nothing that Import
 refuses. It also refuses:
 
 - a word that nothing knows, `wdith` for `w`, which Import leaves out silently;
+- a name written twice in one place, of which JSON keeps the last;
+- what Import only warns about, where the text changed it;
+- an action or a widget that another page made for itself;
 - another page's name, another format, and another layout engine for a layout
   that has widgets;
 - in an edit for a role, a change of what everyone or another role has, with
   where to make it: "Customize for the qa role";
 - a widget that still stands there while its details are gone.
 
-Each reason stands under its line and in the strip, in plain words and with what
-was probably meant: "There is no action “reset-countr”. Did you mean
-“reset-counter”?" What was wrong before the edit may stay.
+Each reason stands at its line, in plain words and with what was probably meant:
+"There is no action “reset-countr”. Did you mean “reset-counter”?" The strip says
+only the line, "A mistake in line 77.", and keeps the room for it, so the text
+does not jump while somebody types. What was wrong before the edit may stay.
 
 ### Security
 
@@ -367,7 +379,7 @@ everyone stays open.
   the two change places. Tab leaves the editor, as it leaves any field.
 - An administrator has the switch above the text, with a line on what it shows,
   and Find beside it. On a phone the parts of Find stand in rows, each large
-  enough for a finger.
+  enough for a finger, and what replaces comes with a press.
 - The page stays mounted under the text, unseen and inert, as wide as it
   was: its widgets ask for nothing again on the way back, and a form half
   filled in is kept. So what a host shows beside the page — the form that
@@ -405,7 +417,8 @@ typing are general options of the editor, which knows no page (ADR-0034).
 
 - `@wirework/builder`: `usePageStructure` (given what `usePageEditing`
   returns), `readStructure`, `structureText`, `replaceLayoutOp`; for the whole
-  page `wholePageText` and `pageTextReader`.
+  page `wholePageText` and `pageTextReader`, which are an entry of their own,
+  `@wirework/builder/page-text`, so that they stay out of the first download.
 - `@wirework/antd-builder`: `PageStructure` around the page, the
   `structure` prop of `CustomizeBar`. A host that gives neither has a
   Customize that opens on the page. From the host's `catalog` and `store` comes
