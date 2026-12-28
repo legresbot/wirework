@@ -293,14 +293,14 @@ The layout engines, on 28 December 2026 (kB, minified and gzipped):
 
 | What                                 | JavaScript    |
 | ------------------------------------ | ------------- |
-| The first file, everything in it     | 2,409 and 745 |
+| The first file, everything in it     | 2,409 and 746 |
 | FlexLayout                           | 201 and 52    |
 | gridstack                            | 92 and 25     |
 | react-grid-layout                    | 67 and 21     |
-| The first file without the first two | 2,117 and 668 |
+| The first file without the first two | 2,117 and 670 |
 
-The first widget on a slow line (Slow 4G, the middle of three runs): on the
-home page after 5.5 s instead of 6.0, on a page of flex rows 5.5 instead of
+The first widget on a slow line (Slow 4G, the middle of five runs): on the
+home page after 5.5 s instead of 5.9, on a page of flex rows 5.5 instead of
 5.9, on the FlexLayout page 6.4 instead of 5.9, the first time only. Coming
 to that page from another one takes about a second the first time.
 
