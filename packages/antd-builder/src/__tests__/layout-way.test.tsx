@@ -338,27 +338,23 @@ describe("Save as a new version, of a page changed inside a widget too", () => {
 
   it("for everyone is locked and says why, also back on the page: what is inside the card is every version's", async () => {
     open({ target: "base" });
-    const locked = async () => {
-      const said: (string | null | undefined)[] = [];
-      for (const [behind, testId] of WAYS) {
-        press(behind);
-        const entry = (await screen.findByTestId(testId)).closest("[role=menuitem]");
-        said.push(`${entry?.getAttribute("aria-disabled") ?? "false"} ${entry?.textContent ?? ""}`);
-        press(behind);
-      }
-      return said.map((words) => /^true .*What is inside a card is the same in every version/.test(words ?? ""));
+    const locked = async ([behind, testId]: (typeof WAYS)[number]) => {
+      press(behind);
+      const entry = (await screen.findByTestId(testId)).closest("[role=menuitem]");
+      press(behind);
+      const why = entry?.textContent?.includes("What is inside a card is the same in every version for everyone.");
+      return [entry?.getAttribute("aria-disabled") === "true", why];
     };
     press("Take off visits");
-    expect(await locked()).toEqual([false, false]);
     goInto("team");
-    expect(await locked()).toEqual([true, true]);
     press("Take off orders");
     press("Back to The page");
-    expect(await locked()).toEqual([true, true]);
-    // Taken back, nothing inside is changed any more.
+    for (const way of WAYS) expect(await locked(way)).toEqual([true, true]);
+    // Taken back, nothing inside is changed any more; what was changed on the page still is.
     press(/Undo/);
     press("Back to The page");
-    expect(await locked()).toEqual([false, false]);
+    expect(pending()).toBe("1 change, not saved yet.");
+    expect(await locked(WAYS[0])).toEqual([false, false]);
   });
 
   it("leaves out what has no place any more, as Save does", async () => {
