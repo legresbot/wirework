@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { OfferedOption } from "@wirework/widget-contracts";
-import { foundOptions, groupedOptions } from "../hooks/use-crumb-choice";
+import { foundOptions, groupedOptions } from "../hooks/use-choice-list";
 
 const option = (value: string, text: string, group?: string): OfferedOption => ({
   value,

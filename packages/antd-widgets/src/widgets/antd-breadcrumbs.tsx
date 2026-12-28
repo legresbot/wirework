@@ -18,7 +18,8 @@ import { implementContract } from "@wirework/react";
 import { breadcrumbsContract, type Crumb } from "@wirework/widget-contracts";
 import { forTheBrowser, useBreadcrumbs, type LinePlace } from "../hooks/use-breadcrumbs";
 import { STANDARD_MENU_ICONS, type AntdMenuOptions } from "./antd-menu";
-import { CrumbChoice, CrumbIcon } from "./crumb-choice";
+import { CrumbChoice } from "./crumb-choice";
+import { CrumbIcon } from "./crumb-icon";
 
 /** Exported so the hook can type its `emit` without a runtime cycle. */
 export type BreadcrumbsEvents = (typeof breadcrumbsContract)["events"];

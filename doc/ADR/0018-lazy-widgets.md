@@ -148,6 +148,9 @@ without the bar gets them with the first form it renders. The forms are 62 kB,
 which nobody who only looks at a page downloads any more. What does not arrive
 says so in a sentence, without a file's address: these are a person's to read.
 
+The list behind a crumb that is a choice (ADR-0035) is late as well. It is
+asked for when a line has such a crumb, so it is there at the press.
+
 ### The demo and how it is tested
 
 - The text editor and the text comparison (ADR-0034) on the editor page

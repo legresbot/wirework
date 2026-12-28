@@ -20,7 +20,7 @@ import { infiniteTable } from "../support/table";
 import { live } from "../support/page";
 import { openInAnotherTab } from "../support/tabs";
 
-const { When, Then } = createBdd();
+const { Given, When, Then } = createBdd();
 
 /* -------------------------------- the line -------------------------------- */
 
@@ -153,6 +153,35 @@ Then("the list of the breadcrumbs is closed", async ({ page }) => {
 
 Then("the {string} of the breadcrumbs holds the keyboard's focus", async ({ page }, name: string) => {
   await expect(choice(page, name)).toBeFocused();
+});
+
+/** Where the code of the open list is served from: a module of its own (doc/ADR/0018-lazy-widgets.md). */
+const LIST_CODE = /crumb-choice-list/;
+const askedForList = new WeakMap<Page, number>();
+
+Given("the code of the breadcrumbs' list does not arrive", async ({ page }) => {
+  askedForList.set(page, 0);
+  await page.route(LIST_CODE, (route) => {
+    askedForList.set(page, (askedForList.get(page) ?? 0) + 1);
+    return route.abort();
+  });
+});
+
+When("the code of the breadcrumbs' list arrives again", async ({ page }) => {
+  await page.unroute(LIST_CODE);
+});
+
+Then("the code of the breadcrumbs' list was asked for {int} time(s)", async ({ page }, times: number) => {
+  await expect.poll(() => askedForList.get(page)).toBe(times);
+});
+
+When("I go to the {string} of the breadcrumbs with the keyboard", async ({ page }, name: string) => {
+  await choice(page, name).focus();
+});
+
+Then("in place of the breadcrumbs' list it says {string}", async ({ page }, words: string) => {
+  await expect(page.getByRole("alert").filter({ hasText: words })).toBeVisible();
+  await expect(choices(page)).toHaveCount(0);
 });
 
 /* ------------------------------- the headings ------------------------------- */

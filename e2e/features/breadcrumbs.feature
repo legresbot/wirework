@@ -113,6 +113,24 @@ Feature: The breadcrumbs — where one is, in a bar across the window, and a cru
     And the link "Runs" of the breadcrumbs holds the keyboard's focus
     And the address is "/demo/applications/catalog/runs"
 
+  Scenario: The code of a list comes where a line has a choice — and is asked for again when it did not arrive
+    Given the code of the breadcrumbs' list does not arrive
+    And I open the "pagination" page
+    And the server has had time to answer
+    Then the code of the breadcrumbs' list was asked for 0 times
+    When I open the address "/demo/applications/billing/runs"
+    # Before anybody presses: by then it is there.
+    Then the code of the breadcrumbs' list was asked for 1 time
+    When I go to the "Application" of the breadcrumbs with the keyboard
+    And I press "Enter" with the keyboard
+    Then in place of the breadcrumbs' list it says "The list could not be loaded."
+    When the code of the breadcrumbs' list arrives again
+    And I press "Escape" with the keyboard
+    And I open the "Application" of the breadcrumbs with the keyboard
+    And I type "shop" to find it in the breadcrumbs' list
+    And I press "Enter" with the keyboard
+    Then the address is "/demo/applications/shop/runs"
+
   Scenario: A crumb pressed with the keyboard that becomes the last one keeps the keyboard
     Given I open the address "/demo/applications/billing/runs/123456"
     When I go to "Runs" in the breadcrumbs with the keyboard

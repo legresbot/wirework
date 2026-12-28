@@ -211,3 +211,7 @@ Where the line lives:
   and takes the choice out of reach on a long page.
 - Load the widget late (ADR-0018). Dropped. It is in the first screen of
   every page: it would come late and push the page down.
+- Load only the list of a choice late. Chosen. The crumb is there from the
+  start, so nothing moves. The list's code is asked for as soon as a line
+  has a choice, not at the press. When it does not arrive the list says so,
+  and the next press asks again. A line without a choice needs none of it.

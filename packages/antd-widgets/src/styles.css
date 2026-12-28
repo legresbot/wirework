@@ -997,6 +997,16 @@
   padding: 0;
 }
 
+/* In place of the list a choice opens while its code is on the way, and when it did not arrive. */
+.ww-crumb-choices > :is(.ww-cell-loading, .ww-widget-error) {
+  box-sizing: border-box;
+  min-width: 10rem;
+  margin-inline: 8px;
+  background: var(--ant-color-bg-elevated, #fff);
+  border-radius: var(--ant-border-radius-lg, 8px);
+  box-shadow: var(--ant-box-shadow-secondary, 0 6px 16px 0 rgba(0, 0, 0, 0.08));
+}
+
 /*
  * The list a choice opens: antd's Dropdown menu — the one antd's own Breadcrumb opens — in its distances, captions, icons
  * and grounds. On top of it is the search, as antd has it over the filters of a table.
