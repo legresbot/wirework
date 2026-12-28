@@ -612,6 +612,132 @@
       }
     },
     {
+      "type": "antd-breadcrumbs",
+      "kind": "breadcrumbs",
+      "description": "A line of small links that says where one is; a crumb can be a choice, for example of the application",
+      "contains": [],
+      "inputs": [
+        {
+          "name": "values",
+          "required": false,
+          "description": "Store path holding what fills the places of the crumbs, { <name>: value } — for example route.params; a choice's value is at its crumb's key (optional)"
+        },
+        {
+          "name": "options",
+          "required": false,
+          "description": "Store path holding what a choice offers: [{ value, label?, icon?, group?, href?, disabled? }], or { <crumb's key>: such a list } for several choices (optional; wins over the crumb's own options)"
+        },
+        {
+          "name": "items",
+          "required": false,
+          "description": "Store path holding the crumbs (optional; wins over the items setting)"
+        }
+      ],
+      "events": [
+        {
+          "name": "selected",
+          "description": "Fired when the user goes somewhere: a crumb's link pressed, or an option with an address picked — call nav/follow",
+          "payload": [
+            "key",
+            "href",
+            "value"
+          ],
+          "primary": "href",
+          "required": false
+        },
+        {
+          "name": "chosen",
+          "description": "Fired when the user picks an option without an address, with the crumb's key, the value, and the values as they are then (nothing for the crumbs behind it) — set the path of the values from `values`",
+          "payload": [
+            "key",
+            "value",
+            "values"
+          ],
+          "primary": "value",
+          "required": false
+        }
+      ],
+      "settings": [
+        {
+          "name": "label",
+          "kind": "text",
+          "required": false,
+          "description": "The accessible name of the navigation",
+          "defaultValue": "Breadcrumbs"
+        },
+        {
+          "name": "items",
+          "kind": "items",
+          "required": false,
+          "description": "The crumbs, from the outermost to where one is; {name} in a label or an address is filled from values",
+          "defaultValue": [
+            {
+              "key": "home",
+              "label": "Home",
+              "href": "/"
+            },
+            {
+              "key": "here",
+              "label": "Here"
+            }
+          ],
+          "itemFields": [
+            "icon",
+            "href",
+            "choice",
+            "to",
+            "options"
+          ]
+        },
+        {
+          "name": "placeholder",
+          "kind": "text",
+          "required": false,
+          "description": "Shown at a choice while nothing is chosen",
+          "defaultValue": "Select…"
+        }
+      ],
+      "example": {
+        "inputs": {
+          "values": "preview.at"
+        },
+        "on": {
+          "chosen": [
+            {
+              "set": "preview.at",
+              "from": "values"
+            }
+          ]
+        },
+        "items": [
+          {
+            "key": "applications",
+            "label": "Applications",
+            "href": "/applications"
+          },
+          {
+            "key": "application",
+            "label": "Application",
+            "choice": true,
+            "options": [
+              {
+                "value": "billing",
+                "label": "Billing"
+              },
+              {
+                "value": "shop",
+                "label": "Shop"
+              }
+            ]
+          },
+          {
+            "key": "run",
+            "label": "Run {run}"
+          }
+        ]
+      }
+    },
+    {
       "type": "antd-button",
       "kind": "button",
       "description": "A button that emits `clicked` — wire the click to a reaction or an action",
@@ -3769,6 +3895,12 @@
         }
       ],
       "scope": "the page \"ai\""
+    },
+    {
+      "name": "applications/load",
+      "description": "Put the applications into applications.options, and the runs the address names (route.params) into applications.rows",
+      "params": [],
+      "scope": "the page \"applications\""
     },
     {
       "name": "archive/set-favorite",

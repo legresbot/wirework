@@ -515,6 +515,71 @@ A message with a severity
 }
 ```
 
+### `antd-breadcrumbs` — kind `breadcrumbs`
+
+A line of small links that says where one is; a crumb can be a choice, for example of the application
+
+**Inputs** (under `inputs`, each a store path):
+
+- `values` — Store path holding what fills the places of the crumbs, { <name>: value } — for example route.params; a choice's value is at its crumb's key (optional)
+- `options` — Store path holding what a choice offers: [{ value, label?, icon?, group?, href?, disabled? }], or { <crumb's key>: such a list } for several choices (optional; wins over the crumb's own options)
+- `items` — Store path holding the crumbs (optional; wins over the items setting)
+
+**Events** (under `on`, each a list of reactions):
+
+- `selected` — payload { key, href, value }; main field `href` — Fired when the user goes somewhere: a crumb's link pressed, or an option with an address picked — call nav/follow
+- `chosen` — payload { key, value, values }; main field `value` — Fired when the user picks an option without an address, with the crumb's key, the value, and the values as they are then (nothing for the crumbs behind it) — set the path of the values from `values`
+
+**Settings** (the template's other keys):
+
+- `label` — text, default "Breadcrumbs" — The accessible name of the navigation
+- `items` — a list of { key, label, icon, href, choice, to, options }, default [{"key":"home","label":"Home","href":"/"},{"key":"here","label":"Here"}] — The crumbs, from the outermost to where one is; {name} in a label or an address is filled from values
+- `placeholder` — text, default "Select…" — Shown at a choice while nothing is chosen
+
+**A template that works:**
+
+```json
+{
+  "inputs": {
+    "values": "preview.at"
+  },
+  "on": {
+    "chosen": [
+      {
+        "set": "preview.at",
+        "from": "values"
+      }
+    ]
+  },
+  "items": [
+    {
+      "key": "applications",
+      "label": "Applications",
+      "href": "/applications"
+    },
+    {
+      "key": "application",
+      "label": "Application",
+      "choice": true,
+      "options": [
+        {
+          "value": "billing",
+          "label": "Billing"
+        },
+        {
+          "value": "shop",
+          "label": "Shop"
+        }
+      ]
+    },
+    {
+      "key": "run",
+      "label": "Run {run}"
+    }
+  ]
+}
+```
+
 ### `antd-button` — kind `button`
 
 A button that emits `clicked` — wire the click to a reaction or an action
@@ -1757,6 +1822,7 @@ A one-word status read from the store
 - `ai/describe` — Put the application's instructions for an AI agent — how a page works, the recipes, the catalog of what is registered — at ai.instructions, as Markdown (for the page "ai")
 - `ai/download` — Save one of the application's files for an AI agent — the instructions as text, the catalog as data (for the page "ai")
   - `file` — one of "instructions.md" | "catalog.json", REQUIRED — Which file: the instructions as one text, or the catalog as data
+- `applications/load` — Put the applications into applications.options, and the runs the address names (route.params) into applications.rows (for the page "applications")
 - `archive/set-favorite` — Mark the run a row action named "favorite" was used on as a favourite, or not (detail.active), on the server and in <into>.data — infinite-list.data unless the reaction says another list (with: { into })
 - `clear-selected-run` — Forget the selected run (for the page "pagination")
 - `filters/sync-suites` — Offer the suites of the chosen applications (filters.applications); drop chosen suites that no longer belong (for the page "pagination")

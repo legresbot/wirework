@@ -52,9 +52,10 @@ Most of antd's components are not widgets:
 - **Imperative feedback** (message, notification, Modal.confirm) — nothing
   is placed, something is CALLED; that is the engine's feedback for
   failing actions and requests (WW-18).
-- **The host's shell** (Menu, Breadcrumb, Anchor, Affix, FloatButton,
-  ConfigProvider, App, Tour, Watermark) — a page does not draw its own
-  navigation.
+- **The host's shell** (Anchor, Affix, FloatButton, ConfigProvider, App,
+  Tour, Watermark) — a page does not draw its own navigation. Two parts of
+  it are widgets all the same, the menu (ADR-0025) and the breadcrumbs
+  (ADR-0035): the host mounts them itself, outside its pages.
 - **Wrappers** (Badge, Spin, Skeleton) — a container or a setting.
 
 What is left: data entry the pages lacked (a number, a date, a range of

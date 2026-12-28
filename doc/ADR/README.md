@@ -47,6 +47,7 @@ gets a new record that says which it supersedes.
 | [0031](0031-row-selection-and-bulk-actions.md) | Row selection and bulk actions       | Accepted — built                                                    |
 | [0032](0032-ai-instructions.md)                | Instructions for an AI agent         | Accepted — built                                                    |
 | [0033](0033-page-structure-as-text.md)         | The page's structure as text         | Proposed — built, waiting for the owner's review                    |
+| [0035](0035-breadcrumbs.md)                    | Breadcrumbs with a choice in them    | Accepted — built                                                    |
 
 ## Status
 
