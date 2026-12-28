@@ -57,7 +57,11 @@ const shown = ({ now }: Host, target: EditTarget): string => {
 /** How many edits are made up for each audience. */
 const SEEDS = 12;
 
-const NO_WIRING = { inputs: {}, on: {} };
+/** What a widget reads and does: a counter works with nothing less. */
+const wiring = (widget: string) =>
+  widget === "counter"
+    ? { inputs: { value: "demo.count" }, on: { changed: [{ set: "demo.count" }] } }
+    : { inputs: {}, on: {} };
 
 /** The form of a widget opened, and what is to be typed in it. */
 function form({ now }: Host, { next, one }: Dice, step: number, widgets = ["counter", "box", "shelf"]) {
@@ -69,10 +73,17 @@ function form({ now }: Host, { next, one }: Dice, step: number, widgets = ["coun
   const open = now().editing.editingCell;
   if (open === undefined) return undefined;
   const tabs: unknown = getPath(cell.viewModel, "tabs");
-  if (!Array.isArray(tabs)) return { open, settings: { [cell.widget === "box" ? "title" : "label"]: `Said ${step}` } };
+  const bindings = wiring(cell.widget);
+  if (!Array.isArray(tabs)) {
+    return { open, bindings, settings: { [cell.widget === "box" ? "title" : "label"]: `Said ${step}` } };
+  }
   const gone = Math.floor(next() * tabs.length);
   const fewer = tabs.filter((_, index) => index !== gone);
-  return { open, settings: { tabs: next() < 0.7 ? fewer : [...(tabs as unknown[]), { label: `Tab ${step}` }] } };
+  return {
+    open,
+    bindings,
+    settings: { tabs: next() < 0.7 ? fewer : [...(tabs as unknown[]), { label: `Tab ${step}` }] },
+  };
 }
 
 /** The shown layout put back to the saved one by its text. */
@@ -87,7 +98,7 @@ function fill(page: Host, rolls: Dice, number: number, forms?: Set<string>) {
   const filled = form(page, rolls, number);
   if (filled === undefined) return;
   forms?.add(filled.open.model);
-  page.now().editing.saveWidget(filled.open, NO_WIRING, filled.settings);
+  act(() => page.now().editing.saveWidget(filled.open, filled.bindings, filled.settings));
 }
 
 /** One change, or one step in or out: what it was. */
@@ -101,25 +112,30 @@ function step(page: Host, rolls: Dice, number: number, forms?: Set<string>): str
   const hidden = one(editing.hiddenCells);
   const widget = one(["counter", "box", "shelf"]) ?? "counter";
   const says = { counter: { label: "New" }, box: { title: "New" }, shelf: { tabs: [{ label: "A" }, { label: "B" }] } };
-  const moves: Record<string, [weight: number, does: () => unknown]> = {
-    in: [holder === undefined ? 0 : 6, () => holder && layout.editLayout(holder.cellId, holder.path)],
-    up: [now().at === undefined ? 0 : 5, () => layout.goUp()],
-    "take out": [3, () => editing.removeCellById(cellId)],
-    "show again": [hidden === undefined ? 0 : 3, () => editing.restoreCell(hidden?.id ?? "")],
-    add: [3, () => editing.placeWidget(widget, NO_WIRING, says[widget as keyof typeof says])],
-    wrap: [3, () => editing.wrapCell(cellId, "box")],
-    reset: [editing.ownLayoutCells.length === 0 ? 0 : 5, () => editing.resetLayout(one(editing.ownLayoutCells) ?? "")],
+  /** One press. What takes several does each by itself: the page has to be shown between them. */
+  const press = (does: () => unknown) => () => act(() => void does());
+  const moves: Record<string, [weight: number, does: () => void]> = {
+    in: [holder === undefined ? 0 : 6, press(() => holder && layout.editLayout(holder.cellId, holder.path))],
+    up: [now().at === undefined ? 0 : 5, press(() => layout.goUp())],
+    "take out": [3, press(() => editing.removeCellById(cellId))],
+    "show again": [hidden === undefined ? 0 : 3, press(() => editing.restoreCell(hidden?.id ?? ""))],
+    add: [3, press(() => editing.placeWidget(widget, wiring(widget), says[widget as keyof typeof says]))],
+    wrap: [3, press(() => editing.wrapCell(cellId, "box"))],
+    reset: [
+      editing.ownLayoutCells.length === 0 ? 0 : 5,
+      press(() => editing.resetLayout(one(editing.ownLayoutCells) ?? "")),
+    ],
     form: [4, () => fill(page, rolls, number, forms)],
     "back by text": [3, () => backByText(page)],
-    undo: [1, () => structure.undo()],
-    redo: [1, () => structure.redo()],
+    undo: [1, press(() => structure.undo())],
+    redo: [1, press(() => structure.redo())],
   };
   let left = next() * Object.values(moves).reduce((sum, [weight]) => sum + weight, 0);
   const [name, [, does]] = Object.entries(moves).find(([, [weight]]) => (left -= weight) < 0) ?? [
     "nothing",
-    [0, () => 0],
+    [0, () => undefined],
   ];
-  act(() => void does());
+  does();
   return `${name} ${cellId} (${at})`;
 }
 
@@ -172,7 +188,7 @@ describe("what Save writes is the page that is shown", () => {
           } else {
             // Once a person has a layout of their own in a tab, the tabs in their form are not the ones the page shows.
             const filled = form(page, rolls, 12, target === "base" ? undefined : ["counter", "box"]);
-            act(() => filled?.open.typed?.({ bindings: NO_WIRING, settings: filled.settings, rewired: false }));
+            act(() => filled?.open.typed?.({ bindings: filled.bindings, settings: filled.settings, rewired: false }));
           }
         }
         act(() => taken.page.now().structure.goBack());
@@ -203,7 +219,7 @@ const words = ({ viewModels }: EditableTrees): Map<string, unknown> =>
     ]),
   );
 
-/** Every layout of the shared page, by where it is: the cells in it, and the widget it is inside of. */
+/** Every layout of the shared page, by where it is: the cells in it, what is wrong with them, and the widget it is inside of. */
 function layouts(
   trees: EditableTrees,
   at?: string,
@@ -213,7 +229,10 @@ function layouts(
   const plan = resolvePage({ ...plannedInput(where, trees), registry, layoutEngines: engines, actions: noActions });
   const cells = plan.problem === undefined ? plan.cells : [];
   return [
-    [at ?? "the page", [JSON.stringify(layoutIn(where, trees)?.template), holder]],
+    [
+      at ?? "the page",
+      [JSON.stringify([layoutIn(where, trees)?.template, cells.map((cell) => cell.problem?.kind)]), holder],
+    ],
     ...cells.flatMap((cell) =>
       inside(cell).flatMap(({ cellId, path }) => layouts(trees, chained(at, layoutChain(cellId, path)), cell.model)),
     ),
@@ -244,7 +263,7 @@ describe("somebody else edits the page and saves while the edit is open", () => 
         const before = page.waiting();
         const other = host({ target: "base", trees: page.now().stored });
         other.begin();
-        act(() => fill(other, rolls, 100));
+        fill(other, rolls, 100);
         const theirs = Array.from({ length: 2 }, (_, number) => step(other, rolls, 101 + number));
         other.save();
         const stored = other.now().stored;
@@ -258,14 +277,16 @@ describe("somebody else edits the page and saves while the edit is open", () => 
         if (before === 0 && !again) expect(page.waiting(), what()).toBe(0);
         some(seed % 2);
         const [now, waiting] = [shown(page, target), page.waiting()];
-        const changed = page.names().map(page.now().editing.savedId);
+        // By the names they are saved under: somebody else's widget has another one in the edit when both chose the same.
+        const { savedId } = page.now().editing;
+        const [changed, filled] = [page.names().map(savedId), new Set([...forms].map(savedId))];
         const { lost } = page.now().structure.place;
         const outcome = page.save();
         // What has no place any more is said to be left out, and is.
         if (lost === 0) expect(shown(page, target), what()).toBe(now);
         expect(outcome, what()).toBe(waiting > 0 ? "committed" : "unchanged");
         const saved = page.now().stored;
-        const kept = said.filter(([model]) => words(saved).has(model) && !forms.has(model));
+        const kept = said.filter(([model]) => words(saved).has(model) && !filled.has(model));
         expect(
           kept.map(([model]) => [model, words(saved).get(model)]),
           what(),
@@ -273,7 +294,7 @@ describe("somebody else edits the page and saves while the edit is open", () => 
         const after = new Map(layouts(saved));
         const left = layouts(stored).filter(
           ([at, [, holder]]) =>
-            after.has(at) && (target !== "base" || (!changed.includes(at) && !forms.has(holder ?? ""))),
+            after.has(at) && (target !== "base" || (!changed.includes(at) && !filled.has(holder ?? ""))),
         );
         expect(
           left.map(([at]) => [at, after.get(at)]),
