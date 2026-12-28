@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { NO_EVENTS, pageViewModelSchema, widgetBindingsSchema, type AnyWidgetDefinition } from "@wirework/schema";
 import {
   exportPageFile,
+  importPageFile,
   mergePageFiles,
   pageFile,
   pageFileName,
@@ -157,6 +158,58 @@ describe("pageFile", () => {
     });
     expect(merged.viewModels.roles).toEqual({ admin: { pages: { other: { view: "x" }, demo: admin } } });
     expect(parsePageFile(exportPageFile(file))).toEqual({ file });
+  });
+
+  it("holds every widget that a role's version of a container shows: another template of it, or a layout the role put inside", () => {
+    const boxed = cell({ id: "box-1", widget: "box", model: "widgets.demo.box" });
+    const one = (id: string, more: object = {}) => cell({ id, model: `widgets.demo.${id}`, ...more });
+    const widgets = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, counterTemplates]));
+    const withRoles = {
+      pages: { demo: { default: layout([boxed]) } },
+      roles: {
+        // The box in its other template, which the page names nowhere.
+        admin: { pages: { demo: { cells: { "box-1": { view: "admin" } } } } },
+        // A layout of the role's own inside the box: for every view, and for one of them — a box of its own in it.
+        ops: {
+          pages: {
+            demo: {
+              cells: { "box-1": { settings: { default: { content: layout([one("always")]) } } } },
+              viewCells: {
+                default: {
+                  "box-1": { settings: { default: { content: layout([one("inner-box", { widget: "box" })]) } } },
+                },
+              },
+            },
+          },
+        },
+      },
+      widgets: {
+        demo: {
+          box: { default: { content: layout([one("shown")]) }, admin: { content: layout([one("approve")]) } },
+          "inner-box": { default: { content: layout([one("deep")]) } },
+          ...widgets("shown", "approve", "always", "deep"),
+        },
+      },
+    };
+    expect(validateViewModels({ ...input, viewModels: withRoles }).errors).toEqual([]);
+
+    const file = pageFile({ ...input, viewModels: withRoles }, "demo");
+    if (!file) throw new Error("no file");
+    expect(Object.keys(file.widgets)).toEqual([
+      "widgets.demo.always",
+      "widgets.demo.approve",
+      "widgets.demo.deep",
+      // No layout of the page has this box in a cell to nest it in: it stands with the other widgets.
+      "widgets.demo.inner-box",
+      "widgets.demo.shown",
+    ]);
+    // The page made from the file alone is the page it was cut from.
+    expect(mergePageFiles([file])).toMatchObject({ problems: [], viewModels: withRoles });
+    // … and may take its place: nothing in the file is strange to the page.
+    expect(importPageFile({ ...input, viewModels: withRoles }, "demo", exportPageFile(file))).toMatchObject({
+      viewModels: withRoles,
+      warnings: [],
+    });
   });
 });
 

@@ -41,6 +41,7 @@ export {
   layoutChain,
   layoutPathAt,
   layoutsOf,
+  layoutsSetInside,
   locateLayoutAt,
   overlaysNamed,
   updateUserLayoutAt,

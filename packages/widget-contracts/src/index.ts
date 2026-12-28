@@ -130,6 +130,25 @@ export {
   MENU_SUBMENU_DEPTH,
 } from "./menu";
 export type { MenuItem, MenuLeaf, MenuNode } from "./menu";
+export {
+  breadcrumbsContract,
+  breadcrumbItemSchema,
+  breadcrumbOptionSchema,
+  crumbsOf,
+  filledHref,
+  filledLabel,
+  readOptions,
+  valuesAfter,
+} from "./breadcrumbs";
+export type {
+  BreadcrumbItem,
+  BreadcrumbOption,
+  BreadcrumbOptions,
+  BreadcrumbValues,
+  Crumb,
+  OfferedOption,
+  OptionsProblem,
+} from "./breadcrumbs";
 // Containers: a layout of other widgets inside (doc/ADR/0009-containers.md).
 export { cardContract, CARD_SIZES } from "./card";
 export type { CardSize } from "./card";
@@ -140,6 +159,7 @@ export { dialogContract, DIALOG_KINDS, DRAWER_PLACEMENTS } from "./dialog";
 export type { DialogKind, DrawerPlacement } from "./dialog";
 
 import { alertContract } from "./alert";
+import { breadcrumbsContract } from "./breadcrumbs";
 import { buttonContract } from "./button";
 import { cardContract } from "./card";
 import { checkboxContract } from "./checkbox";
@@ -204,6 +224,7 @@ export const standardContracts = [
   stepsContract,
   timelineContract,
   menuContract,
+  breadcrumbsContract,
   cardContract,
   tabsContract,
   collapseContract,

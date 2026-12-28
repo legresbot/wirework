@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
 import { Customized, twoCounters } from "../__tests__/customized";
 
 /** The page "demo" with a version of my own under a name beside the team's: only "Visits" is on it. */
@@ -118,6 +118,50 @@ export const SavingAsANewView: Story = {
     // Two versions now: a list to choose from, and the way back.
     await waitFor(() => expect(canvas.getByTestId("page-view-select")).toHaveTextContent("tight"));
     await expect(canvas.getByRole("button", { name: /Back to the original/ })).toBeVisible();
+  },
+};
+
+/**
+ * Behind the arrow beside Save, what was changed becomes a version of its own, and the one it was changed in keeps
+ * its layout. The arrow is there before the first change, so nothing moves with it; the keyboard goes there and comes back.
+ */
+export const KeepingTheOldVersionToo: Story = {
+  args: { trees: withMine },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for me/ }));
+    const save = canvas.getByTestId("page-save");
+    const arrow = canvas.getByRole("button", { name: "Other ways to save" });
+    await expect(arrow).toBeDisabled();
+    const place = () => [save, arrow].map((button) => button.getBoundingClientRect().left);
+    const before = place();
+    await userEvent.click(canvas.getByRole("button", { name: "Take off visits" }));
+    await expect(save).toHaveTextContent("Save for me");
+    await expect(place()).toEqual(before);
+    save.focus();
+    await userEvent.tab();
+    await expect(arrow).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    const entry = await page().findByRole("menuitem", { name: /Save as a new version…/ });
+    await expect(entry).toHaveTextContent(
+      "“mine” keeps its layout. What you set in a widget changes in every version.",
+    );
+    await waitFor(() => expect(entry).toHaveFocus());
+    // antd reads the key's code, which a typed "{Enter}" does not carry.
+    await fireEvent.keyDown(entry, { key: "Enter", keyCode: 13 });
+    const dialog = await page().findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(arrow).toHaveFocus());
+    await expect(canvas.getByTestId("pending-changes")).toHaveTextContent("1 change, not saved yet.");
+
+    await userEvent.click(arrow);
+    await userEvent.click(await page().findByRole("menuitem", { name: /Save as a new version…/ }));
+    const name = await page().findByTestId("view-name");
+    await userEvent.clear(name);
+    await userEvent.type(name, "empty{Enter}");
+    const toast = await page().findByText("Saved the version “empty”");
+    await waitFor(() => expect(toast).toBeVisible());
+    await waitFor(() => expect(canvas.getByTestId("page-view-select")).toHaveTextContent("empty"));
+    await expect(canvas.queryByRole("button", { name: "Take off visits" })).toBeNull();
   },
 };
 

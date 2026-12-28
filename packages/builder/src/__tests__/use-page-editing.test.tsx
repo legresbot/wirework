@@ -9,7 +9,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { exportPageFile, importPageFile, pageFile, validateViewModels } from "@wirework/engine";
-import { getPath, type PageUserViewModel } from "@wirework/schema";
+import { getPath, setPath, type PageUserViewModel } from "@wirework/schema";
 import { DEFAULT_BUILDER_NAMING } from "../use-builder";
 import type { Commit, EditableTrees } from "../use-commit";
 import type { EditTarget } from "../page-edits";
@@ -1067,6 +1067,60 @@ describe("usePageEditing — what is hidden, and shown again", () => {
     const file = pageFile(input, "demo");
     if (file === undefined) throw new Error("the page has no file");
     expect(importPageFile(input, "demo", exportPageFile(file))).toMatchObject({ viewModels, warnings: [] });
+  });
+
+  it("keeps a widget taken out of a card for everyone while a role's version of the card still shows it", () => {
+    const content = { engine: "list", cells: [cell()] };
+    const versions: Record<string, (trees: EditableTrees) => void> = {
+      "a layout of the role's own inside": ({ viewModels }) => {
+        const inside = { "custom-2": { settings: { default: { content } } } };
+        viewModels.roles = { admin: { pages: { demo: { viewCells: { default: inside } } } } };
+      },
+      "another template of the card": ({ viewModels }) => {
+        viewModels.widgets = setPath(viewModels, "widgets.custom.custom-2.admin", { content }).widgets;
+        viewModels.roles = { admin: { pages: { demo: { cells: { "custom-2": { view: "admin" } } } } } };
+      },
+      none: () => undefined,
+    };
+    for (const [version, give] of Object.entries(versions)) {
+      const trees = treesWithBoxedCounter();
+      give(trees);
+      const { result, commit } = setup({ trees, at: "custom-2" });
+      act(() => result.current.startEditing());
+      press(() => result.current.removeCellById("custom-1"));
+      act(() => void result.current.save());
+      const { viewModels } = { ...trees, ...commit.mock.calls[0]?.[0] };
+      expect(getPath(viewModels, "widgets.custom.custom-2.default.content"), version).toEqual(emptyList);
+      // Nobody shows it: it goes. A role does: what it is stays, and so does the role's page.
+      expect(getPath(viewModels, "widgets.custom.custom-1") !== undefined, version).toBe(version !== "none");
+      const input = {
+        viewModels,
+        registry: registryWith(counter, box),
+        layoutEngines: enginesWith(listEngine),
+        actions: actions(),
+      };
+      expect(validateViewModels(input).errors, version).toEqual([]);
+    }
+  });
+
+  it("changes the page for everyone also for a person whose own document is stored in a shape the page refuses", () => {
+    const stored: unknown[] = [
+      { "custom-2": null },
+      { "custom-2": { settings: null } },
+      { "custom-2": { settings: { default: null } } },
+    ];
+    for (const cells of stored) {
+      const own = { pages: { demo: { cells } } } as unknown as EditableTrees["userViewModels"];
+      const { result, commit } = setup({ trees: { ...treesWithBoxedCounter(), userViewModels: own } });
+      act(() => result.current.startEditing());
+      press(() => result.current.removeCellById("custom-2"));
+      act(() => void result.current.save());
+      const { viewModels, ...rest } = commit.mock.calls[0]?.[0] as EditableTrees;
+      expect(viewModels.pages["demo"]?.["default"], JSON.stringify(cells)).toEqual(emptyList);
+      // The card and what was in it are gone with it; the person's own document is not written.
+      expect(viewModels.widgets, JSON.stringify(cells)).toEqual({ custom: {} });
+      expect(rest).toEqual({});
+    }
   });
 
   it("knows what cannot be shown again once it is out and saved: what only the edited layout has", () => {

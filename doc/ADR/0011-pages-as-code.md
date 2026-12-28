@@ -112,7 +112,10 @@ One file holds EVERYTHING of a page that is configuration. The format is
   by page name.
 - `widgets` holds, by model path, the template MAP of every widget a cell
   of the page points at — each once, sorted. A dangling model path
-  contributes nothing.
+  contributes nothing. The cells are those of every layout in the file:
+  the page's and the roles', what a role put inside a container, and what
+  stands in ANY template of a container — a role may pick another than the
+  one its cell names. So the page can be made from its file alone.
 - **Containers' layouts are NESTED in their cells**, like HTML. The cell
   of a widget whose definition `contains` a layout (ADR-0009: a card,
   tabs, a collapse, a dialog) carries the widget's template map as
@@ -120,7 +123,9 @@ One file holds EVERYTHING of a page that is configuration. The format is
   ONCE, in the first cell that points at the model (document order: the
   page's templates, then the roles'); a later cell of the same model only
   names it. A model with two templates nests both, and the cell's
-  `template` says which it shows.
+  `template` says which it shows. A container that only a layout a role put
+  inside another one has stands in `widgets`: a role's setting is written as
+  it is, nothing nested in it.
 - The nesting is the FILE's shape, not the model's. In the store a
   container's layout lives in its widget template, so a role or a user
   can pick another template of the same card. Merging a file moves every
@@ -136,7 +141,8 @@ Pure — no React, no I/O; the engine stays free of zod at run time.
 - `pageFile(input, page, route?)` cuts the page out of the trees and
   nests the containers' template maps into their first cells (`mapCells`,
   a walk over every cell wherever its engine keeps it; `cellsWithin`
-  reaches the cells inside containers).
+  reaches the cells inside containers, `layoutsSetInside` what the roles
+  put there).
 - `exportPageFile` pretty-prints it.
 - `parsePageFile(text)` checks the shape and says what is wrong in the
   schema's words.

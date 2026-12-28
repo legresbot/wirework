@@ -63,6 +63,14 @@ declares:
   `refresherContract` (`refreshScheduleSchema`, `RefreshSchedule`,
   `REFRESH_INTERVAL`, `REFRESH_TRIGGERS`, `RefreshTrigger`) — the page's
   navigation and refresh, as intents.
+- `breadcrumbsContract` (doc/ADR/0035-breadcrumbs.md; `breadcrumbItemSchema`,
+  `breadcrumbOptionSchema`, `BreadcrumbItem`, `BreadcrumbOption`) — a line
+  of small links that says where one is, in which a crumb can be a choice
+  (`choice: true`, for example the application). `{name}` in a label or an address is filled from the
+  `values` port; `crumbsOf` is the line with its places filled and
+  `filledHref` an address checked after filling, for every implementation.
+  A page holds it, or the host mounts it outside its pages, as the menu
+  (`menuContract`, doc/ADR/0025-menu.md).
 - `tableContract` (`tableColumnSchema`, `tableRowsSchema`, `TableColumn`,
   `TableRow`) and `filterBarContract` (`filterDefinitionSchema`,
   `filterValuesSchema`, `FilterDefinition`, `FilterValues`) — a table and

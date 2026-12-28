@@ -129,6 +129,8 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
       </div>
 
       <div>
+        {/* The page's title for a screen reader, which jumps by headings; the eye has it in the bar (doc/ADR/0035-breadcrumbs.md). */}
+        <h1 className="pg-page-title">{pageTitle(page)}</h1>
         {/* "Sign in as" (doc/ADR/0012-roles.md): the HOST's, not a widget — the session request goes out again for the person picked. */}
         {people ? (
           <Flex gap="small" align="center" className="pg-sign-in" data-visit={visit.id} data-person={person ?? ""}>
