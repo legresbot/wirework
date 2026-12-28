@@ -128,8 +128,8 @@ reload the application on a stale chunk does it there.
 ### Layout engines
 
 Three of the five shipped engines draw with a library: 360 kB together
-(97 kB gzipped), and a page uses one of them or none. So an engine has two
-halves.
+(97 kB gzipped), and most pages use one of them or none. So an engine has
+two halves.
 
 - **The rules**: its name, the template's schema and the operations on it.
   They need no library and are registered at boot. A page is checked,
@@ -153,9 +153,10 @@ What a page does then:
 - It asks for the library together with its lazy widgets' code, before the
   first render. The library stays loaded for every later page.
 - Until it is there, the page says `data-loading="true"` and shows a quiet
-  block where each widget will stand, as high as the whole will be. The
-  engine tells the places from the template alone (`places`); without that
-  it is one block. As in a cell, nothing shows for the first 200 ms.
+  block where each widget will stand (on FlexLayout one for each pane, whose
+  tabs share it), as high as the whole will be. The engine tells the places
+  from the template alone (`places`); without that it is one block. As in a
+  cell, nothing shows for the first 200 ms.
 - The widgets are not there yet, so a table asks for its data only then.
 - An edit may begin before the library is there. A widget added meanwhile
   gets its block, and is led to once it stands.
@@ -170,14 +171,17 @@ What a page does then:
 What to know:
 
 - One value import of the library in an engine's rules puts all of it back
-  into the first file, and no test of behaviour notices. The bundle check
-  does.
+  into the first file, and no test of behaviour notices. A test of each
+  `/lazy` entry does (`lazy.test.ts`), and the bundle check for the two that
+  are late in the demo.
 - FlexLayout's own check of a document needs the whole library. So
   `model-check.ts` says the same rules without it. A test compares the two
   over thousands of documents, and fails when an update of the library
   changes them.
 - `places` repeats what a library computes. A test of each engine holds it
-  to the library.
+  to the library. FlexLayout's borders are not counted: only the library
+  knows how wide it draws them, so on a page with borders the panes move by
+  that much when it arrives.
 - The stylesheets stay in the first download: 36 kB, 5.5 kB gzipped.
 - The page's `load` event comes before its widgets' while the library is on
   its way. On gridstack and FlexLayout it always did, late or not. With

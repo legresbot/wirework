@@ -119,9 +119,9 @@ export const myEngine = defineLayoutEngine({
   edited and imported without the library. Only the renderer's module may
   import it.
 - The page asks for it when it opens, says `data-loading="true"` meanwhile
-  and shows a quiet block where each widget will stand. `places(template)`
-  says where, as CSS lengths (`LayoutPlacesOf`, `Place`); without it there
-  is one block.
+  and shows a quiet block where each widget will stand, or each pane of
+  tabs. `places(template)` says where, as CSS lengths (`LayoutPlacesOf`,
+  `Place`); without it there is one block.
 - When it does not arrive, the page says so with "Load again"
   (`layout-error`), and `onError` hears `{ in: "layout", engine, error }`.
 - The shipped engines with a library have an entry for it:
