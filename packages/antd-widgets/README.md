@@ -21,7 +21,10 @@ import "@wirework/antd-widgets/styles.css";
   `antdNumber`, `antdDate`, `antdDateRange` (dayjs at the edge, text in
   the store), `antdSelect`, `antdMultiSelect`, `antdRadioGroup`,
   `antdSlider`, `antdRate`, `antdSteps`, `antdResult`, `antdTimeline`,
-  `antdPagination`, `antdRefresher`, `antdTable`, `antdInfiniteTable`,
+  `antdPagination`, `antdRefresher`, `antdBreadcrumbs` (antd's Breadcrumb,
+  in which a crumb can be a choice with a list to search;
+  `createAntdBreadcrumbs({ icons })` takes the icons the menu has),
+  `antdTable`, `antdInfiniteTable`,
   `antdDescriptions`, `antdFilterBar`, the containers `antdCard`,
   `antdTabs`, `antdCollapse` and `antdDialog` (a layout of other widgets
   inside, rendered by the adapter's `NestedLayout`; the dialog an antd
@@ -203,7 +206,7 @@ standard contracts reuses: `WidgetStory` (the harness: a seeded store, a bus,
 the widget's own reactions, a readout), `playground` (a story with a control
 for every setting and port), `storyArgs` / `storyArgTypes`, and a
 conformance set per contract (`labelConformance`, `buttonConformance`, …,
-`filterBarConformance`, `numberConformance`, `dateConformance`,
+`breadcrumbsConformance`, `filterBarConformance`, `numberConformance`, `dateConformance`,
 `dateRangeConformance`, `descriptionsConformance`, `resultConformance`,
 `dialogConformance`, `stepsConformance`, `timelineConformance`) — stories
 with `play` functions that say what "implements the contract" means; a

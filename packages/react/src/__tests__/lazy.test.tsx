@@ -91,6 +91,16 @@ describe("a lazy widget", () => {
     expect(shown.hasAttribute("data-loading")).toBe(false);
   });
 
+  it("says in its placeholder what it was given to say while its code is on the way", async () => {
+    const { load, arrive } = loader<object>(Heavy);
+    const List = lazyComponent(load, { name: "list", waiting: "Loading…" });
+    render(<List />);
+    expect(screen.getByRole("status", { name: "Loading list" }).textContent).toBe("Loading…");
+    await arrive();
+    expect(screen.queryByText("Loading…")).toBeNull();
+    expect(screen.getByTestId("heavy")).toBeTruthy();
+  });
+
   it("asks for its code once, however many cells show it", async () => {
     const { load, arrive } = loader<WidgetProps>(Heavy);
     renderPage(heavy(load), { viewModels: models([heavyCell("h1"), heavyCell("h2"), cell()]) });

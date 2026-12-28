@@ -51,10 +51,10 @@ Most of antd's components are not widgets:
   Popover). A layout engine or a setting does their work.
 - Messages that are called and not placed (message, notification,
   Modal.confirm).
-- The frame around the pages (Menu, Breadcrumb, Anchor, Affix,
-  FloatButton, ConfigProvider, App, Tour, Watermark). It is the host's,
-  the application that uses Wirework. A menu it can show itself is in
-  ADR-0025.
+- The frame around the pages (Anchor, Affix, FloatButton, ConfigProvider,
+  App, Tour, Watermark). It is the host's, the application that uses
+  Wirework. Two parts of it are widgets the host can show itself: a menu
+  (ADR-0025) and breadcrumbs (ADR-0035).
 - Wrappers (Badge, Spin, Skeleton). A container or a setting does.
 
 ## 3. Details
