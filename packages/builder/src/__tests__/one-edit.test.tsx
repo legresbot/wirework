@@ -567,6 +567,23 @@ describe("a layout that is not there any more", () => {
     expect(getPath(commit.mock.calls[0]?.[0], "viewModels.widgets.team.outer.default.content.cells")).toHaveLength(2);
   });
 
+  it("regression: only what would have been saved is lost, not what came to nothing before", () => {
+    const { now, begin, into, change, given, waiting } = host();
+    begin();
+    into("outer");
+    change(list(placed("deep", "box"), placed("middle")));
+    into("deep");
+    change(list());
+    change(list(placed("bottom")));
+    expect(waiting()).toBe(1);
+    given({ trees: without("outer") });
+    expect(now().structure.place.lost).toBe(1);
+    // … and so it stays, whatever is done next.
+    change(list(placed("top")));
+    expect(now().structure.place.lost).toBe(1);
+    expect(waiting()).toBe(1);
+  });
+
   it("a text typed inside it counts as lost, too", () => {
     const { now, begin, into, given } = host();
     begin();

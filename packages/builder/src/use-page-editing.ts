@@ -338,6 +338,18 @@ export function usePageEditing({
   }, [steps, at, editedLayouts, base, where, rules, back]);
   /** What there is to save; and what there is once the shown layout is the saved one again. */
   const { now, putBack = now } = changes;
+  /**
+   * Of the changes, those that came to nothing while they still had a place, by their revision: when somebody else takes
+   * that place away, nothing is lost with them.
+   */
+  const [idle, setIdle] = useState<readonly number[]>([]);
+  const idleNow = useMemo(() => {
+    const [counted, lost] = [now.counted, changes.lost].map((some) => new Set(some.map((step) => step.revision)));
+    const all = (steps ?? []).map((step) => step.revision);
+    return all.filter((revision) => (lost?.has(revision) === true ? idle.includes(revision) : !counted?.has(revision)));
+  }, [steps, now, changes, idle]);
+  if (!sameContent(idle, idleNow)) setIdle(idleNow);
+  const lost = changes.lost.filter((step) => !idle.includes(step.revision)).length;
 
   /** An overlay takes settings alone: wiring is written on the shared page — and by a ROLE's edit that `rewires`, for everyone. */
   const writesWiring = target === "base" || (rewires && target !== "user");
@@ -541,10 +553,7 @@ export function usePageEditing({
       return known ?? { at: place };
     });
   }, [now, typed, setUp, at, states, levelsIn]);
-  const place = useMemo<PagePlace>(
-    () => ({ levels, changedIn, lost: changes.lost.length, gone }),
-    [levels, changedIn, changes, gone],
-  );
+  const place = useMemo<PagePlace>(() => ({ levels, changedIn, lost, gone }), [levels, changedIn, lost, gone]);
   /** To the layout a change was made in, before it is taken back or brought again. */
   const goWhere = useCallback(
     (made: string | undefined) => {
