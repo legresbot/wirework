@@ -127,7 +127,7 @@ export function host(props: Partial<HostProps> = {}) {
   const given = (next: Partial<HostProps>) => hook.rerender({ ...initialProps, ...next });
   const waiting = () => now().structure.pendingChanges;
   const names = () => now().structure.place.changedIn.map(({ at }) => at ?? "the page");
-  return { commit, now, begin, into, up, change, save, given, waiting, names };
+  return { commit, now, begin, into, up, change, save, given, waiting, names, leave: hook.unmount };
 }
 
 export const TARGETS: readonly [name: string, target: EditTarget][] = [

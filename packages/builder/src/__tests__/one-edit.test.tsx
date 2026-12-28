@@ -212,6 +212,23 @@ describe("what the changes of several layouts come to", () => {
     expect(commit).not.toHaveBeenCalled();
   });
 
+  it("… nor are the words given to a widget in there: nothing of it is left behind", () => {
+    const { now, begin, into, up, waiting, save, commit } = host({ target: "base" });
+    begin();
+    act(() => void now().editing.placeWidget("box", { inputs: {}, on: {} }, {}));
+    into("custom-1");
+    act(() => void now().editing.placeWidget("counter", { inputs: {}, on: {} }, { label: "New" }));
+    act(() => now().editing.selectCell("custom-2"));
+    const open = now().editing.editingCell;
+    if (open === undefined) throw new Error("no form is open");
+    act(() => now().editing.saveWidget(open, { inputs: {}, on: {} }, { label: "Said" }));
+    up();
+    act(() => now().editing.removeCellById("custom-1"));
+    expect(waiting()).toBe(0);
+    expect(save()).toBe("unchanged");
+    expect(commit).not.toHaveBeenCalled();
+  });
+
   it("settings of a widget inside stay a change when the layouts are the saved ones again", () => {
     const { now, begin, into, up, waiting, save, commit } = host();
     begin();
@@ -265,6 +282,26 @@ describe("what Save writes is the page that is shown", () => {
     expect(page.save()).toBe("committed");
     expect(written(page, "viewModels.widgets.team.shelf.default.tabs.0.content")).toEqual(list(cell()));
     expect(written(page, "viewModels.widgets.custom.custom-1.default")).toMatchObject({ label: "New" });
+  });
+
+  it("… and what came to nothing in another widget is no change all the same", () => {
+    const page = host({ target: "base", trees: withTabs("Runs", "History", "More") });
+    page.begin();
+    page.into("outer");
+    page.change(list());
+    page.change(list(placed("middle"), placed("deep", "box")));
+    page.up();
+    page.into("shelf", "tabs.1.content");
+    add(page, "counter");
+    page.up();
+    say(page, "shelf", {
+      tabs: [
+        { label: "History", content: list(cell()) },
+        { label: "More", content: list() },
+      ],
+    });
+    expect(page.waiting()).toBe(2);
+    expect(page.names()).toEqual(["the page", "shelf/tabs.1.content"]);
   });
 
   it("regression: … and one taken out again, once its tab has another number, is not", () => {
@@ -321,7 +358,9 @@ describe("what Save writes is the page that is shown", () => {
       const text = own.now().structure.savedText;
       act(() => own.now().structure.change(when === "still in the text" ? `${text} ` : text));
       if (when !== "still in the text") act(() => own.now().structure.goBack());
-      own.save();
+      // The page is the saved one again: nothing waits, and Save has nothing to write.
+      expect(own.waiting()).toBe(0);
+      expect(own.save()).toBe("unchanged");
       own.begin();
       own.into("outer");
       expect(own.now().editing.cells.map(({ key }) => key)).toEqual(["middle"]);
@@ -330,7 +369,7 @@ describe("what Save writes is the page that is shown", () => {
 
   describe.each(["added", "wrapped around another"])("a widget %s after one was taken out", (how) => {
     it.each(["by its button", "in the text"])(
-      "regression: does not bring that one back (%s), on whatever level it was",
+      "regression: does not bring that one back (taken out %s), on whatever level it was",
       (way) => {
         const trees = nested();
         Object.assign(trees.viewModels.widgets["team"] as object, {
@@ -358,6 +397,18 @@ describe("what Save writes is the page that is shown", () => {
     );
   });
 
+  it("a new widget gets no id that a text gave a cell", () => {
+    const page = host({ target: "base" });
+    page.begin();
+    page.into("outer");
+    act(() => page.now().structure.show());
+    const brought = cell({ model: "widgets.team.run" });
+    act(() => page.now().structure.change(JSON.stringify(list(placed("middle"), placed("deep", "box"), brought))));
+    act(() => page.now().structure.goBack());
+    add(page, "counter");
+    expect(page.now().editing.cells.map(({ key }) => key)).toEqual(["middle", "deep", "custom-1", "custom-2"]);
+  });
+
   it("an id is given once in an edit, also when its widget is taken away again", () => {
     const page = host({ target: "base" });
     page.begin();
@@ -376,6 +427,11 @@ describe("what Save writes is the page that is shown", () => {
     act(() => now().editing.resetLayout("outer"));
     expect(waiting()).toBe(0);
     expect(names()).toEqual([]);
+    // … also beside another change, which is the only one that is counted.
+    act(() => now().editing.removeCellById("top"));
+    expect(waiting()).toBe(1);
+    expect(names()).toEqual(["the page"]);
+    act(() => now().structure.undo());
     expect(save()).toBe("unchanged");
     expect(commit).not.toHaveBeenCalled();
   });
