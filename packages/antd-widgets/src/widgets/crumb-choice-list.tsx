@@ -5,12 +5,13 @@
  */
 import type { ReactNode } from "react";
 import { SearchOutlined } from "@ant-design/icons";
-import { Input, Spin } from "antd";
+import { Input } from "antd";
 import type { Crumb, OfferedOption } from "@wirework/widget-contracts";
 import type { EmptyBecause } from "../hooks/use-breadcrumbs";
 import { useChoiceList, type ChoiceListView, type ChoiceOpening } from "../hooks/use-choice-list";
 import type { MenuIcons } from "./antd-menu";
 import { CrumbIcon } from "./crumb-icon";
+import { CrumbLoading } from "./crumb-loading";
 
 /** What an option is given of the list's logic. */
 type OptionsView = Omit<ChoiceListView, "holdBox" | "holdList">;
@@ -64,9 +65,7 @@ export default function ChoiceList({ crumb, opening, icons, emptyBecause }: Choi
     onKeyDown: view.onKeyDown,
   };
   const note: ReactNode = waiting ? (
-    <>
-      <Spin size="small" /> Loading…
-    </>
+    <CrumbLoading />
   ) : view.groups.length > 0 ? null : view.query.trim() === "" ? (
     emptyBecause === "broken" ? (
       "The list cannot be shown"

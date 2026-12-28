@@ -133,6 +133,17 @@ Feature: The breadcrumbs — where one is, in a bar across the window, and a cru
     And I press "Enter" with the keyboard
     Then the address is "/demo/applications/shop/runs"
 
+  Scenario: While the code of a list is on its way, it says so where the list will be
+    Given the code of the breadcrumbs' list is long on its way
+    And I open the address "/demo/applications/billing/runs"
+    When I go to the "Application" of the breadcrumbs with the keyboard
+    And I press "Enter" with the keyboard
+    Then in place of the breadcrumbs' list it says "Loading…"
+    When the code of the breadcrumbs' list arrives
+    Then the breadcrumbs offer "Billing, Checkout, Invoices, Payroll, Shop, Search, Product catalog, Alerts, Deploys, Shared settings"
+    When I type "shop" to find it in the breadcrumbs' list
+    Then the breadcrumbs offer "Shop"
+
   Scenario: A crumb pressed with the keyboard that becomes the last one keeps the keyboard
     Given I open the address "/demo/applications/billing/runs/123456"
     When I go to "Runs" in the breadcrumbs with the keyboard

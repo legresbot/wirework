@@ -12,7 +12,7 @@
  * however many cells show the component, and may be asked for ahead of the
  * first render (`preload`, usePreload.ts).
  */
-import { useEffect, useSyncExternalStore, type ComponentType } from "react";
+import { useEffect, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 
 /** What `import("./file")` gives: a module whose default export is the component. */
 export type ComponentLoader<P> = () => Promise<{ default: ComponentType<P> }>;
@@ -27,6 +27,8 @@ export interface LazyOptions {
   failed?: string | undefined;
   /** The placeholder's least height (a CSS length) where a cell sizes to its content; 4.5rem when absent. */
   minHeight?: string | undefined;
+  /** What the placeholder says: for something small that opens at a press, where an empty box looks broken. Absent, nothing. */
+  waiting?: ReactNode;
 }
 
 export type Loaded<P> =
@@ -114,7 +116,9 @@ export function lazyComponent<P extends object>(load: ComponentLoader<P>, option
         data-testid="cell-loading"
         // The one inline style the guidelines allow: computed from what the implementation said.
         style={options.minHeight === undefined ? undefined : { minHeight: options.minHeight }}
-      />
+      >
+        {options.waiting}
+      </div>
     );
   }
   Lazy.displayName = `Lazy(${options.name})`;

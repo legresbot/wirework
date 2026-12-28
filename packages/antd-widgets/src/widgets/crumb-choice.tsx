@@ -17,6 +17,7 @@ import type { EmptyBecause } from "../hooks/use-breadcrumbs";
 import { useCrumbChoice } from "../hooks/use-crumb-choice";
 import type { MenuIcons } from "./antd-menu";
 import { CrumbIcon } from "./crumb-icon";
+import { CrumbLoading } from "./crumb-loading";
 
 /**
  * Most lines have no choice, so the list's code is late (doc/ADR/0018-lazy-widgets.md). It is asked for as soon as a line
@@ -25,7 +26,13 @@ import { CrumbIcon } from "./crumb-icon";
 const ChoiceList = lazyComponent(() => import("./crumb-choice-list"), {
   name: "list",
   failed: "The list could not be loaded.",
-  minHeight: "2.5rem",
+  // As tall as the list is with this one line in it.
+  minHeight: "0",
+  waiting: (
+    <div className="ww-crumb-list__note">
+      <CrumbLoading />
+    </div>
+  ),
 });
 
 export interface CrumbChoiceProps {

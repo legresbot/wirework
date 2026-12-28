@@ -173,6 +173,20 @@ When("the code of the breadcrumbs' list arrives again", async ({ page }) => {
   await page.unroute(LIST_CODE);
 });
 
+const heldList = new WeakMap<Page, () => void>();
+
+Given("the code of the breadcrumbs' list is long on its way", async ({ page }) => {
+  const arrived = new Promise<void>((resolve) => heldList.set(page, resolve));
+  await page.route(LIST_CODE, async (route) => {
+    await arrived;
+    await route.continue();
+  });
+});
+
+When("the code of the breadcrumbs' list arrives", async ({ page }) => {
+  heldList.get(page)?.();
+});
+
 Then("the code of the breadcrumbs' list was asked for {int} time(s)", async ({ page }, times: number) => {
   await expect.poll(() => askedForList.get(page)).toBe(times);
 });
@@ -182,7 +196,8 @@ When("I go to the {string} of the breadcrumbs with the keyboard", async ({ page 
 });
 
 Then("in place of the breadcrumbs' list it says {string}", async ({ page }, words: string) => {
-  await expect(page.getByRole("alert").filter({ hasText: words })).toBeVisible();
+  const said = page.getByRole("alert").or(page.getByRole("status", { name: "Loading list" }));
+  await expect(said.filter({ hasText: words })).toBeVisible();
   await expect(choices(page)).toHaveCount(0);
 });
 

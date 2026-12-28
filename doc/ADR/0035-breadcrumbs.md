@@ -214,5 +214,6 @@ Where the line lives:
   every page: it would come late and push the page down.
 - Load only the list of a choice late. Chosen. The crumb is there from the
   start, so nothing moves. The list's code is asked for as soon as a line
-  has a choice, not at the press. When it does not arrive the list says so,
-  and the next press asks again. A line without a choice needs none of it.
+  has a choice, not at the press. On its way the list says "Loading…", as
+  for its options. When it does not arrive the list says so, and the next
+  press asks again. A line without a choice needs none of it.
