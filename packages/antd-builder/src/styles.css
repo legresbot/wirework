@@ -317,6 +317,12 @@
   min-width: 0;
 }
 
+/* antd draws a link wider than its name, by a padding that hangs out on both sides. */
+.ww-way-crumbs li a {
+  box-sizing: border-box;
+  max-width: calc(100% + 2 * var(--ant-padding-xxs, 4px));
+}
+
 .ww-way-name {
   display: inline-block;
   max-width: 100%;
