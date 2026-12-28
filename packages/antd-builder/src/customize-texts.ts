@@ -386,6 +386,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     "not-yours": "Everyone sees this. To change it, save or discard first, then choose “{customize}”.",
     "another-role":
       "People with the {role} role see this. To change it, save or discard first, then choose “{customize}”.",
+    twice: "“{name}” stands twice here. Take one of the two out.",
     "details-gone": "The details of this widget are gone. Choose Undo to have them back, or take the whole widget out.",
   },
   notOwnView: "Only versions made for this audience can be renamed or deleted — save a copy to change this one",

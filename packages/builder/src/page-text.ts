@@ -35,6 +35,7 @@ import {
   type FilePath,
   type PageVersion,
 } from "@wirework/engine";
+import { keyTwice } from "./key-twice";
 import type { PageTextFault, StructureProblem } from "./locks";
 import { modelNamespaceOf } from "./naming";
 import { layoutIn } from "./page-cells";
@@ -436,6 +437,8 @@ export function pageTextReader(input: PageTextInput): PageTextReader {
       return { problem: { kind: "not-json", detail: errorText(error) } };
     }
     if (own === undefined) return { problem: { kind: "page-changed" } };
+    const twice = keyTwice(text);
+    if (twice !== undefined) return refused({ kind: "twice", name: String(twice.at(-1)) }, twice);
     const said = isPlainObject(value) ? value : {};
     for (const what of FIXED) {
       if (sameContent(said[what], own[what])) continue;
@@ -573,7 +576,7 @@ export function inOwnForm(text: string, { ctx, shown, first, checks }: PageTextI
   );
   if (!Object.keys(value["widgets"]).some((model) => inPlace.has(model))) return undefined;
   const input = { viewModels: shown.viewModels, registry, layoutEngines, ...checks };
-  if (pageFileFindings(input, value).length > 0) return undefined;
+  if (keyTwice(text) !== undefined || pageFileFindings(input, value).length > 0) return undefined;
   try {
     // Checked just now: a page file by its shape.
     const { viewModels } = mergePageFiles([value as unknown as PageFile]);

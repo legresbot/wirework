@@ -349,6 +349,22 @@ describe("what a text cannot say", () => {
     });
   });
 
+  it("a key that stands twice: one of the two would be lost without a word", () => {
+    const { read, text } = opened(EVERYONE);
+    const label = ["templates", "default", "cells", 0, "templates", "default", "label"];
+    for (const twice of ['"label": "Mine", "label": "Level"', '"label": "Level", "label": "Mine"']) {
+      const typed = text.replace('"label": "Level"', twice);
+      expect(typed).not.toBe(text);
+      expect(read(typed)).toEqual({
+        problem: { kind: "in-page", fault: { kind: "twice", name: "label" }, at: label },
+      });
+    }
+    // … a whole version, too, and what the roles see.
+    const again = (key: string) => text.replace(`"${key}": {`, `"${key}": {}, "${key}": {`);
+    expect(read(again("compact")).problem).toMatchObject({ at: ["templates", "compact"] });
+    expect(read(again("roles")).problem).toMatchObject({ at: ["roles"] });
+  });
+
   it("a cell without its widget's details: they are not gone from the page by that", () => {
     expect(problemOf(EVERYONE, (file) => delete inText(file.templates.default, "title").templates)).toEqual({
       kind: "in-page",
@@ -727,6 +743,8 @@ describe("a page file from elsewhere", () => {
     const file = exported(trees());
     file.templates.default.cells[0].wdith = 3;
     expect(inOwnForm(JSON.stringify(file), input)).toBeUndefined();
+    const twice = JSON.stringify(exported(trees())).replace('"title":', '"title":"Mine","title":');
+    expect(inOwnForm(twice, input)).toBeUndefined();
     expect(inOwnForm("{", input)).toBeUndefined();
     expect(inOwnForm("[]", input)).toBeUndefined();
   });

@@ -96,5 +96,7 @@ export type PageTextFault =
   | { kind: "fixed"; what: "kind" | "version" | "versions" | "page" | "engine"; is: unknown }
   /** In an edit for a ROLE: this is everybody's part of the page, or — `role` — another role's. */
   | { kind: "not-yours"; role?: string | undefined }
+  /** The key stands there a second time: one of the two would be lost. */
+  | { kind: "twice"; name: string }
   /** The cell stands there and its widget's details are gone from the text. */
   | { kind: "details-gone" };

@@ -474,6 +474,14 @@ describe("a mistake in the whole page", () => {
     expect(strip()).not.toContain(words);
   });
 
+  it("is a key that stands twice, too: one of the two would be lost", async () => {
+    await open();
+    show("Whole page");
+    write('"label": "Visits"', '"label": "Visits", "on": {}');
+    expect(atLine()?.textContent).toBe("“on” stands twice here. Take one of the two out.");
+    expect(button("Save for everyone").disabled).toBe(true);
+  });
+
   it("is where the text stops being JSON", async () => {
     await open();
     show("Whole page");
