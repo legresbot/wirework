@@ -155,20 +155,32 @@ export function emptyModel(): FlexLayoutModelJson {
 
 /** Between two panes: the library's splitter, half of it on each side. */
 const HALF_SPLITTER_PX = 4;
+/** The library gives a pane that weighs nothing this much, so that it is still there. */
+const LEAST_WEIGHT = 0.001;
+
+/**
+ * What of a node is drawn: the library takes a tabset without a tab off the layout when it reads the document, unless
+ * the document keeps it, and a row with nothing in it.
+ */
+function drawnOf(node: JsonNode, kept: (tabset: JsonNode) => boolean): JsonNode | undefined {
+  if (node.type === "tabset") return childrenOf(node).length > 0 || kept(node) ? node : undefined;
+  const children = childrenOf(node).flatMap((child) => drawnOf(child, kept) ?? []);
+  return children.length === 0 ? undefined : { ...node, children };
+}
 
 /** Where the panes will stand, as shares of the whole: rows lie across, the rows in them down, and so on. */
 export function panePlaces(model: FlexLayoutModelJson) {
   const places: { id: string; left: string; top: string; width: string; height: string }[] = [];
-  const inset = (share: number) => `calc(${share}% + ${HALF_SPLITTER_PX}px)`;
-  const outset = (share: number) => `calc(${share}% - ${2 * HALF_SPLITTER_PX}px)`;
+  const add = (left: number, top: number, width: number, height: number): void => {
+    const at = (share: number) => `calc(${share}% + ${HALF_SPLITTER_PX}px)`;
+    const long = (share: number) => `calc(${share}% - ${2 * HALF_SPLITTER_PX}px)`;
+    places.push({ id: String(places.length), left: at(left), top: at(top), width: long(width), height: long(height) });
+  };
   const visit = (node: JsonNode, across: boolean, left: number, top: number, width: number, height: number): void => {
-    if (node.type === "tabset") {
-      const id = String(places.length);
-      places.push({ id, left: inset(left), top: inset(top), width: outset(width), height: outset(height) });
-      return;
-    }
+    if (node.type === "tabset") return add(left, top, width, height);
     const parts = childrenOf(node);
-    const weightOf = (part: JsonNode) => (typeof part["weight"] === "number" ? part["weight"] : DEFAULT_WEIGHT);
+    const weightOf = ({ weight }: JsonNode) =>
+      Math.max(LEAST_WEIGHT, typeof weight === "number" ? weight : DEFAULT_WEIGHT);
     const whole = parts.reduce((sum, part) => sum + weightOf(part), 0);
     let before = 0;
     for (const part of parts) {
@@ -178,6 +190,14 @@ export function panePlaces(model: FlexLayoutModelJson) {
       before += share;
     }
   };
-  visit(model.layout as JsonNode, model.global?.["rootOrientationVertical"] !== true, 0, 0, 100, 100);
+  const layout = model.layout as JsonNode;
+  const kept = (tabset: JsonNode): boolean =>
+    (tabset["enableDeleteWhenEmpty"] ?? model.global?.["tabSetEnableDeleteWhenEmpty"]) === false ||
+    (tabset["enableClose"] ?? model.global?.["tabSetEnableClose"]) === false;
+  const drawn = drawnOf(layout, kept);
+  // Nothing left, or one tabset made as large as the whole: one pane.
+  const alone = drawn === undefined || everyNode(drawn).some((node) => node["maximized"] === true);
+  if (alone) add(0, 0, 100, 100);
+  else visit(drawn, model.global?.["rootOrientationVertical"] !== true, 0, 0, 100, 100);
   return places;
 }
