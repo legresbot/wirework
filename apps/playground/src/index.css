@@ -9,10 +9,16 @@
   scroll-padding-top: calc(var(--pg-bar-height) + 0.5rem);
 }
 
-/* The bar across the window: the application's name, where one is. It stays in view while the page scrolls. */
+/*
+ * The bar across the window: the application's name, where one is. It stays in view while the page scrolls — also to the
+ * right, where a page is wider than the window: the margin is the room it has beside itself to stay in.
+ */
 .pg-bar {
   position: sticky;
   top: 0;
+  inset-inline-start: 0;
+  width: 100%;
+  margin-inline-end: -100%;
   z-index: 30;
   box-sizing: border-box;
   height: var(--pg-bar-height);

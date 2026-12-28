@@ -153,7 +153,7 @@ application's name, a link to its first page, and the line, mounted with
   Until a page just opened has its list, the one before it stays, so the
   crumb reads "Shop" at once and never `shop`.
 
-A host with a bar of its own needs the same four rules of `index.css`:
+A host with a bar of its own needs the same five rules of `index.css`:
 
 - The page is a layer of its own (`isolation`). Else what lies high in
   it, such as the line that counts a table's rows, lies over the bar.
@@ -161,6 +161,10 @@ A host with a bar of its own needs the same four rules of `index.css`:
   (`scroll-padding-top`). Else Tab leads to a link behind the bar.
 - The menu sticks under the bar.
 - The menu is as tall as the window less the bar.
+- The bar sticks to the left too, for a page wider than the window. A
+  phone needs `minimum-scale=1` in the `viewport` of `index.html` as
+  well: else it lays the page out wider than its window, and a finger
+  moves the window over the page, away from the bar.
 
 ### How it is tested
 

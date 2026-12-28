@@ -206,6 +206,15 @@ Feature: The breadcrumbs — where one is, in a bar across the window, and a cru
     When I scroll the page down 600 pixels
     Then the bar stands at the top of the window, and nothing lies over it
 
+  Scenario: On a phone the bar stays across the window, also where a page is wider than it and a finger moves it aside
+    Given the window is a phone's, 390 pixels wide
+    And I open the "pagination" page
+    And the page is 700 pixels wide
+    When a finger moves the page to its right end
+    Then the bar lies across the whole window
+    When a finger moves the page down
+    Then the bar lies across the whole window
+
   Scenario: What lies highest in a page still passes under the bar
     # A list counts its rows in a line that lies over everything in the table; short enough, it scrolls up to the bar.
     Given I open the "infinite-list" page

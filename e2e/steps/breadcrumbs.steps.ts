@@ -276,6 +276,61 @@ Then(
   },
 );
 
+/** Laid out as a phone lays out a page: by its own word for how wide it wants to be (`viewport`), and moved by a finger. */
+Given("the window is a phone's, {int} pixels wide", async ({ page }, width: number) => {
+  const client = await page.context().newCDPSession(page);
+  await client.send("Emulation.setDeviceMetricsOverride", { width, height: 700, deviceScaleFactor: 1, mobile: true });
+  await client.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+});
+
+When("the page is {int} pixels wide", async ({ page }, width: number) => {
+  await page.getByRole("main").evaluate((main, wide) => {
+    main.style.minWidth = `${wide - main.getBoundingClientRect().left}px`;
+  }, width);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeGreaterThanOrEqual(width);
+});
+
+/** What a finger moves is the page in the window, or the window over the page: how far the page is off, either way. */
+const movedBy = (page: Page) =>
+  page.evaluate(() => {
+    const { offsetLeft = 0, offsetTop = 0 } = window.visualViewport ?? {};
+    return { right: window.scrollX + offsetLeft, down: window.scrollY + offsetTop };
+  });
+
+async function moveByFinger(page: Page, by: { right: number; down: number }) {
+  const client = await page.context().newCDPSession(page);
+  await client.send("Input.synthesizeScrollGesture", {
+    x: 350,
+    y: 500,
+    xDistance: -by.right,
+    yDistance: -by.down,
+    gestureSourceType: "touch",
+  });
+}
+
+When("a finger moves the page to its right end", async ({ page }) => {
+  await moveByFinger(page, { right: 340, down: 0 });
+  await expect.poll(async () => (await movedBy(page)).right).toBeGreaterThan(250);
+});
+
+When("a finger moves the page down", async ({ page }) => {
+  await moveByFinger(page, { right: 0, down: 300 });
+  await expect.poll(async () => (await movedBy(page)).down).toBeGreaterThan(200);
+});
+
+/** In what is seen of the page: not a pixel of the window's upper edge is without the bar. */
+Then("the bar lies across the whole window", async ({ page }) => {
+  await expect
+    .poll(() =>
+      bar(page).evaluate((own) => {
+        const { left, right, top } = own.getBoundingClientRect();
+        const { offsetLeft = 0, offsetTop = 0, width = 0 } = window.visualViewport ?? {};
+        return [left - offsetLeft, right - offsetLeft - width, top - offsetTop].map(Math.round);
+      }),
+    )
+    .toEqual([0, 0, 0]);
+});
+
 /** The page is no wider than the window: a line that does not fit would push it. */
 Then("the bar is as wide as the window", async ({ page }) => {
   await expect
