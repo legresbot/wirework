@@ -14,7 +14,7 @@ vi.mock("flexlayout-react", (original) => {
 it("needs no library until the renderer is asked for, and has it then", async () => {
   const { flexLayoutEngine: engine, flexLayoutRules: rules, loadFlexLayoutView: load } = await import("../lazy");
   const page = engine.appendCell(engine.empty(), { id: "a", widget: "w", model: "widgets.a", template: "default" });
-  expect(engine.template.safeParse(page).success).toBe(true);
+  expect(engine.template.parse(page)).toEqual(page);
   expect(engine.validate?.(page)).toEqual([]);
   expect(rules.places?.(page).cells).toHaveLength(1);
   expect(asked.forTheLibrary).toBe(false);
