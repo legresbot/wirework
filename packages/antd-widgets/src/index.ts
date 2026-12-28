@@ -11,7 +11,7 @@
  * list-position, refresher, select, multi-select, filter-bar, tag, checkbox, progress,
  * alert, table, infinite-table, switch, slider, radio-group, rate,
  * statistic, divider, number, date, date-range, descriptions, result,
- * steps, timeline, menu and the containers card, tabs, collapse and dialog
+ * steps, timeline, menu, breadcrumbs and the containers card, tabs, collapse and dialog
  * IMPLEMENT the standard contracts; counter, echo and crash are demo/test
  * widgets.
  */
@@ -20,6 +20,7 @@ import type { AnyWidgetDefinition, Pieces } from "@wirework/schema";
 import { descriptionsContract, infiniteTableContract, menuContract, tableContract } from "@wirework/widget-contracts";
 import { menuIconPieces, tablePieces } from "./pieces";
 import { antdAlert } from "./widgets/antd-alert";
+import { antdBreadcrumbs, createAntdBreadcrumbs } from "./widgets/antd-breadcrumbs";
 import { antdButton } from "./widgets/antd-button";
 import { antdCard } from "./widgets/antd-card";
 import { antdCheckbox } from "./widgets/antd-checkbox";
@@ -64,6 +65,7 @@ import { antdTimeline } from "./widgets/antd-timeline";
 
 export {
   antdAlert,
+  antdBreadcrumbs,
   antdButton,
   antdCard,
   antdCheckbox,
@@ -99,6 +101,7 @@ export {
   antdTabs,
   antdTag,
   antdTimeline,
+  createAntdBreadcrumbs,
   createAntdDescriptions,
   createAntdInfiniteTable,
   createAntdMenu,
@@ -107,6 +110,7 @@ export {
 };
 export type { AntdDescriptionsOptions, AntdMenuOptions, AntdTableOptions, MenuIcons };
 export type { MenuEvents } from "./widgets/antd-menu";
+export type { BreadcrumbsEvents } from "./widgets/antd-breadcrumbs";
 export type { InfiniteTableEvents } from "./widgets/antd-infinite-table";
 export type { TableCellProps, TableCellRenderer, TableCellRenderers } from "./hooks/use-table-cell";
 export type { TableToolbarItem, TableToolbarItemProps, TableToolbarItems } from "./hooks/use-table-toolbar";
@@ -215,6 +219,7 @@ export function createAntdWidgets({
     antdSteps,
     antdTimeline,
     icons === undefined ? antdMenu : createAntdMenu({ icons }),
+    icons === undefined ? antdBreadcrumbs : createAntdBreadcrumbs({ icons }),
     antdCard,
     antdTabs,
     antdCollapse,
