@@ -533,7 +533,7 @@ const pageWithRole = (): EditableTrees => {
 };
 type Screen = Pick<
   ReturnType<typeof within>,
-  "getByRole" | "findByRole" | "getByTestId" | "queryAllByTestId" | "queryAllByRole"
+  "getByRole" | "findByRole" | "getByTestId" | "findByTestId" | "queryAllByTestId" | "queryAllByRole"
 >;
 const names = (canvas: Screen): (string | null)[] =>
   canvas.queryAllByTestId("structure-name").map((name: HTMLElement) => name.textContent);
@@ -541,7 +541,8 @@ const names = (canvas: Screen): (string | null)[] =>
 /** Everyone's page begun, with the text of all of it: the switch, and the field it leads to. */
 async function wholePage(canvas: Screen): Promise<HTMLElement> {
   await events.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
-  await events.click(await canvas.findByRole("radio", { name: "Whole page" }));
+  // The switch's button lies over the radio it stands for.
+  await events.click(within(await canvas.findByTestId("structure-view")).getByText("Whole page"));
   return canvas.findByRole("textbox", { name: "The whole page" });
 }
 /** Some words of the text put in the place of others: found with Find, `times` places on, which leaves them selected. */
