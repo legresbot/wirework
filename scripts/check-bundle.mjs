@@ -6,13 +6,14 @@
  * and the customize bar's editor — the same one — and its dialogs are asked
  * for when they are first shown, the forms of a widget and the text of the
  * whole page when an edit begins, the list of a breadcrumb's choice when a line
- * has one, the library of a layout engine by the first page laid out with it. So CodeMirror is in a chunk that all of its users share, and the
- * dialogs, the forms, that text and that list are in ones of their own — and
+ * has one, the library of a layout engine by the first page laid out with it.
+ * So CodeMirror is in a chunk that all of its users share, and the dialogs, the
+ * forms, that text, that list and each library are in ones of their own — and
  * one careless import (the component's module from a contract file, from the
  * registration, from anything the entry reaches) puts it back into what every
  * page downloads, with no test of behaviour noticing. This is the test that
- * notices: each one's mark is in exactly one chunk, never the entry, and the entry stays
- * within its budget.
+ * notices: each one's mark is in exactly one chunk, never the entry, and the
+ * entry stays within its budget.
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
