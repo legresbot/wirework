@@ -3,23 +3,12 @@
  * plugin boundary: no x/y/w/h, the change payload is the library's whole
  * model document, and cells are tabs. Still just the contract's operations.
  */
-import { Model, type IJsonModel } from "flexlayout-react";
 import type { CellBase } from "@wirework/schema";
 import { defineLayoutEngine } from "@wirework/react";
 import { FlexLayoutView } from "./FlexLayoutView";
+import { modelProblems } from "./model-check";
 import { flexLayoutModelSchema, flexLayoutPageSchema, type FlexLayoutModelJson, type FlexLayoutPage } from "./schema";
 import { addTab, emptyModel, reconcile, removeTab, tabIds } from "./tree";
-
-/** Why the library cannot build its model from the document — the page would crash on it —, or nothing. */
-function modelProblems(model: FlexLayoutModelJson): string[] {
-  try {
-    // Boundary cast: the document is the library's own, which is what finds out here whether it is one.
-    Model.fromJson(structuredClone(model) as unknown as IJsonModel);
-    return [];
-  } catch (error) {
-    return [`the model is not one FlexLayout can show: ${error instanceof Error ? error.message : String(error)}`];
-  }
-}
 
 export const flexLayoutEngine = defineLayoutEngine<FlexLayoutPage, FlexLayoutModelJson>({
   name: "flexlayout",
