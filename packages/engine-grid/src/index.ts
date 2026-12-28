@@ -147,3 +147,31 @@ export function gridOperations<T extends GridTemplate>({
     },
   };
 }
+
+/** How an engine turns columns and rows into lengths, in px. */
+export interface GridMeasures {
+  rowHeight: number;
+  /** Between two cells. */
+  gap: number;
+  /** Between the outermost cells and the layout's own edge. */
+  edge: number;
+}
+
+/**
+ * Where the drawing library will put the cells, as CSS lengths, and how high the whole will be: what a page shows of
+ * its layout before the library is there. Gaps are closed upwards, as the library closes them.
+ */
+export function gridPlaces(template: GridTemplate, { rowHeight, gap, edge }: GridMeasures) {
+  const cols = gridCols(template);
+  const column = `(100% - ${2 * edge + (cols - 1) * gap}px) / ${cols}`;
+  const across = (count: number, more: number) => `calc(${column} * ${count} + ${more}px)`;
+  const cells = closed(template.cells).map(({ id, x, y, w, h }) => ({
+    id,
+    left: across(x, edge + x * gap),
+    top: `${edge + y * (rowHeight + gap)}px`,
+    width: across(Math.min(w, cols), (Math.min(w, cols) - 1) * gap),
+    height: `${h * rowHeight + (h - 1) * gap}px`,
+  }));
+  const rows = closed(template.cells).reduce((bottom, { y, h }) => Math.max(bottom, y + h), 0);
+  return { height: rows === 0 ? "0px" : `${2 * edge + rows * rowHeight + (rows - 1) * gap}px`, cells };
+}

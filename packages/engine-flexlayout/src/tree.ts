@@ -152,3 +152,32 @@ export function emptyModel(): FlexLayoutModelJson {
     layout: { type: "row", children: [{ type: "tabset", id: MAIN_TABSET_ID, children: [] }] },
   };
 }
+
+/** Between two panes: the library's splitter, half of it on each side. */
+const HALF_SPLITTER_PX = 4;
+
+/** Where the panes will stand, as shares of the whole: rows lie across, the rows in them down, and so on. */
+export function panePlaces(model: FlexLayoutModelJson) {
+  const places: { id: string; left: string; top: string; width: string; height: string }[] = [];
+  const inset = (share: number) => `calc(${share}% + ${HALF_SPLITTER_PX}px)`;
+  const outset = (share: number) => `calc(${share}% - ${2 * HALF_SPLITTER_PX}px)`;
+  const visit = (node: JsonNode, across: boolean, left: number, top: number, width: number, height: number): void => {
+    if (node.type === "tabset") {
+      const id = String(places.length);
+      places.push({ id, left: inset(left), top: inset(top), width: outset(width), height: outset(height) });
+      return;
+    }
+    const parts = childrenOf(node);
+    const weightOf = (part: JsonNode) => (typeof part["weight"] === "number" ? part["weight"] : DEFAULT_WEIGHT);
+    const whole = parts.reduce((sum, part) => sum + weightOf(part), 0);
+    let before = 0;
+    for (const part of parts) {
+      const share = weightOf(part) / whole;
+      if (across) visit(part, false, left + before * width, top, share * width, height);
+      else visit(part, true, left, top + before * height, width, share * height);
+      before += share;
+    }
+  };
+  visit(model.layout as JsonNode, model.global?.["rootOrientationVertical"] !== true, 0, 0, 100, 100);
+  return places;
+}
