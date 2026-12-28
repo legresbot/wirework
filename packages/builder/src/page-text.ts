@@ -22,6 +22,8 @@ import {
 import {
   errorText,
   importPageFile,
+  layoutsOf,
+  layoutsSetInside,
   locateLayoutAt,
   mergePageFiles,
   pageFile,
@@ -260,10 +262,7 @@ const refused = (fault: PageTextFault, at: FilePath = [], cell?: string): { prob
 /** The facts of a page file that an edit of the page does not change: which page it is, and how the file is written. */
 const FIXED = ["kind", "version", "versions", "page"] as const;
 
-/**
- * The widgets that the page held as it is saved, and that this edit took out of it: they are the page's own to write
- * still, so Import is asked with a tree that has none of them.
- */
+/** The widgets that the page held as it is saved, and that this edit took out of it. */
 function takenOut({ ctx, shown, saved }: PageTextInput): string[] {
   const { registry, layoutEngines, page } = ctx;
   const heldBy = ({ viewModels }: EditableTrees) => {
@@ -272,6 +271,50 @@ function takenOut({ ctx, shown, saved }: PageTextInput): string[] {
   };
   const now = new Set(heldBy(shown));
   return heldBy(saved).filter((model) => !now.has(model));
+}
+
+/** Every layout of the page as it is saved: its versions, the roles', and the ones inside their containers. */
+function savedLayouts({ ctx, saved: { viewModels } }: PageTextInput): unknown[] {
+  const { registry, layoutEngines, page } = ctx;
+  const roles = Object.values(viewModels.roles ?? {}).map((role) => role.pages?.[page]);
+  const followed = new Set<string>();
+  const withInner = (raw: unknown): unknown[] => [
+    raw,
+    ...(resolveTemplate(layoutEngines, raw).cells ?? []).flatMap(({ widget, model }) => {
+      const definition = registry.get(widget);
+      const held = getPath(viewModels, model);
+      if (followed.has(model) || definition === undefined || !isPlainObject(held)) return [];
+      followed.add(model);
+      return Object.values(held).flatMap((details) =>
+        layoutsOf(definition, details).flatMap(({ template }) => withInner(template)),
+      );
+    }),
+  ];
+  return (
+    [
+      ...[viewModels.pages[page], ...roles.map((entry) => entry?.templates)].flatMap((views) =>
+        Object.values(views ?? {}),
+      ),
+      ...roles.flatMap(layoutsSetInside),
+    ]
+      .flatMap(withInner)
+      // What else is set there is no layout, and no version of a page.
+      .filter((raw) => isPlainObject(raw) && typeof raw["engine"] === "string")
+  );
+}
+
+/**
+ * The page as this edit has it, with the layouts it is saved with as versions beside its own. Import writes the widgets
+ * a page holds and no others: so the page still holds what this edit took out, and what is typed again is its own. The
+ * text has none of these versions (`taken` are its names), so none is left when it is read.
+ */
+function withSaved(input: PageTextInput, taken: readonly string[]): ViewModels {
+  const { viewModels } = input.shown;
+  let name = "saved";
+  while (taken.some((view) => view.startsWith(name))) name += "-";
+  const beside = Object.fromEntries(savedLayouts(input).map((layout, index) => [`${name}${index}`, layout]));
+  const { page } = input.ctx;
+  return put(viewModels, ["pages", page], { ...viewModels.pages[page], ...beside }) as ViewModels;
 }
 
 /** The page's part of a tree against another's: every part that differs. */
@@ -415,9 +458,9 @@ export function pageTextReader(input: PageTextInput): PageTextReader {
     let imported: ReturnType<typeof importPageFile>;
     try {
       out ??= takenOut(input);
-      const into = out
-        .filter((model) => places.details.has(model))
-        .reduce((tree, model) => put(tree, model.split("."), undefined) as ViewModels, shown.viewModels);
+      const again = out.some((model) => places.details.has(model));
+      const views = isPlainObject(said["templates"]) ? Object.keys(said["templates"]) : [];
+      const into = again ? withSaved(input, views) : shown.viewModels;
       imported = importPageFile({ viewModels: into, registry, layoutEngines, ...checks }, page, text);
     } catch (error) {
       // A path nothing can be written at.

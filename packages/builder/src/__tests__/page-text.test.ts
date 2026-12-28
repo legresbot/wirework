@@ -382,6 +382,43 @@ describe("what a text cannot say", () => {
     const { next } = edited({ saved: trees(), shown: without }, (file) => file.templates.default.cells.push(back));
     expect((next.viewModels.widgets["demo"] as Loose).title).toEqual({ default: levelled("Again") });
   });
+
+  /** The card emptied: what stood in it, down to the card in the card, is on the page no more. */
+  const emptied = () =>
+    edited(EVERYONE, (file) => (inText(file.templates.default, "card").templates.default.content.cells = [])).next;
+
+  it("… also from the inside of a card, to stand somewhere else, and nothing but what is typed is written", () => {
+    const { next } = edited({ saved: trees(), shown: emptied() }, (file) =>
+      file.templates.default.cells.push({ ...cellOf("count", "counter"), templates: { default: counting("Again") } }),
+    );
+    expect((next.viewModels.widgets["demo"] as Loose).count).toEqual({ default: counting("Again") });
+    expect(Object.keys(next.viewModels.pages["demo"] ?? {})).toEqual(["default", "compact"]);
+    expect(next.viewModels.roles).toEqual(trees().viewModels.roles);
+  });
+
+  it("… and the text takes no more than before because of it", () => {
+    const again = { ...cellOf("count", "counter"), templates: { default: counting("Again") } };
+    const theirs = { ...cellOf("o", "counter", "widgets.other.o"), templates: { default: counting("Mine now") } };
+    const session = { saved: trees(), shown: emptied() };
+    expect(problemOf(session, (file) => file.templates.default.cells.push(again, theirs))).toMatchObject({
+      fault: { kind: "refused" },
+      at: ["templates", "default", "cells", 4, "templates"],
+    });
+    // What was wrong with the page may stay there, and is no reason to take it a second time, under whatever name.
+    const saved = trees();
+    (saved.viewModels.pages["demo"]?.["default"] as Loose).cells.unshift(cellOf("lost", "nowhere"));
+    const shown = edited({ saved }, (file) => {
+      inText(file.templates.default, "card").templates.default.content.cells = [];
+    }).next;
+    const { next } = edited({ saved, shown }, (file) => file.templates.default.cells.push(again));
+    expect((next.viewModels.widgets["demo"] as Loose).count).toEqual({ default: counting("Again") });
+    expect(
+      problemOf({ saved, shown }, (file) => {
+        file.templates.default.cells.push(again);
+        file.templates.saved0 = list(cellOf("lost", "nowhere"));
+      }),
+    ).toMatchObject({ fault: { kind: "refused", detail: expect.stringContaining("pages.demo.saved0") as string } });
+  });
 });
 
 it("a cell this edit took out comes back without its details, as they were left", () => {
