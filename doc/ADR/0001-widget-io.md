@@ -5,12 +5,12 @@
 
 ## 1. Decision
 
-A widget declares typed INPUT ports only. Each port validates the VALUE at
-the bound store path and may declare a `default` for a path that holds
-nothing. The view model binds ports to paths under `inputs`; that part of
-its schema is built FROM the declarations. A widget never writes: every
-state change it causes is an emitted event plus a reaction declared in the
-view model. All of it is built.
+A widget says which data it reads: a list of typed inputs, called ports.
+Each port checks the value it is given, and may name a default for the
+time when there is none. The page's configuration, the view model, says
+where in the store each port finds its data. A widget never writes the
+store: it reports an event, and the page says what the event does.
+Built.
 
 ## 2. Problem
 
@@ -52,140 +52,105 @@ late.
 
 ### Contract
 
-Every `WidgetDefinition` declares its input ports. A port describes the
-VALUE at the bound path, not the path: `antd-counter`'s `value` port is
-`z.number()` — whatever path it is bound to must hold a number.
+**A port** is a named input of a widget. It describes the value, not the
+place: the counter's port `value` is a number, whatever path it is bound
+to. It has a validator, a description, a `default`, and says whether it
+must be bound (it must, unless it says `required: false`). The type is
+`PortDefinition` in `packages/schema/src/contracts/io.ts`.
 
-```ts
-/** One store-binding port of a widget. */
-interface PortDefinition<T = unknown> {
-  description?: string;
-  /** Validator for the VALUE at the bound store path (zod-compatible). */
-  value: Validator<T>;
-  /** Whether the port must be bound. Default: true. */
-  required?: boolean;
-  /** What the widget shows while the bound path holds nothing. */
-  default?: T;
-}
-
-interface WidgetIO {
-  /** Store values the widget READS (subscribes to). */
-  inputs: Record<string, PortDefinition>;
-}
-```
-
-A widget receives a `ReadableStore` (`get` / `subscribe` / `snapshot`) — a
-view without `set`, not a type cast — so it cannot write even by accident.
-Every state change it causes is an emitted event plus a reaction
-(doc/ADR/0002-widget-events.md).
+A widget gets a `ReadableStore`, an object with `get`, `subscribe` and
+`snapshot` and no `set`. So it cannot write even by accident. What it
+changes, it changes by an event and a reaction (ADR-0002).
 
 ### Binding convention
 
-The view model has three reserved keys beside the widget's own settings:
-`inputs` binds port names to store paths, `on` binds event names to
-reactions, `when` says when the widget shows (doc/ADR/0008-conditions.md).
+A widget's view model holds its settings, and beside them a few reserved
+keys:
 
-```ts
+- `inputs`: for each port the store path it reads.
+- `on`: for each event the reactions to it (ADR-0002).
+- `when`, `appear` and `disappear`: when the widget shows, and how it
+  comes and goes (ADR-0008).
+
+```json
 {
-  inputs: { <portName>: "<store path>" },        // e.g. { value: "demo.counter" }
-  on:     { <event>: [{ set: "<store path>", from?: "<payload field>" }] },
-  when?:  [{ path: "<store path>", is: "<predicate>", to?: <literal>, not?: true }],
-  ...widgetSpecificSettings
+  "inputs": { "value": "demo.counter" },
+  "on": { "incremented": [{ "set": "demo.counter", "from": "value" }] },
+  "step": 5
 }
 ```
 
-`widgetBindingsSchema(io, events)` builds this part of the schema FROM the
-declarations, so the two cannot drift:
+`widgetBindingsSchema(io, events)` builds the schema of `inputs` and
+`on` from the widget's own declarations, so the two cannot drift apart.
+An unknown port or event is refused. A widget without ports writes
+nothing. The TypeScript types follow: a misspelled port name does not
+compile.
 
-- a required port is a required path string, an optional port optional;
-- unknown port or event names are rejected (strict);
-- empty sections default to `{}`, so a port-less widget needs no boilerplate;
-- the TYPES follow: `viewModel.inputs.value` is a `string`, an optional port
-  `string | undefined`, and a misspelled port name does not compile.
-
-```ts
-const io = { inputs: { value: { value: z.number() } } } satisfies WidgetIO;
-const events = {
-  incremented: { payload: z.object({ value: z.number() }), required: true },
-} satisfies WidgetEvents;
-
-const viewModel = widgetBindingsSchema(io, events).extend({
-  step: z.number().default(1),
-  label: z.string().default("Increment"),
-});
-```
+A path may not lead into the view models themselves. Only an editor
+writes those.
 
 ### Validation
 
-- **Registration** rejects a definition without a well-formed `io`
-  (`{ inputs }`) or `events`, a port without a `value` validator, and a
-  port whose `default` its own validator rejects.
-- **Resolve and boot.** After the view model parses: every required port
-  must be bound, every REQUIRED event must have at least one reaction, every
-  `call` must name a registered action, every `from` must start at a field
-  the payload has. Otherwise the cell renders a problem placeholder and
-  validation reports it. Both use `contractProblems`, so they cannot
-  disagree. Boot validation checks EVERY template of a cell's model, not
-  only the one shown: a user may select any of them.
-- **Empty paths.** A port's `default` is what the widget shows while the
-  bound path holds nothing (counter 0, input "", table no rows); the builder
-  prints it next to the port. A port WITHOUT a default renders an explicit
-  empty state (echo shows ∅, label falls back to its `text`).
-- **Value typing.** `PortDefinition.value` is the contract for tooling —
-  the builder's autocomplete offers only compatible existing paths — and for
-  reads: `usePort(store, path, port)` (`@wirework/react`) returns the value
-  validated by the port. A malformed value gives the port's default,
-  checked once per stored value, never per render. Data is live, so a widget
-  must never crash on it. A widget that deliberately SHOWS whatever is there
-  (echo, a text input) reads `useStorePath` instead.
+- At registration: a widget is refused when its ports or events are not
+  declared, when a port has no validator, and when a port's own
+  validator refuses its `default`.
+- When the application starts, and again before a widget is drawn: every
+  required port is bound, every required event has a reaction, every
+  `call` names a registered action, and every `from` names a field the
+  event has. Both use one function, `contractProblems`, so they cannot
+  disagree. A widget that fails shows its problem in its place.
+- The start checks every template of a widget, not only the one shown. A
+  user may choose any of them.
+- While the page runs: `usePort` (`@wirework/react`) checks the value at
+  the path and gives the port's default when the path is empty or the
+  value is wrong. Data is live, so a widget must never crash on it. A
+  value is checked once, not at every render.
+- A port without a default shows a state of its own for "nothing here":
+  a sign, or another setting's text.
+- A widget that shows whatever is there, such as a text field, reads
+  `useStorePath` instead.
 
 ### The builder reads the contract
 
-1. The palette (`WidgetPreview` in `@wirework/react`) renders every
-   registered widget live, from its `preview` seed, in an isolated sandbox.
-   Selecting one reads `definition.io`, `definition.events` and the settings
-   off `definition.viewModel`.
-2. The form renders one path field per input port (autocomplete), one
-   reaction per event (path to set and payload field; mandatory when the
-   event is `required`), and one field per primitive setting.
-3. "Add widget" writes a template `{ inputs, on?, ...settings }` under
-   `widgets.custom.<id>` and appends a cell to the page. Resolution and
-   validation treat it exactly like a fixture one.
+The builder needs no list of its own. It reads everything from the
+widget's definition.
 
-`settingFields(definition.viewModel)` reads the PRIMITIVE top-level settings
-(string / number / boolean, through `.optional()`, `.default()` and
-`.describe()`) off the zod validator:
+- The palette draws every registered widget live, from the sample data
+  its `preview` gives, apart from the page.
+- The form has a field for each port, reactions for each event, and a
+  field for each simple setting. A port's field suggests only paths
+  whose value fits the port. "Add" waits for what is required.
+- "Add widget" writes a template under `widgets.custom.<id>` and a cell
+  on the page. From then on it is treated like any other.
 
-- required (no default, not optional) → the field gates "Add";
-- defaulted → shown as placeholder, blank means "use the default";
-- a zod enum → a select of its values (plus "default: …" when defaulted);
-- non-primitive (arrays, objects) → left to defaults; edited in the
-  inspector.
+### Builder settings
+
+`settingFields` finds the settings a form can ask for.
+
+- Text, a number, a switch, or a choice from a fixed list gets a field.
+  So does a named list, such as the tabs of a tabs widget (ADR-0009).
+- A setting that has no default and is not optional must be filled in.
+  One with a default shows it; an empty field means "use the default".
+- Any other list or object keeps its default. It is changed in the
+  configuration itself.
 
 ### Standard contracts
 
-The standard widgets take their ports, events and settings from
-`@wirework/widget-contracts`, declared once and reused by every
-implementation (doc/ADR/0004-widget-contracts.md).
-
-### Examples
-
-| widget       | inputs                                | events (reaction required?)      |
-| ------------ | ------------------------------------- | -------------------------------- |
-| antd-counter | `value: number`                       | `incremented { value }` — YES    |
-| antd-table   | `rows: object[]`, `loading?: boolean` | `row-selected { key, row }` — no |
-| antd-echo    | `value: unknown`                      | —                                |
-| antd-label   | `text?: string` (optional)            | —                                |
-| antd-crash   | —                                     | —                                |
+The standard widgets take ports, events and settings from
+`@wirework/widget-contracts`, where each is declared once (ADR-0004).
 
 ## 4. Options weighed
 
-| Option                                          | Verdict                                                                                                                                                                    |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Paths in the view model, no declaration         | Dropped. Costs nothing to write, but nothing says which fields are bindings or what a path must hold — it blocks the builder and boot validation.                          |
-| Input ports and output ports                    | Dropped. An output port is declarative only: the write itself is an unchecked `store.set` inside widget code, unenforceable and invisible (doc/ADR/0002-widget-events.md). |
-| Typed input ports only; every write is an event | Chosen. Costs a reaction per state change (a default for controlled widgets, doc/ADR/0002-widget-events.md) and gives a write that is declared, validated and visible.     |
-
-For a bound path that holds nothing, an adapter-level "no data" placeholder
-for every widget was weighed against a `default` the port declares. The
-placeholder was dropped: emptiness is widget-specific.
+- Paths in the view model, and no declaration. Dropped. It costs nothing
+  to write, but nothing says which fields are paths or what they must
+  hold. The builder cannot help, and the start cannot check.
+- Ports for input and for output. Dropped. An output port only declares.
+  The write itself would still be an unchecked `store.set` inside the
+  widget, which nobody can see or enforce (ADR-0002).
+- Typed inputs only, every write an event. Chosen. It costs a reaction
+  for each change of state; widgets that hold a value have one by
+  default (ADR-0002). In return a write is declared, checked and
+  visible.
+- For an empty path, one "no data" placeholder for every widget. Dropped
+  for a default at the port. What "empty" looks like depends on the
+  widget.

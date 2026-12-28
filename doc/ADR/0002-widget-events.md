@@ -5,13 +5,12 @@
 
 ## 1. Decision
 
-Widgets READ state from the store and EMIT everything else: there are no
-output ports. A widget declares its events (kebab-case names, a payload
-validator each); the engine checks every emit and stamps the source cell; the
-bus is fire-and-forget. What an event DOES is declared in the view model under
-`on`, as reactions with two verbs — `set` writes the store, `call` runs a host
-action — that never transform. All built, except an input's custom rule from
-code (a validator registry).
+A widget reads the store and reports everything else as an event. It
+names its events and says what data each carries. The engine checks
+every event and says which widget sent it. What an event does is written
+in the page: a reaction either writes a value (`set`) or runs a named
+action of the application (`call`). A reaction never computes. All is
+built, except a rule for text fields that comes from code.
 
 ## 2. Problem
 
@@ -52,314 +51,228 @@ had no way to say "the user just did something": "a row was clicked",
 
 ## 3. Details
 
-Diagrams: doc/events-and-reactions.drawio (1: from a click to the store, 2:
-how one event's reaction chain runs).
+Diagrams: `doc/events-and-reactions.drawio`. The first shows the way
+from a click to the store, the second how the reactions to one event
+run.
 
 ### The rule
 
-- A state change is an event plus a reaction (`on`) that writes the store. A
-  one-shot intent is an event someone subscribes to.
-- Widgets receive a `ReadableStore` (read and subscribe, no `set`).
-- Events are enforced end to end: declared names, validated payloads, a
-  stamped source, visible in the log, wireable by users.
-- Reactions never transform: `from` selects, `value` is a literal, `with` is
-  static. A handler that needs logic is an action — host code with a name.
-- A noisy emitter is a widget problem, not a bus feature.
+- A change of state is an event and a reaction that writes the store. A
+  wish that happens once ("refresh, please") is an event only.
+- A reaction never transforms. `from` picks a field, `value` is fixed,
+  `with` is fixed. What needs logic is an action: code of the host, the
+  application that uses Wirework, under a name.
+- If another widget must show it, it is state. If somebody must react to
+  it once, it is an event.
+- A widget that emits too often is wrong itself. The bus does not slow
+  it down.
 
 ### Contract
 
-Every `WidgetDefinition` declares its events next to its IO ports:
+A widget declares its events beside its ports (ADR-0001), with names in
+kebab-case. A widget without events says so (`NO_EVENTS`). An event has:
 
-```ts
-interface EventDefinition<T = unknown> {
-  description?: string;
-  payload: Validator<T>; // zod-compatible, runs on EVERY emit
-  primary?: string; // the payload field carrying the main value
-  writesBack?: string; // the INPUT PORT whose state this event changes
-  required?: boolean; // the event carries state and has no default
-}
-type WidgetEvents = Record<string, EventDefinition>; // kebab-case names
+- `payload`: a validator for the data it carries. It runs at every emit.
+- `primary`: the field with the main value.
+- `writesBack`: the port whose value the event changes ("Default
+  write-back").
+- `required`: the event carries state and has no default, so the page
+  must react to it.
 
-interface WidgetDefinition<VM, TComponent, E extends WidgetEvents> {
-  type: string;
-  io: WidgetIO;
-  events: E; // required; NO_EVENTS for none
-  viewModel: Validator<VM>;
-  component: TComponent;
-}
-
-interface WidgetProps<VM, E extends WidgetEvents> {
-  viewModel: VM;
-  store: ReadableStore;
-  emit: Emit<E>; // only declared names, typed payloads
-}
-```
-
-`Emit<E>` is inferred from the declaration literal: `emit("incremented",
-{ value: 3 })` compiles, `emit("nope", …)` does not.
+The types follow from the declaration: emitting an event the widget did
+not declare does not compile
+(`packages/schema/src/contracts/events.ts`).
 
 ### Bus
 
-```ts
-interface WidgetEvent<T> {
-  widget: string; // definition.type
-  name: string;
-  payload: T; // already validated
-  source: { page: string; cell: string }; // cell identity, never type alone
-  seq: number; // monotonic per bus
-}
+Events travel on a bus, `createEventBus()` in `@wirework/events`. Each
+says the widget's type, the event, the data, and where it came from: the
+page and the cell, because one type may stand on a page twice.
 
-interface EventBus {
-  emit(event: Omit<WidgetEvent, "seq">): void;
-  subscribe<T>(filter: EventFilter<T>, listener: (e: WidgetEvent<T>) => void): Unsubscribe;
-}
-```
-
-`@wirework/events` provides `createEventBus()`:
-
-- synchronous; listener errors are isolated; the subscription set is
-  snapshotted per emit;
-- nested emits past 32 throw `EventLoopError`, which is NOT isolated: it
-  unwinds to the original emitter, so a branching loop stops at the first
-  trip. The guard sees synchronous re-emits only; a loop through the store and
-  a re-render is outside the bus;
-- no replay, no last value. The last value is state — write it to the store;
-- a host may substitute its own bus (a recording bus in tests), like the
-  store.
+- It is synchronous. A listener that throws does not stop the others.
+- It keeps nothing and repeats nothing. What must be remembered is
+  state, and state belongs in the store.
+- More than 32 events, each emitted inside the one before, stop with an
+  `EventLoopError`. This one error does reach the widget that began. A
+  loop that goes through the store and a new render is not seen.
+- A host may use a bus of its own, for example one that records in
+  tests.
 
 ### Emitting
 
-The engine builds one `emit` per rendered cell (`createEmitter`); the React
-adapter memoizes it (`useCellEmitter`) and passes it as a prop. The emitter:
+A widget gets an `emit` of its own (`createEmitter`, `useCellEmitter`).
+It refuses an event the widget did not declare and data that does not
+fit, and adds the page and the cell itself. So a widget cannot pretend
+to be another one.
 
-1. rejects names the widget did not declare (`WidgetEventError`),
-2. validates the payload with the declared validator (`WidgetEventError`),
-3. stamps `{ page, cell }` — a widget cannot forge its source.
-
-Violations throw: they are widget bugs. Emit from event handlers only, never
-from an effect's body (StrictMode double-fires them).
+A refusal throws (`WidgetEventError`), because it is a fault of the
+widget. A widget emits from what the user does, never while an effect
+runs: React runs effects twice in development.
 
 ### Who reacts — three layers
 
-1. **Host code** — for behaviour the application owns and nobody configures:
-
-   ```ts
-   useWidgetEvent(
-     bus,
-     eventFilter(antdTable, "row-selected", { page: "pagination", cell: "table-main" }),
-     (event) => store.set("pagination.selected", event.payload.key), // typed, no cast
-   );
-   ```
-
-   `eventFilter(definition, name, cell?)` carries the payload type to the
-   listener. A plain `{ widget?, name?, cell? }` filter works too (payload
-   `unknown`); an empty filter matches everything.
-
-2. **Reactions** — the view model says what the widget's events do (below).
-3. **Host actions** (`ActionDefinition`, doc/ADR/0005-actions.md) — everything
-   that is not a store write: refresh the runs, open a dialog. Registered with
-   `createActions()` under a kebab-case name and a description; the handler
-   receives the event, the store and the reaction's static `with` args. An
-   unknown name at runtime is logged, never thrown.
+1. Code of the host, for behaviour nobody configures. It listens with
+   `useWidgetEvent` and a filter; `eventFilter(definition, name, cell?)`
+   gives the data its type.
+2. Reactions in the view model, for what a page decides.
+3. Actions of the host, called by a reaction, for everything that is not
+   a write to the store: load the runs, open a dialog (ADR-0005).
 
 ### Reactions
 
-A widget's view model declares what its events do under the reserved `on` key
-next to `inputs`:
+A reaction stands in the view model under `on`:
 
-```ts
-on: { "row-selected": [{ set: "pagination.selected", from: "key" }] }
+```json
+"on": { "row-selected": [{ "set": "pagination.selected", "from": "key" }] }
 ```
 
-- `reactionSchema` is `{ set: storePath, from?: payloadPath, value?: literal }`
-  (`from` and `value` are exclusive) or `{ call: actionName, with?: args }`.
-- `set` writes `value` if given, else the payload field at `from`, else the
-  whole payload. `call` runs a host action.
-- `eventBindingsSchema(events)` derives a strict `on` section from the events
-  declaration; `widgetBindingsSchema(io, events)` builds `inputs + on`.
-- `bindReactions(bus, store, plan)` (engine) subscribes every resolved cell's
-  reactions to THAT cell's events and returns one unsubscribe; `useReactions`
-  keeps them bound while `PageView` is mounted.
-- Reactions are not a workflow engine and are not to grow into one.
+- `{ set, from?, value? }` writes `value` if there is one, else the
+  payload's field `from`, else the whole payload. `from` and `value`
+  together are an error.
+- `{ call, with? }` runs an action with fixed arguments. A name nobody
+  registered is logged, not thrown.
+- A reaction belongs to one cell: it hears that cell's events only. It
+  is bound while the page is shown (`bindReactions`, `useReactions`).
+- Reactions are not a workflow engine and are not to become one.
 
-Timing is part of the contract:
+### Timing
 
-- the reactions of one event run in declaration order;
-- synchronous ones run synchronously inside the emit (a controlled input's
-  `set` must land in its change handler);
-- an async action is awaited before the next reaction starts;
-- a failure is logged and stops that chain;
-- unbinding the page aborts chains in flight: the rest never starts, and the
-  action's `signal` is aborted.
+- The reactions to one event run in the order they are written.
+- `set` runs inside the emit. A text field needs its new value at once,
+  or the cursor jumps.
+- An action that takes time is awaited before the next reaction starts.
+- A failure is logged and ends that chain. The page goes on.
+- When the same event comes again, the chain still running for the one
+  before is stopped. So an older answer cannot be written last.
+- When the page closes, running chains are stopped the same way: the
+  rest never starts, and the action's `signal` is aborted.
 
 ### Default write-back
 
-A controlled widget — input, checkbox, select, multi-select, filter-bar,
-pagination, refresher, the counter — writes its value back to its port without
-a line in the template. The CONTRACT says so:
+A widget that shows and changes one value (a text field, a checkbox, a
+select, the pagination, the counter) stores that value without a line in
+the page. The contract says so: `writesBack` names the port.
 
-```ts
-events: {
-  changed: {
-    payload: z.object({ value: z.string(), valid: z.boolean(), message: z.string().optional() }),
-    primary: "value",
-    writesBack: "value",
-  },
-},
-```
-
-- `writesBack` names an input port. A port nobody declared fails the widget
-  and the contract at boot; an implementation must name the same port as its
-  contract.
-- The default reaction is `{ set: <the port's bound path>, from: <primary> }`,
-  or `{ set: <path> }` (the whole payload) for an event without a primary
-  field (the refresher's schedule).
-- The engine puts it in place when it RESOLVES a template
-  (`withDefaultReactions`, inside `checkTemplate`), FIRST under its event — so
-  a `call` that reloads a table runs after the value is stored.
-- A template that declares the same write itself (`sameReaction`) is left
-  alone: it runs where it was placed, once.
-- The plan, boot validation, `bindReactions` and the editor all see one list.
-  A caller binding a view model of its own (the story harness) calls
-  `withDefaultReactions` itself.
-- An unbound port gives no default — and the port is required, so that is a
-  problem already reported.
-- `required: true` is for events that carry state and have NO default (the
-  refresher's `refresh`). A cell that binds no reaction to one is a reported
-  problem.
-- The table's `filter-changed` has no default on purpose: it carries several
-  ports' state, and a default for one would be half a default. Its templates
-  declare the writes.
+- The default reaction is a `set` to the path the port is bound to, from
+  the `primary` field. Without a primary field it writes the whole
+  payload.
+- It runs first. A `call` that loads a table again then finds the new
+  value in the store.
+- The engine adds it when it reads a template (`withDefaultReactions`).
+  So the page, the check at the start and the editor all see the same
+  list. Code that binds a view model itself must call the function
+  itself.
+- If the page writes the same reaction itself, that one runs, once,
+  where it stands.
+- A port that is not bound gives no default.
+- `writesBack` must name a declared port, and an implementation must
+  name the same one as its contract. Otherwise the application does not
+  start.
+- The table's `filter-changed` has no default on purpose. It changes
+  several ports, and a default for one would be half a default. The page
+  writes them all.
 
 ### Validation
 
-- **Registration:** a definition without an `events` object, with a
-  non-kebab-case event name, or with an event lacking a payload validator is
-  rejected (`RegistrationError`, the one error class of every registry).
-- **Emit:** an undeclared name or an invalid payload throws
-  `WidgetEventError`.
-- **Boot and resolve** (the same `contractProblems`): reacting to an
-  undeclared event fails the widget's own schema. A required event without a
-  reaction, a `call` to an unregistered action, and a `from` naming a field
-  the payload lacks are reported problems.
+- At registration a widget is refused when it declares no events, names
+  one wrongly, or gives one no validator (`RegistrationError`).
+- When the application starts, and before a widget is drawn, these are
+  reported as problems of the cell: a reaction to an event the widget
+  does not have, a required event without a reaction, a `call` to an
+  unknown action, arguments that do not fit, a `from` that names no
+  field.
 
 ### Page events and load events
 
-What happens when a page opens is a reaction too — typically the action that
-fetches the data.
+What happens when a page opens is a reaction too. Mostly it loads data.
 
-**A page emits `load`**, once per opening, after its reactions are bound. The
-page's reactions live in the view models, BESIDE the templates:
+A page emits `load` once each time it opens. Its reactions stand beside
+the templates, not inside one:
 
-```ts
-viewModels: {
-  pages:   { run: { default: { engine, cells } } },
-  on:      { run: { load: [{ call: "run/load" }] } },   // page -> event -> reactions
-  widgets: { … },
+```json
+"viewModels": {
+  "on": { "run": { "load": [{ "call": "run/load" }] } },
+  "pages": {},
+  "widgets": {}
 }
 ```
 
-- Not inside a page template: a template belongs to its layout engine, a page
-  may have several, and a user's own copy must never carry reactions. Base
-  view models only — the user overlay has no `on`.
-- `pageEvents` (`@wirework/schema`) declares them (today: `load`, payload
-  `{ page }`). `pageBindingsSchema` is strict: `on: { opened: … }` is refused.
-- On the bus a page event has `widget: "page"` and the EMPTY cell id, which no
-  cell can have.
-- `checkPageReactions` is the one rule for render and boot: an unknown action,
-  arguments that do not fit the action's `params`, a `from` naming a field the
-  payload lacks. Wrong reactions are ignored as a whole, loudly — a warning on
-  the plan (the page still renders), an error at boot.
-- `plan.on` holds what will run; `bindReactions` binds it like a cell's.
-- `usePageLoad` (adapter, inside `PageView`) emits it. `emitPageLoad` is the
-  engine call for other adapters: once per opening, AFTER `bindReactions`.
+- A template belongs to a layout engine, and a page may have several. A
+  user's own copy of a page must never carry reactions. So the user's
+  view models have no `on`.
+- `load` is the only event a page has. Any other name is refused.
+- On the bus it comes from the widget `page` and an empty cell id, which
+  no cell can have.
+- If one of the page's reactions is wrong, none of them runs. The page
+  still shows, with a warning. At the start it is an error.
 
-**A table emits `load`**, once when it appears (`table` contract). The table
-never fetches; its reaction does:
+A table emits `load` once when it appears. A table never fetches; its
+reaction does, for example with `table-view/load`. So a table added in
+the builder loads its rows by itself. The page's `load` is for what
+belongs to the page, such as the record its address names.
 
-```ts
-table: { default: {
-  inputs: { rows: "pagination.data", columns: "pagination.columns", loading: "pagination.loading" },
-  on: { load: [{ call: "table-view/load", with: { url: "/api/v1/view/runs", into: "pagination" } }] } } }
-```
+Both wait until the page has bound its reactions, a widget's `load`
+before the page's. Each comes once, although React mounts twice in
+development (`useAfterMount`, `usePageLoad`), and after the host's own
+code for opening a page. An adapter for another framework calls
+`emitPageLoad` after `bindReactions`.
 
-So a table added in the builder loads its data by itself. The page's `load` is
-for what belongs to the page (the record an address names), the table's for
-what belongs to that table.
-
-**Both are deferred.** Effects of one commit run children first and the page
-binds its reactions in an effect; StrictMode mounts, unmounts and mounts again.
-So both events fire from a task scheduled by the mount effect and cleared by
-its cleanup (`useAfterMount` for widgets): once, for the binding that stays. A
-host's own opening code runs before them.
-
-**Loading again.** A host that CHANGES a page while it is open says so by
-changing `PageView`'s `reloadKey`: the page's `load` fires again and the cells
-mount afresh, so every widget that asks for its data when it appears asks
-again, by the new configuration. The store is untouched. The playground does
-it after Add widget and after Save page, not after Cancel. Nothing re-fires by
-itself: the HOST decides when a page loads again. (`table-view/load` applies a
-page size declared anew instead of the one the last answer left in the store.)
-
-Both show in the event log (`page · load`, `antd-table · load`).
+Nothing loads again by itself. A host that changed an open page changes
+`reloadKey` of `PageView`: page and widgets emit `load` again, now with
+the new configuration. The store stays as it is. The playground does so
+after Add widget and Save page, not after Cancel.
 
 ### Input validation (antd-input as the reference)
 
-A text input is a CONTROLLED widget: the text lives in the store (input port
-`value`), each keystroke emits `changed { value, valid, message? }`, and the
-default reaction writes `value` back. Validity travels in the payload, so a
-second reaction can store the message.
+A text field keeps its text in the store. Every key emits `changed` with
+`{ value, valid, message? }`. The default writes `value`; a second
+reaction can store the message.
 
-- **Premade rules:** a closed enum setting `validation` (none, required,
-  email, integer, url), shown by the builder as a select.
-- **Custom rule from configuration:** a regular expression (`pattern` +
-  `patternMessage`), no code.
-- **Custom rule from code: NOT BUILT.** The design: a VALIDATOR registry the
-  host fills (`{ name, description, validate(value) }`), injected into widgets
-  like `emit` and offered as a select — the shape of the action registry.
-  Validators stay pure functions of the value; anything needing the store or
-  the bus is an action.
+- Ready rules: the setting `validation` is `none`, `required`, `email`,
+  `integer` or `url`.
+- A rule of the page: a regular expression, `pattern` with
+  `patternMessage`.
+- A rule from code is not built. The design is a registry the host fills
+  with `{ name, description, validate(value) }`, offered as a choice, as
+  actions are. Such a rule looks at the value only. What needs the store
+  or the bus is an action.
 
-The same "never transform" line holds for a table's cell kinds
-(`table-cell.ts` in `@wirework/widget-contracts`): a link cell's `to:
-"/demo/runs/{id}"` is a pattern whose slots SELECT row properties, with
-URL-encoding as its only processing. A link's plain click is an event
-(`link-clicked`, payload `href`); going there is the host's `nav/follow`.
+"Never transform" also holds for a table's link cells. The `{id}` in
+`"/demo/runs/{id}"` picks a property of the row; it is encoded for a URL
+and nothing more. A click on the link is an event, `link-clicked`. Going
+there is the action `nav/follow`.
 
 ### Builder and playground
 
-- The builder lists "Emits" (name and description) for the selected widget,
-  from `definition.events`, and marks required events with `*`.
-- Per event it shows the reactions as a LIST of rows run in order — "set
-  <store path> from <payload field>" or "call <action>" with the action's
-  parameters; "+ reaction" adds one, × removes one. Add is gated on a required
-  event's reaction.
-- `from` is a select of the payload's top-level keys plus "whole payload". It
-  defaults to `primary`, else the only key, else the whole payload.
-- The default write-back shows above the rows, read-only, following the port
-  field as the user types. A row equal to the default is NOT saved
-  (`collect`), and the editor leaves a leading default out of its rows
-  (`valuesFromViewModel`): the default follows the port, a saved copy would go
-  stale.
-- What a row does not show (a set's `value`, a parameterless call's `with`)
-  survives a save while the row's target is unchanged.
-- The playground's Event Log subscribes with an empty filter and shows the
-  last 50 events newest first, each row with `data-widget`, `data-event`,
-  `data-cell` and the payload JSON.
+- The builder lists what a widget emits. A required event has a `*`, and
+  "Add" waits for its reaction.
+- Under each event stand its reactions, in order: "set … from …" or
+  "call …" with the action's parameters.
+- The default write-back is shown above them and cannot be edited. It
+  follows the port's path. It is not saved: a saved copy would go stale
+  when the path changes.
+- What the form cannot show, such as a fixed `value`, is kept when the
+  page is saved, as long as the reaction still has the same target.
+- The playground's Event Log shows the last 50 events.
 
 ### How it is tested
 
-`e2e/features/events.feature`, `load-events.feature` and `builder.feature`;
-the engine's `resolve.test.ts` ("default write-back"), reactions tests and
-`failure-path.test.ts` (a reaction to an undeclared event, from
-`failurePathViewModels`); the `WritesBackByDefault` story.
+By `events.feature`, `load-events.feature` and `builder.feature`, and
+the engine's unit tests of reactions and defaults.
 
 ## 4. Options weighed
 
-| Option                                             | Verdict                                                                                                                                                                                                         |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Intents as store writes                            | Dropped. No new concept, but last-value semantics (bursts collapse to one render), transient junk in exported state, phantom events when the inspector applies a snapshot.                                      |
-| Output ports for the state a widget changes        | Dropped. Declarative only: the write itself was an unchecked `store.set` inside widget code.                                                                                                                    |
-| Typed events on a bus, reactions in the view model | Chosen. Names and payloads checked on every emit, the source stamped, behaviour declared under `on`. Costs a bus and a reaction per state change — which the default write-back removes for controlled widgets. |
-| A bus that replays or keeps the last value         | Dropped. What must be remembered is state, and state is written to the store.                                                                                                                                   |
-| Reactions that compute (expressions, conditionals) | Dropped. It grows into a workflow engine by accretion; logic is an action — host code with a name.                                                                                                              |
+- A wish written to the store, instead of an event. Dropped. It is no
+  new concept, but the store keeps only the last value: several quick
+  wishes become one, saved state is full of leftovers, and loading a
+  saved state sets off events nobody meant.
+- Ports for output. Dropped. They only declare: the write itself was an
+  unchecked `store.set` inside the widget.
+- Typed events on a bus, and reactions in the view model. Chosen. Every
+  event is checked and its source is known, and the page says what
+  happens. It costs a bus and a reaction for each change; the default
+  write-back takes that away for widgets that hold a value.
+- A bus that repeats or keeps the last value. Dropped. What must be
+  remembered is state.
+- Reactions that compute, with expressions or conditions. Dropped. Step
+  by step that becomes a workflow engine. Logic is an action.
