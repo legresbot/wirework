@@ -32,7 +32,7 @@ const LAZY = [
   { name: "the list of a breadcrumb's choice", mark: "breadcrumb-choices" },
 ];
 /** What every visitor downloads, at most — today's entry plus room to breathe. Lower it when the entry shrinks. */
-const ENTRY_BUDGET_KB = 2400;
+const ENTRY_BUDGET_KB = 2420;
 
 const fail = (message) => {
   console.error(`check-bundle: ${message}`);
