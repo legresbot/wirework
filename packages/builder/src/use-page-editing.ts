@@ -238,16 +238,25 @@ export function usePageEditing({
     () => ({ layoutEngines, page, at, target, roles, migrations }),
     [layoutEngines, page, at, target, roles, migrations],
   );
+  const rules = useMemo(
+    () => ({ registry, actions, predicates, appearances, migrations }),
+    [registry, actions, predicates, appearances, migrations],
+  );
+  /** The ids in use in trees: of a builder's widgets, wherever they are, and of every cell of the page and inside it. */
+  const idsIn = useCallback(
+    (source: EditableTrees) => [...placedIds(naming, source), ...wholePage(where, source, rules).cells],
+    [naming, where, rules],
+  );
+  /** The ids of the widgets this edit added, also of one it took away again. */
+  const added = useMemo(() => (steps ?? []).flatMap((step) => step.added ?? []), [steps]);
   /**
    * The store's current trees with the session's ops replayed — live rebase. An id the session gave a widget it added
    * may be somebody else's in the store by now: theirs goes by another one here, and has its own in what is saved.
    */
-  const takenIds = useMemo(() => {
-    const added = (steps ?? []).flatMap((step) => step.added ?? []);
-    if (added.length === 0) return [];
-    const onPage = layoutIn(where, trees)?.cells.map((cell) => cell.id) ?? [];
-    return takenMeanwhile(naming, added, [...placedIds(naming, trees), ...onPage]);
-  }, [steps, naming, trees, where]);
+  const takenIds = useMemo(
+    () => (added.length === 0 ? [] : takenMeanwhile(naming, added, idsIn(trees))),
+    [added, naming, idsIn, trees],
+  );
   const base = useMemo(() => asEdited(trees, takenIds), [trees, takenIds]);
   const states = useMemo(() => statesOf(base, steps ?? []), [steps, base]);
   const shown = states.at(-1) ?? base;
@@ -280,10 +289,6 @@ export function usePageEditing({
       .find((name) => name !== undefined && Object.hasOwn(kept, name));
   }, [steps, trees, where, page, states]);
   const layoutText = useMemo(() => (plan.problem === undefined ? structureText(plan.template) : undefined), [plan]);
-  const rules = useMemo(
-    () => ({ registry, actions, predicates, appearances, migrations }),
-    [registry, actions, predicates, appearances, migrations],
-  );
   /**
    * The layouts of the edit — the shown one, and each that a change was made in —, as they are saved: read from the
    * trees the edits are kept on top of; and as each change left them.
@@ -664,8 +669,14 @@ export function usePageEditing({
     [hidden, mayEdit, ctx, where, states, takeTyped, push],
   );
 
-  /** The ids a widget that is added cannot have. */
-  const taken = useMemo(() => [...placedIds(naming, shown), ...cells.map((cell) => cell.key)], [naming, shown, cells]);
+  /**
+   * The id of a widget that is added: one that nothing on the page has, nor anything that this edit took off it — what is
+   * saved would be taken for somebody else's then, and come back (page-ids.ts).
+   */
+  const freeId = useCallback(
+    () => naming.cellId([...idsIn(trees), ...idsIn(shown), ...added]),
+    [naming, idsIn, trees, shown, added],
+  );
   /**
    * A NEW widget as a change of the session, like any other: nobody has it before Save, and Undo and Discard drop it.
    * Its template is everyone's, so a user's own view takes none. Undefined when nothing was placed.
@@ -674,13 +685,13 @@ export function usePageEditing({
     (widget: string, bindings: WidgetBindings, settings: WidgetSettings): PlacedWidget | undefined => {
       const plugin = engine === undefined ? undefined : layoutEngines.get(engine);
       if (!mayEdit || plugin === undefined || target === "user") return undefined;
-      const placed = newWidget(ctx, plugin, taken, widget, bindings, settings);
+      const placed = newWidget(ctx, plugin, freeId(), widget, bindings, settings);
       // An editor whose form is not finished stays open beside it.
       if (!unfinished) leaveCell();
       push(placeWidgetOp(ctx, placed), { brings: placed.cell.id, added: placed.cell.id });
       return { id: placed.cell.id, widget, layouts: placed.layouts };
     },
-    [mayEdit, engine, layoutEngines, target, taken, ctx, unfinished, leaveCell, push],
+    [mayEdit, engine, layoutEngines, target, freeId, ctx, unfinished, leaveCell, push],
   );
 
   /** The engine of a layout that is still EMPTY, chosen in the session: a change like any other, saved with them. */
@@ -697,12 +708,12 @@ export function usePageEditing({
   const wrapCell = useCallback(
     (cellId: string, widget: string) => {
       if (!mayEdit) return;
-      const id = naming.cellId(taken);
+      const id = freeId();
       const op = wrapCellOp(ctx, cellId, widget, id);
       if (op === undefined || !leaveCell()) return;
       push(op, { added: id });
     },
-    [mayEdit, ctx, naming, taken, leaveCell, push],
+    [mayEdit, ctx, freeId, leaveCell, push],
   );
 
   /** "Reset to original": the target's own layouts inside a container cell go; it shows the layers' below again. */

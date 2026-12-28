@@ -177,7 +177,7 @@ export function useBuilder({
       const placed = newWidget(
         { registry, naming },
         target.engine,
-        [...taken, ...target.cells.map((cell) => cell.id)],
+        naming.cellId([...taken, ...target.cells.map((cell) => cell.id)]),
         widgetType,
         bindings,
         settings,

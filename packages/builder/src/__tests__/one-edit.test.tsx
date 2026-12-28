@@ -328,6 +328,45 @@ describe("what Save writes is the page that is shown", () => {
     },
   );
 
+  describe.each(["added", "wrapped around another"])("a widget %s after one was taken out", (how) => {
+    it.each(["by its button", "in the text"])(
+      "regression: does not bring that one back (%s), on whatever level it was",
+      (way) => {
+        const trees = nested();
+        Object.assign(trees.viewModels.widgets["team"] as object, {
+          outer: { default: { title: "Outer", content: list(placed("middle"), cell()) } },
+        });
+        trees.viewModels.widgets["custom"] = { "custom-1": count("Old") };
+        const page = host({ target: "base", trees });
+        const { now } = page;
+        page.begin();
+        page.into("outer");
+        if (way === "by its button") act(() => now().editing.removeCellById("custom-1"));
+        else {
+          act(() => now().structure.show());
+          act(() => now().structure.change(JSON.stringify(list(placed("middle")))));
+        }
+        page.up();
+        if (way !== "by its button") act(() => now().structure.goBack());
+        if (how === "added") add(page, "counter", { label: "New" });
+        else act(() => now().editing.wrapCell("top", "box"));
+        expect(page.names()).toEqual(["the page", "outer"]);
+        page.save();
+        expect(written(page, "viewModels.widgets.team.outer.default.content")).toEqual(list(placed("middle")));
+        expect(Object.keys(written(page, "viewModels.widgets.custom") as object)).toEqual(["custom-2"]);
+      },
+    );
+  });
+
+  it("an id is given once in an edit, also when its widget is taken away again", () => {
+    const page = host({ target: "base" });
+    page.begin();
+    add(page, "box");
+    act(() => page.now().editing.removeCellById("custom-1"));
+    add(page, "box");
+    expect(page.now().editing.cells.at(-1)?.key).toBe("custom-2");
+  });
+
   it("changes that come to nothing together are none: made inside a card, then the card reset", () => {
     const { now, begin, into, up, change, waiting, names, save, commit } = host();
     begin();

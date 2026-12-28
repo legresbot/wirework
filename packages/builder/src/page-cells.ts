@@ -43,16 +43,15 @@ export interface NewWidget {
   layouts: string[];
 }
 
-/** The widget somebody filled the form for, under the first free id: `taken` are the ids and template names in use. */
+/** The widget somebody filled the form for, under an id that is free. */
 export function newWidget(
   { registry, naming }: Pick<EditContext, "registry" | "naming">,
   engine: AnyLayoutEngine,
-  taken: readonly string[],
+  id: string,
   widget: string,
   bindings: WidgetBindings,
   settings: WidgetSettings,
 ): NewWidget {
-  const id = naming.cellId(taken);
   const definition = registry.get(widget);
   const template = withEmptyLayouts(definition, templateOf(bindings, settings), engine);
   return {
