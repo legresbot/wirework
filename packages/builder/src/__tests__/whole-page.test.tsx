@@ -392,6 +392,61 @@ describe("two texts of one edit", () => {
     expect([card.default.title, one]).toEqual(["Mine", undefined]);
   });
 
+  it("regression: what they set in a widget stays where the text changed another setting of it, or moved what is inside", async () => {
+    const { begin, type, structure, rerender, props, committed } = setup();
+    await begin();
+    const more = cell({ id: "more", model: "widgets.demo.one" });
+    type((said) => {
+      labelOf(said).label = "Mine";
+      labelOf(said, 1).content.cells.unshift(more);
+    });
+    act(() => structure().goBack());
+    const theirs = trees();
+    const { one, card } = (theirs.viewModels as Loose).widgets.demo;
+    one.default.on.changed = [{ set: "demo.theirs" }];
+    card.default.title = "Theirs";
+    rerender({ ...props, trees: theirs });
+    act(() => expect(structure().save()).toBe("committed"));
+    const saved = committed().widgets.demo;
+    expect([saved.one.default.label, saved.one.default.on.changed]).toEqual(["Mine", [{ set: "demo.theirs" }]]);
+    expect([saved.card.default.title, saved.card.default.content.cells.length]).toEqual(["Theirs", 2]);
+  });
+
+  it.each([
+    ["and what it says", true],
+    ["alone", false],
+  ])("a widget that they took off the page, and the text moved %s, is on it whole", async (_, says) => {
+    const { begin, type, structure, rerender, props, committed } = setup({ trees: built() });
+    await begin();
+    type((said) => {
+      if (says) labelOf(said).label = "Mine";
+      said.templates.default.cells.reverse();
+    });
+    act(() => structure().goBack());
+    const theirs = built();
+    const { pages, roles, widgets } = theirs.viewModels as Loose;
+    pages.demo.default.cells.shift();
+    roles.admin.pages.demo.templates.admin.cells = [];
+    delete widgets.custom.one;
+    rerender({ ...props, trees: theirs });
+    act(() => expect(structure().save()).toBe("committed"));
+    const { pages: saved, widgets: details } = committed();
+    expect(saved.demo.default.cells.map(({ id }: Loose) => id)).toEqual(["card", "one"]);
+    expect(details.custom.one).toEqual({ default: counting(says ? "Mine" : "One") });
+  });
+
+  it("… and so is one form of a widget that they took away, of which the text changed a word", async () => {
+    const given = trees();
+    (given.viewModels as Loose).widgets.demo.one.big = counting("Big");
+    const { begin, type, structure, rerender, props, committed } = setup({ trees: given });
+    await begin();
+    type((said) => (said.templates.default.cells[0].templates.big.label = "Bigger"));
+    act(() => structure().goBack());
+    rerender({ ...props, trees: trees() });
+    act(() => expect(structure().save()).toBe("committed"));
+    expect(committed().widgets.demo.one).toEqual({ default: counting("One"), big: counting("Bigger") });
+  });
+
   it("a widget that the text adds goes by another id when somebody else took that one meanwhile", async () => {
     const { begin, type, structure, rerender, props, committed } = setup();
     await begin();

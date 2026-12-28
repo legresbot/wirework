@@ -394,6 +394,14 @@ const words = ({ viewModels }: EditableTrees): Map<string, unknown> =>
     ]),
   );
 
+/** The widgets that cannot be shown, in any version of the page. */
+const broken = (trees: EditableTrees): string[] =>
+  versionsSeen(trees, trees).flatMap((version) =>
+    [...version.matchAll(/"is": \[\s*"([^"]*)",\s*"[^"]*",\s*"([^"]*)"/g)].map(
+      ([, id, problem]) => `${version.slice(0, version.indexOf(":"))}: ${id} ${problem}`,
+    ),
+  );
+
 /** Every layout of the shared page, by where it is: the cells in it, what is wrong with them, and the widget it is inside of. */
 function layouts(
   trees: EditableTrees,
@@ -481,6 +489,29 @@ describe("somebody else edits the page and saves while the edit is open", () => 
           left.map(([at]) => [at, after.get(at)]),
           what(),
         ).toEqual(left);
+        page.leave();
+      }
+    },
+    60_000,
+  );
+});
+
+describe("a text of the whole page, saved after somebody else changed the page", () => {
+  it.each(EDITS.filter(([, , { wholePage }]) => wholePage))(
+    "%s: a widget that comes back with a layout has all that it needs",
+    async (_, target, more) => {
+      for (const seed of seeds(401, 3 * SEEDS)) {
+        const page = await begun({ target, ...more, trees: versions(built()) });
+        const rolls = dice(seed);
+        const did = Array.from({ length: 3 }, (_, number) => byWholeText(page, rolls, number));
+        const other = await begun({ target: "base", ...more, trees: page.now().stored });
+        did.push("THEY", ...Array.from({ length: 3 }, (_, number) => byWholeText(other, rolls, 100 + number)));
+        other.save();
+        const { stored } = other.now();
+        other.leave();
+        page.given({ target, roles: rolesOf(target), ...more, trees: stored });
+        page.save();
+        expect(broken(page.now().stored), `seed ${seed}: ${did.join("; ")}`).toEqual([]);
         page.leave();
       }
     },
