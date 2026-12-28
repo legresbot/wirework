@@ -68,7 +68,8 @@ Then("the page waits for its layout, with {int} place(s)", async ({ page }, coun
   await expect(live(page)).toHaveAttribute("data-loading", "true");
   const shown = live(page).getByTestId("layout-loading").getByTestId("layout-place");
   await expect(shown).toHaveCount(count);
-  // Seen, not only there: they come after a moment, for nobody is to see them flash.
+  // Seen, not only there; and after a moment only, for nobody is to see them flash where the library is quick.
+  await expect(shown.first()).toHaveCSS("animation-delay", "0.2s");
   await expect.poll(() => shown.first().evaluate((element) => getComputedStyle(element).opacity)).toBe("1");
   places.set(page, { boxes: await boxesIn(page, shown), height: await heightOf(page) });
 });

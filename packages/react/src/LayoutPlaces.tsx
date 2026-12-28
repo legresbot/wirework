@@ -1,7 +1,7 @@
 /**
  * Where a layout's widgets will stand, drawn while the library that places them is on its way
- * (doc/ADR/0018-lazy-widgets.md): a quiet block per widget and the height of the whole, so that nothing on the page
- * moves when the library arrives. The engine says both from the template (`places`); render-only.
+ * (doc/ADR/0018-lazy-widgets.md): a quiet block per widget, or per pane of tabs, and the height of the whole, so that
+ * nothing on the page moves when the library arrives. The engine says both from the template (`places`); render-only.
  */
 
 /** A box as CSS lengths, measured from the layout's own corner. */

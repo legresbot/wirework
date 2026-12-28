@@ -12,7 +12,7 @@
  * however many cells show the component, and may be asked for ahead of the
  * first render (`preload`, usePreload.ts).
  */
-import { useEffect, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
+import { useEffect, useRef, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 
 /** What `import("./file")` gives: a module whose default export is the component. */
 export type ComponentLoader<P> = () => Promise<{ default: ComponentType<P> }>;
@@ -178,7 +178,7 @@ export function lazyLayout<P extends object>(
       <div
         role="status"
         aria-busy="true"
-        aria-label="Loading the page"
+        aria-label="Loading the layout"
         className="ww-layout-loading"
         data-testid="layout-loading"
       >
@@ -204,6 +204,8 @@ const nothingToLoad = (): Loaded<never> => NOTHING;
  * What a cell says about its widget's code, and a page about its engine's: whether it is on the way
  * (`data-loading`), and a failure reported to the host once — the
  * placeholder and the problem themselves are the lazy component's own.
+ * Only what fails while the cell is there is told: what failed on an
+ * earlier visit is asked for again by this one, and may arrive.
  */
 export function useCellLoading(component: unknown, onError?: (error: Error) => void): boolean {
   const loading = loadingOf(component);
@@ -212,11 +214,18 @@ export function useCellLoading(component: unknown, onError?: (error: Error) => v
     loading?.snapshot ?? nothingToLoad,
     loading?.snapshot ?? nothingToLoad,
   );
-  const error = loaded.status === "failed" ? loaded.error : undefined;
+  // The host's reporter may be a new function every render: the one of the moment is told.
+  const reporter = useRef(onError);
   useEffect(() => {
-    if (error !== undefined) onError?.(error);
-    // The reporter is the host's and may be a new function every render: one report per failure.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [error]);
+    reporter.current = onError;
+  });
+  useEffect(
+    () =>
+      loading?.subscribe(() => {
+        const now = loading.snapshot();
+        if (now.status === "failed") reporter.current?.(now.error);
+      }),
+    [loading],
+  );
   return loading !== undefined && (loaded.status === "idle" || loaded.status === "loading");
 }

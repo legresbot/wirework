@@ -143,6 +143,22 @@ describe("a lazy widget", () => {
     expect(screen.queryByTestId("widget-error")).toBeNull();
   });
 
+  it("is asked for again when the page is opened again, and what failed before is no news to the host", async () => {
+    const { load, arrive, fail } = loader<WidgetProps>(Heavy);
+    const onError = vi.fn();
+    const definition = heavy(load);
+    renderPage(definition, { onError });
+    await fail();
+    expect(onError).toHaveBeenCalledTimes(1);
+    cleanup();
+    renderPage(definition, { onError });
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId("widget-error")).toBeNull();
+    await arrive();
+    expect(screen.getByTestId("heavy")).toBeTruthy();
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
   it("is not asked for while a condition hides it, and is when it shows", async () => {
     const { load, arrive } = loader<WidgetProps>(Heavy);
     const hidden = { when: [{ path: "demo.open", is: "empty", not: true }] };
@@ -257,14 +273,32 @@ describe("a layout engine whose library is late", () => {
     expect(screen.getAllByTestId("echo")).toHaveLength(2);
   });
 
-  it("asks again by itself when the page is opened again", async () => {
+  it("asks again by itself when the page is opened again, and tells the host only of what fails now", async () => {
     const { engines, load, arrive, fail } = lateEngine();
-    open(engines);
+    const onError = vi.fn();
+    open(engines, { onError });
     await fail();
     cleanup();
-    open(engines);
+    open(engines, { onError });
     expect(load).toHaveBeenCalledTimes(2);
+    expect(onError).toHaveBeenCalledTimes(1);
+    await fail();
+    expect(onError).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByTestId("layout-load-again"));
     await arrive();
+    expect(screen.getAllByTestId("echo")).toHaveLength(2);
+    expect(onError).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows one block where the engine does not say where the widgets will stand", async () => {
+    const code = loader<LayoutRendererProps<ListTemplate, ListTemplate>>(listEngine.renderer);
+    const engines = createLayoutEngines();
+    engines.register(defineLayoutEngine({ ...rules, load: code.load }));
+    open(engines);
+    const waiting = screen.getByRole("status", { name: "Loading the layout" });
+    expect(waiting.querySelectorAll(".ww-cell-loading")).toHaveLength(1);
+    expect(within(waiting).queryAllByTestId("layout-place")).toHaveLength(0);
+    await code.arrive();
     expect(screen.getAllByTestId("echo")).toHaveLength(2);
   });
 

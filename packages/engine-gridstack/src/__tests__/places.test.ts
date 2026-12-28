@@ -1,7 +1,7 @@
 /**
  * The blocks a page shows while gridstack is on its way (`places`), held to the library: they stand in the columns and
  * rows its own engine gives the cells, the margin kept free inside each. That the browser draws them in one place to the
- * pixel is what the scenario of the page editor on gridstack says (e2e, lazy-widgets.feature).
+ * pixel is what the scenario of the page editor on gridstack says (e2e, lazy-layouts.feature).
  */
 import { GridStackEngine } from "gridstack";
 import { describe, expect, it } from "vitest";
