@@ -60,7 +60,7 @@ Feature: The breadcrumbs — where one is, in a bar across the window, and a cru
     Then the address is "/demo/runs/123456"
     And the breadcrumbs read "Pagination / Run 123456"
 
-  Scenario: Another application is chosen in the line, and leads to the same place in that one
+  Scenario: Another application is chosen in the line, and its runs open
     Given I open the address "/demo/applications/billing/runs/123456"
     Then the breadcrumbs read "Applications / Billing / Runs / Run 123456"
     And the table has 1 row

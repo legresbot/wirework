@@ -52,7 +52,7 @@ describe("crumbsAt", () => {
     }
   });
 
-  it("leads only to pages there are, and an application to the same place of another one", () => {
+  it("leads only to pages there are, and to the runs of another application", () => {
     const shown = PAGE_ROUTES.flatMap(({ path }) => lineAt(path.replace(/:\w+\??/g, "1")));
     const addresses = shown.flatMap((crumb) => [
       ...(crumb.href === undefined ? [] : [crumb.href]),

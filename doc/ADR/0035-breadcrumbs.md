@@ -37,8 +37,9 @@ behind a name, and people look for it there.
 **Acceptance criteria.**
 
 - The line has the places, widths and colours of antd's Breadcrumb.
-- A press on the application opens the list. Another one leads to the
-  same section of that application. The browser's Back leads back.
+- A press on the application opens the list. Another one leads where the
+  page says, in the playground to that application's runs. The browser's
+  Back leads back.
 - From eight options on there is a search. Options can stand under
   captions, have icons, and be shown in grey without being offered.
 - A crumb or an option can be opened in another tab.
