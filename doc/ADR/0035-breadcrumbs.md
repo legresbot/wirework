@@ -98,9 +98,9 @@ behind a name, and people look for it there.
 
 An address is a path of the application, as the menu's is (ADR-0025). A
 value is encoded into it, and the finished address is checked again,
-because values can come from anywhere. One that walks up (`..`), leads to
-another site or lacks a value is no address. Labels are drawn as text
-only.
+because values can come from anywhere. One that walks up (`..`, also
+written `%2e%2e`), leads to another site or lacks a value is no address.
+Labels are drawn as text only.
 
 The widget protects nothing. An option left out or disabled is the
 server's word about what to offer. The page behind it must refuse the

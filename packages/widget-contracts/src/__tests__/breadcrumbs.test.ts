@@ -122,6 +122,25 @@ describe("filledHref — no value leads out of the application", () => {
     expect(filledHref("/a/{x}", { x: "..." })).toBe("/a/...");
   });
 
+  it("gives none for one that walks up in another writing: `%2e` is a dot to a browser, and `\\` a slash", () => {
+    for (const href of ["/a/%2e%2e/%2E%2e/admin", "/a\\..\\b", "/a/.%2E", "/a/%2e?b"]) {
+      expect(filledHref(href, {}), href).toBeUndefined();
+    }
+    for (const href of ["/a/v1.2/.b", "/a/...", "/a?next=/../b"]) expect(filledHref(href, {})).toBe(href);
+  });
+
+  it("gives only addresses the browser reads as they are written, segment by segment", () => {
+    const parts = ["/", "\\", ".", "%2e", "%2E", "a", "?", "#"];
+    const grow = (text: string, left: number): string[] =>
+      left === 0 ? [text] : [text, ...parts.flatMap((part) => grow(text + part, left - 1))];
+    const read = grow("/a", 4).flatMap((written) => filledHref(written, {}) ?? []);
+    expect(read.length).toBeGreaterThan(1000);
+    const segments = (path: string) => path.split(/[?#]/)[0]?.split(/[/\\]/).length;
+    expect(read.filter((href) => segments(href) !== segments(new URL(href, "https://here.example").pathname))).toEqual(
+      [],
+    );
+  });
+
   it("cannot be made another site or a script, also where a value stands first", () => {
     for (const x of [
       "/elsewhere.example",

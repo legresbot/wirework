@@ -158,8 +158,11 @@ export function filledLabel(label: string, values: BreadcrumbValues): string | u
   return missing ? undefined : text;
 }
 
-/** A segment "." or "..": a browser walks up the address with it, so the link would lead elsewhere than it says. */
-const DOTS = /(?:^|\/)\.{1,2}(?=[/?#]|$)/;
+/**
+ * A segment "." or "..", however it is written — a browser takes `%2e` for a dot and `\` for a slash: it walks up the
+ * address with it, so the link would lead elsewhere than it says.
+ */
+const DOTS = /^[^?#]*[/\\](?:\.|%2e){1,2}(?=[/\\?#]|$)/i;
 
 /**
  * An address with its places filled, each value URL-encoded; undefined when a place has no value — and when what
