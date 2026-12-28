@@ -49,11 +49,12 @@ export interface CustomizeMenuProps {
 }
 
 /**
- * The layout inside a widget is changed for EVERYONE: it is the widget's own, the same in every version of the page
- * (doc/ADR/0009-containers.md). The version it was changed in would have the change as well as the new one.
+ * A layout inside a widget is changed for EVERYONE, the one shown or, in the same edit, another: it is the widget's own,
+ * the same in every version of the page (doc/ADR/0009-containers.md). The version it was changed in would have the
+ * change as well as the new one.
  */
-const changesEveryVersion = ({ editing, crumbs, audience }: PageToolbarState): boolean =>
-  editing && crumbs.length > 1 && audience.value === "everyone";
+const changesEveryVersion = ({ editing, crumbs, changedIn, audience }: PageToolbarState): boolean =>
+  editing && audience.value === "everyone" && (crumbs.length > 1 || changedIn.some(({ at }) => at !== undefined));
 
 /**
  * "Save as a new version…": in this menu, and behind the arrow beside Save, where a line under it says what becomes of

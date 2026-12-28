@@ -288,6 +288,108 @@ describe("a widget that is gone while one is inside", () => {
   });
 });
 
+describe("Save as a new version, of a page changed inside a widget too", () => {
+  const WAYS = [
+    ["Other ways to save", "save-as-new"],
+    ["More actions", "view-save-as"],
+  ] as const;
+  const saveAs = async ([behind, testId]: (typeof WAYS)[number] = WAYS[0]) => {
+    press(behind);
+    fireEvent.click(await screen.findByTestId(testId));
+    return screen.findByTestId("view-name");
+  };
+  const written = (onCommit: ReturnType<typeof vi.fn>, path: string) => getPath(onCommit.mock.calls[0]?.[0], path);
+
+  it.each([
+    ["me", "user", "userViewModels.pages.demo"],
+    ["a role", { role: "qa" }, "viewModels.roles.qa.pages.demo"],
+  ] as const)(
+    "for %s keeps what was changed on both levels in the new one alone, and shows the page",
+    async (_whom, target, entry) => {
+      const onCommit = vi.fn();
+      open({ target, onCommit });
+      press("Take off visits");
+      goInto("team");
+      press("Take off orders");
+      for (const from of WAYS) {
+        await saveAs(from);
+        fireEvent.click(screen.getByTestId("view-cancel"));
+        expect([names(), pending()]).toEqual([["The page", "Team"], "2 changes, not saved yet."]);
+      }
+      fireEvent.change(await saveAs(), { target: { value: "short" } });
+      fireEvent.click(screen.getByTestId("view-apply"));
+      await said(/^Saved the version “short”/);
+      expect([way(), screen.queryByTestId("edit-banner")]).toEqual([null, null]);
+      expect(onCommit).toHaveBeenCalledTimes(1);
+      const { templates, viewCells, cells } = written(onCommit, entry) as Record<string, Record<string, unknown>>;
+      expect(Object.keys(templates ?? {})).toEqual(["short"]);
+      expect(getPath(templates, "short.cells")).toMatchObject([{ id: "team" }]);
+      expect([Object.keys(viewCells ?? {}), cells]).toEqual([["short"], undefined]);
+      expect(getPath(viewCells, "short.team.settings.default.content.cells")).toMatchObject([{ id: "numbers" }]);
+      // The page it was made from is as it was, inside the card too.
+      const before = getPath(onCommit.mock.calls[0]?.[0], "viewModels.pages") ?? nestedCards().viewModels.pages;
+      expect(before).toEqual(nestedCards().viewModels.pages);
+      fireEvent.click(screen.getByTestId("page-edit"));
+      expect(screen.queryByRole("button", { name: "Take off visits" })).toBeNull();
+      goInto("team");
+      expect(screen.queryByRole("button", { name: "Take off orders" })).toBeNull();
+    },
+  );
+
+  it("for everyone is locked and says why, also back on the page: what is inside the card is every version's", async () => {
+    open({ target: "base" });
+    const locked = async () => {
+      const said: (string | null | undefined)[] = [];
+      for (const [behind, testId] of WAYS) {
+        press(behind);
+        const entry = (await screen.findByTestId(testId)).closest("[role=menuitem]");
+        said.push(`${entry?.getAttribute("aria-disabled") ?? "false"} ${entry?.textContent ?? ""}`);
+        press(behind);
+      }
+      return said.map((words) => /^true .*What is inside a card is the same in every version/.test(words ?? ""));
+    };
+    press("Take off visits");
+    expect(await locked()).toEqual([false, false]);
+    goInto("team");
+    expect(await locked()).toEqual([true, true]);
+    press("Take off orders");
+    press("Back to The page");
+    expect(await locked()).toEqual([true, true]);
+    // Taken back, nothing inside is changed any more.
+    press(/Undo/);
+    press("Back to The page");
+    expect(await locked()).toEqual([false, false]);
+  });
+
+  it("leaves out what has no place any more, as Save does", async () => {
+    const onCommit = vi.fn();
+    open({ onCommit, theirs: withoutTheCard() });
+    press("Take off visits");
+    goInto("team");
+    press("Take off orders");
+    press("Somebody else saves");
+    expect(pending()).toBe("1 change, not saved yet.");
+    fireEvent.change(await saveAs(), { target: { value: "short" } });
+    fireEvent.click(screen.getByTestId("view-apply"));
+    await said("Saved the version “short”");
+    expect([way(), screen.queryByTestId("edit-banner")]).toEqual([null, null]);
+    expect(written(onCommit, "userViewModels.pages.demo")).toMatchObject({ templates: { short: { cells: [] } } });
+    expect(written(onCommit, "userViewModels.pages.demo.viewCells")).toBeUndefined();
+  });
+
+  it("leads to a form that is not finished first, and stays inside", async () => {
+    open({ forms: true, target: { role: "qa" } });
+    goInto("team");
+    press("Take off numbers");
+    press("Edit orders");
+    fireEvent.change(screen.getByTestId(reactionFieldId("changed", "set")), { target: { value: "" } });
+    press("Other ways to save");
+    fireEvent.click(await screen.findByTestId("save-as-new"));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("widget-save-missing")));
+    expect([names(), screen.queryByTestId("view-name")]).toEqual([["The page", "Team"], null]);
+  });
+});
+
 describe("how many changes wait, with the strip scrolled away", () => {
   afterEach(() => vi.unstubAllGlobals());
 

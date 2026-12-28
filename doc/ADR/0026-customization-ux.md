@@ -244,12 +244,13 @@ with `data-audience`, stands in the line's place:
   every version (ADR-0006); then the dialog asks for the name. Save has its
   word, its place and its effect as before.
   The arrow is locked when Save is, for the same reason, and while there is
-  nothing to save. An unfinished form comes first, as with Save. Inside a card,
-  in an edit for EVERYONE, the entry is locked, here and in the three dots
-  (`sharedContent`): that layout is the card's own, the same in every version
-  (ADR-0009), so the old version would have the change as well. What stands
-  behind it is a list (`save-button.tsx`): another way to save would be one
-  entry more. A host that gives the bar no `views` has Save alone.
+  nothing to save. An unfinished form comes first, as with Save. In an edit for
+  EVERYONE the entry is locked, here and in the three dots (`sharedContent`),
+  inside a card and on the page once something inside one was changed: that
+  layout is the card's own, the same in every version (ADR-0009), so the old
+  version would have the change as well. What stands behind it is a list
+  (`save-button.tsx`): another way to save would be one entry more. A host that
+  gives the bar no `views` has Save alone.
 
 Its buttons do not come and go with the first change: what has nothing to do
 yet is there and disabled, so the page under the strip stays where it was.

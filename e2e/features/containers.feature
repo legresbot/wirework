@@ -97,9 +97,34 @@ Feature: Containers — a card that holds other widgets
     Then "Save as a new version…" behind the arrow beside Save is locked: "What is inside a card is the same in every version for everyone. Use Save."
     And the view action "Save as" is locked: "What is inside a card is the same in every version for everyone. Use Save."
     And the edit banner counts 1 change
+    # Back on the page the change inside is still in the edit.
+    When I go back with the button "Back to Settings"
+    Then "Save as a new version…" behind the arrow beside Save is locked: "What is inside a card is the same in every version for everyone. Use Save."
     When I save the page
     Then a toast says "Saved. This is now everyone's page."
     And the cell "select-page-size" is placed at x 6 y 0 w 4 h 2
+
+  Scenario: Inside a card, what I changed there and on the page is kept as a new version, and the page is shown with it
+    Given I open the "settings" page
+    When I edit the page
+    And I remove the cell "echo-demo"
+    And I edit the content of the cell "card-preferences"
+    And I remove the cell "date-report-day"
+    And I choose "Save as a new version…" behind the arrow beside Save
+    And I press Escape in the dialog
+    Then the breadcrumb reads "Settings › Preferences"
+    And the edit banner counts 2 changes
+    When I choose "Save as a new version…" behind the arrow beside Save
+    And I type the name "short" and press Enter
+    Then a toast confirms "Saved the version “short”"
+    And there is no breadcrumb
+    And there is no edit banner
+    And the page uses the "short" view, which is "Only yours"
+    And the page has 11 cells
+    And the container "card-preferences" holds the cells "input-name, select-page-size, checkbox-auto-refresh, number-refresh-seconds"
+    When I choose the view "default"
+    Then the page has 12 cells
+    And the container "card-preferences" holds the cells "input-name, select-page-size, checkbox-auto-refresh, number-refresh-seconds, date-report-day"
 
   Scenario: On a demo page an admin adds a widget inside a card, in edit mode — a QA editing the same card has no palette
     Given I open the "settings" page
