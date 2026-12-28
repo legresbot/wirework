@@ -1,7 +1,8 @@
 /**
  * Where one is INSIDE a widget, and the way back — render-only (doc/ADR/0009-containers.md): a line above the strip that
  * stays at the top of the window however far the page is scrolled. It has a button to the layout above, the names on the
- * way down as antd's own Breadcrumb, and, while the strip under it is out of sight, how many changes wait.
+ * way down as antd's own Breadcrumb, and, while the strip under it is out of sight, how many changes wait. A long name
+ * is cut, and is whole in its title.
  *
  * A host with a bar of its own at the top of the window says how tall that is with `--ww-way-top`.
  */
@@ -27,12 +28,12 @@ export function LayoutWay({ toolbar, structure, texts, ui }: LayoutWayProps) {
     key: at ?? "page",
     title:
       at === here?.at ? (
-        <span data-testid="layout-crumb" aria-current="page">
+        <span className="ww-way-name" title={label} data-testid="layout-crumb" aria-current="page">
           {label}
         </span>
       ) : (
-        <a href="" data-testid="layout-crumb" onClick={follow(at)}>
-          {label}
+        <a href="" title={label} data-testid="layout-crumb" onClick={follow(at)}>
+          <span className="ww-way-name">{label}</span>
         </a>
       ),
   });
@@ -67,6 +68,7 @@ export function LayoutWay({ toolbar, structure, texts, ui }: LayoutWayProps) {
         ]),
     ...rest.map(crumb),
   ];
+  const backTo = filled(labels.backTo, { name: above?.label ?? "" });
   return (
     <>
       {/* Where the line stands while nothing is scrolled: what is scrolled to when one goes in, for the line itself is always in sight. */}
@@ -86,10 +88,11 @@ export function LayoutWay({ toolbar, structure, texts, ui }: LayoutWayProps) {
           variant="outlined"
           icon={<ArrowLeftOutlined aria-hidden />}
           className="ww-way-back"
+          title={backTo}
           data-testid="layout-back"
           onClick={back}
         >
-          <span className="ww-way-back-text">{filled(labels.backTo, { name: above?.label ?? "" })}</span>
+          <span className="ww-way-back-text">{backTo}</span>
         </Button>
         <Breadcrumb className="ww-way-crumbs" data-testid="layout-crumbs" aria-label={labels.levels} items={items} />
         {stripAway ? (

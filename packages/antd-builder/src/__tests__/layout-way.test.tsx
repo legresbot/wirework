@@ -116,6 +116,13 @@ describe("the way back from inside a widget", () => {
     expect(way()).toBeNull();
   });
 
+  it("has every name whole in its title, for the line cuts a long one", () => {
+    open();
+    goInto("team", "numbers");
+    expect(screen.getAllByTestId("layout-crumb").map(({ title }) => title)).toEqual(["The page", "Team", "Numbers"]);
+    expect(button("Back to Team").title).toBe("Back to Team");
+  });
+
   it("folds the middle of a long way behind three dots, which lead there", async () => {
     open();
     goInto("team", "numbers", "details");

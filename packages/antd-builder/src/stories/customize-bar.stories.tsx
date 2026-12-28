@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, waitFor, within } from "storybook/test";
-import { Customized, twoCounters } from "../__tests__/customized";
+import { getPath } from "@wirework/schema";
+import { Customized, nestedCards, twoCounters } from "../__tests__/customized";
 
 /** The page "demo" with a version of my own under a name beside the team's: only "Visits" is on it. */
 const withMine = twoCounters({
@@ -16,6 +17,15 @@ const withMine = twoCounters({
     },
   },
 });
+
+const LONG_NAME = "Everything the people in the north and in the south have reported since the first of January";
+/** The cards in cards, with a long name for the one in the middle and the one inside it. */
+const longNames = () => {
+  const trees = nestedCards();
+  for (const id of ["numbers", "details"])
+    Object.assign(getPath(trees.viewModels, `widgets.${id}.default`) ?? {}, { title: LONG_NAME });
+  return trees;
+};
 
 /**
  * The page's customization in one bar, on live hooks: what the page is shown as, the button that says whose page it
@@ -35,6 +45,15 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const page = () => within(document.body);
+
+/** A page taller than the window, however little is on it. */
+const tall: NonNullable<Story["decorators"]> = [
+  (Story) => (
+    <div style={{ minHeight: "200vh" }}>
+      <Story />
+    </div>
+  ),
+];
 
 /** At rest: what the page is shown as, and one button that says whose page it changes. */
 export const Viewing: Story = {
@@ -188,13 +207,7 @@ export const MyVersionOfAnotherPageIsRefused: Story = {
  */
 export const InsideAWidget: Story = {
   args: { cards: true },
-  decorators: [
-    (Story) => (
-      <div style={{ minHeight: "200vh" }}>
-        <Story />
-      </div>
-    ),
-  ],
+  decorators: tall,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /Customize for me/ }));
     await userEvent.click(canvas.getByRole("button", { name: "Edit content of team" }));
@@ -213,6 +226,35 @@ export const InsideAWidget: Story = {
     await userEvent.keyboard("{Enter}");
     await expect(canvas.queryByTestId("layout-way")).toBeNull();
     await expect(canvas.getByTestId("pending-changes")).toHaveTextContent("1 change, not saved yet.");
+    window.scrollTo(0, 0);
+  },
+};
+
+/** Long names are cut, the short one beside them is not: the line has two rows at most, also with what waits to be saved. */
+export const LongNamesInside: Story = {
+  args: { cards: true, trees: longNames(), target: "base" },
+  decorators: tall,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
+    for (const card of ["team", "numbers", "details"])
+      await userEvent.click(canvas.getByRole("button", { name: `Edit content of ${card}` }));
+    await userEvent.click(canvas.getByRole("button", { name: "Take off last" }));
+    window.scrollTo(0, 500);
+    await waitFor(() => expect(canvas.getByTestId("layout-way-changes")).toBeVisible());
+    await expect(canvas.getByTestId("layout-way").offsetHeight).toBeLessThan(90);
+    const cut = canvas.getAllByTestId("layout-crumb").map((crumb) => {
+      const name = crumb.querySelector(".ww-way-name") ?? crumb;
+      return [crumb.title, name.scrollWidth > name.clientWidth];
+    });
+    await expect(cut).toEqual([
+      ["The page", false],
+      [LONG_NAME, true],
+      [LONG_NAME, true],
+    ]);
+    await expect(canvas.getByRole("button", { name: `Back to ${LONG_NAME}` })).toHaveAttribute(
+      "title",
+      `Back to ${LONG_NAME}`,
+    );
     window.scrollTo(0, 0);
   },
 };

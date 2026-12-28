@@ -287,25 +287,55 @@
   outline-offset: 2px;
 }
 
-/* A long name is cut: the button never grows wider than the window. */
+/* Long names are cut, so that the line has two rows at most: the button, and the names beside how many changes wait. */
 .ww-way-back {
-  max-width: 100%;
+  max-width: min(100%, 20rem);
 }
 
-.ww-way-back-text {
+.ww-way-back-text,
+.ww-way-name {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.ww-way-crumbs.ww-way-crumbs {
+  max-width: calc(100% - 13rem);
+}
+
+/* Where there is no room for all of them, the long names give way first: each column grows alike, until its name is whole. */
+.ww-way-crumbs.ww-way-crumbs ol {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: fit-content(14rem);
+}
+
+.ww-way-crumbs li {
+  min-width: 0;
+}
+
+.ww-way-name {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+  white-space: nowrap;
 }
 
 .ww-way-changes {
   margin-inline-start: auto;
 }
 
-/* On a phone the names take a line of their own, in smaller letters. */
+/* On a phone the names take a row of their own, in smaller letters, and the button what the changes leave of the other. */
 @media (max-width: 40rem) {
+  .ww-way-back {
+    flex: 1 1 0;
+    min-width: min(100%, 6rem);
+    max-width: max-content;
+  }
+
   .ww-way-crumbs.ww-way-crumbs {
     flex-basis: 100%;
     order: 1;
+    max-width: none;
     font-size: 0.85em;
   }
 }

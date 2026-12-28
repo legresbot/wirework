@@ -183,7 +183,8 @@ every layout inside its containers are ONE edit:
   Breadcrumb, untouched: "Settings / Preferences". The names are the
   widgets' own, and a tab has its label: "Tabs 1: Runs". From four levels
   on those in the middle are behind three dots. While the strip is scrolled
-  away, the line also says how many changes wait.
+  away, the line also says how many changes wait. A long name is cut with
+  "…" and whole in its title, so the line has two rows at most.
 - On the way in the line takes the keyboard, and the window shows it. On the
   way back the widget is shown, with the keyboard on the button that led in.
 - What the keyboard comes to while the line is there is scrolled to under it,
