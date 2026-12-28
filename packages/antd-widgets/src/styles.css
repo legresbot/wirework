@@ -859,15 +859,22 @@
   color: inherit;
 }
 
-/* The last crumb gives way first — to LAST_WIDTH in use-breadcrumbs.ts —, a choice only when nothing else has room to give. */
+/* The last crumb gives way first, to 80 px: LAST_WIDTH in use-breadcrumbs.ts, which says when the line is tight. */
 .ww-breadcrumbs .ant-breadcrumb-item:has(.ww-crumb[data-current="true"]) {
   flex-shrink: 1;
   min-width: 0;
 }
 
+/* Then the choices, down to 40 px, while the last one keeps its 80 — and after them the last one again. */
 .ww-breadcrumbs[data-tight="true"] .ant-breadcrumb-item:has(.ww-crumb[data-choice="true"]) {
-  flex-shrink: 1;
+  flex-shrink: 1000000;
   min-width: 2.5rem;
+}
+
+.ww-breadcrumbs[data-tight="true"] .ant-breadcrumb-item:has(.ww-crumb[data-current="true"]) {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 80px;
 }
 
 /* Folded: out of the line, but as wide as it is — it is measured to know when there is room for it again. */

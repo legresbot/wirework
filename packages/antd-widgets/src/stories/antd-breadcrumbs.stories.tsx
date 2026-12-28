@@ -534,6 +534,61 @@ export const DrawnSmaller: Story = {
   },
 };
 
+/**
+ * regression: a line that gets narrower takes the room from the last crumb first, and then from the choice, pixel by
+ * pixel: neither jumps, and the last one never gets wider again. A short last crumb is not cut for it.
+ */
+export const NarrowerAndNarrower: Story = {
+  render: () => {
+    const applications = [{ value: "notify", label: "Customer notification service" }];
+    const line = (key: string, run: object) => (
+      <div data-testid={key}>
+        {story(key, { seed: { route: { application: "notify", ...run }, applications }, showStore: false })}
+      </div>
+    );
+    return (
+      <>
+        {line("long-last", { run: "a run with a name as long as somebody likes to make it" })}
+        {line("short-last", {})}
+      </>
+    );
+  },
+  play: async ({ canvas }) => {
+    const widths = (line: string) => {
+      const crumbs = within(canvas.getByTestId(line)).getAllByTestId("breadcrumb");
+      const wide = (key: string) =>
+        crumbs.find((crumb) => crumb.dataset["key"] === key)?.getBoundingClientRect().width ?? 0;
+      return { choice: wide("application"), last: wide(line === "long-last" ? "run" : "runs") };
+    };
+    const cells = canvas.getAllByRole("navigation").map((line) => line.closest<HTMLElement>(".ww-cell"));
+    const jumps: string[] = [];
+    let before: Record<string, { choice: number; last: number }> = {};
+    const STEP = 6;
+    for (let room = 480; room >= 234; room -= STEP) {
+      for (const cell of cells) cell?.style.setProperty("width", `${room}px`);
+      for (let frames = 3; frames > 0; frames -= 1) await new Promise(requestAnimationFrame);
+      const now = { "long-last": widths("long-last"), "short-last": widths("short-last") };
+      for (const [line, { choice, last }] of Object.entries(now)) {
+        const was = before[line] ?? { choice, last };
+        if (was.choice - choice > STEP + 1)
+          jumps.push(`${line} at ${room}: the choice from ${was.choice} to ${choice}`);
+        // It grows where a crumb was just folded and gives it its room — never at the cost of the choice.
+        if (choice < was.choice && last > was.last + 1)
+          jumps.push(`${line} at ${room}: the last from ${was.last} to ${last}`);
+      }
+      before = now;
+    }
+    await expect(jumps).toEqual([]);
+    // It came so far that the choices were cut: the last crumb has its 80 pixels then, a short one its own.
+    await expect(before["long-last"]?.choice).toBeLessThan(100);
+    await expect(before["long-last"]?.last).toBeGreaterThan(75);
+    await expect(before["long-last"]?.last).toBeLessThan(81);
+    await expect(before["short-last"]?.last).toBeLessThan(50);
+    const short = within(canvas.getByTestId("short-last")).getByText("Runs");
+    await expect(short.scrollWidth).toBeLessThanOrEqual(short.clientWidth);
+  },
+};
+
 /** A name longer than the line is cut and still whole in its tip; the choice before it can be pressed. */
 export const LongNames: Story = {
   render: () =>

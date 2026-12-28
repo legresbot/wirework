@@ -156,9 +156,9 @@ function placesOf(crumbs: readonly Crumb[], folded: ReadonlySet<string>, current
 
 /** The room the button of a folded run takes, px — as styles.css has it. */
 const FOLD_WIDTH = 16;
-/** A crumb that stays asks for no more room than this before others are folded for it: a longer text is cut. */
-const STAYS_WIDTH = 240;
-/** What is left of the last crumb before a choice is cut too — its least width in styles.css. */
+/** A crumb asks for no more room than this, px: the most it gets in styles.css, and for the last one enough before others are folded for it. */
+const MOST_WIDTH = 256;
+/** What is left of the last crumb before a choice is cut too — its width in a tight line in styles.css. */
 const LAST_WIDTH = 80;
 
 /**
@@ -203,8 +203,7 @@ function useCrumbFold(
       const sizes = crumbs.map((crumb) => {
         const place = list.querySelector(`[data-crumb="${CSS.escape(crumb.key)}"]`)?.closest("li");
         const stays = crumb.choice !== undefined || crumb.key === current;
-        const whole = place === null || place === undefined ? 0 : wholeWidth(place);
-        const width = stays ? Math.min(whole, STAYS_WIDTH) : whole;
+        const width = place === null || place === undefined ? 0 : Math.min(wholeWidth(place), MOST_WIDTH);
         return { width, stays, least: crumb.key === current ? Math.min(width, LAST_WIDTH) : width };
       });
       const next = foldedLine(sizes, { room: list.clientWidth, separator: separatorWidth(list), fold: FOLD_WIDTH });
