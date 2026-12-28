@@ -104,6 +104,26 @@ Feature: Containers — a card that holds other widgets
     Then a toast says "Saved. This is now everyone's page."
     And the cell "select-page-size" is placed at x 6 y 0 w 4 h 2
 
+  Scenario: What is inside a card I have just made is in no other version, so a change there makes a new one, and the old one is as it was
+    Given I open the "settings" page
+    And the server has had time to answer
+    When I disable the user overlay
+    And I edit the page
+    And I wrap the cell "echo-demo" in a card
+    And I edit the content of the cell "custom-1"
+    And I remove the cell "echo-demo"
+    And I go back with the button "Back to Settings"
+    And I choose "Save as a new version…" behind the arrow beside Save
+    And I type the name "short" and press Enter
+    # The version everybody has is as it was.
+    Then there is no edit banner
+    And the page has 12 cells
+    And the cell "echo-demo" shows its widget
+    When I enable the user overlay
+    And I choose the view "short"
+    Then the page has 12 cells
+    And the container "custom-1" is empty
+
   Scenario: Inside a card, what I changed there and on the page is kept as a new version, and the page is shown with it
     Given I open the "settings" page
     When I edit the page

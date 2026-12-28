@@ -767,6 +767,7 @@ describe("what every version of the shared page has, and no new one can have alo
     page.begin();
     return page;
   };
+  const wrap = ({ now }: Page, cellId: string) => act(() => now().editing.wrapCell(cellId, "box"));
   const tabs = ({ now }: Page, change: (tabs: unknown[]) => unknown[], typed = false) => {
     act(() => now().editing.selectCell("shelf"));
     const open = now().editing.editingCell;
@@ -820,6 +821,38 @@ describe("what every version of the shared page has, and no new one can have alo
     const page = begun();
     act(() => page.now().editing.removeCellById("shelf"));
     expect(why(page)).toBeUndefined();
+  });
+
+  it("is not what is inside a card this edit made, for no other version has that", () => {
+    const page = begun();
+    wrap(page, "top");
+    page.into("custom-1");
+    expect(why(page)).toBeUndefined();
+    page.change(list());
+    expect(why(page)).toBeUndefined();
+    page.up();
+    expect(page.names()).toEqual(["the page", "custom-1"]);
+    expect(why(page)).toBeUndefined();
+  });
+
+  it("… but it is what is inside a widget that was there before, wherever this edit put it, and a tab that is new in one", () => {
+    const page = begun();
+    wrap(page, "outer");
+    page.into("custom-1");
+    page.into("outer");
+    expect(why(page)).toBe("here");
+    page.change(list());
+    page.up();
+    expect(why(page)).toBe("inside");
+    const added = begun();
+    tabs(added, (all) => [...all, { label: "More" }]);
+    added.into("shelf", "tabs.2.content");
+    expect(why(added)).toBe("here");
+    const within = begun();
+    within.into("outer");
+    wrap(within, "middle");
+    within.into("custom-1");
+    expect(why(within)).toBe("inside");
   });
 
   it.each(TARGETS.filter(([, target]) => target !== "base"))(

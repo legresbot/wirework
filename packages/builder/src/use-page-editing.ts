@@ -121,7 +121,8 @@ export interface PagePlace {
 /**
  * What is inside a widget is the same in every version of the shared page (doc/ADR/0009-containers.md), so the version
  * an edit began with would change with the new one: one is INSIDE a widget now (`here`), a layout inside one was changed
- * (`inside`), or a widget's form took one away with what is in it (`taken`) — a tab.
+ * (`inside`), or a widget's form took one away with what is in it (`taken`) — a tab. A widget that this edit added is in
+ * no other version, and so is what is in it.
  */
 export type EveryVersion = "here" | "inside" | "taken";
 
@@ -574,11 +575,13 @@ export function usePageEditing({
   }, [now, typed, setUp, at, states, levelsIn]);
   const everyVersion = useMemo<EveryVersion | undefined>(() => {
     if (!inSession || target !== "base") return undefined;
-    const everyones = (place: string | undefined) => place !== undefined;
+    /** The layout of a widget that was there before this edit. */
+    const everyones = (place: string | undefined) =>
+      place !== undefined && !added.includes(chainSteps(place).at(-1)?.cell ?? "");
     if (everyones(at)) return "here";
     if (changedIn.some((level) => everyones(level.at))) return "inside";
     return takesLayouts(ctx, base, withTyped) ? "taken" : undefined;
-  }, [inSession, target, at, changedIn, ctx, base, withTyped]);
+  }, [inSession, target, added, at, changedIn, ctx, base, withTyped]);
   const place = useMemo<PagePlace>(
     () => ({ levels, changedIn, lost, gone, everyVersion }),
     [levels, changedIn, lost, gone, everyVersion],

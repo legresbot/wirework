@@ -250,7 +250,8 @@ with `data-audience`, stands in the line's place:
   same in every version (ADR-0009): inside a card (`sharedContent`), on the
   page once something inside one was changed (`sharedContentChanged`), and once
   a widget's form took a tab or a panel away (`sharedContentTaken`). The line
-  under it says which. What stands behind the arrow is a list
+  under it says which. What is inside a card that this edit made locks nothing:
+  no other version has the card. What stands behind the arrow is a list
   (`save-button.tsx`): another way to save would be one entry more. A host that
   gives the bar no `views` has Save alone.
 
