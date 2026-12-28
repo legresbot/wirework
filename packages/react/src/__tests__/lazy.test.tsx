@@ -9,11 +9,14 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentType } from "react";
+import { z } from "zod";
 import {
   NO_EVENTS,
+  pageViewModelSchema,
   widgetBindingsSchema,
   type AnyLayoutEngine,
   type AnyWidgetDefinition,
+  type PageViewModel,
   type WidgetProps,
 } from "@wirework/schema";
 import { createLayoutEngines, layoutEngineProblems } from "@wirework/engine";
@@ -22,6 +25,7 @@ import { createStore } from "@wirework/store";
 import { defineLayoutEngine, type LayoutRendererProps } from "../layout";
 import type { LayoutPlacesOf } from "../LayoutPlaces";
 import { lazyComponent, loadingOf } from "../lazy";
+import { NestedLayout } from "../NestedLayout";
 import { PageView, type PageViewProps } from "../PageView";
 import { preloadPage } from "../usePreload";
 import { cell, echo, layoutEngines, listEngine, registryWith, viewModels, type ListTemplate } from "./fixtures";
@@ -261,6 +265,58 @@ describe("a layout engine whose library is late", () => {
     open(engines);
     expect(load).toHaveBeenCalledTimes(2);
     await arrive();
+    expect(screen.getAllByTestId("echo")).toHaveLength(2);
+  });
+
+  it("is laid out for editing when the edit began before the library was there", async () => {
+    const { engines, arrive } = lateEngine();
+    open(engines, { editable: true, onRemoveCell: vi.fn() });
+    expect(screen.getByTestId("page").getAttribute("data-layout-mode")).toBe("edit");
+    expect(screen.queryByTestId("cell-remove")).toBeNull();
+    await arrive();
+    expect(screen.getAllByTestId("cell-remove")).toHaveLength(2);
+  });
+
+  it("is asked for by the card that holds such a layout, whose places and problem stay in the card", async () => {
+    const { engines, load, arrive, fail } = lateEngine();
+    // The page's own engine, in the first file: it takes any template that names it.
+    engines.register({ ...listEngine, name: "plain", template: z.custom<ListTemplate>(() => true) });
+    const box: AnyWidgetDefinition = {
+      type: "box",
+      io: { inputs: {} },
+      events: NO_EVENTS,
+      viewModel: widgetBindingsSchema({ inputs: {} }, NO_EVENTS).extend({ content: pageViewModelSchema }),
+      contains: ["content"],
+      component: function Box({ viewModel }: { viewModel: { content: PageViewModel } }) {
+        return <NestedLayout template={viewModel.content} />;
+      },
+    };
+    const page = viewModels(
+      [cell(), cell({ id: "card", widget: "box", model: "widgets.box" })],
+      {
+        echo: { default: { inputs: { value: "demo.text" } } },
+        box: { default: { content: { engine: "list", cells: [cell({ id: "inner" })] } } },
+      },
+      {},
+      { engine: "plain" },
+    );
+    const onError = vi.fn();
+    renderPage(box, { layoutEngines: engines, viewModels: page, onError });
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("page").hasAttribute("data-loading")).toBe(false);
+    const inner = screen.getByTestId("layout");
+    expect(inner.getAttribute("data-loading")).toBe("true");
+    expect(inner.querySelectorAll(".ww-layout-place")).toHaveLength(1);
+    // The widget beside the card does not wait.
+    expect(screen.getAllByTestId("echo")).toHaveLength(1);
+
+    await fail();
+    expect(inner.contains(screen.getByTestId("layout-error"))).toBe(true);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError.mock.calls[0]?.[0]).toMatchObject({ in: "layout", engine: "list", error: { message: "offline" } });
+    fireEvent.click(screen.getByTestId("layout-load-again"));
+    await arrive();
+    expect(inner.hasAttribute("data-loading")).toBe(false);
     expect(screen.getAllByTestId("echo")).toHaveLength(2);
   });
 

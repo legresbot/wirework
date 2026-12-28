@@ -182,7 +182,8 @@ export function PageView({
   // The keyboard's place while cells come and go in edit mode.
   const root = useRef<HTMLDivElement>(null);
   const removeCell = useRemovalFocus(root, planned, onRemoveCell);
-  useArrival(root, editable ? arrived : undefined);
+  // No cell stands anywhere before the engine's library is there, however long that takes: led to it then.
+  useArrival(root, editable && !loading ? arrived : undefined);
   const { cells, cellById, titleOf, renderCell, renderChrome, scope } = usePageRenderers({
     plan,
     viewModels,
