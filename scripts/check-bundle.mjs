@@ -1,27 +1,26 @@
 /**
  * The bundle check (doc/ADR/0018-lazy-widgets.md): what is loaded on demand stays so.
  *
- * Read after `pnpm --filter playground build`. The demo's code editor is
- * registered with `load`, and the customize bar's structure editor
- * (CodeMirror, doc/ADR/0033-page-structure-as-text.md) and its dialogs are
- * asked for when they are first shown, the forms of a widget when an edit
- * begins, so each must be in a chunk of its own —
- * and one careless import (the component's module from a contract file,
- * from the registration, from anything the entry reaches) puts it back into
- * what every page downloads, with no test of behaviour noticing. This is
- * the test that notices: each one's mark is in exactly one chunk, never
- * the entry, and the entry stays within its budget.
+ * Read after `pnpm --filter playground build`. The text editor and the text
+ * comparison are registered with `load` (doc/ADR/0034-text-editor-widgets.md),
+ * and the customize bar's editor — the same one — and its dialogs are asked
+ * for when they are first shown, the forms of a widget when an edit begins.
+ * So CodeMirror is in a chunk that all of its users share, and the dialogs and
+ * the forms are in ones of their own — and one careless import
+ * (the component's module from a contract file, from the registration, from
+ * anything the entry reaches) puts it back into what every page downloads,
+ * with no test of behaviour noticing. This is the test that notices: each
+ * one's mark is in exactly one chunk, never the entry, and the entry stays
+ * within its budget.
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const DIST = "apps/playground/dist";
-/** What is loaded on demand, each by a string only its own module holds. */
+/** What is loaded on demand, each by a string only its own modules hold. */
 const LAZY = [
-  // apps/playground/src/pages/editor/widgets/code-editor/code-editor.tsx
-  { name: "the code editor", mark: "ww-demo-code-editor-chunk" },
-  // packages/antd-builder/src/structure-editor.tsx
-  { name: "the structure editor", mark: "ww-structure-editor-chunk" },
+  // CodeMirror's own class (@codemirror/view), behind packages/text-editor/src/components.ts
+  { name: "CodeMirror", mark: "cm-lineWrapping" },
   // packages/antd-builder/src/customize-dialogs.tsx, through its page-file-dialogs.tsx
   { name: "the customize bar's dialogs", mark: "page-export-panel" },
   // packages/antd-builder/src/widget-forms.ts, through its widget-form.tsx

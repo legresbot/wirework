@@ -18,8 +18,8 @@
           "cells": [
             {
               "id": "editor-main",
-              "widget": "demo-code-editor",
-              "model": "widgets.editor.code",
+              "widget": "antd-text-editor",
+              "model": "widgets.editor.draft",
               "template": "default",
               "classes": "w-full"
             }
@@ -28,9 +28,9 @@
         {
           "cells": [
             {
-              "id": "label-editor-source",
-              "widget": "antd-label",
-              "model": "widgets.editor.source",
+              "id": "comparison-main",
+              "widget": "antd-text-comparison",
+              "model": "widgets.editor.comparison",
               "template": "default",
               "classes": "w-full"
             }

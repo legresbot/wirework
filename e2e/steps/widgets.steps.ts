@@ -56,16 +56,6 @@ When("I load the widget of the cell {string} again", async ({ page }, id: string
   await cell(page, id).getByRole("button", { name: "Load again" }).click();
 });
 
-const codeEditor = (page: Page) => live(page).getByTestId("code-editor");
-
-When("I replace the code in the editor with {string}", async ({ page }, code: string) => {
-  await codeEditor(page).getByRole("textbox").fill(code);
-});
-
-Then("the code editor has {int} line(s)", async ({ page }, lines: number) => {
-  await expect(codeEditor(page)).toHaveAttribute("data-lines", String(lines));
-});
-
 /* ------------------------------ binding ------------------------------ */
 
 Then("the echo widget at {string} shows {string}", async ({ page }, path: string, value: string) => {

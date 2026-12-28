@@ -3502,6 +3502,145 @@
       }
     },
     {
+      "type": "antd-text-comparison",
+      "kind": "text-comparison",
+      "description": "Two texts, code or JSON, to compare: read side by side, with what differs between them marked",
+      "contains": [],
+      "cellSize": "tall",
+      "inputs": [
+        {
+          "name": "value",
+          "required": true,
+          "description": "Store path holding the text"
+        },
+        {
+          "name": "compareWith",
+          "required": true,
+          "description": "Store path of the text it is compared with"
+        }
+      ],
+      "events": [],
+      "settings": [
+        {
+          "name": "label",
+          "kind": "text",
+          "required": false,
+          "description": "What the text is called",
+          "defaultValue": "Text"
+        },
+        {
+          "name": "compareWithLabel",
+          "kind": "text",
+          "required": false,
+          "description": "What the text it is compared with is called",
+          "defaultValue": "Compared with"
+        },
+        {
+          "name": "language",
+          "kind": "select",
+          "required": false,
+          "description": "The language the text is in: its colours and its check",
+          "options": [
+            "text",
+            "json"
+          ],
+          "defaultValue": "text"
+        },
+        {
+          "name": "rows",
+          "kind": "number",
+          "required": false,
+          "description": "Lines in view; a longer text scrolls",
+          "defaultValue": 5
+        }
+      ],
+      "example": {
+        "inputs": {
+          "value": "preview.text",
+          "compareWith": "preview.original"
+        },
+        "label": "Settings",
+        "language": "json",
+        "rows": 5
+      }
+    },
+    {
+      "type": "antd-text-editor",
+      "kind": "text-editor",
+      "description": "A textarea for a longer text, code or JSON, with line numbers and undo; with a second text to compare with it marks what differs",
+      "contains": [],
+      "cellSize": "tall",
+      "inputs": [
+        {
+          "name": "value",
+          "required": true,
+          "description": "Store path holding the text"
+        },
+        {
+          "name": "compareWith",
+          "required": false,
+          "description": "Store path of a text to compare with: what differs from it is marked and can be undone"
+        }
+      ],
+      "events": [
+        {
+          "name": "changed",
+          "description": "Fired on every change a person makes, with the text and whether it is valid in its language",
+          "payload": [
+            "value",
+            "valid",
+            "message"
+          ],
+          "primary": "value",
+          "writesBack": "value",
+          "required": false
+        }
+      ],
+      "settings": [
+        {
+          "name": "label",
+          "kind": "text",
+          "required": false,
+          "description": "What the text is called",
+          "defaultValue": "Text"
+        },
+        {
+          "name": "compareWithLabel",
+          "kind": "text",
+          "required": false,
+          "description": "What the text it is compared with is called",
+          "defaultValue": "Compared with"
+        },
+        {
+          "name": "language",
+          "kind": "select",
+          "required": false,
+          "description": "The language the text is in: its colours and its check",
+          "options": [
+            "text",
+            "json"
+          ],
+          "defaultValue": "text"
+        },
+        {
+          "name": "rows",
+          "kind": "number",
+          "required": false,
+          "description": "Lines in view; a longer text scrolls",
+          "defaultValue": 5
+        }
+      ],
+      "example": {
+        "inputs": {
+          "value": "preview.text",
+          "compareWith": "preview.original"
+        },
+        "label": "Settings",
+        "language": "json",
+        "rows": 5
+      }
+    },
+    {
       "type": "antd-timeline",
       "kind": "timeline",
       "description": "A history: entries in order, each a text with a time and a tone",
@@ -3546,67 +3685,6 @@
           "items": "preview.history"
         }
       }
-    },
-    {
-      "type": "demo-code-editor",
-      "kind": "code-editor",
-      "description": "A code editor with line numbers; emits every change with the text",
-      "contains": [],
-      "inputs": [
-        {
-          "name": "value",
-          "required": true,
-          "description": "Store path holding the code"
-        }
-      ],
-      "events": [
-        {
-          "name": "changed",
-          "description": "Fired on every change with the code",
-          "payload": [
-            "value"
-          ],
-          "primary": "value",
-          "writesBack": "value",
-          "required": false
-        }
-      ],
-      "settings": [
-        {
-          "name": "label",
-          "kind": "text",
-          "required": false,
-          "description": "What the editor is named",
-          "defaultValue": "Code"
-        },
-        {
-          "name": "language",
-          "kind": "select",
-          "required": false,
-          "description": "The language the code is in",
-          "options": [
-            "json",
-            "javascript",
-            "text"
-          ],
-          "defaultValue": "json"
-        },
-        {
-          "name": "rows",
-          "kind": "number",
-          "required": false,
-          "description": "Lines in view",
-          "defaultValue": 10
-        }
-      ],
-      "example": {
-        "inputs": {
-          "value": "preview.code"
-        },
-        "label": "Code",
-        "rows": 3
-      },
-      "scope": "the page \"editor\""
     },
     {
       "type": "status-badge",

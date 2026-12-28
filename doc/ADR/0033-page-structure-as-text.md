@@ -174,7 +174,7 @@ engine keeps it out of the layout (ADR-0003, FlexLayout).
   is no change of the page.
 
 `@codemirror/merge` draws this, but with a comparison of our own
-(`compare-texts.ts`): by lines first, and by characters inside those that
+(`compare-texts.ts` of `@wirework/text-editor`): by lines first, and by characters inside those that
 differ. Its own goes by characters alone. With every cell of a large layout
 changed it marks the whole text, or, without its limit, takes long, and the text
 is compared at every key: for 500 cells 15 ms when each is one row lower, half a
@@ -300,17 +300,20 @@ everyone stays open.
 
 ### The editor
 
-CodeMirror 6, its own packages and no wrapper: line numbers, folding,
-search, undo, JSON's colours, and the marks of what changed
-(`structure-marks.ts`). The rules of the
-marks hold inside `.ww-changes` alone, so another CodeMirror of the application
-looks as before. The dialog (`compare-dialog.tsx`) is the
-`MergeView` of `@codemirror/merge` with the same marks and the same
-comparison; it is resized by a small hook of our own (`use-resizable.ts`),
-since antd's dialog cannot be. `structure-editor.tsx` is loaded by
-`PageStructure` with the adapter's `lazyComponent`, so it is a chunk of its
-own, with the dialog and the words of both (`structure-texts.ts`) in it; `pnpm
-check:bundle` fails when it gets into the entry.
+It is `TextEditor` of `@wirework/text-editor`, the one that a page has as a
+widget (ADR-0034), with the words of a layout (`structure-texts.ts`) and the
+strip's button for its dialog: `structure-editor.tsx`. That file also tells it
+that the edit has an Undo of its own (`undoneByCaller`): the text's begins again
+after a step of the edit. It is CodeMirror 6, its own packages and no wrapper:
+line numbers, folding, search, undo, JSON's colours, and the marks of what
+changed (`marks.ts`). The rules of the marks hold inside `.ww-changes` alone, so
+another CodeMirror of the application looks as before. The dialog
+(`compare-dialog.tsx`) is the `MergeView` of `@codemirror/merge` with the same
+marks and the same comparison; it is resized by a small hook of our own
+(`use-resizable.ts`), since antd's dialog cannot be. `PageStructure` loads the
+editor with the adapter's `lazyComponent`, so it is in a chunk apart, with the
+dialog and the words of both; `pnpm check:bundle` fails when it gets into the
+entry.
 
 ### Packages
 
@@ -319,15 +322,16 @@ check:bundle` fails when it gets into the entry.
 - `@wirework/antd-builder`: `PageStructure` around the page, the
   `structure` prop of `CustomizeBar`. A host that gives neither has a
   Customize that opens on the page.
+- `@wirework/text-editor`: the editor and its dialog, as plain components. Its
+  stylesheet comes with that of `@wirework/antd-builder`.
 - `@wirework/engine`: `cellProblemMessage`, the boot report's words for a
   cell's problem; `givenAt` and `ownPlace`, what the page gives a person where
   a plan's layout stands.
 
 Tested by `use-page-structure.test.tsx`, `use-page-editing.test.tsx`,
-`page-structure.test.tsx`, `compare-texts.test.ts`, `structure-marks.test.ts`,
-`structure-editor.test.tsx`, `one-text.test.ts`, `use-resizable.test.ts` and
-`use-resizable-pull.test.tsx`, the stories of `page-structure.stories.tsx` and
-`structure-editor.stories.tsx`, `e2e/features/page-structure.feature` and, for a
+`page-structure.test.tsx`, the tests and stories of `@wirework/text-editor`, the
+stories of `page-structure.stories.tsx`,
+`e2e/features/page-structure.feature` and, for a
 person's own view, `e2e/features/own-view.feature`.
 
 ### For the owner to decide

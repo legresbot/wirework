@@ -238,6 +238,13 @@ describe("aiInstructions", () => {
     expect(held(text, ["### Select rows", "## The page to change", "## How your answer is used"])).toEqual([]);
   });
 
+  it("says of a widget that asks for a tall cell that it needs height, and of no other", () => {
+    const registry = registryWith({ ...counter, type: "essay", cellSize: "tall" }, box);
+    const text = aiInstructions({ catalog: describeCatalog({ ...registries(), registry }), recipes });
+    expect(text).toMatch(/### `essay`\s+It needs height: [^\n]+ twice the `h` /);
+    expect(text.match(/It needs height/g)).toHaveLength(1);
+  });
+
   it("for a page: its widgets in full and the others by name, its kinds' recipes, how the answer goes back, the page's file", () => {
     const text = aiInstructions({ catalog, recipes, page, handBack: "Paste it under Import." });
     const expected = [

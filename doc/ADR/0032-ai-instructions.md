@@ -72,15 +72,15 @@ reads.)
 `@wirework/engine`, `catalog.ts`. A pure function from the registries of
 a booted application to plain data:
 
-| Part                           | From                                   | Says                                                                                                                              |
-| ------------------------------ | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `widgets`                      | the widget registry and the pieces     | type, kind, description, the settings that hold a layout, inputs (required?), events, settings, example, scope                    |
-| an event                       | its definition                         | the payload's fields, its main field, the input it writes back by itself, whether it must be reacted to                           |
-| a setting                      | `settingFields` of the widget's schema | name, kind, choices, default, required, the author's description                                                                  |
-| `actions`                      | the action registry                    | name, description, parameters as settings                                                                                         |
-| `predicates`                   | the predicate registry                 | name, phrase, description, whether it takes a value                                                                               |
-| `appearances`, `layoutEngines` | their registries                       | names; a layout engine is shown holding one cell, a layout made by the engine itself                                              |
-| `extensions`                   | the points given and the pieces        | the names a table takes for its tools, row actions, cells…: standard ones, and the application's with their description and scope |
+| Part                           | From                                   | Says                                                                                                                                     |
+| ------------------------------ | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `widgets`                      | the widget registry and the pieces     | type, kind, description, the settings that hold a layout, a cell that needs height, inputs (required?), events, settings, example, scope |
+| an event                       | its definition                         | the payload's fields, its main field, the input it writes back by itself, whether it must be reacted to                                  |
+| a setting                      | `settingFields` of the widget's schema | name, kind, choices, default, required, the author's description                                                                         |
+| `actions`                      | the action registry                    | name, description, parameters as settings                                                                                                |
+| `predicates`                   | the predicate registry                 | name, phrase, description, whether it takes a value                                                                                      |
+| `appearances`, `layoutEngines` | their registries                       | names; a layout engine is shown holding one cell, a layout made by the engine itself                                                     |
+| `extensions`                   | the points given and the pieces        | the names a table takes for its tools, row actions, cells…: standard ones, and the application's with their description and scope        |
 
 It holds nothing of a component or a handler, so it is the same in a
 browser, a script and a server, and it serialises as it is

@@ -40,17 +40,11 @@
     "build-storybook": "storybook build"
   },
   "dependencies": {
-    "@codemirror/commands": "catalog:",
-    "@codemirror/lang-json": "catalog:",
-    "@codemirror/language": "catalog:",
-    "@codemirror/merge": "catalog:",
-    "@codemirror/search": "catalog:",
-    "@codemirror/state": "catalog:",
-    "@codemirror/view": "catalog:",
     "@wirework/builder": "workspace:*",
     "@wirework/engine": "workspace:*",
     "@wirework/react": "workspace:*",
-    "@wirework/schema": "workspace:*"
+    "@wirework/schema": "workspace:*",
+    "@wirework/text-editor": "workspace:*"
   },
   "peerDependencies": {
     "@ant-design/icons": "catalog:",
@@ -59,6 +53,7 @@
   },
   "devDependencies": {
     "@ant-design/icons": "catalog:",
+    "@codemirror/view": "catalog:",
     "@storybook/addon-vitest": "^10.6.0",
     "@storybook/react-vite": "^10.6.0",
     "@testing-library/react": "catalog:",
