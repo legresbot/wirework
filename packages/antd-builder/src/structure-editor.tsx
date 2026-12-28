@@ -54,7 +54,7 @@ interface SwitchProps {
 
 function TextSwitch({ structure: { view, wholePage, loadWholePage }, labels, onView, onFind }: SwitchProps) {
   const hintId = useId();
-  const why = { own: labels.pageOwn, failed: labels.pageNotLoaded };
+  const why = { own: labels.pageOwn, loading: labels.pageLoading, failed: labels.pageNotLoaded };
   return (
     <div className="ww-structure-switch">
       <Segmented<StructureView>
@@ -71,9 +71,9 @@ function TextSwitch({ structure: { view, wholePage, loadWholePage }, labels, onV
       <span id={hintId} className="ww-customize-quiet" data-testid="structure-view-hint">
         {view === "page"
           ? labels.pageHint
-          : wholePage === "own" || wholePage === "failed"
-            ? why[wholePage]
-            : labels.layoutHint}
+          : wholePage === undefined || wholePage === "offered"
+            ? labels.layoutHint
+            : why[wholePage]}
       </span>
       {view === "page" ? (
         <Button size="small" icon={<SearchOutlined />} data-testid="structure-find-open" onClick={onFind}>

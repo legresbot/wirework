@@ -343,7 +343,7 @@ export function usePageStructure({
     view,
     showView,
     /** Whether the whole page is offered — `undefined`: to nobody here —, or why it is not in this edit. */
-    wholePage: wholePageLock ?? (wholePage === undefined ? undefined : "offered"),
+    wholePage: wholePageLock ?? (wholePage === undefined ? undefined : ("offered" as const)),
     /** Asks for it again after it has "failed" to load. */
     loadWholePage,
     /** In the whole page's text: where the version stands that is changed, and the widget to open it at. */

@@ -176,8 +176,8 @@ set in a widget changes in both. Once the inside of a card was changed it is
 locked and says why, as after a change made in the card itself (ADR-0026).
 
 **When it is loaded.** Its code comes when an edit begins that offers it. Until
-then the switch is off. If the file does not arrive, the switch says so and
-**Load again** asks for it once more.
+then the switch is off and says that the page is loading. If the file does not
+arrive, the switch says so and **Load again** asks for it once more.
 
 ### Two ways to take something back
 

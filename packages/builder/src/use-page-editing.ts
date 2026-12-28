@@ -431,7 +431,7 @@ export function usePageEditing({
   const asksForText = offersWhole && firstVersion !== undefined && steps !== null;
   const { module: pageText, failed: textFailed, loadAgain: loadWholePage } = useWholePageCode(asksForText);
   /** Why it is not there: it is somebody's own page, its code is on the way, or did not arrive. */
-  const wholePageLock =
+  const wholePageLock: "own" | "failed" | "loading" | undefined =
     target === "user" ? "own" : !asksForText || pageText ? undefined : textFailed ? "failed" : "loading";
   const wholePage = useMemo(
     () =>

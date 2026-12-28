@@ -92,7 +92,8 @@ export interface StructureLabels extends TextLabels, PlaceLabels {
   layoutHint: string;
   pageHint: string;
   pageOwn: string;
-  /** Its code did not arrive; and the button that asks for it again. */
+  /** Its code is on the way, or did not arrive; and the button that asks for it again. */
+  pageLoading: string;
   pageNotLoaded: string;
   loadAgain: string;
   /** What the text is called, and what is said of its changes, while it is the whole page. */
@@ -123,6 +124,7 @@ export const DEFAULT_STRUCTURE_LABELS: Omit<StructureLabels, keyof TextLabels> &
   pageHint: "Each widget with what it reads, what it does and how it is set up.",
   pageOwn:
     "The whole page cannot be changed for yourself: what a widget reads and does is the same for everybody. Customize for everyone or for a role to change it.",
+  pageLoading: "The whole page is loading.",
   pageNotLoaded: "The whole page could not be loaded.",
   loadAgain: "Load again",
   pageText: "The whole page",

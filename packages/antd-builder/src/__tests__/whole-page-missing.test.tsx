@@ -1,4 +1,7 @@
-/** The code of the whole page's text did not arrive (doc/ADR/0033-page-structure-as-text.md): said at the switch, and asked for again there. */
+/**
+ * The code of the whole page's text did not arrive, or is on the way (doc/ADR/0033-page-structure-as-text.md): said at the
+ * switch, and asked for again there.
+ */
 import { useState } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
@@ -28,6 +31,9 @@ it(
     expect(whole.disabled).toBe(true);
     expect(screen.getByTestId("page-structure-text").textContent).toContain('"cells"');
     fireEvent.click(again);
+    // Why it is locked while it comes.
+    expect(whole.disabled).toBe(true);
+    expect(screen.getByTestId("structure-view-hint").textContent).toBe("The whole page is loading.");
     await waitFor(() => expect(whole.disabled).toBe(false));
     expect(screen.queryByRole("button", { name: "Load again" })).toBeNull();
     expect(screen.getByTestId("structure-view-hint").textContent).toBe(
