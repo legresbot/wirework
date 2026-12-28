@@ -481,19 +481,27 @@ describe("saved as a new version", () => {
   });
 
   it("… and a card that is new or taken off is the version's own, with what is in it", () => {
-    const { begin, type, structure, result } = setup();
-    begin();
-    type((said) => said.templates.default.cells.pop());
-    expect(structure().problem).toBeUndefined();
-    expect(result.current.views.sharedInside).toBeUndefined();
-    type((said) =>
+    // A card that the builder made goes with its details.
+    const { viewModels, userViewModels } = JSON.parse(
+      JSON.stringify(trees()).replaceAll("widgets.demo.card", "widgets.custom.card"),
+    ) as { viewModels: Loose; userViewModels: EditableTrees["userViewModels"] };
+    viewModels.widgets.custom = { card: viewModels.widgets.demo.card };
+    const taken = setup({ trees: { viewModels, userViewModels } });
+    taken.begin();
+    taken.type((said) => said.templates.default.cells.pop());
+    expect(taken.structure().problem).toBeUndefined();
+    expect((taken.structure().shownTrees?.viewModels.widgets as Loose).custom?.card).toBeUndefined();
+    expect(taken.result.current.views.sharedInside).toBeUndefined();
+    const added = setup();
+    added.begin();
+    added.type((said) =>
       said.templates.default.cells.push({
         ...cell({ id: "other", widget: "box", model: "widgets.demo.other" }),
         templates: { default: { title: "Other", content: { engine: "list", cells: [boxed] } } },
       }),
     );
-    expect(structure().problem).toBeUndefined();
-    expect(result.current.views.sharedInside).toBeUndefined();
+    expect(added.structure().problem).toBeUndefined();
+    expect(added.result.current.views.sharedInside).toBeUndefined();
   });
 
   it("… for a role: what it has inside a card for itself is its version's, what everybody has is not", () => {

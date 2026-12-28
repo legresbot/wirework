@@ -26,7 +26,8 @@ import { WidgetBuilder } from "../widget-builder";
 import { WidgetEditor } from "../widget-editor";
 import { actions, contracts, counter, layoutEngines, panels, registryWith } from "./fixtures";
 
-const registry = registryWith(counter, panels);
+const counters = registryWith(counter);
+const withPanels = registryWith(counter, panels);
 const engines = layoutEngines();
 const noActions = actions();
 const noContracts = contracts();
@@ -35,7 +36,7 @@ export const store = createStore({ demo: { count: 1 } });
 /** What the application has, as a host reads it from its registries. */
 const catalog = () =>
   describeCatalog({
-    registry,
+    registry: counters,
     layoutEngines: engines,
     actions: noActions,
     predicates: createPredicates(),
@@ -75,6 +76,8 @@ export interface CustomizedProps {
   rewires?: boolean | undefined;
   /** An administrator's too: the text can be the whole page. */
   wholePage?: boolean | undefined;
+  /** The application has a widget that holds others, too. */
+  containers?: boolean | undefined;
   /** With the forms of a page: Edit on each widget opens its own, and one adds a new widget. */
   forms?: boolean | undefined;
   /** The write path writes nothing, and says so. */
@@ -98,12 +101,14 @@ export function Customized({
   answers,
   rewires = false,
   wholePage = false,
+  containers = false,
   forms = false,
   refuses = false,
   onCommit,
   goUp,
   bar,
 }: CustomizedProps) {
+  const registry = containers ? withPanels : counters;
   const [trees, setTrees] = useState<EditableTrees>(() => given ?? twoCounters());
   const [wanted, setTarget] = useState<EditTarget>(first);
   // Another target given later is a session that says somebody else is signed in now, as a host takes it; other trees

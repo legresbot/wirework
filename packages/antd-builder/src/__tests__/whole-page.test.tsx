@@ -343,7 +343,7 @@ describe("whom Save reaches", () => {
   });
 
   it("is every version, for what is inside a card: that alone is no new version, and with the layout it is said", async () => {
-    await open({ trees: withCard() });
+    await open({ trees: withCard(), containers: true });
     show("Whole page");
     write('"label": "Orders"', '"label": "Sales"');
     expect(strip()).not.toContain("inside a card");
