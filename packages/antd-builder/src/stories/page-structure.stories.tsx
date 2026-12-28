@@ -541,8 +541,11 @@ const names = (canvas: Screen): (string | null)[] =>
 /** Everyone's page begun, with the text of all of it: the switch, and the field it leads to. */
 async function wholePage(canvas: Screen): Promise<HTMLElement> {
   await events.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
+  const choice = within(await canvas.findByTestId("structure-view"));
+  // Its code is a file of its own, which the edit has just asked for.
+  await waitFor(() => expect(choice.getByRole("radio", { name: "Whole page" })).toBeEnabled());
   // The switch's button lies over the radio it stands for.
-  await events.click(within(await canvas.findByTestId("structure-view")).getByText("Whole page"));
+  await events.click(choice.getByText("Whole page"));
   return canvas.findByRole("textbox", { name: "The whole page" });
 }
 /** Some words of the text put in the place of others: found with Find, `times` places on, which leaves them selected. */
