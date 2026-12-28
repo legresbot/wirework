@@ -237,28 +237,117 @@
   color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
 }
 
-/* The way back up from a layout inside a container: the page, then a crumb per container (doc/ADR/0009-containers.md). */
-.ww-customize-crumbs {
+/*
+ * Inside a widget (doc/ADR/0009-containers.md): where one is and the way back, at the top of the window however far the
+ * page is scrolled — under a bar of the host's own that is `--ww-way-top` tall. In the colours of the strip below it.
+ * The names on the way are antd's Breadcrumb as it is.
+ */
+.ww-way {
+  position: sticky;
+  z-index: 20;
+  top: var(--ww-way-top, 0px);
   display: flex;
   flex-wrap: wrap;
-  margin: 0;
-  padding: 0;
-  font-size: var(--ant-font-size, 14px);
-  line-height: var(--ant-line-height, 1.5714);
-  list-style: none;
+  align-items: center;
+  gap: 0.375rem 1rem;
+  margin-block-end: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--ant-color-primary-border, #91caff);
+  border-radius: 0.5rem;
+  background: var(--ant-color-primary-bg, #e6f4ff);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
 }
 
-/* (A second time with nothing to read aloud, for the browsers that know how to say so.) */
-.ww-customize-crumbs li + li::before {
-  content: "/";
-  content: "/" / "";
-  margin-inline: var(--ant-margin-xs, 8px);
-  color: var(--ant-color-text-description, rgba(0, 0, 0, 0.45));
+.ww-way-start {
+  scroll-margin-top: var(--ww-way-top, 0px);
 }
 
-.ww-customize-crumb.ant-btn {
-  padding: 0;
-  height: auto;
+/*
+ * What the keyboard comes to is not left behind the line (two rows of it at most). A margin of what has the focus, not
+ * `scroll-padding` of the page: that would count for the line's own buttons too, which stay at the top — the page would
+ * move whenever one of them got the focus.
+ */
+:root:has(.ww-way) :focus-visible:not(.ww-way, .ww-way *) {
+  scroll-margin-top: calc(var(--ww-way-top, 0px) + 5.5rem);
+}
+
+.ww-way:not([data-audience="me"]) {
+  border-color: var(--ant-color-warning-border, #ffe58f);
+  background: var(--ant-color-warning-bg, #fffbe6);
+}
+
+/* With nothing being changed there (a page that takes new widgets as it stands) it is a quiet line. */
+.ww-way[data-editing="false"] {
+  border-color: var(--ant-color-border-secondary, #f0f0f0);
+  background: var(--ant-color-bg-container, #fff);
+}
+
+.ww-way:focus {
+  outline: none;
+}
+
+.ww-way:focus-visible {
+  outline: 2px solid var(--ant-color-primary, #1677ff);
+  outline-offset: 2px;
+}
+
+/* Long names are cut, so that the line has two rows at most: the button, and the names beside how many changes wait. */
+.ww-way-back {
+  max-width: min(100%, 20rem);
+}
+
+.ww-way-back-text,
+.ww-way-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ww-way-crumbs.ww-way-crumbs {
+  max-width: calc(100% - 13rem);
+}
+
+/* Where there is no room for all of them, the long names give way first: each column grows alike, until its name is whole. */
+.ww-way-crumbs.ww-way-crumbs ol {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: fit-content(14rem);
+}
+
+.ww-way-crumbs li {
+  min-width: 0;
+}
+
+/* antd draws a link wider than its name, by a padding that hangs out on both sides. */
+.ww-way-crumbs li a {
+  box-sizing: border-box;
+  max-width: calc(100% + 2 * var(--ant-padding-xxs, 4px));
+}
+
+.ww-way-name {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.ww-way-changes {
+  margin-inline-start: auto;
+}
+
+/* On a phone the names take a row of their own, in smaller letters, and the button what the changes leave of the other. */
+@media (max-width: 40rem) {
+  .ww-way-back {
+    flex: 1 1 0;
+    min-width: min(100%, 6rem);
+    max-width: max-content;
+  }
+
+  .ww-way-crumbs.ww-way-crumbs {
+    flex-basis: 100%;
+    order: 1;
+    max-width: none;
+    font-size: 0.85em;
+  }
 }
 
 /* While the page is changed: a band in the theme's accent, Discard and Save at its end. */

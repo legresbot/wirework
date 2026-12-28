@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
-import { Customized, twoCounters } from "../__tests__/customized";
+import { getPath } from "@wirework/schema";
+import { Customized, nestedCards, twoCounters } from "../__tests__/customized";
 
 /** The page "demo" with a version of my own under a name beside the team's: only "Visits" is on it. */
 const withMine = twoCounters({
@@ -16,6 +17,15 @@ const withMine = twoCounters({
     },
   },
 });
+
+const LONG_NAME = "Everything the people in the north and in the south have reported since the first of January";
+/** The cards in cards, with a long name for the one in the middle and the one inside it. */
+const longNames = () => {
+  const trees = nestedCards();
+  for (const id of ["numbers", "details"])
+    Object.assign(getPath(trees.viewModels, `widgets.${id}.default`) ?? {}, { title: LONG_NAME });
+  return trees;
+};
 
 /**
  * The page's customization in one bar, on live hooks: what the page is shown as, the button that says whose page it
@@ -35,6 +45,15 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const page = () => within(document.body);
+
+/** A page taller than the window, however little is on it. */
+const tall: NonNullable<Story["decorators"]> = [
+  (Story) => (
+    <div style={{ minHeight: "200vh" }}>
+      <Story />
+    </div>
+  ),
+];
 
 /** At rest: what the page is shown as, and one button that says whose page it changes. */
 export const Viewing: Story = {
@@ -223,5 +242,84 @@ export const MyVersionOfAnotherPageIsRefused: Story = {
     await userEvent.click(within(question).getByRole("button", { name: "Delete what cannot be used" }));
     await waitFor(() => expect(canvas.getByTestId("page-views")).toHaveTextContent(/Showing\s*mine/));
     await expect(canvas.getByRole("button", { name: /Customize for me/ })).toBeEnabled();
+  },
+};
+
+/**
+ * Inside a card: where one is, and the way back, on a line at the top of the window however far the page is scrolled —
+ * the names as antd's Breadcrumb draws them. While the strip is scrolled away it says how many changes wait.
+ */
+export const InsideAWidget: Story = {
+  args: { cards: true },
+  decorators: tall,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for me/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Edit content of team" }));
+    const way = canvas.getByTestId("layout-way");
+    await expect(way).toHaveFocus();
+    await expect(within(way).getByTestId("layout-crumbs")).toHaveTextContent("The page/Team");
+    await userEvent.click(canvas.getByRole("button", { name: "Take off orders" }));
+    await expect(canvas.queryByTestId("layout-way-changes")).toBeNull();
+    window.scrollTo(0, 500);
+    await waitFor(() => expect(canvas.getByTestId("layout-way-changes")).toHaveTextContent("1 change, not saved yet."));
+    await expect(Math.round(way.getBoundingClientRect().top)).toBe(0);
+    // The keyboard goes from the line to the way back at once.
+    way.focus();
+    await userEvent.tab();
+    await expect(canvas.getByRole("button", { name: "Back to The page" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await expect(canvas.queryByTestId("layout-way")).toBeNull();
+    await expect(canvas.getByTestId("pending-changes")).toHaveTextContent("1 change, not saved yet.");
+    window.scrollTo(0, 0);
+  },
+};
+
+/** Long names are cut, the short one beside them is not: the line has two rows at most, also with what waits to be saved. */
+export const LongNamesInside: Story = {
+  args: { cards: true, trees: longNames(), target: "base" },
+  decorators: tall,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
+    for (const card of ["team", "numbers", "details"])
+      await userEvent.click(canvas.getByRole("button", { name: `Edit content of ${card}` }));
+    await userEvent.click(canvas.getByRole("button", { name: "Take off last" }));
+    window.scrollTo(0, 500);
+    await waitFor(() => expect(canvas.getByTestId("layout-way-changes")).toBeVisible());
+    await expect(canvas.getByTestId("layout-way").offsetHeight).toBeLessThan(90);
+    const cut = canvas.getAllByTestId("layout-crumb").map((crumb) => {
+      const name = crumb.querySelector(".ww-way-name") ?? crumb;
+      return [crumb.title, name.scrollWidth > name.clientWidth];
+    });
+    await expect(cut).toEqual([
+      ["The page", false],
+      [LONG_NAME, true],
+      [LONG_NAME, true],
+    ]);
+    await expect(canvas.getByRole("button", { name: `Back to ${LONG_NAME}` })).toHaveAttribute(
+      "title",
+      `Back to ${LONG_NAME}`,
+    );
+    window.scrollTo(0, 0);
+  },
+};
+
+/** Four levels down the middle of the way is behind three dots; the keyboard opens them. */
+export const DeepInsideWidgets: Story = {
+  args: { cards: true, target: "base" },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
+    for (const card of ["team", "numbers", "details"])
+      await userEvent.click(canvas.getByRole("button", { name: `Edit content of ${card}` }));
+    await expect(canvas.getAllByTestId("layout-crumb").map((name) => name.textContent)).toEqual([
+      "The page",
+      "Numbers",
+      "Details",
+    ]);
+    canvas.getByRole("button", { name: "The levels between" }).focus();
+    await userEvent.keyboard("{Enter}");
+    const between = await page().findByTestId("layout-crumb-between");
+    await waitFor(() => expect(between).toBeVisible());
+    await userEvent.click(between);
+    await expect(canvas.getByRole("button", { name: "Back to The page" })).toBeVisible();
   },
 };

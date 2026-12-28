@@ -94,6 +94,11 @@ Then("I am asked to discard the unsaved changes", async ({ page }) => {
   );
 });
 
+/** … and with where the changes are, when that is not the layout shown. */
+Then("I am asked {string} before anything is lost", async ({ page }, question: string) => {
+  await expect(discardQuestion(page)).toContainText(question);
+});
+
 When("I keep editing", async ({ page }) => {
   await discardQuestion(page).getByRole("button", { name: "Keep editing" }).click();
   await expect(discardQuestion(page)).toHaveCount(0);
@@ -328,26 +333,6 @@ When("I drag the widget {string} down by its name with a finger", async ({ page 
   for (let step = 1; step <= 8; step += 1) await touch("touchMove", start + step * 10);
   await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await client.detach();
-});
-
-/* ------------------------- a step that saves on its way ------------------------- */
-
-const saveQuestion = (page: Page) => page.getByRole("dialog").filter({ hasText: "Save what you changed" });
-
-Then("I am asked to save what I changed first", async ({ page }) => {
-  await expect(saveQuestion(page)).toBeVisible();
-});
-
-When("I keep editing instead", async ({ page }) => {
-  await saveQuestion(page).getByRole("button", { name: "Keep editing" }).click();
-  await expect(saveQuestion(page)).toHaveCount(0);
-});
-
-When("I save and go on", async ({ page }) => {
-  await saveQuestion(page)
-    .getByRole("button", { name: /^Save for/ })
-    .click();
-  await expect(saveQuestion(page)).toHaveCount(0);
 });
 
 /* ------------------------------- the dialogs ------------------------------- */

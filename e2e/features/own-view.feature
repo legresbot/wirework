@@ -106,18 +106,16 @@ Feature: A personal view stays within what the page gives me
     When I open the "flexlayout" page
     And the server has had time to answer
     Then the page says my own views were not applied: "user settings may not contain"
-    # Inside the card, seen as my own: the same answer as on the page.
+    # From inside a card Discard leads to the page, which gives the same answer, seen as my own.
     When I edit for everyone
     And I edit the page
     And I edit the content of the cell "card-counter"
     And I press Discard in the edit banner
-    And I enable the user overlay
+    Then there is no breadcrumb
+    When I enable the user overlay
     And I click the button "Reset"
     Then the roles of the session are "qa"
-    And the page says my own views were not applied: "user settings may not contain"
-    # The way back is open, and leads to the page as everybody has it.
-    When I follow the breadcrumb "flexlayout"
-    Then the page has 3 cells
+    And the page has 3 cells
     And the page uses the "default" view, which is "For everyone"
     And the cell "echo-session-roles" reads 'Roles (from the session):["qa"]'
     And the page says my own views were not applied: "user settings may not contain"

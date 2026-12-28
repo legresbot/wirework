@@ -1,33 +1,69 @@
 /**
- * What the changes of an edit COME TO against the layout as it is saved, as a pure function: a layout that is the saved
+ * What the changes of an edit COME TO against the page as it is saved, as pure functions: a layout that is the saved
  * one again — a widget dragged there and back, hidden and shown again, each change undone in its text — is no change
  * (doc/ADR/0033-page-structure-as-text.md). Nothing of it is counted, asked about or saved then, and nobody gets a view
  * of their own that is the one it was made from. What was changed BESIDE the layout stays: a widget's settings, the
- * view a role sees, a layout elsewhere on the page.
+ * view a role sees.
+ *
+ * One edit is of the page and of every layout inside its widgets (doc/ADR/0009-containers.md), so each layout is
+ * compared with itself as it is saved — not only the one shown —, and what was done inside a widget that this edit
+ * added and took away again is nobody's. Such changes are only a GUESS at what can be left out: another change may have
+ * had a hand in it — a tab before this one was removed, the widget was wrapped in a card, or reset. So they are left out
+ * only while the page is the same without them: what Save writes always gives the page that is shown.
+ *
+ * What was done inside a widget that SOMEBODY ELSE took away meanwhile is `lost`: it has nowhere to go, is not counted,
+ * and is said before Save.
  *
  * The session keeps every step all the same (use-edit-history.ts): Undo takes back what was done last, also where it
  * comes to nothing.
  */
 import type { PageViewModel } from "@wirework/schema";
+import { chainSteps } from "@wirework/engine";
+import type { Op } from "./page-edits";
+import type { WholePage } from "./page-levels";
+import { sameContent } from "./same-content";
+import type { EditableTrees } from "./use-commit";
 import type { Step } from "./use-edit-history";
 
-/** The shown layout as it is saved: its text, and what is in it. */
+/** A layout as it is saved: its text, and what is in it. */
 export interface SavedLayout {
   text: string;
   template: PageViewModel;
   cells: ReadonlySet<string>;
 }
 
-export interface SessionChanges {
-  /** What there is to save, one for each change a person counts. */
+/** A layout the edit changed something in, or changes now. */
+export interface EditedLayout {
+  /** As it is saved; undefined for one that is not: it is inside a widget the edit added. */
+  saved: SavedLayout | undefined;
+  /** Its text before the edit's first step and after each; undefined where it was not there. */
+  texts: readonly (string | undefined)[];
+}
+
+export interface EditedPage {
+  /** The layout shown. */
+  at: string | undefined;
+  /** Each layout the steps were made in, and the shown one. */
+  layoutAt: (at: string | undefined) => EditedLayout;
+  /** Steps kept on top of the saved trees: those before the first and after each, and the last of them. */
+  replay: (steps: readonly Step[]) => { states: readonly EditableTrees[]; trees: EditableTrees };
+  /** The page trees give whoever the edit is for. */
+  pageOf: (trees: EditableTrees) => WholePage;
+}
+
+/** What there is to save: one change for each that a person counts, and the trees with all of them — and before each. */
+export interface Outcome {
   counted: readonly Step[];
-  /** What was changed beside the shown layout. */
-  beside: readonly Step[];
-  /**
-   * … and still says something about the saved one: the settings of a card that this edit made, and that is gone with
-   * the layout's other changes, are nobody's.
-   */
-  left: readonly Step[];
+  trees: EditableTrees;
+  states: readonly EditableTrees[];
+}
+
+export interface SessionChanges {
+  now: Outcome;
+  /** … once the shown layout is put back to the saved one; undefined where it is not saved. */
+  putBack: Outcome | undefined;
+  /** What was done where there is nothing any more: inside a widget somebody else took off the page. */
+  lost: readonly Step[];
 }
 
 /**
@@ -41,29 +77,97 @@ export const settingsLast = (steps: readonly Step[], saved: SavedLayout | undefi
 const lastIndex = <T>(items: readonly T[], fits: (item: T) => boolean): number =>
   items.reduce((found, item, index) => (fits(item) ? index : found), -1);
 
+/** Up to which step the changes are kept whatever became of a layout: another view of the page was chosen then. */
+const lastChosen = (steps: readonly Step[]): number => lastIndex(steps, (step) => step.chose === true);
+
+/** What a step is without the layout's changes: undefined for one that is nothing else. */
+const apart = (step: Step): Step | undefined => (step.cell === undefined ? undefined : { ...step, op: step.own });
+
+/** What was changed beside the shown layout, whatever it comes to: what a widget its text puts back comes back with. */
+export const besideLayout = (steps: readonly Step[], at: string | undefined): readonly Step[] => {
+  const chosen = lastChosen(steps);
+  return steps.flatMap((step, index) => (step.at === at && index > chosen ? (apart(step) ?? []) : step));
+};
+
+/** What takes the place of some of the steps, by their index: nothing, or what is left of one. */
+type LeftOut = ReadonlyMap<number, Step | undefined>;
+
+/** `back`: the shown layout put back to the saved one, where it is not (its text says that one again). */
 export function sessionChanges(
   steps: readonly Step[],
-  /** The layout edited (`at`), as it is saved, and its text before the first step and after each. */
-  {
-    at,
-    saved,
-    texts,
-  }: { at: string | undefined; saved: SavedLayout | undefined; texts: readonly (string | undefined)[] },
+  { at, layoutAt, replay, pageOf }: EditedPage,
+  back: Op | undefined,
 ): SessionChanges {
-  const chosen = lastIndex(steps, (step) => step.chose === true);
-  const elsewhere = (step: Step, index: number) => index <= chosen || step.at !== at;
-  /** The step as it is without the layout's changes: undefined for one that is nothing else. */
-  const apart = (step: Step, index: number): Step | undefined => {
-    if (elsewhere(step, index)) return step;
-    return step.cell === undefined ? undefined : { ...step, op: step.own };
+  const chosen = lastChosen(steps);
+  const isLost = (step: Step, index: number) =>
+    step.at !== undefined && index > chosen && layoutAt(step.at).texts[index] === undefined;
+  const leftOut = (fits: (step: Step, index: number) => boolean, rest: (step: Step) => Step | undefined): LeftOut =>
+    new Map(
+      steps.flatMap((step, index) => (index > chosen && fits(step, index) ? [[index, rest(step)] as const] : [])),
+    );
+
+  /** In a layout that is the saved one, what was set in a widget stays. */
+  const ofWidget = (step: Step) =>
+    step.cell !== undefined && settingsLast(steps, layoutAt(step.at).saved, step.cell) ? apart(step) : undefined;
+  /** What was done to a layout before it was the saved one, the last time that it was. */
+  const undone = (where: string | undefined): LeftOut => {
+    const { saved, texts } = layoutAt(where);
+    const until = saved === undefined ? 0 : lastIndex(texts, (text) => text === saved.text);
+    return leftOut((step, index) => step.at === where && index < until, ofWidget);
   };
-  const stays = (step: Step, index: number) =>
-    elsewhere(step, index) || (step.cell !== undefined && settingsLast(steps, saved, step.cell));
-  // What was done to the layout before it was the saved one again is undone; what came after it is not.
-  const since = saved === undefined ? 0 : lastIndex(texts, (text) => text === saved.text);
+  /** What was done inside a widget the edit added that is nowhere on the page. */
+  const nobodys = ({ cells }: WholePage): LeftOut =>
+    leftOut(
+      (step) =>
+        step.at !== undefined &&
+        chainSteps(step.at).some(({ cell }) => !cells.has(cell) && steps.some((other) => other.added === cell)),
+      () => undefined,
+    );
+
+  /** The changes without some of them, and with others after them; and what they make of the trees. */
+  const without = (out: readonly LeftOut[], after: readonly Step[]) => {
+    const rest = new Map(out.flatMap((some) => [...some]));
+    const kept = steps.flatMap((step, index) => {
+      if (isLost(step, index)) return [];
+      return rest.has(index) ? (rest.get(index) ?? []) : step;
+    });
+    return { kept: [...kept, ...after], ...replay([...kept, ...after]) };
+  };
+  /** The fewest of the changes that give the page which all of them give, with these `after` them. */
+  const fewest = (guesses: readonly LeftOut[], after: readonly Step[] = []): Outcome => {
+    let best = without([], after);
+    const page = pageOf(best.trees);
+    const all = [...guesses, nobodys(page)].filter((guess) => guess.size > 0);
+    const gives = (tried: typeof best) => sameContent(pageOf(tried.trees).says, page.says);
+    const atOnce = without(all, []);
+    if (gives(atOnce)) best = atOnce;
+    else {
+      // Another change had a hand in one of them: each by itself.
+      const out: LeftOut[] = [];
+      for (const guess of all) {
+        const tried = without([...out, guess], after);
+        if (!gives(tried)) continue;
+        out.push(guess);
+        best = tried;
+      }
+    }
+    const { kept, states, trees } = best;
+    // A change that does nothing beside the others is none, and when all of them come to nothing, none is.
+    const does = (index: number) => !sameContent(states[index], states[index + 1]);
+    return { trees, states, counted: sameContent(states[0], trees) ? [] : kept.filter((_, index) => does(index)) };
+  };
+
+  const places = [...new Set(steps.map((step) => step.at))];
+  const here: LeftOut = leftOut((step) => step.at === at, ofWidget);
   return {
-    counted: steps.filter((step, index) => index >= since || stays(step, index)),
-    beside: steps.flatMap((step, index) => apart(step, index) ?? []),
-    left: steps.flatMap((step, index) => (stays(step, index) ? (apart(step, index) ?? []) : [])),
+    lost: steps.filter(isLost),
+    now: fewest(places.map(undone)),
+    putBack:
+      back === undefined
+        ? undefined
+        : fewest(
+            [...places.filter((where) => where !== at).map(undone), here],
+            [{ op: back, own: back, at, press: 0, revision: 0 }],
+          ),
   };
 }

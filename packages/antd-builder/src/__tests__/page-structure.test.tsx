@@ -237,7 +237,7 @@ describe("what differs, in the text and around it", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     rerender(<Customized {...props} editLock="permission" />);
-    fireEvent.click(button("demo"));
+    fireEvent.click(button("Back to demo"));
     expect((await screen.findByRole("dialog")).textContent).toContain("Discard unsaved changes?");
     expect(goUp).not.toHaveBeenCalled();
   });
@@ -308,9 +308,9 @@ describe("a form that stands open under the text", () => {
   it("is asked about before a step up, which saves on its way and asks about that next", async () => {
     const goUp = vi.fn();
     await unfinishedUnder(listOf("orders"), { goUp });
-    fireEvent.click(button("demo"));
+    fireEvent.click(button("Back to demo"));
     await answer("Keep editing");
-    fireEvent.click(button("demo"));
+    fireEvent.click(button("Back to demo"));
     await answer("Close the settings");
     const next = await screen.findByRole("dialog");
     expect(next.textContent).toContain("Save what you changed before you go on?");

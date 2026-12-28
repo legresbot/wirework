@@ -71,13 +71,13 @@ function whenKept(gone?: () => void, keep?: () => void): Pick<ModalFuncProps, "o
  * (see `counted`). `onKept` is called once the question is gone and everything stayed as it was.
  */
 export function useDiscardGuard(
-  toolbar: Pick<PageToolbarState, "editing" | "pendingChanges">,
+  toolbar: Pick<PageToolbarState, "editing" | "pendingChanges"> & Partial<Pick<PageToolbarState, "changedIn">>,
   texts: CustomizeTexts,
   asText = false,
   onKept?: () => void,
 ): DiscardGuard {
   const [modal, holder] = Modal.useModal();
-  const { editing, pendingChanges } = toolbar;
+  const { editing, pendingChanges, changedIn } = toolbar;
   const unsaved = editing ? pendingChanges : 0;
 
   useEffect(() => {
@@ -94,12 +94,12 @@ export function useDiscardGuard(
         return;
       }
       void modal.confirm({
-        ...discardQuestion(asText ? undefined : unsaved, texts),
+        ...discardQuestion(asText ? undefined : unsaved, texts, changedIn),
         onOk: discard,
         ...whenKept(onKept, keep),
       });
     },
-    [unsaved, asText, modal, texts, onKept],
+    [unsaved, asText, changedIn, modal, texts, onKept],
   );
   const guarded = useCallback((action: () => void) => ask(action), [ask]);
   return { holder, guarded, ask };
@@ -124,7 +124,7 @@ export interface CustomizeUi {
    * cannot: the page's structure as text has a problem, so the edit would end without it.
    */
   keepingEdit: (action: () => void) => void;
-  /** Run an action that SAVES the edit before it goes on (a step up the breadcrumb) — asking first with changes unsaved. */
+  /** Run an action that SAVES the edit before it goes on (a step up, in a host that keeps no edit over it) — asking first with changes unsaved. */
   savingEdit: (action: () => unknown) => void;
   /** Save, and say that it is saved and who sees it — or that it is not. */
   save: () => void;
@@ -159,6 +159,9 @@ export interface CustomizeUi {
   readFile: (file: File, take: (text: string) => void) => false;
   /** The ids of where the keyboard goes: to the strip when an edit begins, back to Customize when it ends — or to the three dots, while that is locked —, to the arrow beside Customize after "Add a role…"; the arrow beside Save; Undo, Redo. */
   bannerId: string;
+  /** Inside a widget: the line that says where one is, which has the keyboard on going in; and where it stands on the page. */
+  wayId: string;
+  wayStartId: string;
   editId: string;
   othersId: string;
   menuId: string;
@@ -283,9 +286,13 @@ export function useCustomizeUi(
 
   // The keyboard's place: Customize goes away when pressed and comes back when the edit ends — the focus goes to the
   // strip that replaced it, and back to Customize after Save or Discard, never to the page's top. Within an edit, "Text
-  // editor" and "Visual editor" take each other's place: the focus stays with their banner. So it does when "Edit
-  // content" went with the page it was on — the layout inside the widget is changed now, in an edit of its own.
+  // editor" and "Visual editor" take each other's place: the focus stays with their banner. "Edit content" goes with the
+  // page it was on: the focus goes to the line that says where one is now, Back the first after it, and the window shows
+  // line and strip. Coming back, the page itself leads to the widget (useArrival, @wirework/react): the strip has the
+  // focus until then, and nothing is scrolled to it. Who pressed Undo or Redo and was led elsewhere stays on the button.
   const bannerId = useId();
+  const wayId = useId();
+  const wayStartId = useId();
   const { editing } = toolbar;
   const mode = editing ? (inText ? "structure" : "page") : "view";
   const at = toolbar.crumbs.at(-1)?.at;
@@ -293,9 +300,17 @@ export function useCustomizeUi(
   useEffect(() => {
     const { mode: wasMode, at: wasAt } = was.current;
     was.current = { mode, at };
+    const inside = mode !== "view" && at !== undefined && (wasAt === undefined || at.startsWith(`${wasAt}/`));
+    const banner = document.getElementById(bannerId);
+    if (inside && banner?.contains(document.activeElement) !== true) {
+      document.getElementById(wayId)?.focus({ preventScroll: true });
+      document.getElementById(wayStartId)?.scrollIntoView({ block: "nearest" });
+      return;
+    }
     if (mode === wasMode && (at === wasAt || !focusLost())) return;
-    document.getElementById(mode === "view" ? editId : bannerId)?.focus();
-  }, [mode, at, bannerId, editId]);
+    if (mode === "view") document.getElementById(editId)?.focus();
+    else banner?.focus({ preventScroll: at !== wasAt });
+  }, [mode, at, bannerId, wayId, wayStartId, editId]);
 
   const { cancel } = toolbar;
   const { guarded } = guard;
@@ -377,6 +392,26 @@ export function useCustomizeUi(
     },
     [problem, endingEdit, formLost, closingForm, leaveCell, leavingOut, inText, goBack],
   );
+  // A step to another layout that was not made — by the line above the strip, or by whatever else leads there — says why,
+  // once. (A form that is not finished says it itself.)
+  const { held, gone, goneTitle } = toolbar;
+  const heldSaid = useRef(held);
+  useEffect(() => {
+    if (held === heldSaid.current) return;
+    heldSaid.current = held;
+    if (held?.because === "text") void toast.error({ content: labels.textHolds, className: TOAST });
+    if (held?.because === "form-lost") closingForm(held.goOn);
+  }, [held, toast, labels, closingForm]);
+  // The widget one was inside of is not on the page any more: one is led up, and told.
+  const to = toolbar.crumbs.at(-1)?.label ?? "";
+  const goneSaid = useRef(gone);
+  useEffect(() => {
+    if (gone === goneSaid.current) return;
+    goneSaid.current = gone;
+    if (goneTitle === undefined) return;
+    void toast.info({ content: filled(labels.levelGone, { name: goneTitle, to }), className: TOAST });
+  }, [gone, goneTitle, to, toast, labels]);
+
   const { guarded: savingFirst } = saveGuard;
   // A text the page cannot take cannot be saved: the question is whether to let it go, as the guard's own is where the
   // permission went.
@@ -531,6 +566,8 @@ export function useCustomizeUi(
     copy,
     readFile,
     bannerId,
+    wayId,
+    wayStartId,
     editId,
     othersId,
     menuId,

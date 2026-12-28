@@ -6,7 +6,9 @@
 import { useState } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { createEventBus } from "@wirework/events";
+import { NO_EVENTS, pageViewModelSchema, widgetBindingsSchema, type AnyWidgetDefinition } from "@wirework/schema";
 import { createStore } from "@wirework/store";
 import { PageView, type PageViewProps } from "../PageView";
 import { cell, echo, layoutEngines, registryWith, viewModels } from "./fixtures";
@@ -124,6 +126,13 @@ describe("a cell that arrived", () => {
     expect(scrolled).toHaveBeenCalledTimes(2);
   });
 
+  it("regression: come back to from its content, it has the focus on the button that led in, not on the first of its tools", async () => {
+    render(<Host ids={[]} {...withTabs("Runs", "History")} arrived={{ cellId: "a", layoutPath: "tabs.1.content" }} />);
+    await waitFor(() => expect(focused()).toBe("cell-edit-layout a"));
+    expect(document.activeElement?.textContent).toBe("Edit “History”");
+    expect(marked()).toEqual(["a"]);
+  });
+
   it("takes no focus while the page is out of reach: its text is in its place", async () => {
     render(
       <div inert>
@@ -133,6 +142,37 @@ describe("a cell that arrived", () => {
     await new Promise((resolve) => requestAnimationFrame(resolve));
     expect(marked()).toEqual([]);
     expect(focused()).toBeUndefined();
+  });
+});
+
+/** Tabs, each holding a layout. */
+const tabsSchema = widgetBindingsSchema({ inputs: {} }, NO_EVENTS).extend({
+  tabs: z.array(z.object({ label: z.string(), content: pageViewModelSchema.optional() })),
+});
+const tabs: AnyWidgetDefinition = {
+  type: "tabs",
+  io: { inputs: {} },
+  events: NO_EVENTS,
+  viewModel: tabsSchema,
+  contains: ["tabs"],
+  component: () => null,
+};
+const empty = { engine: "list", cells: [] };
+const withTabs = (...labels: string[]) => ({
+  viewModels: viewModels([cell({ id: "a", widget: "tabs", model: "widgets.a" })], {
+    a: { default: { tabs: labels.map((label) => ({ label, content: empty })) } },
+  }),
+  registry: registryWith(tabs, echo),
+  onEditLayout: vi.fn(),
+});
+const doors = () => screen.getAllByTestId("cell-edit-layout");
+
+describe("the way into a widget's content", () => {
+  it("is called “Edit content”, and by its label where there are several", () => {
+    const { rerender } = render(<Host ids={[]} {...withTabs("Runs", "")} />);
+    expect(doors().map((button) => button.textContent)).toEqual(["Edit “Runs”", "Edit “2”"]);
+    rerender(<Host ids={[]} {...withTabs("Runs")} />);
+    expect(doors().map((button) => button.textContent)).toEqual(["Edit content"]);
   });
 });
 

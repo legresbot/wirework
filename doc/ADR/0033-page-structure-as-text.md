@@ -92,7 +92,10 @@ There is one edit session, `usePageEditing`'s, and the text is a part of it:
 - Visual editor makes a changed text a change of the session like a drag: the
   shown layout replaced whole (`replaceLayoutOp`). So what somebody else
   changes on the page between that press and Save is replaced too; while the
-  text is still open, it is noticed (`page-changed`, below).
+  text is still open, it is noticed (`page-changed`, below). A text that says
+  the saved layout replaces nothing: it is the layout as it is stored by then.
+  And a widget that was taken out and that a text puts back for everyone has
+  the words and the content that are stored by then, also somebody else's.
 - Save commits it with the others. It goes where the edit target says
   (ADR-0003, ADR-0012): the shared page, the role's own view, or the
   person's own.
@@ -266,8 +269,8 @@ page shows nor takes one it does not: a cell is one the page has there for this
 person, in whatever view or for a role they hold, under its own id and in a
 template the page shows them that cell in. It is moved, resized, left out and
 put back. One case differs: where a role or the person picks another template
-for a container than its layout names, Edit content opens the named one, and the
-text is held to that. A view that holds another cell already can be edited
+for a container than its layout names, Edit content opens the named one, the
+strip says that it is not the one seen, and the text is held to it. A view that holds another cell already can be edited
 around it, and is rid of it by leaving it out. A role's view and the shared
 page are not held to this: whoever edits those may place widgets.
 
@@ -293,10 +296,12 @@ everyone stays open.
   it is a change already (ADR-0026) and is saved with the rest. A form that is
   not finished is no change, so Save and a copy under a name lead to it first,
   on the page. Only a text that leaves its widget out, or makes another of it,
-  would lose what is typed there. So Visual editor, Save, a copy and a step up
-  the breadcrumb ask before: "Close the settings of “Visits”?".
+  would lose what is typed there. So Visual editor, Save, a copy and a step
+  back up ask before: "Close the settings of “Visits”?".
 - "Edit content" of a container and a widget added open the page, not the
-  text: the person is at work in it.
+  text: the person is at work in it. A step back up from the text leads to the
+  text of the layout above, with what was changed in it kept. A text with a
+  mistake stays, and a toast says why.
 
 ### The editor
 

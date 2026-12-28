@@ -59,6 +59,14 @@ When("I go back in the browser", async ({ page }) => {
   await page.goBack();
 });
 
+When("I go forward in the browser", async ({ page }) => {
+  await page.goForward();
+});
+
+When("I scroll to the end of the page", async ({ page }) => {
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+});
+
 /* ------------------------------ console ------------------------------ */
 
 /** The browser console: `wirework.devtools(...)` — turning it on or off reloads the page. */

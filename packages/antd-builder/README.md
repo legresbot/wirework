@@ -47,6 +47,14 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   happens without asking. The dialogs' code is a chunk of its own, asked for
   when the first of them opens; when it does not arrive the bar says so, with
   Load again and Close.
+- Inside a widget (`at`) the bar puts a line above the strip with the way back:
+  "Back to Settings", the names on the way as antd's Breadcrumb, and, while the
+  strip is scrolled away, how many changes wait. It stays at the top of the
+  window: the element the bar is in has to be as tall as the page. A host with a
+  bar of its own there says on `html` how tall that is, `--ww-way-top: 3rem`.
+  What the keyboard comes to while the line is there is scrolled to under it.
+  `levelTitle` names a level (`usePageToolbar`'s `titleOf`), by the words the
+  widget shows.
 - `CustomizeBar`'s `session` (what `usePageEditing` returns) puts **Undo**,
   **Redo** and **Hidden** into the strip, and the sentence "Nothing is kept
   until you save": give it only where that is true, an added widget included
@@ -72,9 +80,10 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   no room; the text can be changed there too. The editor's code is a chunk of
   its own, asked for when it is first shown.
 - `useSaveGuard(toolbar, texts, asText)` asks before a step that SAVES on its
-  way (`guarded(step)`, `holder`): "Edit content" of a container. Give it the
-  whole toolbar: by its `editLock` and `cancel` it asks, once the permission
-  went, whether to discard what cannot be saved.
+  way (`guarded(step)`, `holder`): "Edit content" of a container, in a host in
+  which each layout is an edit of its own (`useLayoutNavigation`'s `save`).
+  Give it the whole toolbar: by its `editLock` and `cancel` it asks, once the
+  permission went, whether to discard what cannot be saved.
 - `useDiscardGuard(toolbar, texts, asText)` is the question before changes are
   thrown away, on its own, for what ends an edit from OUTSIDE the bar — a
   host's sign-in, its router leaving the page: `guarded(action)` asks before
@@ -120,13 +129,17 @@ The edit session and where pages are saved are the host's — see
 ## The test-id contract
 
 These components expose `data-testid`s that a suite drives the builder
-through: `layout-toolbar` (with `data-mode`), `layout-crumbs`,
-`layout-crumb`, `engine-select` (while the layout is empty), `page-edit`,
+through: `layout-toolbar` (with `data-mode`), `layout-way` (the line inside a
+widget), `layout-back`, `layout-crumbs`, `layout-crumb`,
+`layout-crumbs-between` (the levels folded away), `layout-crumb-between`,
+`layout-way-changes`, `lost-changes`, `engine-select` (while the layout is empty), `page-edit`,
 `edit-lock-reason` (its reason when locked, the button's
 `aria-describedby`), `edit-banner` (with `data-audience`: `me`, `everyone`
 or `role`), `edit-banner-note`, `page-save`, `save-others` (the arrow beside
-it, where the bar is given `views`) with `save-as-new` behind it (locked
-inside a container in an edit for everyone, `save-as-new-reason` saying why),
+it, where the bar is given `views`) with `save-as-new` behind it (in an edit
+for everyone locked where every version would have the change: inside a
+container, on the page once something inside one was changed or a tab was taken
+away, `save-as-new-reason` saying which),
 `save-lock-reason` (why both are locked while changes wait), `page-cancel`, `pending-changes`, `page-undo`,
 `page-redo`, `page-hidden`, `hidden-widget` (with `data-cell`),
 `page-add-widget`, `page-structure`, `page-structure-text` (the editor's text

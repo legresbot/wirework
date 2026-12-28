@@ -3,7 +3,8 @@
  * page is shown as ("Showing Original page"), at its right ONE button that says whose page it changes ("Customize for
  * me"), the same for somebody else behind its arrow, and behind three dots what a person seldom needs. While the page
  * is changed the line gives way to a strip (edit-strip.tsx) that says whose page it is, who will see it, and offers
- * Undo, Discard and Save. What is done with a view or the page file happens in a dialog, what succeeded is confirmed
+ * Undo, Discard and Save. Inside a widget the way back stands above it (layout-way.tsx), in sight however far the page
+ * is scrolled — so it is no part of the bar's own box: it sticks within whatever the bar and the page are in together. What is done with a view or the page file happens in a dialog, what succeeded is confirmed
  * in a toast, and nothing is thrown away — or saved on the way to something else — without asking.
  *
  * The logic is @wirework/builder's hooks' (usePageToolbar, usePageEditing, usePageStructure, usePageViews,
@@ -34,7 +35,8 @@ import {
 } from "./customize-texts";
 import { EditStrip, type CustomizeSession } from "./edit-strip";
 import { useFormsAhead } from "./lazy-widget-forms";
-import { useCustomizeUi, type CustomizeUi } from "./use-customize-ui";
+import { LayoutWay } from "./layout-way";
+import { useCustomizeUi } from "./use-customize-ui";
 import { useLazyDialogs, type DialogState } from "./use-lazy-dialogs";
 import { audienceShown } from "./use-save-guard";
 import { ViewSwitcher } from "./view-switcher";
@@ -106,37 +108,6 @@ function EngineSelect({
         options={engines.map((name) => ({ value: name, label: name }))}
       />
     </span>
-  );
-}
-
-/**
- * Inside a container (doc/ADR/0009-containers.md): the way back up, a crumb per layout. A list of our own: antd's
- * Breadcrumb would be 6 kB more for every visitor of every page (doc/ADR/0018-lazy-widgets.md).
- */
-function LayoutCrumbs({ toolbar: { crumbs, goTo }, ui }: { toolbar: PageToolbarState; ui: CustomizeUi }) {
-  const last = crumbs.length - 1;
-  return (
-    <nav data-testid="layout-crumbs">
-      <ol className="ww-customize-crumbs">
-        {crumbs.map((crumb, index) => (
-          <li key={crumb.at ?? ""}>
-            {index === last ? (
-              <span data-testid="layout-crumb">{crumb.label}</span>
-            ) : (
-              <Button
-                type="link"
-                size="small"
-                data-testid="layout-crumb"
-                className="ww-customize-crumb"
-                onClick={() => ui.savingEdit(() => goTo?.(crumb.at))}
-              >
-                {crumb.label}
-              </Button>
-            )}
-          </li>
-        ))}
-      </ol>
-    </nav>
   );
 }
 
@@ -234,67 +205,69 @@ export function CustomizeBar({
     );
 
   return (
-    <section
-      className="ww-customize"
-      data-testid="layout-toolbar"
-      data-mode={editing ? "editing" : "view"}
-      aria-label={labels.section}
-    >
-      {ui.toastHolder}
-      {ui.modalHolder}
-      {ui.guardHolder}
-      {toolbar.crumbs.length > 1 ? <LayoutCrumbs toolbar={toolbar} ui={ui} /> : null}
-      {editing ? (
-        <EditStrip
-          toolbar={toolbar}
-          audience={audience}
-          views={views}
-          structure={structure}
-          session={session}
-          history={history}
-          onAddWidget={onAddWidget}
-          cellTitle={cellTitle}
-          texts={words}
-          ui={ui}
-          engine={engine}
-          menu={menu}
-        />
-      ) : (
-        <Flex wrap gap="middle" align="center" className="ww-customize-row">
-          <ViewSwitcher toolbar={toolbar} audience={audience} views={views} texts={words} ui={ui} />
-          <span className="ww-customize-begin">
-            {engine}
-            {menu}
-            {hasPage ? (
-              <CustomizeButton
-                toolbar={toolbar}
-                audience={audience}
-                onAddRole={() => setAskingRole(true)}
-                texts={words}
-                ui={ui}
-              />
-            ) : null}
-          </span>
-        </Flex>
-      )}
-      {dialogs.shown ? (
-        <CustomizeDialogs
-          newRole={toolbar.newRole}
-          addingRole={addingRole}
-          views={views}
-          exporting={exporting}
-          importing={importing}
-          instructing={instructing}
-          audience={forAudience(words.audiences, audience)}
-          texts={words}
-          ui={ui}
-        />
-      ) : null}
-      {dialogs.failed ? (
-        <Button size="small" className="ww-customize-dismiss" data-testid="dialogs-dismiss" onClick={dialogs.dismiss}>
-          {labels.close}
-        </Button>
-      ) : null}
-    </section>
+    <>
+      {toolbar.crumbs.length > 1 ? <LayoutWay toolbar={toolbar} structure={structure} texts={words} ui={ui} /> : null}
+      <section
+        className="ww-customize"
+        data-testid="layout-toolbar"
+        data-mode={editing ? "editing" : "view"}
+        aria-label={labels.section}
+      >
+        {ui.toastHolder}
+        {ui.modalHolder}
+        {ui.guardHolder}
+        {editing ? (
+          <EditStrip
+            toolbar={toolbar}
+            audience={audience}
+            views={views}
+            structure={structure}
+            session={session}
+            history={history}
+            onAddWidget={onAddWidget}
+            cellTitle={cellTitle}
+            texts={words}
+            ui={ui}
+            engine={engine}
+            menu={menu}
+          />
+        ) : (
+          <Flex wrap gap="middle" align="center" className="ww-customize-row">
+            <ViewSwitcher toolbar={toolbar} audience={audience} views={views} texts={words} ui={ui} />
+            <span className="ww-customize-begin">
+              {engine}
+              {menu}
+              {hasPage ? (
+                <CustomizeButton
+                  toolbar={toolbar}
+                  audience={audience}
+                  onAddRole={() => setAskingRole(true)}
+                  texts={words}
+                  ui={ui}
+                />
+              ) : null}
+            </span>
+          </Flex>
+        )}
+        {dialogs.shown ? (
+          <CustomizeDialogs
+            newRole={toolbar.newRole}
+            addingRole={addingRole}
+            views={views}
+            exporting={exporting}
+            importing={importing}
+            instructing={instructing}
+            audience={forAudience(words.audiences, audience)}
+            texts={words}
+            ui={ui}
+          />
+        ) : null}
+        {dialogs.failed ? (
+          <Button size="small" className="ww-customize-dismiss" data-testid="dialogs-dismiss" onClick={dialogs.dismiss}>
+            {labels.close}
+          </Button>
+        ) : null}
+      </section>
+    </>
   );
 }

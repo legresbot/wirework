@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { audienceOf, roleNameProblem } from "../index";
 import { usePageToolbar, type PageToolbarInput } from "../use-page-toolbar";
 import type { EditTarget } from "../page-edits";
+import type { LayoutLevel } from "../page-levels";
 
 describe("roleNameProblem", () => {
   const known = ["app-user", "admin"];
@@ -29,6 +30,83 @@ describe("audienceOf", () => {
     expect(audienceOf("user")).toBe("me");
     expect(audienceOf("base")).toBe("everyone");
     expect(audienceOf({ role: "admin" })).toBe("role:admin");
+  });
+});
+
+/** The levels down to a tab inside a card, as the edit session tells them. */
+const levels: readonly LayoutLevel[] = [
+  { at: undefined },
+  {
+    at: "card-1",
+    cell: {
+      key: "card-1",
+      widget: "card",
+      model: "widgets.card-1",
+      problem: { kind: "unknown-widget", widget: "card" },
+    },
+  },
+  { at: "card-1/tabs-1/tabs.0.content", part: { number: 1, label: "Runs" } },
+];
+
+describe("usePageToolbar — where one is", () => {
+  const toolbar = (more: Partial<PageToolbarInput>) =>
+    renderHook(() =>
+      usePageToolbar({
+        page: "demo",
+        engines: [],
+        engine: "list",
+        engineLock: "configured",
+        onSelectEngine: vi.fn(),
+        editing: true,
+        pendingChanges: 1,
+        editLock: undefined,
+        onEdit: vi.fn(),
+        onSave: vi.fn(),
+        onCancel: vi.fn(),
+        overlay: true,
+        overlayLock: undefined,
+        onToggleOverlay: vi.fn(),
+        target: "user",
+        ...more,
+      }),
+    ).result.current;
+  const at = "card-1/tabs-1/tabs.0.content";
+  const place = { levels, changedIn: [], lost: 0, gone: undefined, everyVersion: undefined };
+
+  it("names the steps by id for a host that says no more, and is asked to save on the way", () => {
+    const { crumbs, keepsEdit, changedIn } = toolbar({ at });
+    expect(crumbs).toEqual([
+      { label: "demo", at: undefined },
+      { label: "card-1", at: "card-1" },
+      { label: "tabs-1 · tabs.0.content", at },
+    ]);
+    expect(keepsEdit).toBe(false);
+    expect(changedIn).toEqual([]);
+  });
+
+  it("names them as the host does, each told by its widget and its tab; an id stands where it says nothing", () => {
+    const titleOf = (level: LayoutLevel) => (level.at === undefined ? "The page" : level.part?.label);
+    const { crumbs, keepsEdit } = toolbar({ at, place, titleOf });
+    expect(crumbs.map(({ label }) => label)).toEqual(["The page", "card-1", "Runs"]);
+    expect(keepsEdit).toBe(true);
+  });
+
+  it("names the layouts with changes only where one of them is not the shown one", () => {
+    const [page = { at: undefined }, card = { at: "card-1" }] = levels;
+    const here = toolbar({ at: "card-1", place: { ...place, changedIn: [card] } });
+    expect(here.changedIn).toEqual([]);
+    const both = toolbar({ at: "card-1", place: { ...place, changedIn: [page, card] } });
+    expect(both.changedIn.map(({ label }) => label)).toEqual(["demo", "card-1"]);
+    const above = toolbar({ place: { ...place, changedIn: [card] } });
+    expect(above.changedIn.map(({ label }) => label)).toEqual(["card-1"]);
+  });
+
+  it("says that what is edited is every version's: as the edit says it, and inside a widget for a host that tells no place", () => {
+    const why = (more: Partial<PageToolbarInput>) => toolbar({ target: "base", ...more }).everyVersion;
+    expect(why({ place: { ...place, everyVersion: "taken" } })).toBe("taken");
+    expect(why({ at, place })).toBeUndefined();
+    expect([why({ at }), why({})]).toEqual(["here", undefined]);
+    expect([why({ at, editing: false }), why({ at, target: "user" })]).toEqual([undefined, undefined]);
   });
 });
 

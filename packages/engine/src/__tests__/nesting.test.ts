@@ -17,6 +17,7 @@ import {
   innerCellKey,
   innerOverlay,
   innerOverlays,
+  layoutPart,
   layoutPathAt,
   layoutsOf,
   layoutsSetInside,
@@ -357,5 +358,22 @@ describe("a widget that contains layouts", () => {
     expect(report.errors.map((problem) => problem.message)).toEqual([
       `layouts nested too deep (at most ${MAX_LAYOUT_DEPTH})`,
     ]);
+  });
+});
+
+describe("layoutPart — which of a widget's layouts one is", () => {
+  const viewModel = {
+    tabs: [
+      { key: "a", label: "Runs" },
+      { key: "b", label: " " },
+    ],
+    content: {},
+  };
+
+  it("is counted from 1 and called by its label; the one layout a widget holds whole is no part of it", () => {
+    expect(layoutPart(viewModel, "tabs.0.content")).toEqual({ number: 1, label: "Runs" });
+    expect(layoutPart(viewModel, "tabs.1.content")).toEqual({ number: 2 });
+    expect(layoutPart(viewModel, "tabs.7.content")).toEqual({ number: 8 });
+    expect(layoutPart(viewModel, "content")).toBeUndefined();
   });
 });
