@@ -1,9 +1,9 @@
 /** The heads of the rows and columns: sizes in their menu, one more at any line, one gone; and the bar above the grid. */
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pageOf } from "../../__tests__/laid";
-import { edit, nameOf, said } from "./editing";
-import { hold, laidOut, slot } from "./screen";
+import { edge, edit, nameOf, said } from "./editing";
+import { hold, laidOut, place, slot } from "./screen";
 
 beforeEach(() => laidOut());
 
@@ -181,6 +181,49 @@ describe("the line between two heads", () => {
     expect(onChange).not.toHaveBeenCalled();
     pointer.letGo();
     expect(onChange).toHaveBeenCalledExactlyOnceWith({ kind: "tracks", columns: ["1fr", "2fr", "12rem"] });
+  });
+
+  it("regression: follows the pointer where the page is scrolled sideways meanwhile", async () => {
+    await edit({ columns: ["1fr", "1fr", "12rem"] });
+    const [line] = screen.getAllByTestId("css-grid-pull-column");
+    if (line === undefined) throw new Error("no line");
+    const at = { clientX: 140, clientY: 110 };
+    const pointer = hold(line, at);
+    pointer.to({ clientX: 107, clientY: 110 });
+    Object.assign(place, { left: -66 });
+    pointer.to({ clientX: 108, clientY: 110 });
+    await waitFor(() => {
+      expect(screen.getByTestId("css-grid-says").textContent).toContain("Column 1 : Column 2 = 2 : 1");
+    });
+  });
+
+  it("shows on the heads what the sizes would be, as long as it or a corner is pulled", async () => {
+    await edit();
+    const heads = () =>
+      screen.getAllByTestId(/^css-grid-head-(row|column)$/).map((head) => head.getAttribute("aria-label"));
+    const pulled = () =>
+      [...document.querySelectorAll<HTMLElement>("[data-pulled] > [aria-haspopup]")].map((head) =>
+        head.getAttribute("aria-label"),
+      );
+    const before = heads();
+    // The corner of a widget over two columns: the line between the second and the third, and the one below its row.
+    const corner = { clientX: 244, clientY: 174 };
+    const pointer = hold(edge("a", "se"), corner);
+    pointer.to({ clientX: corner.clientX, clientY: corner.clientY + 41 });
+    expect(pulled()).toEqual(["Row 1, at least 80 px"]);
+    pointer.to({ clientX: corner.clientX - 34, clientY: corner.clientY + 41 });
+    await waitFor(() =>
+      expect(pulled().map((name) => name?.replace(/, \d+ px$/, ""))).toEqual([
+        "Column 1, flexible, 3 fr",
+        "Column 2, flexible, 2 fr",
+        "Column 3, flexible, 4 fr",
+        "Row 1, at least 80 px",
+      ]),
+    );
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(heads()).toEqual(before);
+    expect(pulled()).toEqual([]);
+    pointer.letGo();
   });
 });
 

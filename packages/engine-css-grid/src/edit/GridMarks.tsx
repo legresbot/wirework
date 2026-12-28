@@ -1,7 +1,8 @@
 /**
- * The OUTLINES over the grid: where something goes, who gives way, which row disappears, and the line a new row or
- * column comes on. They are absolutely placed children of the grid, so the browser puts them on its real tracks and they
- * take no room: the page keeps its size until the drop. Render-only; what they say is outcomes.ts's.
+ * The OUTLINES over the grid: where something goes, who gives way, which row disappears, the line a new row or column
+ * comes on, and how large a widget gets whose corner is pulled. They are absolutely placed children of the grid, so the
+ * browser puts them on its real tracks and they take no room: the page keeps its size until the drop. Render-only; what
+ * they say is outcomes.ts's.
  */
 import type { CSSProperties } from "react";
 import { spanText } from "../areas";
@@ -49,6 +50,15 @@ export function GridMarks({ marks }: { marks: readonly Mark[] }) {
         data-testid="css-grid-pulled"
         data-axis={mark.axis}
         style={mark.axis === "row" ? { top: mark.at } : { left: mark.at }}
+      />
+    ) : mark.kind === "box" ? (
+      <div
+        key={index}
+        className="ww-css-grid-mark"
+        data-testid="css-grid-sized"
+        data-kind="here"
+        data-cell={mark.cell}
+        style={{ inset: "auto", left: mark.left, top: mark.top, width: mark.width, height: mark.height }}
       />
     ) : (
       <div

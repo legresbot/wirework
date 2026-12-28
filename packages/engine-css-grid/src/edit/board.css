@@ -47,6 +47,11 @@
   display: none;
 }
 
+/* They are as large as their row or column, and make none larger: a row with nothing in it has no height to a reader. */
+.ww-css-grid-root[data-look="read"] > .ww-css-grid > .ww-css-grid-over > .ww-css-grid-head {
+  contain: size;
+}
+
 /* ---- the bar above the grid ---- */
 
 .ww-css-grid-toolbar {

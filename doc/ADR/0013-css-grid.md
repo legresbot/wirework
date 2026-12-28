@@ -36,7 +36,9 @@ browser ignores the whole picture without a message.
 **Acceptance criteria.**
 
 - A widget is dragged onto a slot of the grid, and stretched over
-  several slots by its corner or an edge.
+  several slots by an edge.
+- Its width and its height are pulled at its corner, both in one, whether
+  the sizes are relative or fixed.
 - The skeleton can come first: an area is drawn over empty slots, stays
   empty when the page is saved, and gets its widget later.
 - A row or a column comes exactly where somebody wants it, also between
@@ -153,7 +155,8 @@ While a page is edited, its own grid is the drawing, at its real sizes:
 - **The tray**, "Off the grid", under the grid. While a widget waits in
   it, it stays in sight at the window's lower edge.
 - **"Only names"** hides what the widgets show, so that a long page fits
-  into the window. Every gesture works the same there.
+  into the window. Every gesture works the same there, but the corner's:
+  no real sizes are shown.
 
 | What one does                          | What happens                                                                                          |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -163,12 +166,13 @@ While a page is edited, its own grid is the drawing, at its real sizes:
 | Drop it on an empty area               | It fills the area                                                                                     |
 | Drop it on the tray                    | It leaves the grid                                                                                    |
 | Drop a widget from the tray on another | It takes that one's place, and that one goes to the tray                                              |
-| Pull an edge or the corner             | It takes the slots it covers. A neighbour shrinks to the rectangle it has left, or loses its slot     |
+| Pull an edge                           | It takes the slots it covers. A neighbour shrinks to the rectangle it has left, or loses its slot     |
+| Pull its corner                        | Its width and its height change: its last column's and its last row's size. It keeps its slots        |
 | Pull over empty slots                  | An empty area, and a list of the widgets that could go in                                             |
 | Press an empty slot or an empty area   | The same list                                                                                         |
 | Press "+"                              | A row or a column exactly there                                                                       |
 | Press a head                           | Its menu: the size, one more before or after it, and remove                                           |
-| Pull the line between two heads        | Two columns share their width anew; a row gets a height it has at least                               |
+| Pull the line between two heads        | Two columns share their width anew; a row gets another height                                         |
 
 - A drop never makes a column. The line between two columns lies beside
   every widget's grip and is hit by accident.
@@ -213,6 +217,39 @@ Changing the unit keeps the length. Any other size CSS knows, such as
 `minmax(8rem, 1fr)`, is written as text (ADR-0033); the menu shows it and
 leaves it alone until one chooses. The gap has its field above the grid.
 
+A size is also pulled: a column's or a row's at the line after its head,
+or both in one at the corner of a widget that ends there. That is one
+change, so one Undo takes it back. A size keeps its kind.
+
+- **Fixed** stays fixed in its own unit: pixels in steps of 8, `rem` in
+  halves, a column's `%` in whole ones. A row's `%` is a part of a height
+  that follows from the rows themselves: pulled, it gets pixels. A row
+  gets no lower than its content, which would run over the row below it
+  for whoever reads the page. In the menu any number can be typed.
+- **Flexible columns** share the room of the two anew, and every other
+  column keeps its own. Where one of those has a share the text editor
+  wrote, `minmax(0, 1fr)`, that stays as it is, and the two get decimals.
+  Beside a fixed column that one changes.
+- **Flexible rows** have no free height to share: the fullest of them
+  says how much one share is. So the pulled row gets the share that makes
+  it as tall as the pointer asks for, never less than its content, and
+  the page is laid out with it to say how tall it really gets.
+- **The only flexible row**, or one beside others with nothing in them,
+  has none to be in step with. It becomes "at least", and the words say
+  why.
+- **As its content** becomes fixed for a column, "at least" for a row.
+
+A pull takes the step nearest to the pointer, and none against its own
+direction. Where that changes nothing on the page, nothing is written:
+a line that is back at its start leaves the size as it was.
+
+The corner of a widget in the last column cannot follow the pointer
+sideways where a column is flexible: the grid is as wide as its place.
+The sentence then says that the width is pulled at the line on its left.
+Until it is let go, the outline is the box the widget will have, the
+heads show the new sizes, and the sentence says them as they are saved
+and in pixels: "Column 1: 2 fr, 475 px wide".
+
 ### With the keyboard, and with a finger
 
 - Tab goes through the heads, then the empty slots, then the widgets and
@@ -229,7 +266,8 @@ leaves it alone until one chooses. The gap has its field above the grid.
 - On a phone the page opens as "Only names". A tap on a widget opens the
   panel. A finger drags a widget by its grip alone; everywhere else it
   scrolls the page. Edges are not pulled with a finger: the panel does
-  it.
+  it. The corner is, in "Whole page".
+- The heads' menus have every size, for the keyboard and for a finger.
 
 ### What a reader downloads
 

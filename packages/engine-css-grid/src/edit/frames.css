@@ -380,12 +380,6 @@
   border-radius: 0.25rem;
 }
 
-.ww-css-grid-root[data-look="names"] .ww-css-grid-resize[data-edge="se"] {
-  width: 0.75rem;
-  height: 0.75rem;
-  background-size: 0.75rem 0.75rem;
-}
-
 /* Narrow, a press on a block picks it up, so the block is all name; its buttons and its size are the panel's. */
 .ww-css-grid-root[data-narrow][data-look="names"] {
   .ww-css-grid-frame[data-kind="widget"] .ww-css-grid-tools:not([data-opened], :focus-within) {

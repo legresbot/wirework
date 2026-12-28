@@ -55,6 +55,9 @@ function Plus({ axis, line, tracks, side, onPoint, onAdd, stopAt }: PlusProps) {
 export interface GridHeadProps extends Omit<HeadMenuInput, "sheet"> {
   /** Whether the page shows its real size, or all of them the same. */
   real: boolean;
+  /** Another size than it has, for as long as a line or a corner is pulled; and how large it would be, with any of them pulled. */
+  pulled: boolean;
+  pulledTo: number | undefined;
   narrow: boolean;
   open: boolean;
   onOpen: (open: boolean, byKeys: boolean) => void;
@@ -74,7 +77,8 @@ export function GridHead(props: GridHeadProps) {
   const length = useLength(head, axis === "column" ? "width" : "height");
   const size = sizes[index] ?? "";
   // A row that follows its content is higher here than on the page: it carries the widgets' bars.
-  const pixels = real && (axis === "column" || kindOf(size) === "fixed") ? length : undefined;
+  const shown = props.pulledTo === undefined ? length : Math.round(props.pulledTo);
+  const pixels = real && (axis === "column" || kindOf(size) === "fixed") ? shown : undefined;
   const name = words.headName(axis, index, size, pixels);
   const plus = { axis, tracks: sizes.length, onPoint, onAdd, stopAt: props.stopAt };
   return (
@@ -84,6 +88,7 @@ export function GridHead(props: GridHeadProps) {
       data-head={axis}
       data-index={index}
       data-open={open ? "true" : undefined}
+      data-pulled={props.pulled ? "true" : undefined}
       data-opened={open ? "true" : undefined}
       style={axis === "column" ? { gridColumn: index + 2, gridRow: "1 / -1" } : { gridRow: index + 2, gridColumn: 1 }}
     >

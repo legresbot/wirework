@@ -296,6 +296,83 @@ describe("an edge that is pulled", () => {
   });
 });
 
+describe("the corner that is pulled", () => {
+  // The lower right of a widget over the columns 1 and 2 of the first row: 100 px each, 10 px between them, 40 px high.
+  const corner = { clientX: 244, clientY: 174 };
+
+  it("sets the width and the height, as one change, and leaves every slot whose it is", async () => {
+    const { onChange } = await edit({ names: { a: "Alpha" } });
+    const pointer = hold(edge("a", "se"), corner);
+    pointer.to({ clientX: corner.clientX + 34, clientY: corner.clientY + 41 });
+    expect(says()).toBe("AlphaColumn 2: 4 fr, 100 px wide\nRow 1: at least 80 px tall");
+    expect(screen.queryAllByTestId("css-grid-mark")).toEqual([]);
+    expect(screen.getByTestId("css-grid-sized").style).toMatchObject({ left: "34px", top: "34px" });
+    expect(onChange).not.toHaveBeenCalled();
+    pointer.letGo();
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
+      kind: "tracks",
+      columns: ["3fr", "4fr", "2fr"],
+      rows: ["minmax(80px, auto)", "auto", "auto"],
+    });
+    expect(said()).toBe("Alpha. Column 2: 4 fr, 100 px wide. Row 1: at least 80 px tall.");
+  });
+
+  it("writes only the size that was pulled", async () => {
+    const { onChange } = await edit();
+    const pointer = hold(edge("a", "se"), corner);
+    pointer.to({ clientX: corner.clientX + 7, clientY: corner.clientY + 41 });
+    pointer.letGo();
+    expect(onChange).toHaveBeenLastCalledWith({ kind: "tracks", rows: ["minmax(80px, auto)", "auto", "auto"] });
+  });
+
+  it("stays under the pointer where the page is scrolled meanwhile", async () => {
+    const { onChange } = await edit();
+    const pointer = hold(edge("a", "se"), corner);
+    pointer.to({ clientX: corner.clientX + 4, clientY: corner.clientY + 41 });
+    expect(says()).toBe("aRow 1: at least 80 px tall");
+    Object.assign(place, { top: 60, left: -34 });
+    pointer.to({ clientX: corner.clientX, clientY: corner.clientY + 41 });
+    await waitFor(() => expect(says()).toBe("aColumn 2: 4 fr, 100 px wide\nRow 1: at least 120 px tall"));
+    pointer.letGo();
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
+      kind: "tracks",
+      columns: ["3fr", "4fr", "2fr"],
+      rows: ["minmax(120px, auto)", "auto", "auto"],
+    });
+  });
+
+  it("belongs to an empty area, too", async () => {
+    const { onChange } = await edit({ areas: ["empty-1 b"], cells: ["b"], emptyAreas: ["empty-1"] });
+    const at = { clientX: 134, clientY: 174 };
+    const pointer = hold(edge("empty-1", "se"), at);
+    pointer.to({ clientX: at.clientX, clientY: at.clientY + 41 });
+    expect(says()).toBe("Empty area 1Row 1: at least 80 px tall");
+    pointer.letGo();
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ kind: "tracks", rows: ["minmax(80px, auto)"] });
+  });
+
+  it("changes nothing where it is let go outside the window, or given up", async () => {
+    const { onChange } = await edit();
+    const pointer = hold(edge("a", "se"), corner);
+    pointer.to({ clientX: corner.clientX + 34, clientY: corner.clientY + 41 });
+    pointer.to(outside);
+    await waitFor(() => expect(says()).toBe("aLet go here: nothing changes"));
+    pointer.letGo();
+    const again = hold(edge("a", "se"), corner);
+    again.to({ clientX: corner.clientX + 34, clientY: corner.clientY + 41 });
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    again.letGo();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("is not there while only the names are shown: their sizes are not the page's. The edges stay", async () => {
+    await edit();
+    fireEvent.click(screen.getByRole("button", { name: "Only names" }));
+    expect(() => edge("a", "se")).toThrow();
+    expect(edge("a", "e")).toBeTruthy();
+  });
+});
+
 describe("empty slots", () => {
   const EMPTY = ["a a a", ". . b", ". . b"];
   const at = (row: number, column: number) =>

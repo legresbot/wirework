@@ -257,11 +257,11 @@ export const resizedBy = (before: Tokens, after: Tokens, mover: string | undefin
 
 /* ---- an edge pulled ---- */
 
-/** The edges and the corner a cell is resized by. */
-export const RESIZE_EDGES = ["n", "e", "s", "w", "se"] as const;
+/** The edges a cell takes slots by, or gives them back. */
+export const RESIZE_EDGES = ["n", "e", "s", "w"] as const;
 export type ResizeEdge = (typeof RESIZE_EDGES)[number];
 
-/** The cell's rectangle with one edge (or its bottom-right corner) pulled to a slot; never less than one slot. */
+/** The cell's rectangle with one edge pulled to a slot; never less than one slot. */
 export function resizedSpan(span: Span, edge: ResizeEdge, slot: Slot): Span {
   switch (edge) {
     case "n":
@@ -272,8 +272,6 @@ export function resizedSpan(span: Span, edge: ResizeEdge, slot: Slot): Span {
       return { ...span, c1: Math.min(span.c2, slot.column) };
     case "e":
       return { ...span, c2: Math.max(span.c1, slot.column) };
-    case "se":
-      return { ...span, r2: Math.max(span.r1, slot.row), c2: Math.max(span.c1, slot.column) };
   }
 }
 

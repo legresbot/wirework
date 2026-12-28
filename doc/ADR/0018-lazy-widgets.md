@@ -153,7 +153,7 @@ says so in a sentence, without a file's address: these are a person's to read.
 The list behind a crumb that is a choice (ADR-0035) is late as well. It is
 asked for when a line has such a crumb, so it is there at the press.
 
-So are the tools of the css-grid engine (ADR-0013), 68 kB: they are asked for
+So are the tools of the css-grid engine (ADR-0013), 76 kB: they are asked for
 when a page on it is edited. The page is not replaced by a placeholder while
 they are on their way: it stays as it is read, with a line above it.
 

@@ -125,7 +125,6 @@ describe("an edge pulled", () => {
     expect(resizedSpan(span, "w", { row: 0, column: 0 })).toEqual({ ...span, c1: 0 });
     expect(resizedSpan(span, "n", { row: 0, column: 9 })).toEqual({ ...span, r1: 0 });
     expect(resizedSpan(span, "s", { row: 1, column: 9 })).toEqual({ ...span, r2: 1 });
-    expect(resizedSpan(span, "se", { row: 3, column: 3 })).toEqual({ ...span, r2: 3, c2: 3 });
     expect(resizedSpan(span, "e", { row: 0, column: 0 })).toEqual({ ...span, c2: 1 });
     expect(resizedSpan(span, "w", { row: 0, column: 5 })).toEqual({ ...span, c1: 2 });
   });
@@ -168,7 +167,8 @@ describe("an edge pulled", () => {
   it("regression: beyond the last track is the last track — pulling adds no row and no column", () => {
     const grid = { rows: TRACKS, columns: TRACKS };
     const span = { r1: 0, c1: 0, r2: 2, c2: 2 };
-    expect(pulledSlot(grid, span, "se", { x: 900, y: 900 })).toEqual({ row: 2, column: 2 });
+    expect(pulledSlot(grid, span, "s", { x: 0, y: 900 }).row).toBe(2);
+    expect(pulledSlot(grid, span, "e", { x: 900, y: 0 }).column).toBe(2);
     expect(pulledSlot(grid, span, "n", { x: 0, y: -900 }).row).toBe(0);
     expect(pulledSlot(grid, span, "w", { x: 170, y: 0 }).column).toBe(2);
   });

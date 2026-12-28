@@ -1,20 +1,22 @@
 /**
  * What each GESTURE means: a widget moved, an edge pulled, an area drawn over empty slots, a line between two columns or
- * below a row pulled. Each is made at the press, from the grid as it is then, and asks outcomes.ts for every point after
- * it; the pointer itself is useGesture's.
+ * below a row pulled, or a widget's corner, which is both of these lines. Each is made at the press, from the grid as it
+ * is then, and asks outcomes.ts for every point after it; the pointer itself is useGesture's.
  */
-import { inside, slotAt, targetAt, type Target } from "./aim";
+import { inside, slotAt, targetAt, type Measured, type Target } from "./aim";
 import type { Board } from "./board";
 import { gapOf, remPixels, sizesOnPage, type Places } from "./measure";
 import {
   columnLineOutcome,
+  cornerOutcome,
   drawOutcome,
   moveOutcome,
   outcome,
   resizeOutcome,
   rowLineOutcome,
   type Grid,
-  type HeldLine,
+  type HeldSizes,
+  type Laid,
   type Outcome,
 } from "./outcomes";
 import {
@@ -65,10 +67,9 @@ const EDGE_CURSOR: Readonly<Record<ResizeEdge, string>> = {
   s: "ns-resize",
   e: "ew-resize",
   w: "ew-resize",
-  se: "nwse-resize",
 };
 
-/** One of its edges, or the corner. */
+/** One of its edges: the slots it has. */
 export const pulling =
   (grid: Grid, id: string, edge: ResizeEdge, drop: Drop): MakeGesture =>
   (measured, point) => {
@@ -124,34 +125,78 @@ export const drawing =
     };
   };
 
+/** The sizes as they are at the press. Others are laid out once each: a pull asks anew for every frame. */
+function holdSizes(places: Places, { columns, rows }: Board, { grid }: Measured): HeldSizes {
+  const known = new Map<string, Laid>();
+  const lay: HeldSizes["lay"] = (sizes, as = "page") => {
+    const key = [as, ...sizes.columns, "/", ...sizes.rows].join(" ");
+    const laid = known.get(key) ?? sizesOnPage(places, sizes, as);
+    known.set(key, laid);
+    return laid;
+  };
+  return {
+    columns,
+    rows,
+    pixels: lay({ columns, rows }),
+    lay,
+    units: { rem: remPixels(), whole: grid.right - grid.left },
+    gap: gapOf(places),
+  };
+}
+
 /** The line at the end of a column or a row: their sizes. */
 export const pullingLine =
   (places: Places, board: Board, axis: Axis, index: number, drop: Drop): MakeGesture =>
   (measured, point) => {
-    const { columns, rows } = board;
-    const onPage = sizesOnPage(places, board);
-    const line: HeldLine = {
-      sizes: axis === "row" ? rows : columns,
-      pixels: axis === "row" ? onPage.rows : onPage.columns,
-      units: { rem: remPixels(), whole: measured.grid.right - measured.grid.left },
-      gap: gapOf(places),
-    };
+    const held = holdSizes(places, board, measured);
     if (axis === "column") {
+      // Seen from the line itself, however the page scrolls.
+      const aside = (measured.columns[index]?.end ?? point.x) - point.x;
       return {
         cursor: "col-resize",
-        aim: (now, { x }) =>
-          columnLineOutcome(line, index + 1, x - point.x, (now.columns[index]?.start ?? 0) - now.grid.left),
+        aim: (now, { x }) => {
+          const { start, end } = now.columns[index] ?? { start: 0, end: x + aside };
+          return columnLineOutcome(held, index + 1, x + aside - end, start - now.grid.left);
+        },
         drop,
       };
     }
-    const byContent = { columns, rows: rows.map((size, r) => (r === index ? "auto" : size)) };
-    const content = Math.round(sizesOnPage(places, byContent).rows[index] ?? 0);
     const off = (measured.rows[index]?.end ?? point.y) - point.y;
     return {
       cursor: "row-resize",
       aim: (now, { y }) => {
         const start = now.rows[index]?.start ?? 0;
-        return rowLineOutcome(line, index, y + off - start, content, start - now.grid.top);
+        return rowLineOutcome(held, index, y + off - start, start - now.grid.top);
+      },
+      drop,
+    };
+  };
+
+/** A widget's corner: how wide its last column is and how tall its last row. */
+export const pullingCorner =
+  (places: Places, board: Board, grid: Grid, id: string, drop: Drop): MakeGesture =>
+  (measured, point) => {
+    const span = spanOf(grid.tokens, id);
+    if (span === undefined) return undefined;
+    const held = holdSizes(places, board, measured);
+    const cornerIn = ({ columns, rows }: Measured) => ({
+      x: columns[span.c2]?.end ?? point.x,
+      y: rows[span.r2]?.end ?? point.y,
+    });
+    const was = cornerIn(measured);
+    // Taken hold of beside the corner, it stays that far from the pointer, however the page scrolls.
+    const off = { x: was.x - point.x, y: was.y - point.y };
+    const origin = {
+      x: (measured.columns[0]?.start ?? 0) - measured.grid.left,
+      y: (measured.rows[0]?.start ?? 0) - measured.grid.top,
+    };
+    return {
+      cursor: "nwse-resize",
+      cell: id,
+      aim: (now, at) => {
+        if (!inside(now.window, at)) return outcome(grid.nameOf(id), words.NOTHING);
+        const { x, y } = cornerIn(now);
+        return cornerOutcome(grid, id, held, { x: at.x + off.x - x, y: at.y + off.y - y }, origin);
       },
       drop,
     };

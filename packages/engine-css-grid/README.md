@@ -56,14 +56,21 @@ they do not come, the page stays as it is read, with a line above it.
   `css-grid-head-row`, `data-index`). A press opens its menu
   (`css-grid-head-menu`): the size in words with a number and a unit, one more
   before or after it, remove. The line between two heads is pulled for the
-  same. Between two heads stands a "+" (`css-grid-add-column`,
-  `css-grid-add-row`, `data-line`).
+  size alone (`css-grid-pull-column`, `css-grid-pull-row`). Between two heads
+  stands a "+" (`css-grid-add-column`, `css-grid-add-row`, `data-line`).
 - Every widget has a bar (`css-grid-handle`) with its grip, its name, the
   page's own buttons and a box "⋯", four edges and a corner
   (`css-grid-resize`, `data-edge` `n` / `e` / `s` / `w` / `se`).
+- An edge changes the slots a widget has. The corner changes its width and its
+  height: the size of its last column and of its last row, in one change. Fixed
+  stays fixed in its own unit (a row in `%` gets pixels), flexible stays
+  flexible. A row whose other flexible rows are empty, or that has none, becomes
+  `minmax(…px, auto)`: there is nothing to be in step with. The outline
+  (`css-grid-sized`) is the box the widget will have. The corner is there in
+  "Whole page" only.
 - Dropped on an empty slot (`css-grid-ghost`, `data-row`, `data-column`) a
   widget goes there, on another widget the two SWAP, on the line between two
-  rows it gets a row of its own. A widget resized takes the slots it is pulled
+  rows it gets a row of its own. A widget takes the slots an edge is pulled
   over: a neighbour with a rectangle left shrinks, one left with no slot waits
   in the TRAY (`css-grid-tray`, `data-count`, the warning
   `css-grid-unassigned`). Nothing is refused.

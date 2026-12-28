@@ -1,6 +1,6 @@
 /**
  * The css-grid engine (doc/ADR/0013-css-grid.md): a grid of slots, and the page laid out on it — widgets dragged onto a
- * slot, onto each other or onto a line between two rows, edges pulled, areas drawn on empty slots, rows and columns
+ * slot, onto each other or onto a line between two rows, edges and corners pulled, areas drawn on empty slots, rows and columns
  * added, removed and sized at their heads; with the mouse, the keyboard and a finger.
  */
 import { expect, type Page } from "@playwright/test";
@@ -143,14 +143,6 @@ const EDGES: Readonly<Record<string, readonly [side: string, across: number, dow
   left: ["w", 0.05, 0.5],
 };
 
-/** The corner pulled onto the slot that becomes the cell's bottom-right. */
-When(
-  "I resize the cell {string} to the slot row {int} column {int}",
-  async ({ page }, id: string, row: number, column: number) => {
-    await dragTo(page, grip(page, id, "se"), () => pointInSlot(page, row, column, 0.95, 0.95));
-  },
-);
-
 /** One EDGE of the cell pulled to a slot: the cell takes the slots it is pulled over — from whoever held them — or lets go of the ones it leaves. */
 When(
   "I pull the {word} edge of the cell {string} to the slot row {int} column {int}",
@@ -159,6 +151,29 @@ When(
     if (pull === undefined) throw new Error(`no such edge: ${edge} (top, right, bottom, left)`);
     const [side, across, down] = pull;
     await dragTo(page, grip(page, id, side), () => pointInSlot(page, row, column, across, down));
+  },
+);
+
+/** The CORNER pulled so far: how wide the cell's column and how tall its row is. The cell keeps its slots. */
+async function pullCorner(page: Page, id: string, right: number, down: number): Promise<void> {
+  const corner = grip(page, id, "se");
+  await dragTo(page, corner, async () => {
+    const { x, y } = await middleOf(corner);
+    return { x: x + right, y: y + down };
+  });
+}
+
+When(
+  "I pull the corner of the cell {string} a third of its width to the right and {int} pixels down",
+  async ({ page }, id: string, down: number) => {
+    await pullCorner(page, id, (await settledBox(gridCell(page, id))).width / 3, down);
+  },
+);
+
+When(
+  "I pull the corner of the cell {string} {int} pixels to the left and {int} pixels down",
+  async ({ page }, id: string, left: number, down: number) => {
+    await pullCorner(page, id, -left, down);
   },
 );
 
@@ -270,12 +285,20 @@ When("I set column {int} to {int} {string}", async ({ page }, column: number, si
   });
 });
 
-When("I set row {int} to at least {int} pixels", async ({ page }, row: number, height: number) => {
+async function setRow(page: Page, row: number, kind: "least" | "fixed", height: number): Promise<void> {
   await inMenu(page, "row", row, async () => {
-    await headMenu(page).getByTestId("css-grid-size-least").check();
+    await headMenu(page).getByTestId(`css-grid-size-${kind}`).check();
     await headMenu(page).getByTestId("css-grid-size-number").fill(String(height));
     await headMenu(page).getByTestId("css-grid-size-number").press("Enter");
   });
+}
+
+When("I set row {int} to at least {int} pixels", async ({ page }, row: number, height: number) => {
+  await setRow(page, row, "least", height);
+});
+
+When("I set row {int} to {int} pixels", async ({ page }, row: number, height: number) => {
+  await setRow(page, row, "fixed", height);
 });
 
 /** What a size means, in the menu's own words: "2 of 3 parts: twice as wide as column 1". */

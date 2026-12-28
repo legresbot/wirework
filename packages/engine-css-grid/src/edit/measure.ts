@@ -3,7 +3,7 @@
  * where a look shows others. The only place that reads the browser's layout.
  */
 import type { Box, Measured } from "./aim";
-import type { Board } from "./board";
+import type { Laid, Sizes } from "./outcomes";
 import type { Extent } from "./redraw";
 
 /** The first row and column of edit mode's grid: the heads. */
@@ -50,11 +50,10 @@ export function measure(places: Places): Measured {
  */
 export function sizesOnPage(
   { root, grid, over, below }: Places,
-  { columns, rows }: Pick<Board, "columns" | "rows">,
+  { columns, rows }: Sizes,
   as: "page" | "read" = "page",
-) {
-  const scroller = scrollerOf(root);
-  const { scrollTop } = scroller;
+): Laid {
+  const scrolled = scrolledAround(root);
   const { gridTemplateColumns, gridTemplateRows } = grid.style;
   const look = root.dataset["look"];
   root.dataset["look"] = as;
@@ -65,9 +64,23 @@ export function sizesOnPage(
   grid.style.gridTemplateRows = gridTemplateRows;
   if (look === undefined) delete root.dataset["look"];
   else root.dataset["look"] = look;
-  if (scroller.scrollTop !== scrollTop) scroller.scrollTop = scrollTop;
+  for (const { box, left, top } of scrolled) {
+    if (box.scrollLeft !== left || box.scrollTop !== top) box.scrollTo({ left, top, behavior: "instant" });
+  }
   const length = ({ start, end }: Extent) => end - start;
   return { columns: measured.columns.map(length), rows: measured.rows.map(length) };
+}
+
+/**
+ * Whatever is scrolled around the grid and in its widgets, and how far. A page laid out smaller for a moment has less to
+ * scroll, and the browser cuts what is too far: the page would move away under the pointer.
+ */
+function scrolledAround(root: HTMLElement) {
+  const boxes: Element[] = [...root.querySelectorAll("*")];
+  for (let box: Element | null = root; box !== null; box = box.parentElement) boxes.push(box);
+  return boxes
+    .map((box) => ({ box, left: box.scrollLeft, top: box.scrollTop }))
+    .filter(({ left, top }) => left !== 0 || top !== 0);
 }
 
 /** The gap as it is on the screen, in pixels. */

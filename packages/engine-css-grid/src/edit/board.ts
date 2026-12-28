@@ -15,6 +15,7 @@ import {
   unplaced,
 } from "../areas";
 import { EMPTY, type CssGridChange, type CssGridPage } from "../schema";
+import type { Sized } from "./outcomes";
 import { sizesAfter, type Axis, type Origins, type Redrawn } from "./redraw";
 
 const FRESH: Readonly<Record<Axis, string>> = { column: "1fr", row: "auto" };
@@ -96,9 +97,12 @@ export function pictureChange(template: CssGridPage, board: Board, next: Redrawn
   };
 }
 
-/** The sizes of one axis as a change. */
-export const sizesChange = (axis: Axis, sizes: string[]): CssGridChange =>
-  axis === "row" ? { kind: "tracks", rows: sizes } : { kind: "tracks", columns: sizes };
+/** New sizes as one change: of the columns, of the rows, or of both. */
+export const sizesChange = ({ column, row }: Partial<Record<keyof Sized, { sizes: string[] }>>): CssGridChange => ({
+  kind: "tracks",
+  ...(column === undefined ? {} : { columns: column.sizes }),
+  ...(row === undefined ? {} : { rows: row.sizes }),
+});
 
 /* ---- a picture the browser would not take, written in the text editor ---- */
 

@@ -14,7 +14,7 @@ const KINDS = {
   row: ["content", "least", "fixed", "flexible"],
 } as const satisfies Record<Axis, readonly SizeKind[]>;
 
-/** A row's percentage has nothing to be a part of: the page has no height of its own. */
+/** A row's percentage would be a part of a height that follows from the rows themselves. */
 const FIXED_UNITS = { column: ["px", "rem", "%"], row: ["px", "rem"] } as const;
 
 export interface HeadMenuInput {

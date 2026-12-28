@@ -1,7 +1,7 @@
 /**
- * The FRAME around a widget or an empty area in edit mode: its bar and its edges to pull. It lies over the widget, in the
- * same slots of the same grid, and lets every press through that is not on one of them — the widget itself is not
- * touched by an edit. Render-only.
+ * The FRAME around a widget or an empty area in edit mode: its bar, its edges and its corner to pull. It lies over the
+ * widget, in the same slots of the same grid, and lets every press through that is not on one of them — the widget
+ * itself is not touched by an edit. Render-only.
  */
 import type { CSSProperties, PointerEvent, ReactNode } from "react";
 import { RESIZE_EDGES, type ResizeEdge } from "./redraw";
@@ -28,12 +28,14 @@ export interface GridFrameProps {
   state: FrameState;
   /** Pulls one of its edges; undefined where it has none to pull. */
   onPull: ((edge: ResizeEdge, event: PointerEvent<HTMLElement>) => void) | undefined;
+  /** Pulls its corner, for its width and its height; undefined where no real sizes are shown. */
+  onCorner: ((event: PointerEvent<HTMLElement>) => void) | undefined;
   children: ReactNode;
 }
 
 const flag = (on: boolean) => (on ? "true" : undefined);
 
-export function GridFrame({ id, kind, slots, style, state, onPull, children }: GridFrameProps) {
+export function GridFrame({ id, kind, slots, style, state, onPull, onCorner, children }: GridFrameProps) {
   return (
     <div
       className="ww-css-grid-frame"
@@ -64,6 +66,17 @@ export function GridFrame({ id, kind, slots, style, state, onPull, children }: G
               onPointerDown={(event) => onPull(edge, event)}
             />
           ))}
+      {onCorner === undefined ? null : (
+        <div
+          className="ww-css-grid-resize"
+          data-testid="css-grid-resize"
+          data-cell={id}
+          data-edge="se"
+          role="presentation"
+          title={words.CORNER_TITLE}
+          onPointerDown={onCorner}
+        />
+      )}
     </div>
   );
 }

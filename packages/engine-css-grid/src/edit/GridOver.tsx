@@ -3,7 +3,7 @@
  * widget and every empty area in the order one reads them, the list for a slot, the outlines of what would happen, and —
  * while a widget is placed — a surface where a press means the place. Render-only: it draws what useGridEditor says.
  */
-import type { CSSProperties } from "react";
+import type { CSSProperties, PointerEvent } from "react";
 import type { LayoutRendererProps } from "@wirework/react";
 import { isRectangle, namedIds, spanOf, spanText } from "../areas";
 import { EMPTY, type CssGridPage, type Span } from "../schema";
@@ -22,31 +22,35 @@ const AXES: readonly Axis[] = ["column", "row"];
 function Heads({ view }: { view: GridEditorView }) {
   const { tracks, look, stopAt } = view;
   const { opened, byKeys, open, close } = view.opening;
-  return AXES.map((axis) =>
-    tracks
-      .sizesOf(axis)
-      .map((_, index, sizes) => (
-        <GridHead
-          key={`${axis} ${index}`}
-          axis={axis}
-          index={index}
-          sizes={sizes}
-          measure={() => tracks.measured(axis)}
-          real={look.isReal[axis]}
-          narrow={look.narrow}
-          open={opened?.kind === "head" && opened.axis === axis && opened.index === index}
-          openedByKeys={byKeys}
-          onOpen={(opens, keys) => (opens ? open({ kind: "head", axis, index }, keys) : close())}
-          onSize={(size) => tracks.setSize(axis, index, size)}
-          onPoint={(line) => tracks.setPointed(line === undefined ? undefined : { axis, line })}
-          onAdd={(line) => tracks.add(axis, line)}
-          onRemove={() => tracks.remove(axis, index)}
-          onlyHere={() => tracks.onlyHere(axis, index)}
-          stopAt={(stop) => stopAt(axis, stop, sizes.length)}
-          onPull={tracks.canPull(axis, index) ? (event) => tracks.startLine(axis, index, event) : undefined}
-        />
-      )),
-  );
+  return AXES.map((axis) => {
+    const saved = tracks.sizesOf(axis);
+    // While a line or a corner is pulled the heads show the sizes there would be.
+    const pulled = view.held?.outcome.sized?.[axis];
+    const sizes = pulled?.sizes ?? saved;
+    return saved.map((own, index) => (
+      <GridHead
+        key={`${axis} ${index}`}
+        axis={axis}
+        index={index}
+        sizes={sizes}
+        measure={() => tracks.measured(axis)}
+        real={look.isReal[axis]}
+        pulled={sizes[index] !== own}
+        pulledTo={pulled?.pixels[index]}
+        narrow={look.narrow}
+        open={opened?.kind === "head" && opened.axis === axis && opened.index === index}
+        openedByKeys={byKeys}
+        onOpen={(opens, keys) => (opens ? open({ kind: "head", axis, index }, keys) : close())}
+        onSize={(size) => tracks.setSize(axis, index, size)}
+        onPoint={(line) => tracks.setPointed(line === undefined ? undefined : { axis, line })}
+        onAdd={(line) => tracks.add(axis, line)}
+        onRemove={() => tracks.remove(axis, index)}
+        onlyHere={() => tracks.onlyHere(axis, index)}
+        stopAt={(stop) => stopAt(axis, stop, sizes.length)}
+        onPull={tracks.canPull(axis, index) ? (event) => tracks.startLine(axis, index, event) : undefined}
+      />
+    ));
+  });
 }
 
 function Slots({ view }: { view: GridEditorView }) {
@@ -83,7 +87,7 @@ export interface GridOverProps extends Pick<LayoutRendererProps<CssGridPage>, "c
 }
 
 export function GridOver({ view, cellById, renderChrome, itemStyle }: GridOverProps) {
-  const { board, areas, placing, nameOf, offered, asked } = view;
+  const { board, areas, tracks, placing, nameOf, offered, asked } = view;
   const { opened, byKeys, open, close } = view.opening;
   const { tokens, cellIds, emptyAreas } = board;
   /** In the right half a list opens towards the left. */
@@ -95,6 +99,9 @@ export function GridOver({ view, cellById, renderChrome, itemStyle }: GridOverPr
     framed: view.framed === id,
     open: isOpen,
   });
+
+  const cornerOf = (id: string) =>
+    tracks.canPullCorner ? (event: PointerEvent<HTMLElement>) => tracks.startCorner(id, event) : undefined;
 
   const widget = (id: string, span: Span) => {
     const cell = cellById(id);
@@ -109,6 +116,7 @@ export function GridOver({ view, cellById, renderChrome, itemStyle }: GridOverPr
         style={itemStyle(id)}
         state={stateOf(id, isOpen)}
         onPull={isWhole ? (edge, event) => areas.startPull(id, edge, event) : undefined}
+        onCorner={isWhole ? cornerOf(id) : undefined}
       >
         <CellBar
           {...actions}
@@ -136,6 +144,7 @@ export function GridOver({ view, cellById, renderChrome, itemStyle }: GridOverPr
         style={slotsAt(span)}
         state={stateOf(id, isOpen)}
         onPull={(edge, event) => areas.startPull(id, edge, event)}
+        onCorner={cornerOf(id)}
       >
         <AreaBar
           {...actions}

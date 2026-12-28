@@ -4,12 +4,13 @@ Feature: CSS grid — a page laid out by template areas, and laid out again on t
   "." an empty slot — a widget spanning several slots is one area. In edit
   mode the picture is DRAWN on the page: a widget dragged by its bar onto a
   slot, onto another widget to swap places with it, or onto the line between
-  two rows for a row of its own; an edge or the corner pulled over the slots
-  it takes — a neighbour left with no slot waits in a tray under the grid
-  until it is dragged back; an area drawn over empty slots, which stays
-  without a widget until one is put in. Nothing is refused, and what would
-  happen is said before it does. Every row and column has a head: its number,
-  whose menu has its size. The keyboard and a finger can do all of it. The
+  two rows for a row of its own; an edge pulled over the slots it takes — a
+  neighbour left with no slot waits in a tray under the grid until it is
+  dragged back; an area drawn over empty slots, which stays without a widget
+  until one is put in. Nothing is refused, and what would happen is said
+  before it does. Every row and column has a head: its number, whose menu has
+  its size. A widget's corner sets both sizes in one, how wide its column is
+  and how tall its row. The keyboard and a finger can do all of it. The
   demo's run page is such a skeleton. (doc/ADR/0013-css-grid.md)
 
   Scenario: The run page is a css-grid skeleton
@@ -79,7 +80,7 @@ Feature: CSS grid — a page laid out by template areas, and laid out again on t
     When I remove row 2
     Then the grid has 1 row and 2 columns
     When I add a row
-    And I resize the cell "custom-2" to the slot row 2 column 2
+    And I pull the bottom edge of the cell "custom-2" to the slot row 2 column 2
     Then the grid has 2 rows and 2 columns
     And the cell "custom-2" fills the slots "1-2/2-2"
     When I save the page
@@ -223,6 +224,36 @@ Feature: CSS grid — a page laid out by template areas, and laid out again on t
     When I save the page
     Then the state JSON contains '"2fr"'
     And the state JSON contains '"minmax(120px, auto)"'
+
+  Scenario: A widget's corner sets its width and its height, relative and fixed, and the page keeps both
+    Given I open the address "/demo/runs/123459"
+    And the server has had time to answer
+    When I edit the page
+    # Two flexible columns share their width anew; a row as tall as its content gets a height it has at least.
+    And I pull the corner of the cell "label-run-name" a third of its width to the right and 64 pixels down
+    Then the grid columns are sized "2fr 1fr 12rem"
+    And the grid rows are sized "minmax(120px, auto) auto auto auto auto auto"
+    And the cell "label-run-name" fills the slots "1-1/1-1"
+    # Both are one change.
+    When I press Undo
+    Then the grid columns are sized "1fr 1fr 12rem"
+    And the grid rows are sized "auto auto auto auto auto auto"
+    And there is nothing to undo
+    When I press Redo
+    # Fixed stays fixed, in its own unit: the column in rem, the row in pixels.
+    And I set row 3 to 260 pixels
+    And I pull the corner of the cell "descriptions-run" 40 pixels to the left and 40 pixels down
+    Then the grid columns are sized "2fr 1fr 14.5rem"
+    And the grid rows are sized "minmax(120px, auto) auto 304px auto auto auto"
+    When I save the page
+    # Left and come back to, the page is drawn from what was saved.
+    And I switch to the "settings" page
+    And I go back in the browser
+    Then the page layout uses the "css-grid" engine
+    And there are no layout tools
+    And the grid columns are sized "2fr 1fr 14.5rem"
+    And the grid rows are sized "minmax(120px, auto) auto 304px auto auto auto"
+    And the cell "descriptions-run" fills the slots "3-1/3-2"
 
   Scenario: A card's content on css-grid is edited as the page, and the layout goes where the edit target says
     Given I open the "builder" page

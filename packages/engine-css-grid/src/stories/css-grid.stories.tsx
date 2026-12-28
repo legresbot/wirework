@@ -525,6 +525,181 @@ export const WhatWouldHappen: Story = {
   },
 };
 
+const edges = (element: Element) => {
+  const { left, top, right, bottom } = element.getBoundingClientRect();
+  return [left, top, right, bottom];
+};
+/** A widget's corner pulled so many pixels and let go: the widget gets the very box that was outlined before. */
+async function pullCorner(id: string, [x, y]: [x: number, y: number], sentence: RegExp) {
+  const before = frame(id).getBoundingClientRect();
+  const corner = one(document, `[data-testid="css-grid-resize"][data-cell="${id}"][data-edge="se"]`);
+  const { clientX, clientY } = middleOf(corner);
+  const pointer = await press(corner);
+  await pointer.to({ clientX: clientX + x, clientY: clientY + y }, sentence);
+  const outlined = edges(one(document, '[data-testid="css-grid-sized"]'));
+  await pointer.letGo();
+  await waitFor(() => {
+    const off = edges(frame(id)).map((edge, side) => Math.abs(edge - (outlined[side] ?? 0)));
+    if (Math.max(...off) > 1.5) throw new Error(`${id} is ${edges(frame(id)).join(" ")}, not ${outlined.join(" ")}`);
+  });
+  const { width, height } = frame(id).getBoundingClientRect();
+  return { wider: width - before.width, taller: height - before.height };
+}
+
+/** The corner sets the width and the height in one: beside a flexible column, beside a fixed one, at the page's edge. */
+export const CornerPulled: Story = {
+  args: { areas: ["title state steps", "run run steps", "form form steps"], heights: { run: 60, steps: 90 } },
+  play: async ({ canvas, args }) => {
+    await toolsOf(canvas);
+    const half = frame("title").offsetWidth;
+    const flexible = await pullCorner(
+      "title",
+      [half / 3, 60],
+      /^TitleColumn 1: 2 fr, \d+ px wide\nRow 1: at least \d+ px tall$/,
+    );
+    await expect(flexible.wider).toBeCloseTo(half / 3, -1);
+    await expect(Math.abs(flexible.taller - 60)).toBeLessThan(5);
+    await expect(args.onChange).toHaveBeenCalledTimes(1);
+    await expect(args.onChange).toHaveBeenLastCalledWith({
+      kind: "tracks",
+      columns: ["2fr", "1fr", "12rem"],
+      rows: [expect.stringMatching(/^minmax\(\d+px, auto\)$/), "auto", "auto"],
+    });
+    // Over two flexible columns, beside a fixed one: that one changes, and only the width was pulled.
+    const fixed = await pullCorner("run", [-40, 3], /^RunColumn 2: 1 fr, \d+ px wide; column 3: 14\.5rem, 232 px$/);
+    await expect(fixed.wider).toBeCloseTo(-40, 0);
+    await expect(args.onChange).toHaveBeenLastCalledWith({ kind: "tracks", columns: ["2fr", "1fr", "14.5rem"] });
+    // The page is as wide as the window there, whatever the columns are.
+    const last = await pullCorner(
+      "steps",
+      [-40, 40],
+      /^StepsWidth: pull the line on its left\nRow 3: at least \d+ px tall$/,
+    );
+    await expect(last.wider).toBeCloseTo(0, 0);
+  },
+};
+
+/** Fixed sizes stay what they are, each in its own unit — and the last column's width follows its corner. */
+export const FixedSizesPulled: Story = {
+  args: {
+    columns: ["20%", "200px", "12rem"],
+    rows: ["10rem", "200px", "auto"],
+    areas: ["title state steps", "run run steps", "form form steps"],
+    heights: { run: 120, steps: 700 },
+  },
+  play: async ({ canvas, args }) => {
+    await toolsOf(canvas);
+    const percent = canvas.getByTestId("css-grid").offsetWidth / 100;
+    await pullCorner(
+      "title",
+      [5 * percent, 40],
+      /^TitleColumn 1: 25%, \d+ px wide\nRow 1: 12\.5rem, 200 px tall; row 3 gets shorter$/,
+    );
+    await expect(args.onChange).toHaveBeenCalledTimes(1);
+    await expect(args.onChange).toHaveBeenLastCalledWith({
+      kind: "tracks",
+      columns: ["25%", "200px", "12rem"],
+      rows: ["12.5rem", "200px", "auto"],
+    });
+    const both = await pullCorner(
+      "run",
+      [40, 48],
+      /^RunColumn 2: 240 px wide\nRow 2: 248 px tall; row 3 gets shorter$/,
+    );
+    await expect(both).toEqual({ wider: 40, taller: 48 });
+    const last = await pullCorner("steps", [40, 0], /^StepsColumn 3: 14\.5rem, 232 px wide$/);
+    await expect(last.wider).toBe(40);
+    // Lower its content would run over the row below, for whoever reads the page: 120 px, without the bar. "Steps" beside
+    // it is taller, but reaches over a row that can give it the room.
+    await pullCorner("run", [0, -240], /^RunRow 2: 120 px tall, no lower than its content; row 3 gets taller$/);
+    await expect(args.onChange).toHaveBeenLastCalledWith({ kind: "tracks", rows: ["12.5rem", "120px", "auto"] });
+  },
+};
+
+/** Flexible rows stay in step: a share makes the pulled one so tall, also where a widget reaches over two of them. */
+export const FlexibleRowsPulled: Story = {
+  args: {
+    rows: ["1fr", "1fr", "1fr"],
+    areas: ["title state state", "run run steps", "form form steps"],
+    heights: { run: 40, steps: 260 },
+  },
+  play: async ({ canvas, args }) => {
+    await toolsOf(canvas);
+    const rows = () =>
+      [...document.querySelectorAll<HTMLElement>('[data-head="row"]')].map((head) => head.offsetHeight);
+    const was = rows();
+    const taller = await pullCorner("title", [0, 90], /^TitleRow 1: [\d.]+ fr, \d+ px tall without the bars$/);
+    await expect(Math.abs(taller.taller - 90)).toBeLessThan(10);
+    await expect(rows().slice(1)).toEqual(was.slice(1));
+    await pullCorner("title", [0, -110], /^TitleRow 1: [\d.]+ fr, \d+ px tall without the bars$/);
+    // Below 1 it would be lower than its content one day: the others are larger instead.
+    const [first, ...others] = (args.onChange as ReturnType<typeof fn>).mock.lastCall?.[0].rows.map(parseFloat) ?? [];
+    await expect(Math.min(first, ...others)).toBeGreaterThanOrEqual(1);
+    await expect(others[0]).toBeGreaterThan(first);
+    // "Steps" says how tall its two rows are together: more of the one is less of the other.
+    const spanned = await pullCorner("run", [0, 50], /^RunRow 2: [\d.]+ fr, \d+ px tall without the bars; rows? .*get/);
+    await expect(Math.abs(spanned.taller - 50)).toBeLessThan(12);
+  },
+};
+
+/** regression: a flexible row with nothing in it is none to be in step with: what edit mode puts there, no reader has. */
+export const EmptyFlexibleRow: Story = {
+  args: {
+    rows: ["1fr", "1fr", "auto", "auto"],
+    areas: ["title title state", ". . .", "run run steps", "form form steps"],
+  },
+  play: async ({ canvas, args }) => {
+    await toolsOf(canvas);
+    const taller = await pullCorner(
+      "title",
+      [0, 150],
+      /^TitleRow 1: at least \d+ px tall: the other flexible rows are empty; row 2 gets shorter$/,
+    );
+    await expect(Math.abs(taller.taller - 150)).toBeLessThan(5);
+    await expect(args.onChange).toHaveBeenLastCalledWith({
+      kind: "tracks",
+      rows: [expect.stringMatching(/^minmax\(\d+px, auto\)$/), "1fr", "auto", "auto"],
+    });
+  },
+};
+
+/** regression: what is scrolled stays where it is while sizes are tried out: the page sideways, and a list in a widget. */
+export const ScrolledSideways: Story = {
+  args: { columns: ["900px", "900px", "12rem"], rows: ["1fr", "1fr", "auto"] },
+  play: async ({ canvas, args }) => {
+    await toolsOf(canvas);
+    // In the row that is pulled: a higher one shows all of the list for a moment, and then it has nothing to scroll.
+    const cell = content("title").parentElement;
+    if (cell === null) throw new Error("no cell");
+    const list = document.createElement("div");
+    list.style.cssText = "position:absolute;inset:0;overflow:auto";
+    list.innerHTML = '<div style="height:900px">A list</div>';
+    cell.style.position = "relative";
+    cell.append(list);
+    list.scrollTo({ top: 300, behavior: "instant" });
+    const corner = one(document, '[data-testid="css-grid-resize"][data-cell="state"][data-edge="se"]');
+    corner.scrollIntoView({ block: "nearest", inline: "end" });
+    const { scrollX } = window;
+    await expect(scrollX).toBeGreaterThan(0);
+    const { clientX, clientY } = middleOf(corner);
+    const pointer = await press(corner);
+    for (const x of [-10, -20, -30, -40]) {
+      await pointer.to(
+        { clientX: clientX + x, clientY: clientY + 40 },
+        /^StateColumn 3: [\d.]+rem, \d+ px wide\nRow 1/,
+      );
+    }
+    await pointer.to({ clientX: clientX - 40, clientY: clientY + 40 }, /^StateColumn 3: 9\.5rem, 152 px wide\nRow 1/);
+    await expect([window.scrollX, list.scrollTop]).toEqual([scrollX, 300]);
+    await pointer.letGo();
+    await expect(args.onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: "tracks", columns: ["900px", "900px", "9.5rem"] }),
+    );
+    list.remove();
+    window.scrollTo({ left: 0, behavior: "instant" });
+  },
+};
+
 /** A layer a widget puts on top of itself stays inside the widget: its bar and its corner can be reached. */
 export const LayerInAWidget: Story = {
   play: async ({ canvas }) => {

@@ -4,8 +4,20 @@
  */
 import type { Span } from "../schema";
 import type { Fault } from "./board";
+import type { RowPulled } from "./outcomes";
 import { isSameSize, sizeOf as slotsOf, type Axis, type Size } from "./redraw";
-import { FINEST, MOST, kindOf, leastOf, shareOf, short, type PulledLine, type Share, type SizeKind } from "./tracks";
+import {
+  FINEST,
+  MOST,
+  kindOf,
+  leastOf,
+  shareOf,
+  short,
+  type PulledLine,
+  type Share,
+  type SizeKind,
+  type StaysWide,
+} from "./tracks";
 
 /** "Run, Status and Back" */
 const inARow = (names: readonly string[]): string =>
@@ -161,7 +173,7 @@ export const addTrack = (axis: Axis, line: number, tracks: number): string =>
   `Add a ${axis} ${lineWords(axis, line, tracks)}`;
 
 export const PULL_TITLE = {
-  row: "Pull it: how tall this row is at least",
+  row: "Pull it: how tall this row is",
   column: "Pull it: how the two columns share their width",
 } as const;
 
@@ -306,24 +318,105 @@ export function onlyHere(axis: Axis, names: readonly string[]): string {
   return `Only here: ${inARow(named)}. Move ${names.length === 1 ? "it" : "them"} first.`;
 }
 
-/* ---- a line pulled ---- */
+/* ---- a line pulled, or a corner ---- */
+
+const FITS = { row: "as tall as its content", column: "as wide as its content" } as const;
+
+/** A size as it is saved, and in pixels where that does not say them: "3 fr, 420 px", "12.5rem, 200 px", "200 px". */
+function sizeAndPixels(size: string, pixels: number): string {
+  switch (kindOf(size)) {
+    case "least":
+      return sizeWord(size);
+    default:
+      return size.trim().endsWith("px") ? sizeBrief(size) : `${sizeBrief(size)}, ${pixels} px`;
+  }
+}
 
 /** What the tag at the pointer says while a column's line is pulled: its title and its sentence. */
-export function pulledColumnWords(line: number, { pixels, shares, changed }: PulledLine): [string, string] {
+export function pulledColumnWords(
+  line: number,
+  { sizes, shares, changed }: PulledLine,
+  pixels: readonly number[],
+): [string, string] {
+  const wide = (at: number) => Math.round(pixels[at] ?? 0);
   if (shares !== undefined) {
     return [
       `Column ${line} : Column ${line + 1} = ${shares[0]} : ${shares[1]}`,
-      `${pixels[0]} px and ${pixels[1]} px, both flexible`,
+      `${wide(line - 1)} px and ${wide(line)} px, both flexible`,
     ];
   }
   const index = changed ?? line;
-  return [`${trackName("column", index)}, fixed`, `${index === line ? pixels[1] : pixels[0]} px`];
+  const size = sizes[index] ?? "";
+  return kindOf(size) === "content"
+    ? [trackName("column", index), FITS.column]
+    : [`${trackName("column", index)}, fixed`, sizeAndPixels(size, wide(index))];
 }
 
-export const pulledRowWords = (index: number, size: string): [string, string] => [
-  trackName("row", index),
-  kindOf(size) === "least" ? sizeWord(size) : "as tall as its content",
-];
+/**
+ * How tall a pulled row is, and why it is not what the hand asks for: "200 px tall, no lower than its content". A flexible
+ * one is measured without the widgets' bars, as whoever reads the page has it: here all of them are higher.
+ */
+function pulledHeight(index: number, pulled: RowPulled, tall = ""): string {
+  const size = pulled.sizes[index] ?? "";
+  const kind = kindOf(size);
+  if (kind === "content") return FITS.row;
+  const height = `${sizeAndPixels(size, pulled.pixels)}${tall}${pulled.hasBars ? " without the bars" : ""}`;
+  if (pulled.wasAlone) return `${height}: no other row is flexible`;
+  if (pulled.areEmpty === true) return `${height}: the other flexible rows are empty`;
+  if (pulled.isOneShare === true) return `${height}, no lower than 1 fr`;
+  if (pulled.isLower === true) return `${height}, already lower than its content`;
+  return pulled.isLeast ? `${height}, no lower than its content` : height;
+}
+
+/** "Row 4 gets shorter": flexible rows are in step, and one that sets the height no longer lets the others go. */
+const alongWith = ({ shorter, taller }: RowPulled): string[] =>
+  (
+    [
+      [shorter, "shorter"],
+      [taller, "taller"],
+    ] as const
+  ).flatMap(([rows, how]) =>
+    rows.length === 0 ? [] : [`${listedRows(rows)} ${rows.length === 1 ? "gets" : "get"} ${how}`],
+  );
+const listedRows = (rows: readonly number[]): string =>
+  `${rows.length === 1 ? "row" : "rows"} ${inARow(rows.map((row) => `${row + 1}`))}`;
+
+export function pulledRowWords(index: number, pulled: RowPulled): [string, string] {
+  const kind = kindOf(pulled.sizes[index] ?? "");
+  const called = kind === "fixed" || kind === "flexible" ? `, ${kind}` : "";
+  return [`${trackName("row", index)}${called}`, [pulledHeight(index, pulled), ...alongWith(pulled)].join("; ")];
+}
+
+/** Before a pulled corner has gone anywhere. */
+export const BOTH_WAYS = "sideways: its width, down: its height";
+
+const STAYS_WIDE: Readonly<Record<StaysWide, string>> = {
+  left: "Width: pull the line on its left",
+  whole: "Width: all of the page's",
+  written: "Width: stays as the text editor wrote it",
+};
+
+/** What a corner's pull sideways does: "Column 2: 3 fr, 420 px wide" — with the column beside it, where that is the one that changes. */
+export function widthWords(
+  index: number,
+  side: { sizes: readonly string[]; changed: number | undefined } | StaysWide,
+  pixels: readonly number[],
+): string {
+  if (typeof side === "string") return STAYS_WIDE[side];
+  const { sizes, changed } = side;
+  const sized = (at: number, wide = "") =>
+    kindOf(sizes[at] ?? "") === "content"
+      ? FITS.column
+      : `${sizeAndPixels(sizes[at] ?? "", Math.round(pixels[at] ?? 0))}${wide}`;
+  const beside = changed === undefined || changed === index ? "" : `; column ${changed + 1}: ${sized(changed)}`;
+  return `${trackName("column", index)}: ${sized(index, " wide")}${beside}`;
+}
+
+/** And down: "Row 3: at least 260 px tall". */
+export function heightWords(index: number, pulled: RowPulled | "written"): string {
+  if (pulled === "written") return "Height: stays as the text editor wrote it";
+  return [`${trackName("row", index)}: ${pulledHeight(index, pulled, " tall")}`, ...alongWith(pulled)].join("; ");
+}
 
 /* ---- a page that changed under the hand, and a picture the browser would not take ---- */
 
@@ -350,6 +443,7 @@ export const MORE = "More";
 export const TAKE_OFF = "Take off the grid";
 export const BAR_TITLE = "Drag it: onto a widget to swap places, onto a line for a row of its own, onto an empty slot";
 export const EDGE_TITLE = "Pull it: the widget takes the slots it is pulled over";
+export const CORNER_TITLE = "Pull it: how wide and how tall the widget is";
 
 /** What a widget's bar says to whoever hears it: "Run, row 3, columns 1 to 2". */
 export const barName = (name: string, span: Span | undefined): string =>

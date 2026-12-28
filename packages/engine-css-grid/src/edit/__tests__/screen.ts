@@ -1,6 +1,6 @@
 /**
  * A window for jsdom, which lays nothing out: every column 100 px wide, every row 40 px high, 10 px between them, the tray
- * below — and a pointer on it. The page can be scrolled under it, and a row can grow.
+ * below — and a pointer on it. The page can be scrolled under it, both ways, and a row can grow.
  */
 import { fireEvent } from "@testing-library/react";
 import { vi } from "vitest";
@@ -10,22 +10,24 @@ const GAP = 10;
 const COLUMN = 100;
 const ROW = 40;
 
-/** Where the page is: `top` of the grid in the window, and how much higher each row is than the others. */
-export const place = { top: 100, taller: new Map<number, number>() };
+/** Where the page is: `top` and `left` of the grid in the window, and how much higher each row is than the others. */
+export const place = { top: 100, left: 0, taller: new Map<number, number>() };
 
 const rowTop = (row: number): number =>
   [...Array(row).keys()].reduce((y, above) => y + ROW + GAP + (place.taller.get(above) ?? 0), place.top + HEAD + GAP);
-const columnLeft = (column: number): number => HEAD + GAP + column * (COLUMN + GAP);
+const columnLeft = (column: number): number => place.left + HEAD + GAP + column * (COLUMN + GAP);
 
 const boxOf = (element: Element): [left: number, top: number, width: number, height: number] => {
   const { head, index } = element instanceof HTMLElement ? element.dataset : {};
   const at = Number(index);
   if (head === "column") return [columnLeft(at), place.top, COLUMN, HEAD];
-  if (head === "row") return [0, rowTop(at), HEAD, ROW + (place.taller.get(at) ?? 0)];
+  if (head === "row") return [place.left, rowTop(at), HEAD, ROW + (place.taller.get(at) ?? 0)];
   const grid = document.querySelector("[data-testid=css-grid]");
   const count = (axis: string) => grid?.querySelectorAll(`[data-head=${axis}]`).length ?? 0;
   const bottom = rowTop(count("row"));
-  if (element === grid) return [0, place.top, columnLeft(count("column")) - GAP, bottom - GAP - place.top];
+  if (element === grid) {
+    return [place.left, place.top, columnLeft(count("column")) - GAP - place.left, bottom - GAP - place.top];
+  }
   if (element.matches("[data-testid=css-grid-tray]")) return [0, bottom, 600, ROW];
   return [0, place.top, 0, 0];
 };
@@ -33,7 +35,7 @@ const boxOf = (element: Element): [left: number, top: number, width: number, hei
 /** Lays the page out, as wide as a window on a desk unless a test says otherwise, until the test is over. */
 export function laidOut(width = 1000): void {
   vi.restoreAllMocks();
-  Object.assign(place, { top: 100, taller: new Map() });
+  Object.assign(place, { top: 100, left: 0, taller: new Map() });
   vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(width);
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const [left, top, width, height] = boxOf(this);

@@ -1,8 +1,11 @@
-/** Everything one does to rows and columns: one more at any line, one gone, a size from a head's menu or by pulling its line. */
+/**
+ * Everything one does to rows and columns: one more at any line, one gone, a size from a head's menu, by pulling its line
+ * or, both in one, a widget's corner.
+ */
 import { useState, type PointerEvent } from "react";
 import type { CssGridChange } from "../schema";
 import { sizesChange, type Board } from "./board";
-import { pullingLine } from "./gestures";
+import { pullingCorner, pullingLine } from "./gestures";
 import { gapOf, remPixels, sizesOnPage, type Places } from "./measure";
 import type { Grid, Outcome } from "./outcomes";
 import { onlyIn, withColumnAt, withRowAt, withoutTrack, type Axis } from "./redraw";
@@ -57,21 +60,24 @@ export function useTracks(
   const setSize = (axis: Axis, index: number, size: string) => {
     say(words.trackSized(axis, index, size));
     const sizes = sizesOf(axis).map((was, at) => (at === index ? size : was));
-    onChange?.(sizesChange(axis, sizes));
+    onChange?.(sizesChange({ [axis]: { sizes } }));
   };
   const canPull = (axis: Axis, index: number) =>
     isReal[axis] &&
     (axis === "row"
       ? kindOf(board.rows[index] ?? "") !== "written"
       : index < board.width - 1 && canPullColumns(board.columns, index + 1));
-  const startLine = (axis: Axis, index: number, event: PointerEvent<HTMLElement>) => {
-    const drop = ({ sized, done }: Outcome) => {
-      if (sized === undefined) return;
-      say(done);
-      onChange?.(sizesChange(sized.axis, sized.sizes));
-    };
-    begin(event, pullingLine(places, board, axis, index, drop));
+  const drop = ({ sized, done }: Outcome) => {
+    if (sized === undefined) return;
+    say(done);
+    onChange?.(sizesChange(sized));
   };
+  const startLine = (axis: Axis, index: number, event: PointerEvent<HTMLElement>) =>
+    begin(event, pullingLine(places, board, axis, index, drop));
+  /** A widget's corner sets sizes, so it is there only where the page shows the real ones. */
+  const canPullCorner = isReal.row && isReal.column;
+  const startCorner = (id: string, event: PointerEvent<HTMLElement>) =>
+    begin(event, pullingCorner(places, board, grid, id, drop));
   /** All columns or rows as large as a reader has them, whatever is shown; asked in an event, not while drawing. */
   const measured = (axis: Axis) => {
     const onPage = sizesOnPage(places, board, "read");
@@ -89,6 +95,8 @@ export function useTracks(
     setSize,
     canPull,
     startLine,
+    canPullCorner,
+    startCorner,
     measured,
     setGap: (value: number, unit: string) => onChange?.({ kind: "tracks", gap: `${short(value)}${unit}` }),
     /** The same gap in another unit. */

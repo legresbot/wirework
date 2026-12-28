@@ -191,6 +191,11 @@
   box-shadow: var(--ww-css-grid-shadow);
 }
 
+/* A line for the width, one for the height. */
+.ww-css-grid-says > span {
+  white-space: pre-line;
+}
+
 .ww-css-grid-says > b {
   font-size: 0.8125rem;
   color: var(--ww-css-grid-deep);

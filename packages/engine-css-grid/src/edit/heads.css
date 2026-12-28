@@ -62,7 +62,9 @@
   outline-offset: -1px;
 }
 
-.ww-css-grid-head-label[aria-expanded="true"] {
+/* Its menu is open, or it is getting another size under the hand. */
+.ww-css-grid-head-label[aria-expanded="true"],
+.ww-css-grid-head[data-pulled] > .ww-css-grid-head-label {
   --ww-css-grid-quiet: #fff;
   color: #fff;
   background: var(--ww-css-grid-deep);
