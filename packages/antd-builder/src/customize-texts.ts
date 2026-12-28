@@ -373,6 +373,8 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     "unknown-field": "“{name}” does not come with this event.",
     "unknown-condition": "There is no condition “{name}”.",
     "unknown-appearance": "There is no way to appear called “{name}”.",
+    "unknown-version": "This page has no version “{name}”.",
+    "unknown-role": "There is no role “{name}”.",
     choice: "This is one of {choices}.",
     "no-details": "Nothing says what this widget is. Give it its details here, under “templates”.",
     "no-template": "This widget has no details called “{name}”, only {has}.",

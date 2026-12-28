@@ -170,6 +170,8 @@ export interface PageEditingInput extends Audience {
    * an edit for everyone, and in one for a role that `rewires`; never in one for oneself.
    */
   wholePage?: boolean | undefined;
+  /** Every role the application has, as Import is told them: in that text, another name is a mistake. */
+  knownRoles?: readonly string[] | undefined;
 }
 
 export function usePageEditing({
@@ -187,6 +189,7 @@ export function usePageEditing({
   naming,
   rewires = false,
   wholePage: administers = false,
+  knownRoles,
   ...asked
 }: PageEditingInput) {
   /** The session's changes, as a person counts them; `steps` is null in view mode, [] while nothing is changed yet. */
@@ -335,10 +338,10 @@ export function usePageEditing({
             shown: kept,
             saved: base,
             first: firstVersion,
-            checks: { actions, predicates, appearances, migrations },
+            checks: { actions, predicates, appearances, migrations, knownRoles },
           })
         : undefined,
-    [offersWhole, firstVersion, ctx, kept, base, actions, predicates, appearances, migrations],
+    [offersWhole, firstVersion, ctx, kept, base, actions, predicates, appearances, migrations, knownRoles],
   );
 
   /** An overlay takes settings alone: wiring is written on the shared page — and by a ROLE's edit that `rewires`, for everyone. */

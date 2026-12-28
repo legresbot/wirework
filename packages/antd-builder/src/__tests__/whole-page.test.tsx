@@ -482,6 +482,17 @@ describe("a mistake in the whole page", () => {
     expect(button("Save for everyone").disabled).toBe(true);
   });
 
+  it("is a version or a role that is not there, though Import only warns about one", async () => {
+    await open({ knownRoles: ["admin"] });
+    show("Whole page");
+    write('"view": "admin"', '"view": "admn"');
+    expect(strip()).toContain("This page has no version “admn”. Did you mean “admin”?");
+    write('"view": "admn"', '"view": "admin"');
+    write('"admin": {', '"admni": {', '"roles"');
+    expect(strip()).toContain("There is no role “admni”. Did you mean “admin”?");
+    expect(button("Save for everyone").disabled).toBe(true);
+  });
+
   it("is where the text stops being JSON", async () => {
     await open();
     show("Whole page");

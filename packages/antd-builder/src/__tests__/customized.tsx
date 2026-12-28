@@ -142,6 +142,7 @@ export function Customized({
     naming: DEFAULT_BUILDER_NAMING,
     rewires,
     wholePage,
+    knownRoles,
   });
   const { target, roles } = editing.context;
   const structure = usePageStructure(editing);

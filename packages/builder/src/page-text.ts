@@ -32,6 +32,7 @@ import {
   pageFileModels,
   resolveTemplate,
   shownView,
+  validateViewModels,
   type FilePath,
   type PageVersion,
 } from "@wirework/engine";
@@ -253,7 +254,10 @@ export interface PageTextInput {
   saved: EditableTrees;
   /** The version that stands first. */
   first: PageVersion;
-  checks: StructureInput["checks"];
+  checks: StructureInput["checks"] & {
+    /** Every role the application has, where the host knows them. */
+    knownRoles?: readonly string[] | undefined;
+  };
 }
 
 const refused = (fault: PageTextFault, at: FilePath = [], cell?: string): { problem: StructureProblem } => ({
@@ -407,6 +411,15 @@ function partedCells(ctx: EditContext, before: EditableTrees, after: EditableTre
     .map(({ id }) => id);
 }
 
+/** A warning of Import without the number each cell has in its layout: it is another one once a cell before it is moved. */
+const unnumbered = (warning: string): string => warning.replace(/ cell\[\d+\]/g, "");
+
+/** The cell a warning is about, or the page. */
+function placeOfWarning(warning: string, { cells }: Places): FilePath {
+  const id = [...warning.matchAll(/\(#([^)]+)\)/g)].at(-1)?.[1]?.split("/").at(-1);
+  return cells.find(({ cell }) => cell.id === id)?.at ?? [];
+}
+
 /** A page read out of what somebody typed: its problem, or what it changes. `Reader` keeps what is asked for every text. */
 export type PageTextReader = (text: string) => PageTextReading;
 
@@ -427,6 +440,7 @@ export function pageTextReader(input: PageTextInput): PageTextReader {
   const already = (same: string): boolean =>
     (wrong ??= new Set(pageFileFindings(ruled, own).map((finding) => finding.same))).has(same);
   const held = new Set(own === undefined ? [] : pageFileModels(own));
+  let warned: ReadonlySet<string> | undefined;
   let out: readonly string[] | undefined;
 
   return (text) => {
@@ -473,6 +487,14 @@ export function pageTextReader(input: PageTextInput): PageTextReader {
       const { problem } = imported;
       const about = [...places.details].find(([model]) => problem.includes(JSON.stringify(model)));
       return refused({ kind: "refused", detail: problem }, about?.[1]);
+    }
+
+    if (imported.warnings.length > 0) {
+      const before = (warned ??= new Set(
+        validateViewModels(ruled).warnings.map(({ location, message }) => unnumbered(`${location}: ${message}`)),
+      ));
+      const warning = imported.warnings.find((words) => !before.has(unnumbered(words)));
+      if (warning !== undefined) return refused({ kind: "refused", detail: warning }, placeOfWarning(warning, places));
     }
 
     // Import leaves the page's reactions alone where the file has none; a text without them says that there are none.

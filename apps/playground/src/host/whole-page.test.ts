@@ -12,7 +12,8 @@ import {
   type PageVersion,
 } from "@wirework/engine";
 import { DEFAULT_BUILDER_NAMING, pageTextReader, wholePageText, type EditTarget } from "@wirework/builder";
-import { DEMO_PAGES } from "@wirework/view-data-models-examples";
+import type { ViewModels } from "@wirework/schema";
+import { DEMO_PAGES, type DemoPage } from "@wirework/view-data-models-examples";
 import { pageViewModels } from "../pages";
 import { boot } from "./boot";
 
@@ -87,6 +88,42 @@ describe("the whole page as text", () => {
       }
     },
   );
+});
+
+describe("a name with a letter less", () => {
+  /** Without the number a cell has in its layout. */
+  const warned = (page: DemoPage, viewModels: ViewModels, text: string): string[] => {
+    const imported = importPageFile({ ...application, viewModels }, page, text);
+    return "warnings" in imported ? imported.warnings.map((words) => words.replace(/cell\[\d+\]/g, "")) : [];
+  };
+
+  it.each(DEMO_PAGES)("%s: is refused, or nothing that Import warns about", (page) => {
+    const viewModels = pageViewModels(page);
+    const trees = { viewModels, userViewModels: {} };
+    const { registry, layoutEngines, actions, predicates, appearances, migrations } = application;
+    const view = Object.keys(viewModels.pages[page] ?? {})[0] ?? "";
+    const ctx = { registry, layoutEngines, page, at: undefined, target: "base" as const, roles: undefined, view };
+    const input = {
+      ctx: { ...ctx, naming: DEFAULT_BUILDER_NAMING },
+      shown: trees,
+      saved: trees,
+      first: { view },
+      checks: { actions, predicates, appearances, migrations },
+    };
+    const text = wholePageText(input.ctx, trees, { view }) ?? "";
+    const read = pageTextReader(input);
+    // What names something else in the page is what Import would only warn about; of all the others every tenth is tried.
+    const names = [...text.matchAll(/"(?:view|template)": "[^"]+(?=")|"[\w/-]+(?=": \{)/g)];
+    const others = [...text.matchAll(/"[^"\\]+(?=")/g)].filter((_, index) => index % 10 === 0);
+    let taken = 0;
+    for (const { 0: name, index } of [...names, ...others]) {
+      const typed = text.slice(0, index + name.length - 1) + text.slice(index + name.length);
+      if (read(typed).problem !== undefined) continue;
+      taken += 1;
+      expect(warned(page, viewModels, typed), name).toEqual([]);
+    }
+    expect(taken).toBeGreaterThan(0);
+  });
 });
 
 /** The strings that differ between two trees of the same shape. */

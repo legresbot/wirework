@@ -77,7 +77,9 @@ const input = {
   layoutEngines: enginesWith(listEngine),
   actions,
 };
-const file = pageFileInPlace(input, "demo") as unknown as Record<string, unknown>;
+const file = pageFileInPlace(input, "demo") as unknown as Record<string, unknown> & {
+  templates: { default: { cells: unknown[] } };
+};
 
 /** The file with one thing changed at a path. */
 const changed = (path: FilePath, value: unknown) =>
@@ -246,6 +248,51 @@ describe("pageFileFindings", () => {
     ]);
   });
 
+  it("finds a version, a role and a widget's details that are not there, though the page would show others for them", () => {
+    const unknown = (what: string, name: string, near?: string) => ({ kind: "unknown", what, name, near });
+    expect(found(changed(["roles", "admin", "view"], "defualt"))).toEqual([
+      { at: ["roles", "admin", "view"], fault: unknown("version", "defualt", "default"), cell: undefined },
+    ]);
+    expect(found(changed(["roles", "admin", "viewCells", "small"], {}))).toEqual([
+      { at: ["roles", "admin", "viewCells", "small"], fault: unknown("version", "small"), cell: undefined },
+    ]);
+    expect(found(changed([...CELLS, 0, "template"], "small"))).toEqual([
+      { at: [...CELLS, 0, "template"], fault: { kind: "no-template", name: "small", has: ["default"] }, cell: "n" },
+    ]);
+    const outer = ["roles", "admin", "cells", "outer"];
+    expect(found(changed([...outer, "view"], "small"))).toEqual([
+      { at: [...outer, "view"], fault: { kind: "no-template", name: "small", has: ["default"] }, cell: "outer" },
+    ]);
+    expect(found(changed([...outer, "settings", "toString"], {}))).toEqual([
+      {
+        at: [...outer, "settings", "toString"],
+        fault: { kind: "no-template", name: "toString", has: ["default"] },
+        cell: "outer",
+      },
+    ]);
+    const known = pageFileFindings({ ...input, knownRoles: ["admins"] }, file);
+    expect(known).toMatchObject([{ at: ["roles", "admin"], fault: unknown("role", "admin", "admins") }]);
+  });
+
+  it("knows what is in a card by the key of each cell that shows the card", () => {
+    const cards = [at("a", { model: "widgets.demo.outer", widget: "box" }), ...file.templates.default.cells];
+    const said = (key: string, name: string) => ({
+      ...changed(["roles", "admin", "cells"], { [key]: { settings: { [name]: {} } } }),
+      templates: { default: layout(...cards) },
+    });
+    for (const key of ["a/inside", "outer/inside", "a/inside/deep", "outer/inside/deep"]) {
+      expect(found(said(key, "default")), key).toEqual([]);
+      expect(found(said(key, "big")), key).toMatchObject([{ fault: { kind: "no-template", name: "big" }, cell: key }]);
+    }
+    // … also of what only a role has in it, whichever of the two is said first.
+    const own = ["roles", "admin", "viewCells", "default"];
+    const cells = changed(own, {
+      "outer/own": { settings: { big: {} } },
+      outer: { settings: { default: { content: layout(at("own")) } } },
+    });
+    expect(found(cells)).toMatchObject([{ at: [...own, "outer/own", "settings", "big"], cell: "outer/own" }]);
+  });
+
   it("refuses details nothing shows, and details where they are not read", () => {
     expect(found({ ...file, widgets: { ...(file["widgets"] as object), "widgets.demo.gone": counts } })).toEqual([
       { at: ["widgets", "widgets.demo.gone"], fault: { kind: "unused" }, cell: undefined },
@@ -278,6 +325,14 @@ describe("pageFileFindings", () => {
     const cells = (wrong as unknown as { templates: { default: { cells: unknown[] } } }).templates.default.cells;
     const [after] = pageFileFindings(input, { ...wrong, templates: { default: layout(...[...cells].reverse()) } });
     expect(after?.at).not.toEqual(before?.at);
+    expect(after?.same).toBe(before?.same);
+  });
+
+  it("… and after there is more to choose from", () => {
+    const wrong = changed(["roles", "admin", "view"], "smal");
+    const [before] = pageFileFindings(input, wrong);
+    const [after] = pageFileFindings(input, setPath(wrong, ["templates", "small"], layout()));
+    expect([before, after].map((one) => (one?.fault as { near?: string }).near)).toEqual([undefined, "small"]);
     expect(after?.same).toBe(before?.same);
   });
 });

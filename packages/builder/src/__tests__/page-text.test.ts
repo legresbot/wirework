@@ -349,6 +349,96 @@ describe("what a text cannot say", () => {
     });
   });
 
+  it("what Import only warns about: a version, a role or a widget's details that are not there, at the line", () => {
+    const missing = (what: string, name: string, near?: string) => ({ kind: "unknown", what, name, near });
+    const admin = (file: Loose) => file.roles.admin;
+    const said: [(file: Loose) => unknown, object, (string | number)[]][] = [
+      [(file) => (admin(file).view = "admn"), missing("version", "admn", "admin"), ["roles", "admin", "view"]],
+      [
+        // The version that a role sees, called something else.
+        (file) => {
+          file.roles.manager.view = "compact";
+          file.templates.small = file.templates.compact;
+          delete file.templates.compact;
+        },
+        missing("version", "compact"),
+        ["roles", "manager", "view"],
+      ],
+      [
+        (file) => (admin(file).viewCells = { defualt: { title: { settings: { default: { label: "x" } } } } }),
+        missing("version", "defualt", "default"),
+        ["roles", "admin", "viewCells", "defualt"],
+      ],
+      [(file) => (file.roles.guest = { view: "compact" }), missing("role", "guest"), ["roles", "guest"]],
+      [
+        (file) => (inText(file.templates.default, "title").template = "big"),
+        { kind: "no-template", name: "big", has: ["default"] },
+        ["templates", "default", "cells", 0, "template"],
+      ],
+      [
+        (file) => (file.roles.manager.cells["card/inner"].view = "manger"),
+        { kind: "no-template", name: "manger", has: ["default", "manager"] },
+        ["roles", "manager", "cells", "card/inner", "view"],
+      ],
+      [
+        (file) => (admin(file).cells.title.settings.big = { label: "x" }),
+        { kind: "no-template", name: "big", has: ["default"] },
+        ["roles", "admin", "cells", "title", "settings", "big"],
+      ],
+    ];
+    const { input, read, text } = opened(EVERYONE);
+    const told = { ...input, checks: { ...checks, knownRoles: ["admin", "manager"] } };
+    const readTold = pageTextReader(told);
+    expect(readTold(text)).toEqual({});
+    for (const [edit, fault, at] of said) {
+      const typed = changedText(text, edit);
+      expect(readTold(typed).problem).toMatchObject({ kind: "in-page", fault, at });
+      const imported = importPageFile(
+        { viewModels: input.shown.viewModels, registry, layoutEngines, ...told.checks },
+        "demo",
+        typed,
+      );
+      expect("warnings" in imported && imported.warnings.length).toBeGreaterThan(0);
+    }
+    // A host that does not know its roles takes any.
+    expect(read(changedText(text, (file) => (file.roles.guest = { view: "compact" }))).problem).toBeUndefined();
+  });
+
+  it("… also what only Import finds: details that a widget of the same id has in one version alone", () => {
+    const source = trees();
+    (source.viewModels.pages["demo"] as Loose).compact.cells = [cellOf("title", "dial", "widgets.demo.short")];
+    (source.viewModels.widgets["demo"] as Loose).short = { default: levelled("Lvl"), big: levelled("LVL") };
+    expect(
+      problemOf({ saved: source }, (file) => (file.roles.admin.cells.title.settings.big = { label: "x" })),
+    ).toMatchObject({
+      fault: { kind: "refused", detail: expect.stringContaining('unknown template "big"') as string },
+      at: ["templates", "default", "cells", 0],
+    });
+    // … and what it warned about before may stay, wherever that stands now.
+    (source.viewModels.roles as Loose).admin.pages.demo.cells.title.settings.big = { label: "x" };
+    const { next } = edited({ saved: source }, (file) => file.templates.default.cells.reverse());
+    expect((next.viewModels.pages["demo"]?.["default"] as Loose).cells[2].id).toBe("title");
+  });
+
+  it("… nor is what was wrong with a role's settings new by which of two same cards stands first", () => {
+    const source = trees();
+    (source.viewModels.pages["demo"]?.["default"] as Loose).cells.push(cellOf("card2", "box", "widgets.demo.card"));
+    const admin = (tree: EditableTrees) => (tree.viewModels.roles as Loose).admin.pages.demo;
+    const { problem } = opened({ saved: source }).read(
+      changedText(opened({ saved: source }).text, (file) => {
+        file.roles.admin.cells["card2/inner"] = { settings: { deflt: { title: "Deep" } } };
+      }),
+    );
+    expect(problem).toMatchObject({
+      fault: { kind: "no-template", name: "deflt" },
+      at: ["roles", "admin", "cells", "card2/inner", "settings", "deflt"],
+    });
+    admin(source).cells["card2/inner"] = { settings: { deflt: { title: "Deep" } } };
+    admin(source).view = "admn";
+    const { next } = edited({ saved: source }, (file) => file.templates.default.cells.reverse());
+    expect((next.viewModels.pages["demo"]?.["default"] as Loose).cells[0].id).toBe("card2");
+  });
+
   it("a key that stands twice: one of the two would be lost without a word", () => {
     const { read, text } = opened(EVERYONE);
     const label = ["templates", "default", "cells", 0, "templates", "default", "label"];
@@ -577,7 +667,7 @@ describe("somebody who tries to get around it: an edit for a role", () => {
       fault: notYours("manager"),
       at: ["roles", "manager", "view"],
     });
-    expect(problemOf(ADMIN, (file) => (file.roles.manager.cells.title = { view: "x" }))).toMatchObject({
+    expect(problemOf(ADMIN, (file) => (file.roles.manager.cells.title = { view: "default" }))).toMatchObject({
       fault: notYours("manager"),
     });
     expect(problemOf(ADMIN, (file) => delete file.roles.manager)).toMatchObject({ fault: notYours("manager") });

@@ -36,13 +36,25 @@ import { deepMerge } from "./paths";
 import { STANDARD_PREDICATES, whenProblems } from "./predicates";
 import { actionArguments, withDefaultReactions } from "./reactions";
 import { contractProblems, type CheckRegistries, type ResolveCommon } from "./resolve";
+import { hasTemplate } from "./trees";
 
 /** A place in a page file: the keys and the indexes that lead to it from the top. */
 export type FilePath = readonly (string | number)[];
 
 /** The kinds of names a file uses that somebody has to have registered or declared. */
 export type FileWord =
-  "word" | "widget" | "engine" | "action" | "event" | "input" | "field" | "condition" | "appearance";
+  | "word"
+  | "widget"
+  | "engine"
+  | "action"
+  | "event"
+  | "input"
+  | "field"
+  | "condition"
+  | "appearance"
+  /** Of the page, by its name: what a role sees, and what it says of one alone. */
+  | "version"
+  | "role";
 
 /** What is wrong, as a fact: a UI says it in its own words. */
 export type FileFault =
@@ -75,7 +87,11 @@ export interface FileFinding {
 
 /** What the file is read with: the registries, and the page as it is — a widget's details may be there already. */
 export type FileCheckInput = Pick<ResolveCommon, "registry" | "layoutEngines"> &
-  CheckRegistries & { viewModels: ViewModels };
+  CheckRegistries & {
+    viewModels: ViewModels;
+    /** Every role the application has; absent, any name is one. */
+    knownRoles?: readonly string[] | undefined;
+  };
 
 type Cell = Record<string, unknown>;
 interface PlacedCell {
@@ -208,8 +224,8 @@ class FileCheck {
   /** The widget a model is shown by, from the first cell that names it. */
   readonly shownBy = new Map<string, string>();
   private readonly checked = new Set<string>();
-  /** The cells of the page by the key a role's settings use. */
-  private readonly cells = new Map<string, PlacedCell["cell"]>();
+  /** The cells of the page by the key a role's settings use: in each version there may be another one of the name. */
+  private readonly cells = new Map<string, PlacedCell["cell"][]>();
 
   constructor(
     private readonly input: FileCheckInput,
@@ -218,7 +234,9 @@ class FileCheck {
 
   report(at: FilePath, fault: FileFault, inside?: { cell: string; at: FilePath }): void {
     const tail = inside === undefined ? at : at.slice(inside.at.length);
-    const same = JSON.stringify([fault, inside?.cell, tail]);
+    // What there is besides may change, and the mistake is the one it was.
+    const facts = { ...fault, near: undefined, has: undefined };
+    const same = JSON.stringify([facts, inside?.cell, tail]);
     if (this.findings.some((found) => found.same === same && found.at.join() === at.join())) return;
     this.findings.push({ at, fault, same, ...(inside === undefined ? {} : { cell: inside.cell }) });
   }
@@ -285,6 +303,12 @@ class FileCheck {
     }
   }
 
+  /** A widget's details, from the file or as the page has them. */
+  private detailsOf({ model }: PlacedCell["cell"]): Record<string, unknown> | undefined {
+    const held = this.details.get(model)?.held ?? getPath(this.input.viewModels, model);
+    return isPlainObject(held) ? held : undefined;
+  }
+
   layout(raw: unknown, at: FilePath, above?: { key: string; path: string }, depth = 0): void {
     const { layoutEngines, registry } = this.input;
     const core = pageViewModelSchema.safeParse(raw);
@@ -325,20 +349,41 @@ class FileCheck {
       const inside = { cell: keyOf(id), at: place };
       if (ids.has(id)) this.report([...place, "id"], { kind: "same-id", id }, inside);
       ids.add(id);
-      this.cells.set(inside.cell, cell);
+      this.cells.set(inside.cell, [...(this.cells.get(inside.cell) ?? []), cell]);
       const definition = registry.get(widget);
       if (definition === undefined) this.unknown([...place, "widget"], "widget", registry.keys(), inside);
       const details = this.details.get(model);
-      const held = details?.held ?? getPath(this.input.viewModels, model);
-      if (!isPlainObject(held)) this.report([...place, "model"], { kind: "no-details" }, inside);
-      else if (held[name] == null && held["default"] == null) {
+      const held = this.detailsOf(cell);
+      if (held === undefined) this.report([...place, "model"], { kind: "no-details" }, inside);
+      else if (!hasTemplate(held, name)) {
         this.report([...place, "template"], { kind: "no-template", name, has: Object.keys(held) }, inside);
       }
-      if (details === undefined || definition === undefined || this.checked.has(model)) continue;
+      if (details === undefined || definition === undefined) continue;
+      if (this.checked.has(model)) {
+        this.nameWithin(definition, details, inside.cell, depth);
+        continue;
+      }
       this.checked.add(model);
       for (const [key, value] of Object.entries(details.held)) {
         // `null` is no template to anybody: the page is asked for another one.
         if (value != null) this.widget(definition, value, [...details.at, key], inside, depth);
+      }
+    }
+  }
+
+  /** A card that is shown a second time: nothing in it is judged again, and a role's settings know its cells by this one's key. */
+  private nameWithin(definition: AnyWidgetDefinition, { held, at }: Details, above: string, depth: number): void {
+    if (depth + 1 >= MAX_LAYOUT_DEPTH) return;
+    for (const raw of Object.values(held)) {
+      for (const setting of definition.contains ?? []) {
+        for (const { path, template } of layoutsUnder(setting, raw)) {
+          for (const { cell } of cellsAt(template, at)) {
+            const key = innerCellKey(above, path, cell.id);
+            this.cells.set(key, [...(this.cells.get(key) ?? []), cell]);
+            const [inner, details] = [this.input.registry.get(cell.widget), this.details.get(cell.model)];
+            if (inner !== undefined && details !== undefined) this.nameWithin(inner, details, key, depth + 1);
+          }
+        }
       }
     }
   }
@@ -464,20 +509,53 @@ class FileCheck {
     }
   }
 
-  /** What a role says of the page's cells: settings over a widget's own, and layouts put inside a card. */
+  /** What a role sees and what it says of the page's versions, by their names. */
+  role(role: string, { view, viewCells }: { view?: unknown; viewCells?: unknown }): void {
+    const { knownRoles } = this.input;
+    const at = ["roles", role];
+    if (knownRoles !== undefined && !knownRoles.includes(role)) {
+      this.report(at, { kind: "unknown", what: "role", name: role, near: nearest(role, knownRoles) });
+    }
+    const versionsOf = (holder: unknown): string[] => {
+      const templates = valueAt(holder, ["templates"]);
+      return isPlainObject(templates) ? Object.keys(templates) : [];
+    };
+    const own = [...versionsOf(this.file), ...versionsOf(valueAt(this.file, at))];
+    // Somebody who has several roles sees the versions of each: whether that helps this one is not judged here.
+    const roles = this.file["roles"];
+    const all = new Set([...own, ...Object.values(isPlainObject(roles) ? roles : {}).flatMap(versionsOf)]);
+    const version = (name: string, place: FilePath) => {
+      if (!all.has(name)) this.report(place, { kind: "unknown", what: "version", name, near: nearest(name, own) });
+    };
+    if (typeof view === "string") version(view, [...at, "view"]);
+    if (isPlainObject(viewCells)) for (const name of Object.keys(viewCells)) version(name, [...at, "viewCells", name]);
+  }
+
+  /** What a role says of the page's cells: which details of a widget, settings over them, and layouts put inside a card. */
   overlays(cells: unknown, at: FilePath): void {
     if (!isPlainObject(cells)) return;
-    for (const [key, entry] of Object.entries(cells)) {
-      const settings = isPlainObject(entry) ? entry["settings"] : undefined;
-      if (!isPlainObject(settings)) continue;
-      const cell = this.cells.get(key);
-      const definition = cell === undefined ? undefined : this.input.registry.get(cell.widget);
+    // What is inside a card is known once the card is, and its key is the longer one.
+    for (const [key, entry] of Object.entries(cells).sort(([one], [other]) => one.length - other.length)) {
+      if (!isPlainObject(entry)) continue;
+      const { view, settings } = entry;
+      const placed = this.cells.get(key) ?? [];
       const inside = { cell: key, at: [...at, key] };
-      for (const [name, said] of Object.entries(settings)) {
+      /** The cell of this key that has details of a name; said at the place, when there is none. */
+      const cellWith = (name: string, place: FilePath): PlacedCell["cell"] | undefined => {
+        const found = placed.find((cell) => hasTemplate(this.detailsOf(cell), name));
+        const held = placed.map((cell) => this.detailsOf(cell)).find((details) => details !== undefined);
+        if (found === undefined && held !== undefined) {
+          this.report(place, { kind: "no-template", name, has: Object.keys(held) }, inside);
+        }
+        return found;
+      };
+      if (typeof view === "string") cellWith(view, [...at, key, "view"]);
+      for (const [name, said] of Object.entries(isPlainObject(settings) ? settings : {})) {
         const place = [...at, key, "settings", name];
+        const cell = cellWith(name, place);
+        const definition = cell === undefined ? undefined : this.input.registry.get(cell.widget);
         if (cell === undefined || definition === undefined || !isPlainObject(said)) continue;
-        const base = this.details.get(cell.model)?.held ?? getPath(this.input.viewModels, cell.model);
-        const under = isPlainObject(base) ? plain(base[name]) : undefined;
+        const under = plain(this.detailsOf(cell)?.[name]);
         try {
           definition.viewModel.parse(under);
         } catch {
@@ -505,6 +583,7 @@ class FileCheck {
     }
   }
 }
+
 /** What is wrong with a page file, in the order it is read; nothing for one that says what this application has. */
 export function pageFileFindings(input: FileCheckInput, value: unknown): readonly FileFinding[] {
   const file = isPlainObject(value) ? value : {};
@@ -553,6 +632,7 @@ export function pageFileFindings(input: FileCheckInput, value: unknown): readonl
     }
   }
   for (const [role, held] of Object.entries(roles)) {
+    check.role(role, held);
     check.overlays(held.cells, ["roles", role, "cells"]);
     for (const [view, cells] of Object.entries(held.viewCells ?? {})) {
       check.overlays(cells, ["roles", role, "viewCells", view]);
