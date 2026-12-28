@@ -124,7 +124,7 @@ Feature: The whole page as text — each widget with what it reads, what it does
     And I open the whole page as text with Customize
     And I put '"id": "select-rows"' in the place of '"id": "select-page-size"' in the text
     Then the edit banner says "What you changed inside a card changes in every version."
-    And "Save as a new version…" behind the arrow beside Save is locked: "What is inside a card is the same in every version for everyone. Use Save."
+    And "Save as a new version…" behind the arrow beside Save is locked: "You changed what is inside a card. That is the same in every version for everyone. Use Save."
     When I save the page
     Then the cell "select-rows" shows its widget
 
