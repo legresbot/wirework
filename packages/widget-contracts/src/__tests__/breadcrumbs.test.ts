@@ -134,8 +134,16 @@ describe("filledHref — no value leads out of the application", () => {
     for (const href of ["/a/v1.2/.b", "/a/...", "/a?next=/../b"]) expect(filledHref(href, {})).toBe(href);
   });
 
+  it("gives none with a control character: a browser takes it off the end, and what is left may walk up", () => {
+    for (const href of ["/a/b/..\u0001", "/a/b/%2e%2e\u0000", "/a\u001F", "/a/\u007F/b", "/a/\u0085"]) {
+      expect(filledHref(href, {}), JSON.stringify(href)).toBeUndefined();
+    }
+    // As a value it is written out, and is a segment like any other.
+    expect(filledHref("/a/{x}", { x: "..\u0001" })).toBe("/a/..%01");
+  });
+
   it("gives only addresses the browser reads as they are written, segment by segment", () => {
-    const parts = ["/", "\\", ".", "%2e", "%2E", "a", "?", "#"];
+    const parts = ["/", "\\", ".", "%2e", "%2E", "a", "?", "#", "\u0001"];
     const grow = (text: string, left: number): string[] =>
       left === 0 ? [text] : [text, ...parts.flatMap((part) => grow(text + part, left - 1))];
     const read = grow("/a", 4).flatMap((written) => filledHref(written, {}) ?? []);

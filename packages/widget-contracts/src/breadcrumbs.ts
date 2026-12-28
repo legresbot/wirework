@@ -165,6 +165,9 @@ export function filledLabel(label: string, values: BreadcrumbValues): string | u
  */
 const DOTS = /^[^?#]*[/\\](?:\.|%2e){1,2}(?=[/\\?#]|$)/i;
 
+/** A browser takes these off the end of an address, and what is left may be such a segment after all. */
+const CONTROL = /\p{Cc}/u;
+
 /**
  * An address with its places filled, each value URL-encoded; undefined when a place has no value — and when what
  * comes out is no address of the application: the values may come from anywhere, so the result is checked, not only
@@ -178,7 +181,8 @@ export function filledHref(pattern: string, values: BreadcrumbValues): string | 
     // Half a character — an emoji cut in two — cannot be written into an address.
     return undefined;
   }
-  return href === undefined || DOTS.test(href) || !menuHrefSchema.safeParse(href).success ? undefined : href;
+  if (href === undefined || DOTS.test(href) || CONTROL.test(href)) return undefined;
+  return menuHrefSchema.safeParse(href).success ? href : undefined;
 }
 
 /** The values as they are once `value` is chosen at the crumb `key`: the crumbs behind it have none. */
