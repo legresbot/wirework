@@ -1,0 +1,101 @@
+/**
+ * The WHOLE PAGE as text (doc/ADR/0033-page-structure-as-text.md): the switch above the text, each widget found by the
+ * name it has on the page, what is said about where the caret is, and what is written there. The layout alone is
+ * structure.steps.ts; the two are one text field and one edit.
+ */
+import { expect, type Page } from "@playwright/test";
+import { createBdd } from "playwright-bdd";
+
+const { When, Then } = createBdd();
+
+const editor = (page: Page) => page.getByTestId("page-structure-text");
+const choice = (page: Page, name: string) => page.getByTestId("structure-view").getByRole("radio", { name });
+
+/** The switch's buttons lie over the radios they stand for: pressed by their words, as a person does. */
+async function show(page: Page, name: "Layout" | "Whole page"): Promise<void> {
+  await page.getByTestId("structure-view").getByText(name, { exact: true }).click();
+}
+
+/** Found with the panel above the text, `times` places on: what was found is selected, and the keyboard is in the text. */
+async function find(page: Page, words: string, times = 1): Promise<void> {
+  await page.getByTestId("structure-find-open").click();
+  const field = page.getByRole("textbox", { name: "Find" });
+  await field.fill(words);
+  for (let time = 0; time < times; time += 1) await field.press("Enter");
+  await field.press("Escape");
+  await expect(field).toHaveCount(0);
+}
+
+When("I open the whole page as text with Customize", async ({ page }) => {
+  await page.getByTestId("page-edit").click();
+  await expect(editor(page)).toBeVisible();
+  await show(page, "Whole page");
+  await expect(choice(page, "Whole page")).toBeChecked();
+});
+
+When("I show the whole page as text", async ({ page }) => {
+  await show(page, "Whole page");
+  await expect(choice(page, "Whole page")).toBeChecked();
+});
+
+/** Whether it is shown then is the next step's to say: a text that the page cannot take is asked about first. */
+When("I show the layout as text", async ({ page }) => {
+  await show(page, "Layout");
+});
+
+Then("there is one text to choose", async ({ page }) => {
+  await expect(editor(page)).toBeVisible();
+  await expect(page.getByTestId("structure-view")).toHaveCount(0);
+});
+
+Then("the whole page cannot be chosen: {string}", async ({ page }, reason: string) => {
+  await expect(choice(page, "Whole page")).toBeDisabled();
+  await expect(page.getByTestId("structure-view-hint")).toHaveText(reason);
+});
+
+/** A name is drawn in the text and is no part of it: only the ones in sight are there. */
+Then("the text names the widget {string}", async ({ page }, name: string) => {
+  await expect(editor(page).getByTestId("structure-name").filter({ hasText: name }).first()).toBeVisible();
+});
+
+When("I look for {string} in the text", async ({ page }, words: string) => {
+  await find(page, words);
+});
+
+Then("the line above the text says {string}", async ({ page }, words: string) => {
+  await expect(page.getByTestId("structure-said")).toContainText(words);
+});
+
+When(/^I put '(.*)' in the place of '(.*)' in the text$/, async ({ page }, is: string, was: string) => {
+  await find(page, was);
+  await page.keyboard.insertText(is);
+});
+
+When(
+  /^I put '(.*)' in the place of '(.*)' in the text, where it stands the (\d+)(?:st|nd|rd|th) time$/,
+  async ({ page }, is: string, was: string, times: string) => {
+    await find(page, was, Number(times));
+    await page.keyboard.insertText(is);
+  },
+);
+
+/** What is offered where the caret is, asked for with the keys for it and chosen. */
+When(/^I choose "(.*)" from what can stand in the place of '(.*)'$/, async ({ page }, option: string, was: string) => {
+  await find(page, was);
+  // From what was found to its end: into the text between the last two quotation marks.
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Control+Space");
+  await page.getByRole("option", { name: option }).click();
+});
+
+Then("the whole page marks {int} difference(s) from the saved one", async ({ page }, count: number) => {
+  await expect(page.getByTestId("structure-differences")).toHaveText(
+    new RegExp(`^(${count} differences? from the saved page|Difference \\d+ of ${count})$`),
+  );
+});
+
+Then("under its line the text says {string}", async ({ page }, words: string) => {
+  await expect(editor(page).getByTestId("structure-problem-at-line")).toHaveText(words);
+  await expect(page.getByTestId("page-structure-problem")).toContainText(words);
+});

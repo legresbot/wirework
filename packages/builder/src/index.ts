@@ -63,6 +63,9 @@ export type { EditContext, EditLocation, EditTarget, Op, OverlayTarget } from ".
 // Cells that come to a layout: a new widget, and a hidden one shown again where it was.
 export { hiddenCells, lastingCells, newWidget, placeOf, placeWidgetOp, restoreCellOp } from "./page-cells";
 export type { HiddenCell, NewWidget } from "./page-cells";
+// Whom an edit reaches beside those it is made for; and what of it no version has for itself.
+export type { Reach } from "./page-reach";
+export type { SharedInside } from "./page-copy";
 export { usePageEditing } from "./use-page-editing";
 export type { PageEditingInput, SaveOutcome, TemplateChoice } from "./use-page-editing";
 

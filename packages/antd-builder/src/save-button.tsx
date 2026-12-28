@@ -35,7 +35,9 @@ export function SaveButton({ toolbar, views, blockedBy, texts, ui }: SaveButtonP
       : [
           saveAsItem(toolbar, views, texts, ui, {
             testId: "save-as-new",
-            hint: filled(labels.saveAsHint, { name: viewTitle(shown, texts) }),
+            hint: filled(views.sharedInside === "also" ? labels.saveAsHintInside : labels.saveAsHint, {
+              name: viewTitle(shown, texts),
+            }),
           }),
         ];
   return (

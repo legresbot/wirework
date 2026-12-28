@@ -5,8 +5,22 @@
  * the page's, and is written with it: also the page's other views, where the text of the whole page changed them
  * (doc/ADR/0033-page-structure-as-text.md).
  */
-import { deletePath, getPath, setPath, type PageViewModel, type WidgetUserViewModel } from "@wirework/schema";
-import { putPageTemplate, putUserPageTemplate, putUserViewCells, shownView } from "@wirework/engine";
+import {
+  deletePath,
+  getPath,
+  isPlainObject,
+  setPath,
+  type PageViewModel,
+  type WidgetUserViewModel,
+} from "@wirework/schema";
+import {
+  foldViewCells,
+  layoutsUnder,
+  putPageTemplate,
+  putUserPageTemplate,
+  putUserViewCells,
+  shownView,
+} from "@wirework/engine";
 import { layoutIn } from "./page-cells";
 import { layersOf, overlayTargetOf, referencedModels, type EditContext } from "./page-edits";
 import { sameContent } from "./same-content";
@@ -41,6 +55,46 @@ export const reachesPage = (where: CopyContext, stored: EditableTrees, edited: E
     const now = getPath(edited.viewModels, model);
     return now !== undefined && !sameContent(getPath(stored.viewModels, model), now);
   });
+
+/** The layouts in what a widget is set to: a card's, each tab's. */
+const layoutsInside = (details: unknown): unknown[] =>
+  isPlainObject(details)
+    ? Object.keys(details)
+        .flatMap((setting) => layoutsUnder(setting, details))
+        .filter(({ template }) => isPlainObject(template) && typeof template["engine"] === "string")
+        .map(({ path, template }) => [path, template])
+    : [];
+
+/**
+ * What a copy would NOT have for itself: what is inside a card is the card's, and with it every version's
+ * (doc/ADR/0009-containers.md). `also`: it was changed beside what the copy keeps. `alone`: the shown version is as it
+ * is stored, so that a copy of it and the version it is made from would be the same.
+ */
+export type SharedInside = "also" | "alone";
+
+export function sharedInside(
+  where: CopyContext,
+  stored: EditableTrees,
+  edited: EditableTrees,
+): SharedInside | undefined {
+  if (stored.viewModels === edited.viewModels) return undefined;
+  const changed = [...referencedModels(where, stored)].some((model) => {
+    const [was, is] = [getPath(stored.viewModels, model), getPath(edited.viewModels, model)];
+    if (!isPlainObject(was) || !isPlainObject(is)) return false;
+    return Object.keys({ ...was, ...is }).some(
+      (name) => !sameContent(layoutsInside(was[name]), layoutsInside(is[name])),
+    );
+  });
+  if (!changed) return undefined;
+  /** What is the shown version's alone: its layout, and what a role's or a person's has inside its cards. */
+  const versionIn = (source: EditableTrees) => {
+    const at = { ...where, at: undefined };
+    const layers = layersOf(at, source);
+    const name = shownView(source.viewModels, layers, where.page);
+    return [layoutIn(at, source)?.template, name === undefined ? {} : (foldViewCells(layers, where.page, name) ?? {})];
+  };
+  return sameContent(versionIn(stored), versionIn(edited)) ? "alone" : "also";
+}
 
 /** The views as an edit leaves them, but for the one it was of: that is as it is stored, or not there at all. */
 function withStored<T>(of: string | undefined, stored: Record<string, T> = {}, edited: Record<string, T> = {}) {

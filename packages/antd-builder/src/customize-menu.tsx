@@ -61,12 +61,13 @@ const changesEveryVersion = ({ editing, crumbs, audience }: PageToolbarState): b
  */
 export function saveAsItem(
   toolbar: PageToolbarState,
-  { editLock, canShare }: PageViewsState,
+  { editLock, canShare, sharedInside }: PageViewsState,
   texts: CustomizeTexts,
   ui: CustomizeUi,
   { testId, hint }: { testId: string; hint?: string },
 ): Items[number] {
-  const inEveryVersion = changesEveryVersion(toolbar) ? texts.sharedContent : undefined;
+  // In the whole page's text it can be changed too, alone or with the version's own layout (doc/ADR/0033).
+  const inEveryVersion = changesEveryVersion(toolbar) || sharedInside === "alone" ? texts.sharedContent : undefined;
   const noView = canShare ? undefined : texts.problems["no-view"];
   const lock = editLock !== undefined ? texts.editLocks[editLock] : (noView ?? inEveryVersion);
   return {

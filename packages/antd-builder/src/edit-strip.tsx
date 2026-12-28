@@ -48,6 +48,8 @@ export interface EditStripProps {
   history: EditHistory | undefined;
   onAddWidget: (() => void) | undefined;
   cellTitle: CellTitle;
+  /** What a page of the application is called, by its name in the view models. */
+  pageTitle: ((page: string) => string | undefined) | undefined;
   texts: CustomizeTexts;
   ui: CustomizeUi;
   /** The layout engine's choice, while the layout is empty; and the three dots. */
@@ -127,13 +129,14 @@ export function EditStrip({
   history,
   onAddWidget,
   cellTitle,
+  pageTitle,
   texts,
   ui,
   engine,
   menu,
 }: EditStripProps) {
   const { labels } = texts;
-  const { pendingChanges } = toolbar;
+  const { pendingChanges, alsoRoles = [], alsoPages = [] } = toolbar;
   const alsoEveryone = audience.kind === "role" && toolbar.reachesEveryone;
   const problem = structure?.problem;
   const inText = structure?.open === true;
@@ -163,6 +166,11 @@ export function EditStrip({
           {forAudience(texts.whoSees, audience)}
           {apart.length === 0 ? null : ` ${filled(labels.rolesApart, { roles: apart.join(", ") })}`}
           {alsoEveryone ? ` ${texts.alsoEveryone.whoSees}` : null}
+          {alsoRoles.length === 0 ? null : ` ${filled(texts.alsoRoles.whoSees, { roles: alsoRoles.join(", ") })}`}
+          {views?.sharedInside === undefined ? null : ` ${texts.sharedContentChanged}`}
+          {alsoPages.length === 0
+            ? null
+            : ` ${filled(texts.alsoPages, { pages: alsoPages.map((page) => pageTitle?.(page) ?? page).join(", ") })}`}
           {version === undefined ? null : <span data-testid="edit-banner-note"> {version}</span>}
         </span>
         <span>

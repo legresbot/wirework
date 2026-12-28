@@ -513,7 +513,7 @@
 }
 
 /*
- * Where the caret is, in words, between the text and what is above it. Two lines, and four where they are short: the
+ * Where the caret is, in words, between the text and what is above it. Two lines, and five where they are short: the
  * text under it does not move from one place to the next; what is longer is scrolled to.
  */
 .ww-structure-said {
@@ -537,13 +537,15 @@
 
 .ww-structure-said code {
   padding: 0 0.25rem;
+  /* No higher than the words beside it: two lines are two lines. */
+  line-height: 1;
   border-radius: 0.25rem;
   background: var(--ant-color-fill-tertiary, rgba(0, 0, 0, 0.04));
 }
 
 @media (max-width: 40rem) {
   .ww-structure-said {
-    height: 4lh;
+    height: 5lh;
   }
 }
 

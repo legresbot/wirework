@@ -45,6 +45,13 @@ export interface CustomizeTexts {
    * Save, after it — and after it is saved as a new view.
    */
   alsoEveryone: { whoSees: string; saveFor: string; saved: string; savedAs: string };
+  /**
+   * An edit that also changed what other ROLES have for themselves, in the whole page's text: in the strip, behind what
+   * Save says — for one of them, for several —, and after it. `{roles}` are their names.
+   */
+  alsoRoles: { whoSees: string; saveForOne: string; saveFor: string; saved: string };
+  /** An edit of a widget that OTHER PAGES show too, by their names, `{pages}`. */
+  alsoPages: string;
   /** What follows from a new view, a copy or an imported one: said in its dialog, and once it is there. Empty: nothing to say. */
   newView: ByAudience;
   newViewDone: ByAudience;
@@ -71,6 +78,8 @@ export interface CustomizeTexts {
   notOwnView: string;
   /** Why an edit for everyone of what is INSIDE a widget is not saved as a new version: there is one such layout, for every version. */
   sharedContent: string;
+  /** Said in the strip once such a layout is among what an edit changed. */
+  sharedContentChanged: string;
   /** What was just done, said for a moment; `{name}` is filled in. */
   done: Record<PageViewDone["kind"], string>;
   copied: string;
@@ -132,6 +141,8 @@ export interface CustomizeTexts {
     /** The arrow beside Save — its name for a screen reader —, and what "Save as a new version…" behind it says of the version shown. */
     saveOthers: string;
     saveAsHint: string;
+    /** … where something inside a card was changed as well. */
+    saveAsHintInside: string;
     rename: string;
     share: string;
     importView: string;
@@ -285,6 +296,13 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     saved: "Saved for the {role} role. What a widget reads or does is changed for everyone.",
     savedAs: "What a widget reads or does is changed for everyone.",
   },
+  alsoRoles: {
+    whoSees: "You also changed what these roles see: {roles}.",
+    saveForOne: "and the {roles} role",
+    saveFor: "and the roles {roles}",
+    saved: "What these roles see is changed too: {roles}.",
+  },
+  alsoPages: "A widget you changed is on other pages too and changes there: {pages}.",
   newView: {
     me: "",
     everyone: "It goes into everybody's list, where each person can choose it.",
@@ -372,6 +390,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
   },
   notOwnView: "Only versions made for this audience can be renamed or deleted — save a copy to change this one",
   sharedContent: "What is inside a card is the same in every version for everyone. Use Save.",
+  sharedContentChanged: "What you changed inside a card changes in every version.",
   done: {
     "save-as": "Saved the version “{name}”",
     rename: "Renamed the version to “{name}”",
@@ -435,6 +454,8 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     saveAs: "Save as a new version…",
     saveOthers: "Other ways to save",
     saveAsHint: "You give it a name. “{name}” keeps its layout. What you set in a widget changes in every version.",
+    saveAsHintInside:
+      "You give it a name. “{name}” keeps its layout. What you set in a widget, and what is inside a card, changes in every version.",
     rename: "Rename…",
     share: "Share as a file…",
     importView: "Import a version…",

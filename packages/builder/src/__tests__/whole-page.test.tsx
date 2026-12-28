@@ -461,6 +461,61 @@ describe("whom Save reaches", () => {
 });
 
 describe("saved as a new version", () => {
+  /** What is inside the card of the page's text; the page's own cells are said before it. */
+  const inCard = (said: Loose) => said.templates.default.cells[1].templates.default.content;
+
+  it("tells what is inside a card from what a version has for itself: alone, or beside it", () => {
+    const { begin, type, structure, result } = setup();
+    const shared = () => result.current.views.sharedInside;
+    begin();
+    expect(shared()).toBeUndefined();
+    type((said) => (labelOf(said).label = "Two"));
+    expect(shared()).toBeUndefined();
+    type((said) => (inCard(said).cells[0].templates.default.label = "Said inside"));
+    expect(shared()).toBeUndefined();
+    type((said) => inCard(said).cells.push(cell({ id: "again", model: "widgets.demo.inside" })));
+    expect(structure().problem).toBeUndefined();
+    expect(shared()).toBe("alone");
+    type((said) => said.templates.default.cells.reverse());
+    expect(shared()).toBe("also");
+  });
+
+  it("… and a card that is new or taken off is the version's own, with what is in it", () => {
+    const { begin, type, structure, result } = setup();
+    begin();
+    type((said) => said.templates.default.cells.pop());
+    expect(structure().problem).toBeUndefined();
+    expect(result.current.views.sharedInside).toBeUndefined();
+    type((said) =>
+      said.templates.default.cells.push({
+        ...cell({ id: "other", widget: "box", model: "widgets.demo.other" }),
+        templates: { default: { title: "Other", content: { engine: "list", cells: [boxed] } } },
+      }),
+    );
+    expect(structure().problem).toBeUndefined();
+    expect(result.current.views.sharedInside).toBeUndefined();
+  });
+
+  it("… for a role: what it has inside a card for itself is its version's, what everybody has is not", () => {
+    const stored = trees();
+    const page = (stored.viewModels as Loose).roles.admin.pages.demo;
+    page.templates.admin.cells.push(cell({ id: "card", widget: "box", model: "widgets.demo.card" }));
+    const empty = { engine: "list", cells: [] };
+    page.viewCells = { admin: { card: { settings: { default: { content: { engine: "list", cells: [boxed] } } } } } };
+    const own = setup({ ...ADMIN, trees: stored });
+    own.begin();
+    own.type((said) => (said.roles.admin.viewCells.admin.card.settings.default.content = empty));
+    expect(own.structure().problem).toBeUndefined();
+    expect(own.result.current.views.sharedInside).toBeUndefined();
+    const all = setup({ ...ADMIN, trees: stored });
+    all.begin();
+    all.type((said) => (said.roles.admin.templates.admin.cells[1].templates.default.content = empty));
+    expect(all.structure().problem).toBeUndefined();
+    expect(all.result.current.views.sharedInside).toBe("alone");
+    all.type((said) => (said.roles.admin.viewCells.admin.card.settings.default.content = empty));
+    expect(all.result.current.views.sharedInside).toBe("also");
+  });
+
   it("keeps what the text changed in other versions and roles; the version it was of stays as it was", () => {
     const stored = trees();
     const [one] = (stored.viewModels as Loose).pages.demo.default.cells;

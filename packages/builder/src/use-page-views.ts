@@ -50,7 +50,7 @@ import {
   type ViewFileDoor,
 } from "./page-views";
 import type { Commit, EditableTrees } from "./use-commit";
-import { reachesPage, withCopy } from "./page-copy";
+import { reachesPage, sharedInside as sharedInsideOf, withCopy } from "./page-copy";
 import {
   isUnnamedView,
   originalUserPage,
@@ -330,6 +330,12 @@ export function usePageViews({
     [copying, target, shownTrees, where, trees],
   );
 
+  /** What an open edit changed inside a card, which every version has: said beside a copy, or why there is none to make. */
+  const sharedInside = useMemo(
+    () => (shownTrees === undefined ? undefined : sharedInsideOf(where, trees, shownTrees)),
+    [where, trees, shownTrees],
+  );
+
   /**
    * What the open panel asks for, checked; a refusal stays on the panel, a success closes it. A UI that calls a view
    * nobody named by words of its own ("Original page") says which names those are: nobody gives a view one of them.
@@ -519,6 +525,11 @@ export function usePageViews({
     submitUnless,
     /** While a name for a copy is asked for: saved for everyone, it changes the page they have now, too. */
     copyReachesPage,
+    /**
+     * An open edit changed what is inside a card, which every version has: `also` beside what a copy would keep apart,
+     * or `alone` — then a copy and the version it is made from would be the same, and Save is the one way to keep it.
+     */
+    sharedInside,
     remove,
     close,
     /** The last action that succeeded, to confirm it to the user. */

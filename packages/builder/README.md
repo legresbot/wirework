@@ -271,7 +271,8 @@ are kept.
   `wiring` is `"locked"` where none is written, `"everyones"` where a role's
   edit changes it for everyone. `reachesEveryone` says that such a change
   waits for Save — give it to `usePageToolbar`, whose UI says whom Save is
-  for. `changesBeside` counts what is not the layout's own — a widget's
+  for. A host with the page's text gives it `usePageStructure`'s `reach`
+  instead: everyone, the other roles and the other pages that Save reaches. `changesBeside` counts what is not the layout's own — a widget's
   settings; a layout that is the saved one again leaves only those unsaved.
   With `at`
   (doc/ADR/0009-containers.md — a chain of containers, `card-1`,
@@ -300,6 +301,17 @@ are kept.
   first, `redo` gives it back. Use its `save`, `pendingChanges`, `shownTrees`,
   `undo` and `redo` in place of the session's, and `edit` for the button that
   begins an edit.
+  With `wholePage` in what `usePageEditing` is given — a host's administrators,
+  as for Export and Import — the text can also be the WHOLE PAGE, every widget
+  with its details in its place: `showView("page")` and `showView("layout")` lead
+  from one text to the other (`view`), both of one edit. It is offered for
+  everyone and for a role that `rewires`, never for oneself: `wholePage` of what
+  the hook returns is `"offered"`, `"own"` (locked, for an administrator) or
+  undefined. `pageTextReader` and `wholePageText` are the same without a hook: they
+  take what `importPageFile` takes and no more, and refuse another role's part.
+  `usePageViews().sharedInside` says that something inside a container was
+  changed, which no version has for itself: `"also"`, or `"alone"` — then a copy
+  would be the same as the version it is made from.
 - `useBuilder` — the layout being built (the page, or the one `at` a chain),
   its engine choice while it is empty, and placing a widget AT ONCE, with no
   edit open — a container's layouts started empty on the same engine, its

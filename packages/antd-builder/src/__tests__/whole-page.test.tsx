@@ -49,8 +49,8 @@ const press = (name: string | RegExp) => fireEvent.click(button(name));
 const choice = (name: string) => screen.getByRole<HTMLInputElement>("radio", { name });
 const show = (name: "Layout" | "Whole page") => act(() => choice(name).click());
 /** What the person puts in the place of some words of the text. */
-const write = (was: string, is: string) => {
-  const from = text().indexOf(was);
+const write = (was: string, is: string, after = "") => {
+  const from = text().indexOf(was, text().indexOf(after));
   if (from < 0) throw new Error(`the text has no ${was}`);
   act(() =>
     shownText().dispatch({
@@ -267,6 +267,97 @@ describe("the whole page", () => {
     act(() => void fireEvent.keyDown(field, { key: "Enter" }));
     expect(shownText().state.selection.main.from).toBe(text().indexOf('"orders"'));
     expect(text().indexOf('"orders"')).toBeLessThan(text().indexOf('"small"'));
+  });
+});
+
+describe("whom Save reaches", () => {
+  const toast = async (words: string) => expect(await screen.findByText(words)).toBeDefined();
+  const saveAs = async () => {
+    press("Other ways to save");
+    return screen.findByTestId("save-as-new");
+  };
+  const locked = (item: HTMLElement) => item.closest("[role=menuitem]")?.getAttribute("aria-disabled") === "true";
+  /** Two roles with a version each, beside the ones for everyone. */
+  const twoRoles = () => {
+    const trees = versions();
+    const admin = trees.viewModels.roles?.["admin"] ?? {};
+    trees.viewModels.roles = { admin, qa: structuredClone(admin) };
+    return trees;
+  };
+  /** The page with a card: the counter "Visits" stands inside it, and "Orders" beside it. */
+  const withCard = () => {
+    const trees = twoCounters();
+    const card = { id: "card", widget: "panels", model: "widgets.card", template: "default" };
+    trees.viewModels.pages["demo"] = {
+      ...trees.viewModels.pages["demo"],
+      default: { engine: "list", cells: [placed("orders"), card] },
+    };
+    const content = { engine: "list", cells: [placed("visits")] };
+    trees.viewModels.widgets["card"] = { default: { panels: [{ key: "first", label: "First", content }] } };
+    return trees;
+  };
+
+  it("names a role whose part was changed too: in the strip, on Save and after it", async () => {
+    await open();
+    show("Whole page");
+    write('"label": "Orders"', '"label": "Sales"');
+    expect(button("Save for everyone")).toBeDefined();
+    write('"id": "visits"', '"id": "guests"', '"admin": {');
+    expect(strip()).toContain("You also changed what these roles see: admin.");
+    press("Save for everyone and the admin role");
+    await toast("Saved. This is now everyone's page. What these roles see is changed too: admin.");
+  });
+
+  it("… and each of them, where there are several", async () => {
+    await open({ trees: twoRoles() });
+    show("Whole page");
+    write('"id": "visits"', '"id": "guests"', '"admin": {');
+    write('"id": "visits"', '"id": "guests"', '"qa": {');
+    expect(strip()).toContain("You also changed what these roles see: admin, qa.");
+    expect(button("Save for everyone and the roles admin, qa")).toBeDefined();
+  });
+
+  it("… where the edit is saved as a new version as well, before and after it", async () => {
+    await open();
+    show("Whole page");
+    write('"id": "visits"', '"id": "guests"');
+    write('"id": "visits"', '"id": "guests"', '"admin": {');
+    fireEvent.click(await saveAs());
+    fireEvent.change(await screen.findByTestId("view-name"), { target: { value: "guests" } });
+    expect(screen.getByTestId("view-also").textContent).toContain("You also changed what these roles see: admin.");
+    fireEvent.click(screen.getByTestId("view-apply"));
+    expect(await screen.findByText(/What these roles see is changed too: admin\./)).toBeDefined();
+  });
+
+  it("names the other pages that show a widget which was changed, as the application calls them", async () => {
+    const trees = twoCounters();
+    trees.viewModels.pages["runs"] = { default: { engine: "list", cells: [placed("orders")] } };
+    trees.viewModels.pages["spare"] = { default: { engine: "list", cells: [placed("orders")] } };
+    const pageTitle = (page: string) => (page === "runs" ? "All runs" : undefined);
+    await open({ trees, bar: { pageTitle } });
+    show("Whole page");
+    write('"label": "Visits"', '"label": "Guests"');
+    expect(strip()).not.toContain("other pages");
+    write('"label": "Orders"', '"label": "Sales"');
+    expect(strip()).toContain("A widget you changed is on other pages too and changes there: All runs, spare.");
+  });
+
+  it("is every version, for what is inside a card: that alone is no new version, and with the layout it is said", async () => {
+    await open({ trees: withCard() });
+    show("Whole page");
+    write('"label": "Orders"', '"label": "Sales"');
+    expect(strip()).not.toContain("inside a card");
+    write('"id": "visits"', '"id": "guests"');
+    expect(strip()).toContain("What you changed inside a card changes in every version.");
+    const item = await saveAs();
+    expect(item.textContent).toContain("What is inside a card is the same in every version for everyone. Use Save.");
+    expect(locked(item)).toBe(true);
+    write('"id": "orders"', '"id": "sales"');
+    const offered = screen.getByTestId("save-as-new");
+    expect(offered.textContent).toContain(
+      "What you set in a widget, and what is inside a card, changes in every version.",
+    );
+    expect(locked(offered)).toBe(false);
   });
 });
 

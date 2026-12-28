@@ -13,6 +13,7 @@ import { ROLE_NAME } from "@wirework/schema";
 import { chainSteps } from "@wirework/engine";
 import type { EditLock, EngineLock, OverlayLock } from "./locks";
 import { roleOf, type EditTarget } from "./page-edits";
+import type { Reach } from "./page-reach";
 
 /** Why a role name typed in the toolbar cannot be added yet — or nothing, when it can (doc/ADR/0012-roles.md). */
 export function roleNameProblem(name: string, known: readonly string[]): string | undefined {
@@ -69,6 +70,11 @@ export interface PageToolbarInput {
    * (`usePageEditing().reachesEveryone`). The strip, Save and what is said after it then say so.
    */
   reachesEveryone?: boolean | undefined;
+  /**
+   * Whom Save would reach beside those the edit is for: everyone, other roles, other pages (`usePageStructure().reach`,
+   * with what is typed in the text; `usePageEditing().reach` for a host without one). It says `reachesEveryone` too.
+   */
+  reach?: Reach | undefined;
   /** A widget is set up in the form for new ones and not on the page (`usePageEditing().unplaced`): what would leave it out asks first. */
   unplaced?: boolean | undefined;
   editLock: EditLock | undefined;
@@ -116,6 +122,7 @@ export function usePageToolbar({
   editing,
   pendingChanges,
   reachesEveryone = false,
+  reach,
   unplaced = false,
   editLock,
   ownEditLock,
@@ -193,7 +200,10 @@ export function usePageToolbar({
     mode: editing ? ("editing" as const) : ("view" as const),
     editing,
     pendingChanges,
-    reachesEveryone,
+    reachesEveryone: reachesEveryone || reach?.everyone === true,
+    /** Other roles whose own part of the page was changed, and other pages that show a widget which was. */
+    alsoRoles: reach?.roles ?? [],
+    alsoPages: reach?.pages ?? [],
     unplaced,
     editLock,
     edit: onEdit,

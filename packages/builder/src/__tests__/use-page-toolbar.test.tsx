@@ -32,6 +32,44 @@ describe("audienceOf", () => {
   });
 });
 
+describe("usePageToolbar — whom Save reaches", () => {
+  const reached = (more: Partial<PageToolbarInput>) => {
+    const { result } = renderHook(() =>
+      usePageToolbar({
+        page: "demo",
+        engines: ["list"],
+        engine: "list",
+        engineLock: "configured",
+        onSelectEngine: vi.fn(),
+        pendingChanges: 0,
+        onEdit: vi.fn(),
+        onSave: vi.fn(),
+        onCancel: vi.fn(),
+        editing: true,
+        editLock: undefined,
+        overlay: false,
+        overlayLock: undefined,
+        onToggleOverlay: vi.fn(),
+        target: "base",
+        ...more,
+      }),
+    );
+    const { reachesEveryone, alsoRoles, alsoPages } = result.current;
+    return { reachesEveryone, alsoRoles, alsoPages };
+  };
+
+  it("is nobody else where the host says nothing", () => {
+    expect(reached({})).toEqual({ reachesEveryone: false, alsoRoles: [], alsoPages: [] });
+  });
+
+  it("is what the edit says of it, whichever way the host tells that everyone is among them", () => {
+    const reach = { everyone: true, roles: ["admin"], pages: ["runs"] };
+    expect(reached({ reach })).toEqual({ reachesEveryone: true, alsoRoles: ["admin"], alsoPages: ["runs"] });
+    expect(reached({ reachesEveryone: true }).reachesEveryone).toBe(true);
+    expect(reached({ reachesEveryone: false, reach }).reachesEveryone).toBe(true);
+  });
+});
+
 describe("usePageToolbar — the audience", () => {
   const toolbar = (target: EditTarget, more: Partial<PageToolbarInput> = {}) => {
     const onToggleOverlay = vi.fn();

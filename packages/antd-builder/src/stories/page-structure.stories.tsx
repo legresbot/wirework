@@ -518,3 +518,117 @@ export const SavedMeanwhile: Story = {
     await expect(inside.getByTestId("structure-compare-problem")).not.toBeEmptyDOMElement();
   },
 };
+
+/* ---- the whole page as text ---- */
+
+/** A page that the role "admin" sees in a version of its own. */
+const pageWithRole = (): EditableTrees => {
+  const { viewModels, userViewModels } = twoCounters();
+  const placed = (id: string) => ({ id, widget: "counter", model: `widgets.${id}`, template: "default" });
+  const admin = { engine: "list", cells: [placed("visits"), placed("orders")] };
+  return {
+    viewModels: { ...viewModels, roles: { admin: { pages: { demo: { view: "admin", templates: { admin } } } } } },
+    userViewModels,
+  };
+};
+type Screen = Pick<
+  ReturnType<typeof within>,
+  "getByRole" | "findByRole" | "getByTestId" | "queryAllByTestId" | "queryAllByRole"
+>;
+const names = (canvas: Screen): (string | null)[] =>
+  canvas.queryAllByTestId("structure-name").map((name: HTMLElement) => name.textContent);
+
+/** Everyone's page begun, with the text of all of it: the switch, and the field it leads to. */
+async function wholePage(canvas: Screen): Promise<HTMLElement> {
+  await events.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
+  await events.click(await canvas.findByRole("radio", { name: "Whole page" }));
+  return canvas.findByRole("textbox", { name: "The whole page" });
+}
+/** Some words of the text put in the place of others: found with Find, `times` places on, which leaves them selected. */
+async function change(canvas: Screen, was: string, is: string, times = 1) {
+  await events.click(canvas.getByTestId("structure-find-open"));
+  await events.click(await canvas.findByRole("textbox", { name: "Find" }));
+  await events.paste(was);
+  await events.keyboard("{Enter}".repeat(times));
+  await events.keyboard("{Escape}");
+  await events.paste(is);
+}
+
+/**
+ * An administrator's: each widget's name stands at its place, with everything the widget is set to; another role's part
+ * is put away, and Save names the role once that part was changed as well.
+ */
+export const TheWholePage: Story = {
+  args: { wholePage: true, trees: pageWithRole() },
+  play: async ({ canvas, args }) => {
+    const text = await wholePage(canvas);
+    await waitFor(() => expect(names(canvas)).toEqual(expect.arrayContaining(["Visits Counter", "Orders Counter"])));
+    await expect(text).toHaveTextContent('"label": "Visits"');
+    await expect(said(canvas)).toHaveTextContent("Nothing differs from the saved page");
+
+    await change(canvas, '"label": "Visits"', '"label": "Guests"');
+    await waitFor(() => expect(names(canvas)).toContain("Guests Counter"));
+    await expect(said(canvas)).toHaveTextContent("Difference 1 of 1");
+    await expect(canvas.getByTestId("structure-said")).toHaveTextContent("Guests");
+    await expect(canvas.getByRole("button", { name: "Save for everyone" })).toBeEnabled();
+
+    // The same widget once more: where the role sees it, in a part of the text that was put away.
+    await change(canvas, '"id": "orders"', '"id": "sales"', 2);
+    await events.click(await canvas.findByRole("button", { name: "Save for everyone and the admin role" }));
+    await expect(args.onCommit).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** What the page cannot take is said under its line, as well as in the strip, and gone once it is put right. */
+export const AMistakeInTheWholePage: Story = {
+  args: { wholePage: true },
+  play: async ({ canvas }) => {
+    const text = await wholePage(canvas);
+    await change(canvas, '"widget": "counter"', '"widget": "countre"');
+    const words = "There is no kind of widget called “countre”. Did you mean “counter”?";
+    const mistake = await within(text).findByText(words);
+    await expect(mistake).toBeVisible();
+    await expect(mistake.getBoundingClientRect().left).toBeGreaterThan(text.getBoundingClientRect().left);
+    await expect(canvas.getByTestId("page-structure-problem")).toHaveTextContent(words);
+    await expect(canvas.getByTestId("page-save")).toBeDisabled();
+    await undoKey();
+    await waitFor(() => expect(within(text).queryByText(words)).toBeNull());
+    await expect(canvas.getByRole("button", { name: "Done" })).toBeEnabled();
+  },
+};
+
+/** On a phone's width the switch, Find and the line about the caret have room, and no line of the text goes out of it. */
+export const TheWholePageInANarrowWindow: Story = {
+  args: { wholePage: true, trees: pageWithRole() },
+  play: async ({ canvas }) => {
+    const text = await wholePage(canvas);
+    const section: unknown = text.closest(".ww-structure");
+    const scroller: unknown = text.closest(".cm-scroller");
+    if (!(section instanceof HTMLElement && scroller instanceof HTMLElement)) throw new Error("no editor");
+    section.style.width = "22rem";
+    await events.click(canvas.getByTestId("structure-find-open"));
+    const find = await canvas.findByRole("textbox", { name: "Find" });
+    await waitFor(() => expect(scroller.scrollWidth).toBe(scroller.clientWidth));
+    const { left, right } = section.getBoundingClientRect();
+    const panel = find.closest(".cm-search");
+    const controls = [...(panel?.querySelectorAll("input, button") ?? []), canvas.getByTestId("structure-said")];
+    await expect(controls.length).toBeGreaterThan(3);
+    for (const control of controls) {
+      const box = control.getBoundingClientRect();
+      await expect(box.left).toBeGreaterThanOrEqual(left);
+      await expect(box.right).toBeLessThanOrEqual(right + 1);
+    }
+  },
+};
+
+/** In an administrator's edit for themselves the whole page is not theirs to change: the switch is there, with the reason. */
+export const TheWholePageIsNotForOneself: Story = {
+  args: { wholePage: true, target: "user" },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for me/ }));
+    await field(canvas);
+    await expect(canvas.getByRole("radio", { name: "Whole page" })).toBeDisabled();
+    await expect(canvas.getByTestId("structure-view-hint")).toBeVisible();
+    await expect(canvas.getByTestId("structure-view-hint")).toHaveTextContent(/is the same for everybody/);
+  },
+};

@@ -101,6 +101,21 @@ the parts for a test (below), where a page has several texts. `undoneByCaller` i
 for a caller with an Undo of its own over what changes `value`: the text's Undo
 begins again there, where it otherwise still takes back what was typed before.
 
+A caller who knows what stands where in a text in JSON gives `places`: each is a
+path into the JSON (`["cells", 0, "id"]`).
+
+| `places`                    | What the editor does with it                                              |
+| --------------------------- | ------------------------------------------------------------------------- |
+| `names`                     | draws a name at the end of the place's first line; Find knows it          |
+| `foldedAtFirst`, `foldedAs` | puts these places away when the text opens, and what stands in their room |
+| `opensAt`, `findsFirstIn`   | where the text opens, and where Find looks first                          |
+| `problemAt`                 | says `problem` under this place's line, too                               |
+| `suggest`                   | is asked what could be written at the caret, and offers it                |
+| `onCaret`                   | is told which place the caret is in                                       |
+
+`above` is shown between the buttons and the text. `controls` is a ref with
+`find()`, for a button that opens Find.
+
 ## A language more
 
 Its name in `TEXT_LANGUAGES` (`src/contracts.ts`) and its entry in
@@ -113,6 +128,7 @@ Its name in `TEXT_LANGUAGES` (`src/contracts.ts`) and its entry in
 `text-editor-undo` (one for each group of changed lines, with `data-kind`),
 `text-editor-differences` (which one it is, or how many there are),
 `text-editor-previous`, `-next` and `-bring-back` (in the dialog too),
+`text-editor-name` (a name drawn in the text), `text-editor-problem-at-line`,
 `text-editor-compare-open`; the dialog's `text-editor-compare`, `-compare-now` and `-compare-with` (its two sides),
 `-compare-differences`, `-compare-problem` and `-compare-grip` (with
 `data-edge`). The comparison on a page: `text-comparison`, `-now`,

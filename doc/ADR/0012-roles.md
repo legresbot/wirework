@@ -318,6 +318,10 @@ save is for the host's server.
     cell, and once such a change waits the strip, Save and the toast say "and
     everyone" (`reachesEveryone`). A template only that role's layouts use —
     a widget added for it — reaches nobody else, and nothing is said.
+- **The roles' parts in an edit for everyone.** The whole page as text
+  (ADR-0033) holds them too, and an administrator may change them there; Save
+  names each role it changes something for. In an edit for one role the text
+  refuses a change of another's part, and says which edit it belongs to.
 - **"Sign in as"** (`sign-in-as`, the demo's three people) sends the
   session request again and then opens the page at its address: a fresh
   visit, its data started over, loaded by the new roles. Each of the three

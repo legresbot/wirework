@@ -24,9 +24,9 @@ import { CustomizeBar, type CustomizeBarProps } from "../customize-bar";
 import { PageStructure } from "../page-structure";
 import { WidgetBuilder } from "../widget-builder";
 import { WidgetEditor } from "../widget-editor";
-import { actions, contracts, counter, layoutEngines, registryWith } from "./fixtures";
+import { actions, contracts, counter, layoutEngines, panels, registryWith } from "./fixtures";
 
-const registry = registryWith(counter);
+const registry = registryWith(counter, panels);
 const engines = layoutEngines();
 const noActions = actions();
 const noContracts = contracts();
@@ -150,7 +150,7 @@ export function Customized({
     onSelectEngine: () => undefined,
     editing: editing.editing,
     pendingChanges: text ? structure.pendingChanges : editing.pendingChanges,
-    reachesEveryone: editing.reachesEveryone,
+    ...(text ? { reach: structure.reach } : { reachesEveryone: editing.reachesEveryone }),
     unplaced: editing.unplaced,
     editLock,
     ownEditLock,

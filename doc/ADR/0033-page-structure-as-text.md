@@ -13,8 +13,10 @@ character, and each group of changed lines has its own undo. **Compare side by
 side** shows the saved layout and the text beside each other, in a dialog of
 any size. **Visual editor** shows the page itself: there widgets are moved,
 resized, added and hidden, and their settings and what they read are changed.
-**Text editor** leads to the text again. **Undo**, **Discard** and **Save**
-are the edit's own. A text the page cannot take says why and is not saved. The
+**Text editor** leads to the text again. For an administrator a switch above
+the text, **Layout | Whole page**, shows every widget with what it reads, what
+it does and how it is set up, in the widget's own place. **Undo**, **Discard**
+and **Save** are the edit's own. A text the page cannot take says why and is not saved. The
 editor's code is loaded when it is first shown.
 
 ## 2. Problem
@@ -35,9 +37,11 @@ replaces the whole page. To set three widths, that is a long way round.
 - In: the layout shown — the page's, or the one inside a container — as
   text to read, copy and change; what changed in it since it was saved; the
   way between the text and the page; what is checked before a text is taken.
-- Not in: the widgets' own settings, data and reactions, which the widget
-  editor changes and the page file carries (ADR-0011); completion or help
-  while typing.
+- In for an administrator, in an edit for everyone or for a role: the whole
+  page, with the widgets' settings, data and reactions, and with help while
+  typing.
+- Not in: a list or tree of the page's widgets, in any form; the whole page in
+  an edit for oneself; merging a text with what somebody else saved meanwhile.
 
 **Acceptance criteria.**
 
@@ -58,6 +62,11 @@ replaces the whole page. To set three widths, that is a long way round.
   as it was, and asks first.
 - A text the page cannot take is never saved, and says what is wrong.
 - Nobody can do more through the text than they could without it.
+- An administrator who wants to change what a widget reads finds it in the
+  whole page by the name it has on the screen, changes it there, and is told in
+  plain words what would be wrong, at its line.
+- Before Save it is said for whom the page changes: everyone, each role, other
+  pages.
 - A page nobody customizes downloads nothing more.
 
 ## 3. Details
@@ -110,6 +119,66 @@ overlay holds for it stays (ADR-0026, "Hidden, not gone"). A cell under
 another id is another cell: the settings stay with the old id. An
 engine that places its cells in a part of its own — FlexLayout's `model`,
 css-grid's `areas` — wants the cell taken out of both, and says so.
+
+### The whole page
+
+`Export full page…` gives a page file (ADR-0011) in which a widget's place and
+its details are hundreds of lines apart. The whole page's text is the same file
+with the details inside the places (`pageFileInPlace`): each widget complete,
+once, also inside a card. It stays a page file: Import takes a copy of it, and
+an exported file can be pasted over it, which is then rewritten in this form.
+
+- The version that is being changed stands first and holds the details. Where
+  another version or role shows the same widget, a name says "details above".
+- Only the parts that the text changed are written. A widget taken out of the
+  text keeps its details where another version shows it.
+- `route` is left out: it is the source's.
+
+**One edit.** Both texts are drawn from the same edit, so what is changed in one
+is in the other. The switch asks before it drops a text that the page cannot
+take, as Visual editor does. Whether something was changed is judged for the
+layout and for the details apart.
+
+**How a widget is found.** There is no list beside the text; it was built once,
+seen, and taken out (section 4).
+
+- Its name, as the page shows it, and its kind stand at its first line. They are
+  drawn there and are no part of the text.
+- **Find** knows these names too, looks in the version that is being changed
+  first, says how many it found, and says when there is nothing.
+- Other versions and roles are put away in one line each when the text opens;
+  Find opens the one it finds something in.
+- The text opens at the widget one had in hand: in the Visual editor, or with
+  the caret under Layout. Otherwise it opens at its first difference.
+- The line above the text says which widget the caret is in, what that reads and
+  does, and what the setting there means; at a path of the page's data, what
+  stands there now (`page-words.ts`).
+
+**What could stand there** is offered while something is typed, or with
+Ctrl+Space: kinds of widgets, settings and their choices, inputs, events,
+actions, conditions and paths (`page-suggestions.ts`). It comes from the catalog
+that the AI instructions are made of (ADR-0032) and from what the page holds; it
+proposes, and the checks below decide. A place to write to is offered only when a
+widget of the page reads it.
+
+**For whom.**
+
+| Edit         | What the text may change                                                             |
+| ------------ | ------------------------------------------------------------------------------------ |
+| For everyone | All of the page, the roles' parts too                                                |
+| For a role   | This role's part, and the widgets' details, which are everybody's                    |
+| For oneself  | Not offered. What a widget reads and does is everybody's; the switch says so, locked |
+
+The strip and the Save button name everyone it reaches: "Save for everyone and
+the admin role". The strip also names the other pages that show a widget which
+was changed, as far as they are loaded, and says when something inside a card
+was changed, which every version shares (ADR-0009). The host says who
+administers (`wholePage` of `usePageEditing`), as it does for Export and Import.
+
+**Save as a new version** goes by what the copy would keep apart. The version it
+is made from keeps its layout; what is set in a widget, and what is inside a
+card, changes in both. When nothing was changed but the inside of a card, the
+two would be the same, so it is locked and says why.
 
 ### Two ways to take something back
 
@@ -168,8 +237,8 @@ engine keeps it out of the layout (ADR-0003, FlexLayout).
   than a third of the text, or not its first line.
 - Long lines are wrapped: scrolled sideways, a line's sign and its undo would be
   the first to go out of sight.
-- Unchanged lines are not folded away: the text is there to read the structure
-  in, and a fold would hide it. The two buttons are for the long ones.
+- Unchanged lines of a layout are not folded away: the text is there to read the
+  structure in, and a fold would hide it. The two buttons are for the long ones.
 - The text is compared, not what it means: other spacing is marked, though it
   is no change of the page.
 
@@ -256,6 +325,23 @@ shows it as it did, with a problem in its place.
 While there is a problem, Save is locked and the reason stands under it. Visual
 editor asks before it drops the text.
 
+The whole page goes through `importPageFile` itself, so the text takes nothing
+that Import refuses: this page only, its own paths, the strict schema, no new
+error. Besides (`pageTextReader`, `pageFileFindings`):
+
+- a word that nothing knows is refused, `wdith` for `width`; Import leaves it out
+  and says nothing;
+- which page it is, how the file is written and the layout engine of a layout
+  that has widgets are not changed here;
+- in an edit for a role, a change of another role's part, or of the versions for
+  everyone, is refused at its line, with where to make it: "Customize for the qa
+  role";
+- a widget whose details are gone from the text while it still stands there.
+
+A finding has a place and a reason in plain words, with what was probably meant:
+"There is no action “reset-countr”. Did you mean “reset-counter”?" It is said
+under its line and in the strip. What was wrong before this edit may stay.
+
 ### Security
 
 A person's own view arranges what the page gives them, and brings nothing of
@@ -271,6 +357,13 @@ text is held to that. A view that holds another cell already can be edited
 around it, and is rid of it by leaving it out. A role's view and the shared
 page are not held to this: whoever edits those may place widgets.
 
+The whole page as text is not held to this rule, because it is not offered in an
+edit for oneself: neither the switch nor the session has it there. An edit for a
+role compares what the text would write with what is stored, part by part, and
+refuses every part that is another's (`page-reach.ts`), also inside a card that
+stands in a card. A reaction in the text may write what one set in a widget's
+form may, no more and no less (ADR-0019).
+
 While the page refuses a person's whole document, "Customize for me" is locked,
 and with it the text (`refused-data`, ADR-0019). Customizing for a role or for
 everyone stays open.
@@ -285,6 +378,9 @@ everyone stays open.
   outlined in the theme's accent: it is seen before every other, and Save
   stays the one filled button. The keyboard's focus stays with the strip when
   the two change places. Tab leaves the editor, as it leaves any field.
+- Above the text, for an administrator: the switch (`structure-view`), a line on
+  what it shows, and **Find** (`structure-find-open`). In a narrow window the
+  buttons of Find stand in rows, and for a finger each is 44 pixels high.
 - The page stays mounted under the text, unseen and inert, as wide as it
   was: its widgets ask for nothing again on the way back, and a form half
   filled in is kept. So what a host shows beside the page — the form that
@@ -313,26 +409,36 @@ marks and the same comparison; it is resized by a small hook of our own
 (`use-resizable.ts`), since antd's dialog cannot be. `PageStructure` loads the
 editor with the adapter's `lazyComponent`, so it is in a chunk apart, with the
 dialog and the words of both; `pnpm check:bundle` fails when it gets into the
-entry.
+entry. The names, what is put away, the place of a problem, what Find looks in
+first and what is offered are general options of `TextEditor` (`places`,
+ADR-0034); what they say of a page is `use-whole-page.ts`.
 
 ### Packages
 
 - `@wirework/builder`: `usePageStructure` (given what `usePageEditing`
-  returns), `readStructure`, `structureText`, `replaceLayoutOp`.
+  returns), `readStructure`, `structureText`, `replaceLayoutOp`; for the whole
+  page `wholePageText`, `pageTextReader` and `Reach`.
 - `@wirework/antd-builder`: `PageStructure` around the page, the
   `structure` prop of `CustomizeBar`. A host that gives neither has a
-  Customize that opens on the page.
+  Customize that opens on the page. `PageStructure` takes the application's
+  `catalog` and `store` for what it says and offers in the whole page; without
+  them it says less.
 - `@wirework/text-editor`: the editor and its dialog, as plain components. Its
   stylesheet comes with that of `@wirework/antd-builder`.
 - `@wirework/engine`: `cellProblemMessage`, the boot report's words for a
   cell's problem; `givenAt` and `ownPlace`, what the page gives a person where
-  a plan's layout stands.
+  a plan's layout stands; `pageFileInPlace` and `pageFileFindings`, the page file
+  with the details in the places, and what is wrong with one.
 
 Tested by `use-page-structure.test.tsx`, `use-page-editing.test.tsx`,
 `page-structure.test.tsx`, the tests and stories of `@wirework/text-editor`, the
 stories of `page-structure.stories.tsx`,
 `e2e/features/page-structure.feature` and, for a
-person's own view, `e2e/features/own-view.feature`.
+person's own view, `e2e/features/own-view.feature`. The whole page: by
+`page-text.test.ts` (with who tries to get around it), `page-check.test.ts`,
+`page-words.test.ts`, `page-suggestions.test.ts`, the two `whole-page.test.tsx`,
+the demo's `whole-page.test.ts` over each of its pages, and
+`e2e/features/whole-page.feature`.
 
 ### For the owner to decide
 
@@ -343,14 +449,18 @@ person's own view, `e2e/features/own-view.feature`.
    It was called Edit by drag and drop; since more is done there than
    dragging, the owner had it renamed the same day: **Visual editor**, and
    the way back **Text editor**.
-2. Whether the text should hold the widgets' settings too. Open. Built: the
-   layout alone.
+2. Whether the text should hold the widgets' settings too. **Decided by the
+   owner on 27 December 2026:** yes, as a second form of the text for
+   administrators, "Whole page". A widget's details stand inside its place, and
+   an edit for everyone may change what a role sees, too, when it is said.
 
 ## 4. Options weighed
 
 | Question                        | Options                                                     | Chosen, and why                                                                                                                             |
 | ------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| What the text holds             | The shown layout; the whole page file                       | The layout: it is what the edit changes, for whoever it is changed for. The page file is the shared page's alone and has Export and Import. |
+| What the text holds             | The shown layout; the whole page file; a switch             | The layout first: it is what everybody may change, for whoever it is. An administrator has the whole page one press away, in the same edit. |
+| Where a widget's details stand  | As exported, apart from its place; in it; in a form         | In its place, once: a widget is read in one go. It is still a page file. The form is the Visual editor's.                                   |
+| How a mistake is said           | As Import says it; at its line                              | At its line, in plain words, and in the strip. Import's answer is an internal path and a list of every action there is.                     |
 | Where it stands                 | A dialog; beside the page; in the page's place              | In its place: it is what the edit opens on, and it needs the width. A dialog over the page would be a second Share.                         |
 | When a change reaches the page  | On every key; a button of its own; leaving the text or Save | Leaving the text or Save. A page redrawn at every key shows half-typed layouts and loads their data; a third button is one more to explain. |
 | Discard                         | One for the text and one for the edit; the edit's alone     | The edit's alone. Two buttons of one name side by side, doing different things, lose somebody's work.                                       |
