@@ -171,7 +171,13 @@ const DOTS = /^[^?#]*[/\\](?:\.|%2e){1,2}(?=[/\\?#]|$)/i;
  * the pattern.
  */
 export function filledHref(pattern: string, values: BreadcrumbValues): string | undefined {
-  const href = cellHref(pattern, values);
+  let href: string | undefined;
+  try {
+    href = cellHref(pattern, values);
+  } catch {
+    // Half a character — an emoji cut in two — cannot be written into an address.
+    return undefined;
+  }
   return href === undefined || DOTS.test(href) || !menuHrefSchema.safeParse(href).success ? undefined : href;
 }
 

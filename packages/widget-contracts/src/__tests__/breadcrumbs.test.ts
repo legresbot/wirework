@@ -114,6 +114,11 @@ describe("filledHref — no value leads out of the application", () => {
     for (const x of [undefined, null, ""]) expect(filledHref("/a/{x}", { x })).toBeUndefined();
   });
 
+  it("gives none for half a character, which no address can hold", () => {
+    expect(filledHref("/a/{x}", { x: "\uD83D" })).toBeUndefined();
+    expect(filledHref("/a/{x}", { x: "\uD83D\uDE00" })).toBe("/a/%F0%9F%98%80");
+  });
+
   it("gives none for a segment that walks up", () => {
     for (const x of [".", ".."]) {
       expect(filledHref("/a/{x}", { x })).toBeUndefined();

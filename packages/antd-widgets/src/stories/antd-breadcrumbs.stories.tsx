@@ -434,10 +434,18 @@ export const ListArrivesWhileOpen: Story = {
 export const ListWrongAtOnePlace: Story = {
   render: () => {
     const [billing, checkout, invoices] = APPLICATIONS;
+    const halfAnEmoji = { value: "\uD83D", label: "Cut in two" };
     return (
       <>
         {story("wrong", {
-          seed: { applications: [billing, { ...checkout, id: 7 }, { ...invoices, href: "https://elsewhere.example" }] },
+          seed: {
+            applications: [
+              billing,
+              { ...checkout, id: 7 },
+              { ...invoices, href: "https://elsewhere.example" },
+              halfAnEmoji,
+            ],
+          },
         })}
         {story("no-list", {
           seed: { applications: "an error page" },
@@ -451,7 +459,9 @@ export const ListWrongAtOnePlace: Story = {
   },
   play: async ({ canvas }) => {
     await userEvent.click(choiceOf(canvas));
-    await expect(await page().findAllByRole("option")).toHaveLength(2);
+    await expect(await page().findAllByRole("option")).toHaveLength(3);
+    // Its value cannot be written into an address: there is nowhere to go.
+    await expect(page().getByRole("option", { name: "Cut in two" })).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(page().getByRole("option", { name: "Checkout" }));
     await waitFor(() =>
       expect(canvas.getAllByTestId("story-store")[0]).toHaveTextContent("/applications/checkout/runs"),

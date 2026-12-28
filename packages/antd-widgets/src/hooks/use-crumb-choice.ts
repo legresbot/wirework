@@ -97,6 +97,8 @@ export function useCrumbChoice(crumb: Crumb, onChoose: (option: OfferedOption) =
   const typed = searches ? query : "";
   // In the order they are SHOWN: under their captions — what the arrow keys walk through.
   const groups = useMemo(() => groupedOptions(foundOptions(options ?? [], typed)), [options, typed]);
+  // An id is made of an option's place in the list: its value may be anything.
+  const positions = useMemo(() => new Map(options?.map((option, index) => [option.value, index])), [options]);
   const usable = useMemo(() => groups.flatMap((group) => group.options).filter((option) => !option.disabled), [groups]);
   // The first one while the keyboard was nowhere, or where it was is not among what was found.
   const active = usable.find((option) => option.value === at) ?? usable[0];
@@ -229,7 +231,7 @@ export function useCrumbChoice(crumb: Crumb, onChoose: (option: OfferedOption) =
     active: active?.value,
     /** The ids that tie the crumb, the box and the options together for a screen reader. */
     listId: `${id}-list`,
-    optionId: (value: string) => `${id}-${encodeURIComponent(value)}`,
+    optionId: (value: string) => `${id}-${positions.get(value)}`,
     holdButton,
     holdBox,
     holdList,
