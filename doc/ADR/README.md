@@ -27,7 +27,7 @@ gets a new record that says which it supersedes.
 | [0011](0011-pages-as-code.md)                  | Pages as code                        | Accepted — partly built (the file, Export and Import page, folders) |
 | [0012](0012-roles.md)                          | Roles                                | Accepted — built                                                    |
 | [0013](0013-css-grid.md)                       | CSS grid                             | Accepted — built                                                    |
-| [0014](0014-page-authoring-docs.md)            | Documentation for page authors       | Proposed — not built                                                |
+| [0014](0014-page-authoring-docs.md)            | Documentation for page authors       | Proposed — partly built, by ADR-0030 and ADR-0032                   |
 | [0015](0015-more-widgets.md)                   | More widgets on Ant Design           | Accepted — built (the repeater still to be designed)                |
 | [0016](0016-table-filters-and-cards.md)        | In-table filters and rows as cards   | Accepted — partly built (the filter row; the cards not)             |
 | [0017](0017-versioning-and-upgrades.md)        | Versions and upgrades                | Accepted — the data format built; the release tooling not           |
@@ -36,7 +36,7 @@ gets a new record that says which it supersedes.
 | [0020](0020-row-actions.md)                    | Row actions                          | Accepted — built                                                    |
 | [0021](0021-table-height.md)                   | Table height                         | Accepted — built for the infinite table (the plain table not)       |
 | [0022](0022-filters-menu.md)                   | The table's filters behind a button  | Proposed — not built                                                |
-| [0023](0023-application-structure.md)          | The structure of an application      | Proposed — not built                                                |
+| [0023](0023-application-structure.md)          | The structure of an application      | Proposed — partly built by ADR-0029                                 |
 | [0024](0024-ag-grid-table.md)                  | A table on AG Grid                   | Accepted — built                                                    |
 | [0025](0025-menu.md)                           | A menu whose width is the user's     | Accepted — built                                                    |
 | [0026](0026-customization-ux.md)               | Customizing a page in one bar        | Accepted — built                                                    |
@@ -51,7 +51,8 @@ gets a new record that says which it supersedes.
 
 ## Status
 
-- **Proposed** — designed, waiting for the owner's decision; nothing built.
+- **Proposed** — designed, waiting for the owner's decision; the words after
+  it say what is built already.
 - **Accepted** — decided; the words after it say how much is built.
 - **Superseded by ADR-NNNN** — replaced; kept for its reasons.
 
@@ -92,15 +93,15 @@ Then, only if the decision needs it: what the code did before.
 
 ## 3. Details
 
-The decision in full as it stands now, in the present tense, under plain topic
-headings: the rules, the names (settings, ports, events, functions,
-files), what is not built, how it is tested in one line, and last the
-points still open for the owner.
+The decision as it stands now, in the present tense, under plain topic
+headings: the rules and their reasons, the names a reader will search for
+(settings, ports, events, files), how it is tested in one line, what is
+not built, and last the points still open for the owner.
 
 ## 4. Options weighed
 
-Each option weighed, in a line or three, with why it was dropped or
-chosen; the measurements and trade-offs that still explain the decision.
+A list. For each option: what it is, dropped or chosen, and why, in one
+to three short sentences. A number only where it explains the choice.
 ```
 
 Rules for every record:
@@ -112,10 +113,26 @@ Rules for every record:
   asked for it or in which words.
 - No dates, and no "amended", "built on", "it was … before": change the
   text to say what is true now.
-- Say a thing once. Lists of e2e steps and of what the demo's pages show
-  live in `CLAUDE.md`, not here.
+- Say a thing once, in the place where a reader looks for it. Point to
+  another record instead of repeating it.
+- No code that repeats the source: name the file. A code block only where
+  the shape itself is the decision, such as what a page's author writes.
+- Leave out what only the code or a test needs: `data-*` names, test ids,
+  helper functions, names of stories and scenarios. Lists of e2e steps and
+  of what the demo's pages show live in `CLAUDE.md`.
+- An option says why it was dropped, not when it was built or who
+  declined it.
 - Keep a topic heading's words when you can — other files cite records by
   them (`ADR-0007 "The column menu"`).
+- Short sentences, one thought each, in common words. Explain a word of this
+  project where it first appears.
+- No capitals for emphasis. Bold only for a term where it is defined, for the
+  labels of the Problem, and for the first words of a list item or paragraph
+  that name what it is about.
+- A table only when its cells are a few words; one column may be longer.
+  Otherwise a list: records are read on phones.
+- Before you finish, read the record as a stranger and take out every
+  sentence nobody would miss. A decision, its reason and its limits stay.
 
 Add the record's line to the table above, and to the list of documents in
 CLAUDE.md.

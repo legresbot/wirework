@@ -5,16 +5,12 @@
 
 ## 1. Decision
 
-- A layout engine, `@wirework/engine-css-grid`: `areas` is CSS's own
-  `grid-template-areas`, its tokens the cells' ids and `.` an empty slot —
-  the cell's id IS its area. `columns` / `rows` / `gap` are the tracks.
-- The picture is drawn by drag and drop on the rendered grid. The slot
-  table is the second way in; the typed track fields are the only way to
-  size.
-- No drop is refused: a move swaps, a resize takes slots, and a widget
-  left without a slot waits in a tray under the grid.
-- Built (story WW-32), the run page as the demo. Not built: responsive
-  areas, named areas with a mapping, a generic engine form, conversion.
+A layout engine, `css-grid`, draws a page as a grid of slots. The layout
+is a picture made of the widgets' ids, in the form CSS itself uses. The
+person who builds the page draws it by dragging widgets on the grid. A
+small table is the second way, and sizes are typed. No move is refused:
+two widgets change places, and one that loses its slot waits under the
+grid. Built. A second picture for narrow screens is not.
 
 ## 2. Problem
 
@@ -50,299 +46,184 @@ browser ignores the whole picture without a message.
 - The sizes of rows and columns are typed as a number with a unit.
 - The engine is a separate package, and it works inside a card too.
 
-What there was:
+What the decision rests on:
 
-- **Four engines** (doc/ADR/0003-layout-engines.md): two grids that drag
-  and resize, a docking layout, and `flex-rows`
-  (doc/ADR/0010-flex-rows.md), where a ROW can be a grid. None has a
-  whole-page skeleton: an area spanning several rows and columns at once,
-  said once, as a picture.
-- **The plugin contract**: an engine owns its template schema, `empty`,
-  `cells`, `appendCell`, `removeCell`, a CHANGE payload that `applyChange`
-  replays, `validate`, and a renderer whose edit mode is its own. Adding
-  an engine is a package, no core change.
-- **Every cell has a stable `id`** whatever the engine (`CellBase`); the
-  builder names them `custom-1`, `custom-2`, …
-- **A card's content** is a template of any engine
-  (doc/ADR/0009-containers.md), so a new engine works inside a card for
-  free.
+- There were four engines: two grids that drag and resize, a docking
+  layout, and flex-rows. None can say a whole page's skeleton as one
+  picture, with areas over several rows and columns (ADR-0003,
+  ADR-0010).
+- A new engine is a package of its own. It brings its template, its
+  checks and its way of editing.
+- Every cell has a stable id, whatever the engine.
+- What a card holds is a layout of any engine (ADR-0009). So a new
+  engine works inside a card without extra work.
 
 ## 3. Details
 
-`@wirework/engine-css-grid`, with no change to the core, the schema, the
-adapter or the builder. Pick it for a skeleton; pick flex-rows for rows
-that wrap and grow.
+The engine is the package `@wirework/engine-css-grid`. Nothing in the
+core was changed for it. Choose it for a page with a skeleton; choose
+flex-rows (ADR-0010) for rows that wrap and grow.
 
 ### The template
 
-```ts
-// @wirework/engine-css-grid, schema.ts
-export const cssGridPageSchema = z.object({
-  engine: z.literal("css-grid"),
-  /** grid-template-areas, one string per row; tokens are cell ids or "." for an empty slot. */
-  areas: z.array(z.string()),
-  /** One track size per column ("1fr", "200px", "minmax(10rem, 1fr)"); 1fr each when absent. */
-  columns: z.array(z.string()).optional(),
-  /** One track size per row; auto when absent. */
-  rows: z.array(z.string()).optional(),
-  /** The gap between slots, a CSS length ("0.5rem"); the stylesheet's when absent. */
-  gap: z.string().optional(),
-  cells: z.array(cellBaseSchema),
-});
-```
-
-```ts
+```json
 {
-  engine: "css-grid",
-  columns: ["1fr", "1fr", "12rem"],
-  areas: ["title title title", "counter echo echo", "reset . ."],
-  cells: [{ id: "title", widget: "antd-label", model: "widgets.demo.title", template: "default" }, …],
+  "engine": "css-grid",
+  "columns": ["1fr", "1fr", "12rem"],
+  "areas": ["title title title", "counter counter ."],
+  "cells": [
+    { "id": "title", "widget": "antd-label", "model": "widgets.demo.title", "template": "default" },
+    { "id": "counter", "widget": "antd-counter", "model": "widgets.demo.counter", "template": "default" }
+  ]
 }
 ```
 
-- A cell carries ONLY `CellBase`. Its placement is where its id appears
-  in `areas`.
-- A token is a cell id or `.`. An id must be a CSS custom identifier;
-  `validate` reports one that is not (a leading digit, a space).
-- `columns` says both the count and the sizes. Absent, the count is the
-  longest row's and every column is `1fr`. Absent `rows` are `auto`.
-- A cell whose id appears nowhere has NO SLOT. In view mode CSS
-  auto-places it after the grid; in edit mode it waits in the tray.
-- A cell hidden by its condition keeps its slot, as on every engine
-  (doc/ADR/0008-conditions.md).
+- `areas` is CSS's `grid-template-areas`: a string for each row, a word
+  for each slot. A word is a cell's id, and `.` is an empty slot. So a
+  cell's id is its area, and a cell says nothing else about its place.
+- `columns` gives the number and the size of the columns. Without it the
+  longest row gives the number, and each column is `1fr`. `rows` are
+  `auto` when they are not given. `gap` is the space between slots.
+- An id must be a word CSS accepts: no space, no digit at the start.
+- A cell whose id is not in the picture has no slot. On the page it
+  stands after the grid. While editing it waits in the tray.
+- A widget hidden by its condition keeps its slot (ADR-0008).
 
 ### The operations
 
-Pure, in `operations.ts`, over the picture's arithmetic in `areas.ts`.
+- A widget that is added gets a new row across all columns; a card gets
+  two. So adding makes a stack, which the author then arranges.
+- A widget that is removed leaves empty slots. A row that is then empty
+  goes too. Other holes stay: they are the author's picture.
+- Every change is one of two kinds: the whole picture (`areas`), or the
+  sizes (`tracks`). When the grid grows or shrinks, the sizes go with
+  the picture, so one drop is one change.
 
-- `empty()` is `{ engine: "css-grid", areas: [], cells: [] }`.
-- `cells(template)` is `template.cells`, in order.
-- `appendCell(template, cell, size)` appends the cell and gives it a ROW
-  of its own across every column — two rows for `"tall"` (a card). An
-  empty grid starts one column wide. So adding widgets builds a stack,
-  which the author then rearranges.
-- `removeCell(template, id)` drops the cell, turns its tokens into `.`
-  and drops the rows that are now all `.`. Partial holes stay: they are
-  the author's picture.
-- The CHANGE payload has two kinds:
-  - `{ kind: "areas", areas: string[] }` — the whole picture after a
-    drop, a pick, or a row or column added or removed. It carries the
-    tracks when the grid's size changed with it (`columns` padded with
-    `1fr`, `rows` with `auto`, only when the template has them; a removed
-    row or column drops its size), so one drop is one change.
-    `applyChange` only replaces.
-  - `{ kind: "tracks", columns?, rows?, gap? }` — the sizing fields, one
-    change each when committed.
+The functions are in `operations.ts`, the arithmetic of the picture in
+`areas.ts`.
 
 ### Validation
 
-`validate(template)` names, as warnings:
+`validate` warns about:
 
-- an area that is not a rectangle (`area "custom-1" is not a rectangle:
-rows 1–2, columns 1–2 and row 3 column 1`);
-- a token that is no cell (`slot row 2 column 3 names "ghost", which is
-not a cell`);
-- a cell placed nowhere (`cell "custom-4" has no slot and is placed after
-the grid`);
-- rows of unequal length, and a `columns` list whose length is not the
-  row length;
-- a track size that is not CSS (`columns[1] "wide" is not a track size`).
+- an area that is not a rectangle;
+- a word that is no cell;
+- a cell without a slot;
+- rows of different length, or a number of `columns` that does not fit;
+- a size CSS does not know.
 
-An area is a rectangle when every row between the first and the last that
-names the id has the same column range, and no other row names it.
-
-**An invalid picture is silent in CSS**: the browser ignores the whole
-`grid-template-areas`. So the rule is kept in two places. `validate` says
-it, and the view sets `gridTemplateAreas` only while the whole picture is
-drawable and gives an item `gridArea` only while its own area is a
-rectangle. A broken picture auto-flows with the page's warning above it
-instead of disappearing.
-
-### The renderer
-
-`CssGridView` is render-only. One `div.ww-css-grid` with `display: grid`
-and the template's areas, columns (or `repeat(n, 1fr)`), rows and gap;
-every cell a `div.ww-css-grid-item` with `gridArea: <id>` when it has a
-slot. Inline style only for what the template says; the rest in
-`styles.css`.
-
-What tests read: `data-testid="css-grid"` with `data-columns`,
-`data-rows`, `data-column-sizes`, `data-row-sizes`; per item `data-cell`
-and `data-area` (the span as rowStart-colStart/rowEnd-colEnd, `1-1/1-2`,
-or absent). Rows and columns count from 0 in the DOM.
-
-Outside edit mode nothing below renders, and the template gets no extra
-track. A layout inside a card is the same engine, edited as the page
-through "Edit content".
+CSS ignores a whole picture when one area is wrong, and says nothing. So
+the page uses the picture only while all of it can be drawn. A broken
+one is shown as a plain flow of widgets with the warning above it. It
+does not disappear.
 
 ### Drag and drop
 
-The drag surface is the grid itself, on its real track sizes. Nothing is
-refused; the drag shows the whole outcome BEFORE the drop, and only the
-widgets named in it move.
+The user drags on the page's own grid, at its real sizes. No drop is
+refused. Before the mouse is released, the grid shows the result, and
+only the widgets named in it will move.
 
-- **Ghost slots.** Edit mode draws one empty element per slot
-  (`css-grid-ghost`, `data-row`, `data-column`) under the items, plus one
-  more row and one more column of "+" slots (`data-new="row" | "column"`,
-  a 2rem track each). The ghosts are measured once at pointer-down; every
-  move is a hit test on those rectangles. The engine has no geometry of
-  its own.
-- **The handle bar.** Every item has a bar (`css-grid-handle`: a grip,
-  the cell's id, the chrome buttons). The WHOLE bar drags
-  (`user-select: none`); the chrome buttons stop their press, so Edit and
-  Remove never start a drag.
-- **A move onto a free slot.** The widget keeps its size where it was
-  grabbed when those slots are free, else with its corner at the slot,
-  else it takes the one slot (`dropped`).
-- **A move onto a held slot SWAPS.** The two widgets exchange rectangles,
-  whatever their sizes (`swapped`: the tokens trade, so both stay
-  rectangles).
-- **Growing.** A drop on a "+" slot adds a row of `.` or a column of `.`
-  with `1fr`, in the same change. A widget is never pushed past the edge
-  otherwise. Rows and columns left empty are not dropped by drag; the
-  form's "−" drops them.
-- **A resize TAKES.** Every placed widget has four edges and a corner to
-  pull (`css-grid-resize` with `data-edge` `n`, `e`, `s`, `w`, `se`). The
-  widget fills the rectangle its edge is pulled to (`resizedSpan`),
-  whoever held those slots (`claimed`). A neighbour with a rectangle left
-  SHRINKS; one left with an L or with nothing has NO SLOT. Example: a row
-  of three, the left widget over two thirds, the right in the last — the
-  left's right edge pulled over the last third leaves the right one off
-  the grid. An edge pulled back frees the slots it leaves.
-- **The tray.** In edit mode a widget with no slot waits in the TRAY
-  under the grid (`css-grid-tray`, `data-count`), whole, under a warning
-  that names it (`css-grid-unassigned`, `role="alert"`), beside the
-  page's own warning from `validate`. It is dragged from there like any
-  widget: onto a free slot it takes that slot; onto a widget it takes
-  that widget's rectangle and the other goes to the tray. A widget
-  dropped ON the tray leaves the grid (`cleared`).
-- **The outcome shows first.** While a drag lasts the widget stays where
-  it is, faded (`data-dragging`). An outline marks the slots it would
-  fill (`css-grid-drop`, `data-area`). The widget it would swap with says
-  "swaps places", one that would lose its slot "loses its slot"
-  (`data-drop="swap" | "out"`, `css-grid-fate`). A pointer in a gap or
-  just outside the grid means the nearest slot; a move let go elsewhere
-  changes nothing.
-- **One source of truth.** A rectangle moved or resized is a rectangle:
-  drag cannot make the picture invalid. Drag and the slot table report
-  the same `areas` change, so the operations, validation, the edit
-  session and hosts know nothing of pointers. `useCssGridDrag` only
-  measures, hit-tests and reports — pointer events, no library.
+- While editing, every slot is drawn, with one more row and one more
+  column of "+" slots. Every widget has a bar to drag it by. Its Edit
+  and Remove buttons never start a drag.
+- Dropped on a free slot, a widget keeps its size: first where it was
+  grabbed, then with its corner at that slot. If neither place is free,
+  it takes the one slot.
+- Dropped on another widget, the two change places, whatever their
+  sizes.
+- Dropped on a "+" slot, it adds a row or a column. A widget is never
+  pushed past the edge otherwise. Dragging never removes a row or a
+  column; the form does.
+- Pulled at an edge or the corner, a widget takes the slots it covers. A
+  neighbour that still has a rectangle shrinks. One that has an L or
+  nothing left loses its slot.
+- A widget without a slot waits in the tray under the grid, with a
+  warning. It is dragged back from there. On a free slot it takes that
+  slot. On a widget it takes that widget's place, and the other goes to
+  the tray. A widget dropped on the tray leaves the grid.
+- During a drag the widget stays, faded. An outline shows where it would
+  go. The other widget says "swaps places" or "loses its slot".
+- Let go in a gap or just outside the grid, it goes to the nearest slot.
+  Let go farther away, nothing changes.
+
+A dragged rectangle stays a rectangle, so dragging cannot make a broken
+picture. The drag uses pointer events and no library
+(`useCssGridDrag.ts`).
 
 ### The typed form
 
-Edit mode also draws a FORM above the grid (`css-grid-form`): the
-keyboard's way, the tester's, and the only way to SIZE anything.
+Above the grid stands a form. It is the way for the keyboard, and the
+only way to set a size.
 
-- **The slot table.** One SELECT per slot (`css-grid-slot`, `data-row`,
-  `data-column`), its options "empty" and every cell of the template by
-  id — a slot can hold only a widget that exists. A pick is one `areas`
-  change. Neighbouring slots with the same id are one area, shaded alike.
-  A slot that is part of a non-rectangle is `aria-invalid` with the
-  reason in its title; the table is the one way a non-rectangle can be
-  made.
-- **Rows and columns.** "+ row" appends a row of `.`; "+ column" appends
-  `.` to every row and `1fr` to `columns`. "−" removes one. It is
-  DISABLED, with the reason in its title, while a widget there has no
-  other slot (`withoutRow` / `withoutColumn` return undefined then).
-- **The tracks.** A size field per column (`css-grid-column`), per row
-  (`css-grid-row-size`) and one for the gap (`css-grid-gap`): a NUMBER
-  and a UNIT select (`-number` / `-unit` inside) — `fr`, `px`, `rem`, `%`
-  — or a keyword in the same select: `auto`, `min-content`,
-  `max-content`. A size the browser cannot read cannot be typed. Each
-  field commits one `tracks` change on Enter or blur. A new column starts
-  at `1fr`, a new row at `auto`.
-- **`minmax()` and `repeat()`** stay out of the form. A JSON author may
-  write them; the field shows them as text with a title saying so, and
-  `validate` reads them.
-- The form's words (units, keywords, labels) are kept in one place, for
-  translation.
+- For each slot a select with "empty" and the page's widgets. Nothing
+  else can be chosen. Only here can an area become something else than a
+  rectangle; its slots are then marked, with the reason.
+- "+ row", "+ column" and "−". "−" cannot be pressed while a widget has
+  its only slots there, and says so.
+- For each column, each row and the gap a number and a unit (`fr`, `px`,
+  `rem`, `%`), or `auto`, `min-content`, `max-content`. A size the
+  browser cannot read cannot be typed. A field applies on Enter or when
+  it is left.
+- `minmax()` and `repeat()` can be written in the JSON only. The field
+  then shows them as text.
 
-### The package
+### How it is tested
 
-- `schema.ts` — the template, the two change kinds, `Span`, the units and
-  keywords the form offers.
-- `areas.ts` — the picture's arithmetic, pure: `tokensOf`, `spanOf`,
-  `isRectangle`, `placed`, `unplaced`, `withSlot`, `grownTo`,
-  `withoutRow`, `withoutColumn`, `holderIn`, `pictureProblems`,
-  `isTrackSize`, `trackParts`, and the drag's `swapped`, `dropped`,
-  `claimed`, `resizedSpan`, `cleared`.
-- `operations.ts`, `engine.ts`, `CssGridView.tsx`, `useCssGridView.ts`
-  (every payload edit mode reports), `useCssGridDrag.ts`,
-  `TrackInput.tsx` + `useTrackInput.ts`, `styles.css`.
-
-Tests: the `layoutEngineProblems` conformance test; unit tests of every
-validation sentence, of the rectangle rule on an L, a T, two islands and
-a hole, and of the drag's arithmetic (a swap of unequal sizes, a size
-that does not fit, the row of three, a bite that leaves an L).
-`css-grid.feature` proves it in the browser, its steps in
-`layout.steps.ts`; every drag has its slot-table twin.
-
-### The demo
-
-The RUN page (`/demo/runs/:runId`) runs on css-grid: three columns, the
-third `12rem`. The FlexLayout page's third card, `card-session`, holds a
-css-grid inside. The user's overlay and a role's view work on it as on
-any engine.
+By `css-grid.feature`, where every drag is also done with the table, and
+by unit tests of the picture's arithmetic. The playground's run page
+(`/demo/runs/:runId`) uses the engine.
 
 ### Risks that stand
 
-- **A hole shows more in a grid than in a row.** An empty slot renders as
-  nothing, and a hidden cell keeps its slot.
-- **Not responsive.** One `areas` cannot be right on a desk and on a
-  phone. Nothing here promises it.
-- **The slot table's size.** Rows × columns selects suit a skeleton of a
-  dozen slots; forty slots mean the page wants another engine.
+- A hole is easier to see in a grid than in a row. An empty slot shows
+  nothing, and a hidden widget keeps its slot.
+- It does not adapt to the screen. One picture cannot be right on a desk
+  and on a phone.
+- The table of slots suits a skeleton of about a dozen. A page with
+  forty slots wants another engine.
 
 ### Not built
 
-- **Responsive areas**: `areas` per breakpoint (`areasBelow: { "md":
-[...] }`) with the same tokens, through media queries in a generated
-  class per template. The template leaves the key free.
-- **Named areas with a mapping** (option A), if a host wants skeletons
-  shared between pages: tokens become area names, a cell gains `area`,
-  `validate` gains "an area nobody fills". A superset of this.
-- **A `LayoutEngine.form` slot** (option E), if a third engine wants a
-  typed form rendered by the builder.
-- **The widget's type beside its id in the slot select**
-  (`custom-1 · antd-label`): a label change.
-- **"Copy as css-grid" from a react-grid-layout page.** Its `x, y, w, h`
-  on twelve columns ARE an areas picture, losslessly. The project decided
-  against conversion between engines (doc/ADR/0003-layout-engines.md,
-  "Choosing an engine"); this is the one exact pair. Revisit when a page
-  wants to move.
+- A picture for each screen width, `areasBelow: { "md": [...] }`. The
+  template leaves the key free.
+- Areas with names of their own and a list that says which widget fills
+  which. It could be added on top if a host wants to share skeletons
+  between pages.
+- A place in the builder for an engine's own form (`LayoutEngine.form`),
+  if a third engine wants one.
+- The widget's type beside its id in the select.
+- "Copy as css-grid" from a page of the engine react-grid-layout. The
+  project decided against converting between engines (ADR-0003,
+  "Choosing an engine"). This is the one pair that would convert without
+  loss. To be looked at again when a page wants to move.
 
 ## 4. Options weighed
 
-How does a page say "this widget here, spanning that", in a form a page
-builder fills rather than a string they type?
+How does a page say "this widget here, over that many slots", so that
+nobody has to type a string?
 
-| Option                                                                                            | Verdict                                                                                                                                                                                                                              |
-| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **A. Named areas and a mapping** — areas named `header`, `main`; each cell carries an `area`      | Dropped: two names for one thing. A cell already has an id; a second name must be invented, kept unique and kept in step. A skeleton without widgets is a page view's job (doc/ADR/0006-page-views.md). Kept as a possible superset. |
-| **B. The cell's id IS its area** — `areas` as CSS's own strings, tokens the cells' ids            | Chosen. Nothing to map, nothing to mistype, a JSON a reader sees as the page.                                                                                                                                                        |
-| **C. Tailwind's grid classes on flex-rows** — `grid grid-cols-3` on a row, `col-span-2` on a cell | Not a replacement: a row-grid cannot span ACROSS rows, and the need is a form, not a class string. Both engines keep their jobs.                                                                                                     |
-| **D. Drag and drop** — on a separate canvas of slots, or on the rendered grid                     | The canvas is dropped: what is drawn there is not what the page shows once columns differ in size. Drag ON THE RENDERED GRID is chosen: a placement is a rectangle of slots and so is an area. Drag cannot say a track's SIZE.       |
-| **E. A form generated from the engine's schema** (`settingFields`)                                | Dropped for this engine: right for the track fields, but `areas` holds the page's cell ids, which no schema knows — it would come out as a JSON field.                                                                               |
-
-What still explains the choice:
-
-- **One identity.** B keeps `CellBase.id` as the only name and puts the
-  engine's knowledge in the engine: the picture is a template field, the
-  form and the drag are the renderer's edit mode, the ops are pure,
-  `validate` holds the picture's rules.
-- **CSS's own strings.** The one representation a reader already knows. A
-  nested array, an object per area, a shorthand without `.` or spans
-  inferred from order would be a second grammar: the picture must be the
-  JSON.
-- **Selects, not a text area.** A select cannot be mistyped, and a tester
-  fills it by name from a written picture.
-- **Two ways in, one payload.** Drag and the table meet at one change; a
-  third way would not be worth it. The drag is one small hook with no
-  dependency, and it keeps the engine's one awkward failure (a
-  non-rectangle) off the main path.
-- **Swap and take, not refuse and not push.** A hand that lets go over a
-  widget expects the two to change places, and a corner that stops at a
-  neighbour is hard to understand. Pushing is how a layout drifts under
-  the hand; showing the outcome before the drop, with only the named
-  widgets moving, answers that worry.
+- Areas with names such as `header`, and each cell names its area.
+  Dropped. A cell has an id already; a second name must be invented and
+  kept in step. A skeleton without widgets is the work of a page view
+  (ADR-0006).
+- The cell's id is its area. Chosen. There is nothing to match and
+  nothing to mistype, and a reader sees the page in the JSON. Any other
+  form, such as a nested list or an object for each area, would be a
+  second grammar to learn.
+- Tailwind's grid classes on a row of flex-rows. Not a replacement. Such
+  a grid cannot span several rows, and what is needed is a form, not a
+  string of classes. Both engines stay.
+- Dragging on a drawing of the slots beside the page. Dropped. The
+  drawing does not look like the page once columns differ in size.
+- Dragging on the page's own grid. Chosen. It cannot say a size, so
+  sizes are typed.
+- A form made from the engine's schema. Dropped here. It would do for
+  sizes, but no schema knows the page's widget ids, so the picture would
+  be a JSON field.
+- A text field for the picture. Dropped for selects. A select cannot be
+  mistyped.
+- Refuse a drop on a widget, or push the others aside. Dropped. A hand
+  that lets go over a widget expects the two to change places, and a
+  corner that stops at a neighbour is hard to understand. Pushing makes
+  a layout drift. The preview, in which only the named widgets move,
+  answers the worry about surprises.
