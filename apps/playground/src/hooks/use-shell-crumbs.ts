@@ -40,12 +40,13 @@ export function useShellCrumbs() {
     if (offered !== undefined || line.options === undefined) store.set("shell.options", offered);
   }, [store, offered, line]);
 
+  // The widget only says where to; going there is the host's. Where one is already is no second step for Back.
   useEffect(
     () =>
       bus.subscribe(eventFilter(antdBreadcrumbs, "selected", { cell: SHELL_CRUMBS }), ({ payload }) => {
-        void navigate(payload.href);
+        void navigate(payload.href, { replace: payload.href === pathname });
       }),
-    [bus, navigate],
+    [bus, navigate, pathname],
   );
 
   return useMemo(

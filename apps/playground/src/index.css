@@ -22,12 +22,6 @@
   border-bottom: 1px solid var(--ant-color-border-secondary, #f0f0f0);
 }
 
-/* antd's own ground of a dark header (Layout). */
-.pg-bar[data-dark="true"] {
-  background: #001529;
-  border-bottom-color: transparent;
-}
-
 .pg-bar__home {
   flex: none;
   font-size: 1rem;

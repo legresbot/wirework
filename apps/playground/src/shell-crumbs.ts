@@ -27,6 +27,7 @@ const LINES: Partial<Record<PageRoute["page"], CrumbLine>> = {
     options: "applications.options",
     items: [
       { key: "applications", label: "Applications", href: "/demo/applications" },
+      // The whole name opens the list. With an `href` too the name is a link, and an arrow beside it opens the list.
       { key: "application", label: "Application", choice: true, to: "/demo/applications/{application}/runs" },
       { key: "runs", label: "Runs", href: "/demo/applications/{application}/runs" },
       { key: "run", label: "Run {run}" },
