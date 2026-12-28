@@ -426,6 +426,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     unused: "No widget of this page uses these details.",
     "details-elsewhere": "Details are not read here. Put them under “widgets”, at the end.",
     empty: "Something has to stand between the quotes here.",
+    "no-path": "A path is names with a dot between them, such as “demo.counter”.",
     "not-json":
       "The text is not complete here: a comma, a colon, a quote or a bracket is missing, or there is one too many.",
     refused: "This cannot be used here: {detail}",

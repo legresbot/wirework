@@ -528,6 +528,13 @@ describe("a mistake in the whole page", () => {
     expect(atLine()?.textContent).toBe("Something has to stand between the quotes here.");
   });
 
+  it("is half a path: what a path is, in plain words", async () => {
+    await open();
+    show("Whole page");
+    write('"value": "demo.count"', '"value": "demo."');
+    expect(atLine()?.textContent).toBe("A path is names with a dot between them, such as “demo.counter”.");
+  });
+
   it("is what a copied widget says otherwise than the one it is copied from, and what to do", async () => {
     await open();
     show("Whole page");

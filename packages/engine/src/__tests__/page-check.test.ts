@@ -224,6 +224,16 @@ describe("pageFileFindings", () => {
     expect(found(changed(path, value))[0]).toMatchObject({ at: place, fault: { kind: "empty" } });
   });
 
+  it.each<[string, FilePath, unknown]>([
+    ["what a widget reads", [...N, "inputs", "value"], "demo."],
+    ["where an event is written", [...N, "on", "changed", 0, "set"], [{ set: "demo..count" }]],
+  ])("says that half a path is none: %s", (_, place, value) => {
+    expect(found(changed(place.at(-1) === "set" ? place.slice(0, -2) : place, value))[0]).toMatchObject({
+      at: place,
+      fault: { kind: "no-path" },
+    });
+  });
+
   it("names the action that was meant by a name that no action can have", () => {
     const [first, ...others] = found(changed([...N, "on", "changed"], [{ call: "Reset counter" }]));
     const at = [...N, "on", "changed", 0, "call"];

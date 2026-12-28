@@ -18,6 +18,7 @@ import {
   pageEvents,
   pageFileSchema,
   pageViewModelSchema,
+  storePathSchema,
   validatorKeys,
   type AnyWidgetDefinition,
   type EventBindings,
@@ -77,6 +78,8 @@ export type FileFault =
   | { kind: "details-elsewhere" }
   /** Something has to stand here, and there is nothing between the quotes. */
   | { kind: "empty" }
+  /** A store path has to stand here, and this is none, or half of one. */
+  | { kind: "no-path" }
   /** Whoever reads this place refuses it; in their words. */
   | { kind: "refused"; detail: string };
 
@@ -98,6 +101,9 @@ export type FileCheckInput = Pick<ResolveCommon, "registry" | "layoutEngines"> &
     /** The application's pieces, which know the page each is for (doc/ADR/0029-client-pages-in-pieces.md); absent, all are for every page. */
     pieces?: Pieces | undefined;
   };
+
+/** What the schema says of a text that is no path. */
+const NO_PATH = storePathSchema.safeParse(".").error?.issues[0]?.message;
 
 type Cell = Record<string, unknown>;
 interface PlacedCell {
@@ -292,7 +298,7 @@ class FileCheck {
     else if (held === "") this.report(at, { kind: "empty" }, inside);
     else if (at.at(-1) === "call" && typeof held === "string" && actions !== undefined) {
       this.unknown(at, "action", actions.keys(), inside);
-    } else this.report(at, { kind: "refused", detail: message }, inside);
+    } else this.report(at, message === NO_PATH ? { kind: "no-path" } : { kind: "refused", detail: message }, inside);
   }
 
   /**
