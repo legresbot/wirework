@@ -35,11 +35,24 @@ const LINES: Partial<Record<PageRoute["page"], CrumbLine>> = {
   },
 };
 
+/** A part of an address as the word it stands for: a space, not `%20`. One that is no proper encoding is taken as it is. */
+function decoded(part: string | undefined): string | undefined {
+  if (part === undefined) return undefined;
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+}
+
 /** The line of an address, and what the address fills its places with. */
 export function crumbsAt(pathname: string): CrumbLine & { values: BreadcrumbValues } {
   for (const { page, path, title } of PAGE_ROUTES) {
     const match = matchPath(path, pathname);
-    if (match !== null) return { ...(LINES[page] ?? { items: [{ key: page, label: title }] }), values: match.params };
+    if (match === null) continue;
+    // The router has the address as the browser wrote it; the widget shows a value, and writes it into an address itself.
+    const values = Object.fromEntries(Object.entries(match.params).map(([name, part]) => [name, decoded(part)]));
+    return { ...(LINES[page] ?? { items: [{ key: page, label: title }] }), values };
   }
   return { items: [], values: {} };
 }

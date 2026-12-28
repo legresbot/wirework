@@ -31,6 +31,18 @@ describe("crumbsAt", () => {
     expect(texts("/demo/applications/billing/runs/123")).toEqual(["Applications", "Billing", "Runs", "Run 123"]);
   });
 
+  it("shows a name as it is, not as the address writes it, and leads to the same address again", () => {
+    const names = { "my%20app": "my app", "caf%C3%A9": "café", "100%25": "100%", "a%2Fb": "a/b" };
+    for (const [written, name] of Object.entries(names)) {
+      const runs = `/demo/applications/${written}/runs`;
+      expect(texts(`${runs}/7`)).toEqual(["Applications", name, "Runs", "Run 7"]);
+      expect(lineAt(`${runs}/7`).map((crumb) => crumb.href)).toContain(runs);
+      expect(texts(`/demo/runs/${written}`)).toEqual(["Pagination", `Run ${name}`]);
+    }
+    // Typed by hand, and no proper encoding: taken as it is, and no page fails on it.
+    expect(texts("/demo/runs/100%")).toEqual(["Pagination", "Run 100%"]);
+  });
+
   it("leads only to pages there are, and an application to the same place of another one", () => {
     const shown = PAGE_ROUTES.flatMap(({ path }) => lineAt(path.replace(/:\w+\??/g, "1")));
     const addresses = shown.flatMap((crumb) => [
