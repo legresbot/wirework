@@ -66,7 +66,7 @@ import {
 import { hiddenCells, lastingCells, layoutIn, newWidget, placeOf, placeWidgetOp, restoreCellOp } from "./page-cells";
 import { changesLayouts, takesLayouts } from "./page-copy";
 import { asEdited, asSaved, idAsSaved, placedIds, takenMeanwhile } from "./page-ids";
-import { levelsTo, wholePage as pageWithin, type LayoutLevel } from "./page-levels";
+import { levelsTo, sameForAll, wholePage as pageWithin, type LayoutLevel } from "./page-levels";
 import {
   readStructure,
   structureIn,
@@ -385,6 +385,9 @@ export function usePageEditing({
           return { states: past, trees: past.at(-1) ?? base };
         },
         pageOf: (source: EditableTrees) => pageWithin(where, source, rules),
+        // The text of the whole page changes what other versions show, too.
+        sameForOthers: (one: EditableTrees, other: EditableTrees) =>
+          !all.some((step) => step.whole === true) || sameForAll(where, [one, other], rules),
       };
       return sessionChanges(all, page, putBack);
     },

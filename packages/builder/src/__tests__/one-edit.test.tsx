@@ -801,6 +801,61 @@ describe("the text of the whole page, on whatever level somebody is", () => {
     expect(one.save()).toBe("unchanged");
   });
 
+  /** Another version of the page, everybody's or a role's own, has the box too: what is inside is the same for both. */
+  const inTwoVersions = (own = false): EditableTrees => {
+    const { viewModels, userViewModels } = nested();
+    const short = { short: list(placed("outer", "box")) };
+    const boss = { pages: { demo: { view: "short", ...(own ? { templates: short } : {}) } } };
+    const pages = { demo: { ...viewModels.pages["demo"], ...(own ? {} : short) } };
+    return { viewModels: { ...viewModels, pages, roles: { boss } }, userViewModels };
+  };
+  const inOuter = (one: Page) => {
+    const held = getPath(one.now().stored.viewModels, "widgets.team.outer.default.content.cells");
+    return (held as { id: string }[]).map(({ id }) => id);
+  };
+
+  /** The two widgets in the box change places in the text of the whole page, and are put back in the box itself. */
+  const thereAndBack = async (own = false) => {
+    const one = await page({ trees: inTwoVersions(own) });
+    act(() => one.now().structure.showView("page"));
+    const said = JSON.parse(one.now().structure.text) as object;
+    (getPath(said, "templates.default.cells.1.templates.default.content.cells") as unknown[]).reverse();
+    act(() => one.now().structure.change(JSON.stringify(said)));
+    act(() => one.now().structure.goBack());
+    expect(one.waiting()).toBe(1);
+    one.into("outer");
+    one.change(list(placed("middle"), placed("deep", "box")));
+    expect(one.waiting()).toBe(0);
+    one.up();
+    return one;
+  };
+
+  it.each([
+    ["everybody's", false],
+    ["a role's own", true],
+  ])(
+    "regression: what was put back after it is as it was in another version, %s, when the widget it is in is taken off this one",
+    async (_, own) => {
+      const one = await thereAndBack(own);
+      const before = inOuter(one);
+      one.change(list(placed("top"), placed("shelf", "shelf")));
+      expect(one.save()).toBe("committed");
+      expect(inOuter(one)).toEqual(before);
+    },
+  );
+
+  it("regression: … nor is it a change again when somebody else takes that widget off this version", async () => {
+    const one = await thereAndBack();
+    const before = inOuter(one);
+    const theirs = inTwoVersions();
+    const { short = list() } = theirs.viewModels.pages["demo"] ?? {};
+    theirs.viewModels.pages["demo"] = { default: list(placed("top"), placed("shelf", "shelf")), short };
+    one.given({ target: "base", wholePage: true, rewires: true, trees: theirs });
+    expect([one.waiting(), one.now().structure.place.lost]).toEqual([0, 0]);
+    one.save();
+    expect(inOuter(one)).toEqual(before);
+  });
+
   /** Somebody else takes the box "Outer" off the page. */
   const withoutOuter = (one: Page) => {
     const theirs = nested();

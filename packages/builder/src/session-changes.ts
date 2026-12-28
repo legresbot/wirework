@@ -9,7 +9,8 @@
  * compared with itself as it is saved — not only the one shown —, and what was done inside a widget that this edit
  * added and took away again is nobody's. Such changes are only a GUESS at what can be left out: another change may have
  * had a hand in it — a tab before this one was removed, the widget was wrapped in a card, or reset. So they are left out
- * only while the page is the same without them: what Save writes always gives the page that is shown.
+ * only while the page is the same without them: what Save writes always gives the page that is shown — and in every other
+ * version, where the text of the whole page changed those too, what all the changes made of it.
  *
  * What was done inside a widget that SOMEBODY ELSE took away meanwhile is `lost`: it has nowhere to go, is not counted,
  * and is said before Save.
@@ -49,6 +50,8 @@ export interface EditedPage {
   replay: (steps: readonly Step[]) => { states: readonly EditableTrees[]; trees: EditableTrees };
   /** The page trees give whoever the edit is for. */
   pageOf: (trees: EditableTrees) => WholePage;
+  /** Whether two states of the trees give everybody else the same page, where the steps can have changed theirs. */
+  sameForOthers: (one: EditableTrees, other: EditableTrees) => boolean;
 }
 
 /** What there is to save: one change for each that a person counts, and the trees with all of them — and before each. */
@@ -98,7 +101,7 @@ type LeftOut = ReadonlyMap<number, Step | undefined>;
 /** `back`: the shown layout put back to the saved one, where it is not (its text says that one again). */
 export function sessionChanges(
   steps: readonly Step[],
-  { at, layoutAt, replay, pageOf }: EditedPage,
+  { at, layoutAt, replay, pageOf, sameForOthers }: EditedPage,
   back: Op | undefined,
 ): SessionChanges {
   const chosen = lastChosen(steps);
@@ -140,10 +143,13 @@ export function sessionChanges(
   };
   /** The fewest of the changes that give the page which all of them give, with these `after` them. */
   const fewest = (guesses: readonly LeftOut[], after: readonly Step[] = []): Outcome => {
-    let best = without([], after);
-    const page = pageOf(best.trees);
+    const every = without([], after);
+    let best = every;
+    const page = pageOf(every.trees);
     const all = [...guesses, nobodys(page)].filter((guess) => guess.size > 0);
-    const gives = (tried: typeof best) => sameContent(pageOf(tried.trees).says, page.says);
+    const gives = ({ trees }: typeof best) =>
+      sameContent(trees, every.trees) ||
+      (sameContent(pageOf(trees).says, page.says) && sameForOthers(trees, every.trees));
     const atOnce = without(all, []);
     if (gives(atOnce)) best = atOnce;
     else {

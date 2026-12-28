@@ -6,19 +6,42 @@
  *
  * An administrator's edit has the text of the WHOLE page among its changes (doc/ADR/0033-page-structure-as-text.md):
  * what a widget says, a widget out or in another place, on whatever level and in the other versions of the page too, and
- * any of it, or all, as it is saved.
+ * any of it, or all, as it is saved. So every version is what all that was done makes of it, not only the one shown.
  */
 import { act, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getPath } from "@wirework/schema";
 import { chainSteps, layoutChain, layoutsOf, resolvePage, type ResolvedCell } from "@wirework/engine";
 import { chained, plannedInput, type EditTarget } from "../page-edits";
 import type { EditableTrees } from "../use-commit";
 import { layoutIn } from "../page-cells";
 import { withCopy } from "../page-copy";
-import { engines, host, nested, noActions, placed, registry, rolesOf, TARGETS, type HostProps } from "./nested-host";
+import {
+  engines,
+  host,
+  list,
+  nested,
+  noActions,
+  placed,
+  registry,
+  rolesOf,
+  TARGETS,
+  type HostProps,
+} from "./nested-host";
 
 type Host = ReturnType<typeof host>;
+
+/** What all changes of the open edit make of the trees, each done as it was made: before anything is left out. */
+const made = vi.hoisted((): { trees?: EditableTrees } => ({}));
+vi.mock("../session-changes", async (original) => {
+  const real = await original<typeof import("../session-changes")>();
+  const sessionChanges: typeof real.sessionChanges = (steps, page, back) => {
+    // A text that is no change yet is counted with them: it has no number.
+    if (steps.every(({ revision }) => revision > 0)) made.trees = page.replay(steps).trees;
+    return real.sessionChanges(steps, page, back);
+  };
+  return { ...real, sessionChanges };
+});
 
 /** Numbers below 1 that look random and are the same for a seed (mulberry32). */
 function dice(seed: number) {
@@ -65,8 +88,36 @@ const shown = ({ now }: Host, target: EditTarget, { wholePage = false }: Partial
   );
 };
 
+/** Every version that both states of the page have, as they see it who may have it in the first: everybody, or a role. */
+const versionsSeen = (trees: EditableTrees, other: EditableTrees, idOf?: (key: string) => string): string[] => {
+  const templates = ({ viewModels: { pages, roles } }: EditableTrees, role?: string) => ({
+    ...pages["demo"],
+    ...(role === undefined ? {} : roles?.[role]?.pages?.["demo"]?.templates),
+  });
+  const { viewModels } = trees;
+  const says = (view: string, role?: string) => {
+    const held = role === undefined ? undefined : viewModels.roles?.[role]?.pages?.["demo"];
+    const given =
+      role === undefined
+        ? { pages: { demo: { default: viewModels.pages["demo"]?.[view] ?? list() } } }
+        : { roles: { [role]: { pages: { demo: { ...held, view } } } } };
+    return seen({ ...trees, viewModels: { ...viewModels, ...given } }, role === undefined ? "base" : { role }, idOf);
+  };
+  return [undefined, "boss", "qa"].flatMap((role) =>
+    Object.keys(templates(trees, role))
+      .filter((view) => view in templates(other, role))
+      .sort()
+      .map((view) => `${view} for ${role ?? "everybody"}: ${JSON.stringify(says(view, role), null, 1)}`),
+  );
+};
+
 /** How many edits are made up for each audience. */
 const SEEDS = 12;
+/** The seeds from one on, and some that found a mistake once. */
+const seeds = (first: number, count: number, ...found: number[]) => [
+  ...Array.from({ length: count }, (_, index) => first + index),
+  ...found,
+];
 
 /** What a widget reads and does: a counter works with nothing less. */
 const wiring = (widget: string) =>
@@ -95,6 +146,12 @@ function form({ now }: Host, { next, one }: Dice, step: number, widgets = ["coun
     bindings,
     settings: { tabs: next() < 0.7 ? fewer : [...(tabs as unknown[]), { label: `Tab ${step}` }] },
   };
+}
+
+/** What was taken back, brought again: but for a text that cannot be taken, which was let go. */
+function again({ now }: Host) {
+  act(() => now().structure.redo());
+  if (now().structure.problem !== undefined) act(() => now().structure.undo());
 }
 
 /** The shown layout put back to the saved one by its text. */
@@ -208,7 +265,7 @@ function step(page: Host, rolls: Dice, number: number, forms?: Set<string>): str
     form: [4, () => fill(page, rolls, number, forms)],
     "back by text": [3, () => backByText(page)],
     undo: [1, press(() => structure.undo())],
-    redo: [1, press(() => structure.redo())],
+    redo: [1, () => again(page)],
     "in the whole page": [
       structure.wholePage === "offered" ? 12 : 0,
       () => (typed = byWholeText(page, rolls, number, forms)),
@@ -266,7 +323,7 @@ describe("what Save writes is the page that is shown", () => {
   it.each(EDITS)(
     "%s, whatever was changed on whatever level — and once more on the page it gives",
     async (_, target, more) => {
-      for (let seed = 1; seed <= SEEDS; seed += 1) {
+      for (const seed of seeds(1, SEEDS, 3350)) {
         const { page, rolls, did } = await edited(target, seed, 12, more);
         for (const round of [1, 2]) {
           if (round === 2) {
@@ -275,10 +332,14 @@ describe("what Save writes is the page that is shown", () => {
           }
           const before = shown(page, target, more);
           const waiting = page.waiting();
+          const { stored, structure } = page.now();
+          const every = structure.canUndo ? (made.trees ?? stored) : stored;
           const outcome = page.save();
           did.push(`Save, ${waiting} waiting: ${outcome ?? ""}`);
           const what = `seed ${seed}: ${did.join("; ")}`;
           expect(shown(page, target, more), what).toBe(before);
+          const saved = page.now().stored;
+          if (more.wholePage === true) expect(versionsSeen(saved, every), what).toEqual(versionsSeen(every, saved));
           // Nothing is counted that is not saved, and nothing saved that is not counted.
           expect(outcome, what).toBe(waiting > 0 ? "committed" : "unchanged");
         }
@@ -291,7 +352,7 @@ describe("what Save writes is the page that is shown", () => {
   it.each(EDITS)(
     "%s, with something typed that is not taken to the page yet",
     async (_, target, more) => {
-      for (let seed = 101; seed <= 100 + SEEDS; seed += 1) {
+      for (const seed of seeds(101, SEEDS)) {
         // The same edit twice: in one what is typed is taken to the page, and shows what the other has to save.
         const [taken, typed] = [await edited(target, seed, 12, more), await edited(target, seed, 12, more)];
         const asText = seed % 2 === 0;
@@ -364,7 +425,7 @@ describe("somebody else edits the page and saves while the edit is open", () => 
     "%s: the page that is shown is saved, what they did stays where this edit did nothing, and nothing becomes a change by it",
     async (_, target, more) => {
       const roles = rolesOf(target);
-      for (let seed = 201; seed <= 200 + 4 * SEEDS; seed += 1) {
+      for (const seed of seeds(201, 4 * SEEDS, 5231)) {
         const forms = new Set<string>();
         const page = await begun({ target, ...more, trees: more.wholePage ? versions(built()) : built() });
         const rolls = dice(seed);
@@ -393,20 +454,16 @@ describe("somebody else edits the page and saves while the edit is open", () => 
         const what = () => `seed ${seed}: ${did.join("; ")}`;
         // A widget shown again is put beside what they added, not among it: that is a change by now.
         const again = did.some((one) => one.startsWith("show again"));
-        // What was put back inside a widget that they took out is lost with its place; the other version, which has the
-        // widget still, keeps what the text had changed in it.
-        const went = more.wholePage === true && theirs.some((one) => one.startsWith("take out"));
-        if (before === 0 && !again && !went) expect(page.waiting(), what()).toBe(0);
+        if (before === 0 && !again) expect(page.waiting(), what()).toBe(0);
         some(seed % 2);
-        const all = went ? {} : more;
-        const [now, waiting] = [shown(page, target, all), page.waiting()];
+        const [now, waiting] = [shown(page, target, more), page.waiting()];
         // By the names they are saved under: somebody else's widget has another one in the edit when both chose the same.
         const { savedId } = page.now().editing;
         const [changed, filled] = [page.names().map(savedId), new Set([...forms].map(savedId))];
         const { lost } = page.now().structure.place;
         const outcome = page.save();
         // What has no place any more is said to be left out, and is.
-        if (lost === 0) expect(shown(page, target, all), what()).toBe(now);
+        if (lost === 0) expect(shown(page, target, more), what()).toBe(now);
         expect(outcome, what()).toBe(waiting > 0 ? "committed" : "unchanged");
         const saved = page.now().stored;
         const kept = said.filter(([model]) => words(saved).has(model) && !filled.has(model));
@@ -434,7 +491,7 @@ describe("somebody else edits the page and saves while the edit is open", () => 
 describe("Save as a new version, for everyone", () => {
   it("where it is not locked the new one is the page that is shown, and the old one keeps every layout, also inside its widgets", () => {
     let copied = 0;
-    for (let seed = 301; seed <= 300 + 8 * SEEDS; seed += 1) {
+    for (const seed of seeds(301, 8 * SEEDS)) {
       const page = host({ target: "base", trees: built() });
       const rolls = dice(seed);
       page.begin();
