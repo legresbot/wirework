@@ -186,7 +186,13 @@ export function EditStrip({
             {changesText(pendingChanges, structure, texts)}
           </strong>{" "}
           <span className="ww-customize-quiet">
-            {!inText ? labels.dragHint : structure.view === "page" ? labels.wholePageHint : labels.textHint}
+            {!inText ? (
+              labels.dragHint
+            ) : structure.view === "page" ? (
+              <span className="ww-structure-wide">{labels.wholePageHint}</span>
+            ) : (
+              labels.textHint
+            )}
             {/* Said only where it is so: a host that adds widgets at once does not give its session. */}
             {session === undefined ? null : ` ${labels.saveHint}`}
             {gone.length === 0 ? null : ` ${filled(labels.goneHint, { names: gone.join(", ") })}`}

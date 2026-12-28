@@ -59,6 +59,18 @@ Feature: The whole page as text — each widget with what it reads, what it does
     Then a toast says "Saved. This is now everyone's page."
     And the cell "button-reset" reads "Start again"
 
+  Scenario: In a window as narrow as a phone what the text is, is said once, and what replaces waits for its button
+    Given I open the "settings" page
+    And the server has had time to answer
+    When I sign in as "wirework-admin"
+    And I edit for everyone
+    And I open the whole page as text with Customize
+    Then 3 sentences say what the whole page's text is
+    When the browser window is 575 pixels wide
+    Then 1 sentence says what the whole page's text is
+    When I look for "Reset counter" in the text and leave Find open
+    Then Find has room for the text, and what replaces is there with a press
+
   Scenario: The layout and the whole page are two texts of one edit
     Given I open the "settings" page
     And the server has had time to answer

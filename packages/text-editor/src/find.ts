@@ -188,6 +188,15 @@ function findPanel(view: EditorView, input: FindInput): Panel {
   const close = button("close", "×", closeSearchPanel);
   close.setAttribute("aria-label", labels.closeFind);
   close.title = labels.closeFind;
+  // Seen only where the panel is narrow: what replaces takes half of it there, and most people only look for something.
+  const more = button("more", labels.showReplace, (view) => {
+    const open = dom.classList.toggle("ww-text-find-replaces");
+    more.setAttribute("aria-expanded", String(open));
+    if (open) instead.focus();
+    view.requestMeasure();
+    return true;
+  });
+  more.setAttribute("aria-expanded", "false");
   const next = go(input, 1);
   const previous = go(input, -1);
   const replace = replaceThis(input);
@@ -200,6 +209,7 @@ function findPanel(view: EditorView, input: FindInput): Panel {
     button("next", labels.findNext, next),
     button("prev", labels.findPrevious, previous),
     count,
+    more,
     labelled(matchCase, labels.matchCase),
     labelled(pattern, labels.pattern),
     labelled(wholeWords, labels.wholeWords),

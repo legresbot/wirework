@@ -41,6 +41,8 @@ export interface TextLabels {
   pattern: string;
   wholeWords: string;
   replace: string;
+  /** Where there is no room: the button that shows the field and the two buttons of it. */
+  showReplace: string;
   replaceAll: string;
   closeFind: string;
   foundCount: string;
@@ -81,6 +83,7 @@ export const DEFAULT_TEXT_LABELS: TextLabels = {
   pattern: "Pattern",
   wholeWords: "Whole words",
   replace: "Replace",
+  showReplace: "Replace…",
   replaceAll: "Replace all",
   closeFind: "Close",
   foundCount: "{count} found",

@@ -124,5 +124,33 @@ Then("the whole page marks {int} difference(s) from the saved one", async ({ pag
 
 Then("under its line the text says {string}", async ({ page }, words: string) => {
   await expect(editor(page).getByTestId("structure-problem-at-line")).toHaveText(words);
+  // All of it is there for who only hears the page; to be seen are the line and no more.
+  await expect(page.getByTestId("page-structure-problem")).toHaveText(/^A mistake in line \d+\. /);
   await expect(page.getByTestId("page-structure-problem")).toContainText(words);
+});
+
+Then(/^(\d) sentences? says? what the whole page's text is$/, async ({ page }, count: string) => {
+  const said = [/^Below is the whole page/, /^Each widget with what it reads/, /^Its versions, what each role sees/];
+  const seen = async () => {
+    const shown = await Promise.all(said.map((words) => page.getByText(words).isVisible()));
+    return shown.filter(Boolean).length;
+  };
+  await expect.poll(seen).toBe(Number(count));
+});
+
+When("I look for {string} in the text and leave Find open", async ({ page }, words: string) => {
+  await page.getByTestId("structure-find-open").click();
+  await page.getByRole("textbox", { name: "Find" }).fill(words);
+  await page.keyboard.press("Enter");
+});
+
+Then("Find has room for the text, and what replaces is there with a press", async ({ page }) => {
+  const panel = page.getByTestId("structure-find");
+  const instead = panel.getByRole("textbox", { name: "Replace" });
+  const height = async () => (await panel.boundingBox())?.height ?? 0;
+  await expect(instead).toBeHidden();
+  const before = await height();
+  await panel.getByRole("button", { name: "Replace…" }).click();
+  await expect(instead).toBeFocused();
+  expect(await height()).toBeGreaterThan(before + 40);
 });

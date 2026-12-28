@@ -631,8 +631,16 @@ export const TheWholePageInANarrowWindow: Story = {
     const find = await canvas.findByRole("textbox", { name: "Find" });
     await waitFor(() => expect(scroller.scrollWidth).toBe(scroller.clientWidth));
     const { left, right } = section.getBoundingClientRect();
-    const panel = find.closest(".cm-search");
-    const controls = [...(panel?.querySelectorAll("input, button") ?? []), canvas.getByTestId("structure-said")];
+    const panel = within(canvas.getByTestId("structure-find"));
+    // To look for something takes less room than to replace it, which is there with a press.
+    const high = find.closest(".cm-search");
+    const instead: unknown = high?.querySelector('input[name="replace"]');
+    const before = high?.getBoundingClientRect().height ?? 0;
+    await expect(instead).not.toBeVisible();
+    await events.click(panel.getByRole("button", { name: "Replace…" }));
+    await expect(instead).toBeVisible();
+    await expect(high?.getBoundingClientRect().height).toBeGreaterThan(before + 50);
+    const controls = [...(high?.querySelectorAll("input, button") ?? []), canvas.getByTestId("structure-said")];
     await expect(controls.length).toBeGreaterThan(3);
     for (const control of controls) {
       const box = control.getBoundingClientRect();

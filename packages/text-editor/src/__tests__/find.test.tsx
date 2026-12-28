@@ -102,6 +102,18 @@ describe("Find", () => {
     expect(said()).toBe("");
   });
 
+  it("shows what replaces with a press, where a narrow panel puts it away", () => {
+    const { panel } = opened();
+    const more = panel.getByRole("button", { name: "Replace…" });
+    const shown = () => screen.getByTestId("text-editor-find").classList.contains("ww-text-find-replaces");
+    expect([shown(), more.getAttribute("aria-expanded")]).toEqual([false, "false"]);
+    act(() => more.click());
+    expect([shown(), more.getAttribute("aria-expanded")]).toEqual([true, "true"]);
+    expect(document.activeElement).toBe(panel.getByRole("textbox", { name: "Replace" }));
+    act(() => more.click());
+    expect([shown(), more.getAttribute("aria-expanded")]).toEqual([false, "false"]);
+  });
+
   it("takes a pattern that is not finished for nothing found", () => {
     const { type, panel, said } = opened();
     act(() => panel.getByRole("checkbox", { name: "Pattern" }).click());

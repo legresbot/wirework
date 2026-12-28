@@ -557,6 +557,13 @@
   }
 }
 
+/* What the switch says already, in fewer words. */
+@media (max-width: 40rem) {
+  .ww-structure-wide {
+    display: none;
+  }
+}
+
 /* The page under the text: unseen and out of the way, yet as wide as it was — a layout that measures itself has nothing to redo. */
 .ww-structure-page {
   height: 0;

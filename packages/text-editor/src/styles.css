@@ -579,7 +579,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.375rem 0.5rem;
-  padding: 0.5rem 3rem 0.5rem 0.75rem;
+  /* At its end the cross has room. */
+  padding: 0.5rem calc(var(--ww-find-height) + 1.25rem) 0.5rem 0.75rem;
   border-bottom: 1px solid var(--ant-color-border-secondary, #f0f0f0);
   font-family: var(--ant-font-family, system-ui, sans-serif);
   font-size: 0.875rem;
@@ -642,10 +643,38 @@
   line-height: 1;
 }
 
-/* Too narrow for one line: each of the two fields has a line of its own, with what it is for under it. */
+.ww-text-code .cm-search.ww-text-find .cm-button[name="more"] {
+  display: none;
+}
+
+/*
+ * Too narrow for one line: the field has a line of its own beside the cross, with what it is for under it; and what
+ * replaces, its field on a line of its own as well, comes with a press on its button.
+ */
 @container (width < 36rem) {
+  .ww-text-code .cm-search.ww-text-find {
+    padding-inline-end: 0.75rem;
+  }
+
   .ww-text-code .cm-search.ww-text-find .cm-textfield {
     flex-basis: 100%;
+  }
+
+  .ww-text-code .cm-search.ww-text-find .cm-textfield[name="search"] {
+    flex-basis: calc(100% - var(--ww-find-height) - 0.5rem);
+    margin-inline-end: calc(var(--ww-find-height) + 0.5rem);
+  }
+
+  .ww-text-find-count {
+    min-width: 5.5rem;
+  }
+
+  .ww-text-code .cm-search.ww-text-find .cm-button[name="more"] {
+    display: inline-block;
+  }
+
+  .ww-text-code .cm-search.ww-text-find:not(.ww-text-find-replaces) :is([name="replace"], [name="replaceAll"]) {
+    display: none;
   }
 }
 
@@ -653,7 +682,6 @@
 @media (pointer: coarse) {
   .ww-text-code .cm-search.ww-text-find {
     --ww-find-height: 2.75rem;
-    padding-inline-end: 4rem;
   }
 
   .ww-text-code .cm-search.ww-text-find .cm-textfield {
