@@ -394,6 +394,28 @@ describe("the place the caret is in", () => {
     expect(part()).not.toContain("there is now");
   });
 
+  it("says a store path once it is one, and holds while it is typed", async () => {
+    store.set("demo.count", 1);
+    await open();
+    show("Whole page");
+    let was = "demo.count";
+    for (const [is, stands] of [
+      ["demo.coun", " At demo.coun there is now nothing."],
+      ["demo.", ""],
+      ["demo", " At demo there is now an object with count."],
+      ["", ""],
+      ["demo..count", ""],
+      ["de mo", ""],
+      ["__proto__", ""],
+      ["demo.count", " At demo.count there is now 1."],
+    ] as const) {
+      write(`"value": "${was}"`, `"value": "${is}"`);
+      caretTo(`"value": "${is}"`);
+      expect(part()).toBe(`value A number.${stands}`);
+      was = is;
+    }
+  });
+
   it("follows what is typed", async () => {
     await open();
     show("Whole page");

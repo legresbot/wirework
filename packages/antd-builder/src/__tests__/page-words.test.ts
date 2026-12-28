@@ -218,6 +218,11 @@ describe("what stands at a store path now", () => {
   ])("is said shortly: %j", (value, says) => {
     expect(storedWords("demo.x", value, labels)).toBe(`At demo.x there is now ${says}.`);
   });
+
+  it("is said by its kind where JSON has no words for it", () => {
+    expect(storedWords("demo.x", () => 1, labels)).toBe("At demo.x there is now function.");
+    expect(storedWords("demo.x", 10n, labels)).toBe("At demo.x there is now bigint.");
+  });
 });
 
 it("a host's own word for the bar is none for the text: no two of them have one name", () => {

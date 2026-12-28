@@ -8,7 +8,7 @@
  * here. Pure.
  */
 import { compatibleStorePaths, type CatalogEvent, type CatalogField } from "@wirework/engine";
-import { isPlainObject, type ReadableStore } from "@wirework/schema";
+import { isPlainObject, storePathSchema, type ReadableStore } from "@wirework/schema";
 import type { Suggestion, TextPath, TextPlaces } from "@wirework/text-editor/components";
 import { filled } from "./customize-texts";
 import { spotOf, valueAt } from "./page-spot";
@@ -45,23 +45,31 @@ const choices = (field: CatalogField | undefined): readonly Suggestion[] | undef
       ? YES_OR_NO
       : undefined;
 
-/** Where the page's data is, with what stands there now; what is in a list has no path anybody would write. */
-function dataPaths({ store, labels }: SuggestionInput): Suggestion[] {
-  if (store === undefined) return [];
-  return compatibleStorePaths(store, { parse: (value) => value })
-    .filter((path) => !/\.\d+(\.|$)/.test(path))
-    .map((path) => offer(path, valueWords(store.get(path), labels)));
+/** Paths with what stands there now. One that is being typed is none yet, and the store has no answer for it. */
+const offeredPaths = (paths: readonly string[], { store, labels }: SuggestionInput): Suggestion[] =>
+  paths
+    .filter((path) => storePathSchema.safeParse(path).success)
+    .map((path) => offer(path, store && valueWords(store.get(path), labels)));
+
+/** Where the page's data is; what is in a list has no path anybody would write. */
+function dataPaths(input: SuggestionInput): Suggestion[] {
+  if (input.store === undefined) return [];
+  const paths = compatibleStorePaths(input.store, { parse: (value) => value });
+  return offeredPaths(
+    paths.filter((path) => !/\.\d+(\.|$)/.test(path)),
+    input,
+  );
 }
 
 /** What the page's widgets read: something that is written elsewhere, nobody sees. */
-function readPaths({ page, store, labels }: SuggestionInput): Suggestion[] {
-  const paths = page.widgets.flatMap(({ details }) => {
+function readPaths(input: SuggestionInput): Suggestion[] {
+  const paths = input.page.widgets.flatMap(({ details }) => {
     const inputs = details?.["inputs"];
     return isPlainObject(inputs)
       ? Object.values(inputs).filter((path): path is string => typeof path === "string")
       : [];
   });
-  return [...new Set(paths)].sort().map((path) => offer(path, store && valueWords(store.get(path), labels)));
+  return offeredPaths([...new Set(paths)].sort(), input);
 }
 
 /* ---- keys ---- */

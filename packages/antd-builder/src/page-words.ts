@@ -147,10 +147,16 @@ function fieldSays(field: CatalogField, labels: StructureLabels): string {
 }
 
 const LONGEST = 40;
-/** A value in one line, no longer than a line has room for. */
+/** A value in one line, no longer than a line has room for; one that JSON has no words for by its kind. */
 function shortly(value: unknown): string {
-  const json = JSON.stringify(value);
-  return json.length > LONGEST ? `${json.slice(0, LONGEST)}…` : json;
+  let json: unknown;
+  try {
+    json = JSON.stringify(value);
+  } catch {
+    // It goes round in a circle, or is a number JSON does not have.
+  }
+  const words = typeof json === "string" ? json : typeof value;
+  return words.length > LONGEST ? `${words.slice(0, LONGEST)}…` : words;
 }
 
 function actionSays(name: unknown, { known, labels }: Words): string {

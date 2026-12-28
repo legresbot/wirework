@@ -6,7 +6,7 @@
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import type { Catalog } from "@wirework/engine";
 import type { PageStructureState } from "@wirework/builder";
-import type { ReadableStore } from "@wirework/schema";
+import { storePathSchema, type ReadableStore } from "@wirework/schema";
 import type { TextPath, TextPlaces } from "@wirework/text-editor/components";
 import type { CustomizeTexts } from "./customize-texts";
 import { suggestionsAt } from "./page-suggestions";
@@ -64,7 +64,9 @@ export function useWholePage({ structure, texts, labels, cellTitle, catalog, sto
     [onCaret],
   );
   const said = useMemo(() => placeWords(page, caret, { ...words, known }), [page, caret, words, known]);
-  const stored = useStored(store, said.stored);
+  // Typed sign by sign it is no path now and then, and the store has no answer for one that is not.
+  const path = storePathSchema.safeParse(said.stored).data;
+  const stored = useStored(store, path);
   const places: TextPlaces = {
     names,
     foldedAtFirst: version === undefined ? [] : putAwayFirst(page, version),
@@ -83,6 +85,6 @@ export function useWholePage({ structure, texts, labels, cellTitle, catalog, sto
     places,
     said,
     /** What stands now at the store path the caret is on. */
-    stored: store === undefined || said.stored === undefined ? undefined : storedWords(said.stored, stored, labels),
+    stored: store === undefined || path === undefined ? undefined : storedWords(path, stored, labels),
   };
 }

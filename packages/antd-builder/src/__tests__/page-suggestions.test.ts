@@ -9,8 +9,9 @@ import { createStore } from "@wirework/store";
 import { valueAt } from "../page-spot";
 import { suggestionsAt, type SuggestionInput } from "../page-suggestions";
 import { NOTHING_KNOWN } from "../page-words";
+import { readPage } from "../read-page";
 import { DEFAULT_STRUCTURE_LABELS } from "../structure-texts";
-import { KNOWN, page } from "./known-page";
+import { KNOWN, PAGE, page } from "./known-page";
 
 const labels = { ...DEFAULT_TEXT_LABELS, ...DEFAULT_STRUCTURE_LABELS };
 const store = createStore({
@@ -132,6 +133,11 @@ describe("a value", () => {
       { value: "demo.list", says: "a list of 2" },
       { value: "demo.name", says: '"Ann"' },
     ]);
+  });
+
+  it("is no path that somebody is still typing: a store has no answer for one", () => {
+    const typed = readPage(JSON.stringify(PAGE).replaceAll('"demo.name"', '"demo."'));
+    expect(values("value", `${BUTTON}/on/clicked/1/set`, "", typed && { page: typed })).toEqual(["demo.list"]);
   });
 
   it("is an action, what it is given, or a part of what happened", () => {
