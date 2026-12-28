@@ -113,7 +113,7 @@ export function createAntdBreadcrumbs({ icons: own }: AntdMenuOptions = {}) {
             <CrumbChoice
               crumb={place.crumb}
               current={place.current}
-              loading={view.loading}
+              emptyBecause={view.emptyBecause(place.crumb)}
               icons={icons}
               onChoose={(option) => view.choose(place.crumb, option)}
             />

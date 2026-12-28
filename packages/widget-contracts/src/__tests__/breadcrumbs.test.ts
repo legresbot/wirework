@@ -5,6 +5,7 @@ import {
   crumbsOf,
   filledHref,
   filledLabel,
+  readOptions,
   valuesAfter,
   type BreadcrumbItem,
   type BreadcrumbOptions,
@@ -176,8 +177,50 @@ describe("breadcrumbItemSchema — what a crumb may say", () => {
   });
 });
 
+describe("readOptions — a list wrong at one place is still a list", () => {
+  const read = (raw: unknown) => readOptions(raw).options;
+  const said = (raw: unknown) =>
+    readOptions(raw).problems.map(({ crumb, text }) => (crumb === undefined ? text : `${crumb}: ${text}`));
+
+  it("keeps an option with a part nobody knows, without that part, and says which", () => {
+    const list = [
+      { value: "billing", id: 6 },
+      { value: "shop", label: "Shop", id: 7 },
+    ];
+    expect(read(list)).toEqual([{ value: "billing" }, { value: "shop", label: "Shop" }]);
+    expect(new Set(said(list))).toEqual(new Set(['an option has no "id" — it is ignored']));
+  });
+
+  it("leaves out a broken option, offers the others, and says which one and why", () => {
+    const list = [{ value: "a", href: "https://elsewhere.example" }, { value: "b" }, { label: "C" }, 4];
+    expect(read(list)).toEqual([{ value: "b" }]);
+    expect(said(list)).toEqual([
+      expect.stringMatching(/^option 1 is left out — href: /),
+      "option 3 is left out — value: Required",
+      expect.stringMatching(/^option 4 is left out — Expected object/),
+    ]);
+  });
+
+  it("does so in each crumb's own list, and names the crumb", () => {
+    const lists = { application: [{ value: "a" }], environment: [{}, { value: "b" }], region: "none" };
+    expect(read(lists)).toEqual({ application: [{ value: "a" }], environment: [{ value: "b" }], region: [] });
+    expect(said(lists)).toEqual([
+      "environment: option 1 is left out — value: Required",
+      "region: not a list of options",
+    ]);
+  });
+
+  it("has no list yet only while nothing is there; what is no list is an empty one", () => {
+    for (const raw of [undefined, null]) expect(readOptions(raw)).toEqual({ options: undefined, problems: [] });
+    expect(read({ application: undefined })).toEqual({});
+    for (const raw of ["a", 0, false])
+      expect(readOptions(raw)).toEqual({ options: [], problems: [{ text: "not a list of options" }] });
+    expect(readOptions([])).toEqual({ options: [], problems: [] });
+  });
+});
+
 describe("the `options` port", () => {
-  it("shows nothing of a malformed list instead of failing on it", () => {
+  it("takes a list of options, or one for each crumb, and nothing else", () => {
     const { value } = breadcrumbsContract.io.inputs.options;
     expect(value.safeParse([{ value: "a", href: "https://elsewhere.example" }]).success).toBe(false);
     expect(value.safeParse({ application: [{ value: "a" }] }).success).toBe(true);

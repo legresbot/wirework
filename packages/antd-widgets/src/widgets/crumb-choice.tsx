@@ -13,6 +13,7 @@ import { useEffect, type ComponentType, type ReactNode } from "react";
 import { DownOutlined, SearchOutlined } from "@ant-design/icons";
 import { Dropdown, Input, Spin } from "antd";
 import type { Crumb, OfferedOption } from "@wirework/widget-contracts";
+import type { EmptyBecause } from "../hooks/use-breadcrumbs";
 import { useCrumbChoice, type CrumbChoiceView } from "../hooks/use-crumb-choice";
 import type { MenuIcons } from "./antd-menu";
 
@@ -65,18 +66,18 @@ function ChoiceList({
   crumb,
   view,
   icons,
-  loading,
+  emptyBecause,
 }: {
   crumb: Crumb;
   view: ListView;
   icons: MenuIcons;
-  loading: boolean;
+  emptyBecause: EmptyBecause;
 }) {
   const { opening, onShown, holdBox, holdList } = view;
   // At every opening, and when the options come or change while it is open.
   useEffect(() => onShown(), [opening, onShown]);
   const name = crumb.choice?.name ?? crumb.text;
-  const waiting = crumb.choice?.options === undefined && loading;
+  const waiting = emptyBecause === "loading";
   const keyboard = {
     "aria-activedescendant": view.active === undefined ? undefined : view.optionId(view.active),
     onKeyDown: view.onKeyDown,
@@ -86,7 +87,11 @@ function ChoiceList({
       <Spin size="small" /> Loading…
     </>
   ) : view.groups.length > 0 ? null : view.query.trim() === "" ? (
-    "Nothing to choose from"
+    emptyBecause === "broken" ? (
+      "The list cannot be shown"
+    ) : (
+      "Nothing to choose from"
+    )
   ) : (
     `Nothing found for “${view.query.trim()}”`
   );
@@ -149,13 +154,13 @@ export interface CrumbChoiceProps {
   crumb: Crumb;
   /** The crumb is where one is. */
   current: boolean;
-  /** A list that is not there yet is on its way. */
-  loading: boolean;
+  /** What to say while there is no option. */
+  emptyBecause: EmptyBecause;
   icons: MenuIcons;
   onChoose: (option: OfferedOption) => void;
 }
 
-export function CrumbChoice({ crumb, current, loading, icons, onChoose }: CrumbChoiceProps) {
+export function CrumbChoice({ crumb, current, emptyBecause, icons, onChoose }: CrumbChoiceProps) {
   const { holdButton, ...view } = useCrumbChoice(crumb, onChoose);
   const { choice } = crumb;
   if (choice === undefined) return null;
@@ -170,7 +175,7 @@ export function CrumbChoice({ crumb, current, loading, icons, onChoose }: CrumbC
       // On a phone the list is nearly as wide as the window: it moves aside until it is whole.
       align={{ offset: [-8, 4], overflow: { shiftX: true, adjustY: true } }}
       destroyOnHidden
-      popupRender={() => <ChoiceList crumb={crumb} view={view} icons={icons} loading={loading} />}
+      popupRender={() => <ChoiceList crumb={crumb} view={view} icons={icons} emptyBecause={emptyBecause} />}
     >
       <button
         ref={holdButton}

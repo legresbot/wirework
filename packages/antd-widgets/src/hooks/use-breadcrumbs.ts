@@ -4,12 +4,22 @@
  * is, what a press or a pick says — and, in useCrumbFold, which crumbs are
  * folded while the line has no room for them.
  */
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type RefObject,
+} from "react";
 import type { Emit, ReadableStore } from "@wirework/schema";
-import { usePort } from "@wirework/react";
+import { usePort, useStorePath } from "@wirework/react";
 import {
   breadcrumbsContract,
   crumbsOf,
+  readOptions,
   valuesAfter,
   type BreadcrumbItem,
   type BreadcrumbValues,
@@ -25,6 +35,9 @@ const NO_VALUES: BreadcrumbValues = {};
 export const forTheBrowser = (event: Pick<MouseEvent, "metaKey" | "ctrlKey" | "shiftKey" | "altKey">): boolean =>
   event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 
+/** Why a choice has nothing to choose from. */
+export type EmptyBecause = "loading" | "broken" | "nothing";
+
 /** A place in the line: a crumb, or the button that stands for the crumbs folded there. */
 export type LinePlace =
   | { kind: "crumb"; crumb: Crumb; current: boolean; folded: boolean }
@@ -39,7 +52,20 @@ export function useBreadcrumbs(
   const ports = breadcrumbsContract.io.inputs;
   // Validated by the contract's ports: a malformed value shows the default, never a crash.
   const values = usePort(store, paths.values, ports.values) ?? NO_VALUES;
-  const offered = usePort(store, paths.options, ports.options);
+  // Read option by option, not by the port: a list wrong at one place would else be as one that never comes.
+  const list = useStorePath<unknown>(store, paths.options);
+  const { options: offered, problems } = useMemo(() => readOptions(list), [list]);
+  // Once per message, not once per refresh of the list (as use-table-cell.ts: nobody else is there to tell).
+  const warned = useRef(new Set<string>());
+  useEffect(() => {
+    for (const { crumb, text } of problems) {
+      const message = `breadcrumbs: "${paths.options}"${crumb === undefined ? "" : `, crumb "${crumb}"`}: ${text}`;
+      if (warned.current.has(message)) continue;
+      warned.current.add(message);
+      // eslint-disable-next-line no-console -- what a store holds has no boot-time report to land in
+      console.warn(message);
+    }
+  }, [problems, paths.options]);
   const items = usePort(store, paths.items, ports.items) ?? settings.items;
   const { placeholder } = settings;
   const crumbs = useMemo(() => crumbsOf(items, values, offered, placeholder), [items, values, offered, placeholder]);
@@ -98,7 +124,18 @@ export function useBreadcrumbs(
     [emit, items, values],
   );
 
-  return { holdLine, tight, places, follow, followFolded, choose, loading: paths.options !== undefined };
+  /** What a choice with no options says: its list is on its way, it was no good, or there is nothing. */
+  const emptyBecause = useCallback(
+    (crumb: Crumb): EmptyBecause => {
+      if (crumb.choice?.options === undefined) return paths.options === undefined ? "nothing" : "loading";
+      return problems.some((problem) => problem.crumb === undefined || problem.crumb === crumb.key)
+        ? "broken"
+        : "nothing";
+    },
+    [paths.options, problems],
+  );
+
+  return { holdLine, tight, places, follow, followFolded, choose, emptyBecause };
 }
 
 /** The crumbs in order, with one button before each run of folded ones. */

@@ -137,6 +137,7 @@ export {
   crumbsOf,
   filledHref,
   filledLabel,
+  readOptions,
   valuesAfter,
 } from "./breadcrumbs";
 export type {
@@ -146,6 +147,7 @@ export type {
   BreadcrumbValues,
   Crumb,
   OfferedOption,
+  OptionsProblem,
 } from "./breadcrumbs";
 // Containers: a layout of other widgets inside (doc/ADR/0009-containers.md).
 export { cardContract, CARD_SIZES } from "./card";

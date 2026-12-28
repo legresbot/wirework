@@ -24,7 +24,8 @@
  *   of crumbs may be choices. The options are the `options` port — the
  *   list itself, or `{ <crumb's key>: list }` where several crumbs choose —
  *   else the crumb's own `options`. A bound port that holds nothing yet is a
- *   list on its way: "Loading…".
+ *   list on its way: "Loading…". Of a list that is wrong at one place the good
+ *   options are offered, and the console says what was left out (`readOptions`).
  * - WHERE A CHOICE LEADS is written once, on the crumb: `to`, an address with
  *   places, filled with the values AS THEY WOULD BE AFTER THE CHOICE — the
  *   new one, and nothing for the crumbs behind it: a run of Billing is not
@@ -49,7 +50,7 @@
  * into a button that lists them; the last crumb and the choices always stay.
  */
 import { z } from "zod";
-import { defineContract, getPath, KEBAB_NAME, PATH_SEGMENT, valueText } from "@wirework/schema";
+import { defineContract, getPath, isPlainObject, KEBAB_NAME, PATH_SEGMENT, valueText } from "@wirework/schema";
 import { menuHrefSchema } from "./menu";
 import { choiceOptionSchema } from "./select";
 import { cellHref } from "./table-cell";
@@ -97,6 +98,49 @@ export const breadcrumbOptionsSchema = z.union([
   z.record(z.string(), z.array(breadcrumbOptionSchema)),
 ]);
 export type BreadcrumbOptions = z.infer<typeof breadcrumbOptionsSchema>;
+
+/** What is wrong with the options a store holds, in words for the console; `crumb` where each crumb has a list of its own. */
+export interface OptionsProblem {
+  crumb?: string;
+  text: string;
+}
+
+const knownPartsSchema = breadcrumbOptionSchema.strip();
+
+/** The good options of a list: a broken one is left out, a part nobody knows is not taken along — and either is said. */
+function readList(raw: unknown, said: (text: string) => void): BreadcrumbOption[] {
+  if (!Array.isArray(raw)) {
+    said("not a list of options");
+    return [];
+  }
+  return raw.flatMap((entry: unknown, index) => {
+    const read = knownPartsSchema.safeParse(entry);
+    if (!read.success) {
+      const [issue] = read.error.issues;
+      const part = issue === undefined || issue.path.length === 0 ? "" : `${issue.path.join(".")}: `;
+      said(`option ${index + 1} is left out — ${part}${issue?.message ?? "not an option"}`);
+      return [];
+    }
+    for (const name of Object.keys(entry as object)) {
+      if (!Object.hasOwn(knownPartsSchema.shape, name)) said(`an option has no "${name}" — it is ignored`);
+    }
+    return [read.data];
+  });
+}
+
+/**
+ * What a store path holds, as options: undefined while it holds nothing — the list is on its way — and else always a
+ * list, with what is good in it. A server's answer that is wrong at one place is not a list that never comes.
+ */
+export function readOptions(raw: unknown): { options: BreadcrumbOptions | undefined; problems: OptionsProblem[] } {
+  const problems: OptionsProblem[] = [];
+  if (raw === undefined || raw === null) return { options: undefined, problems };
+  if (!isPlainObject(raw)) return { options: readList(raw, (text) => problems.push({ text })), problems };
+  const lists = Object.entries(raw)
+    .filter(([, list]) => list !== undefined && list !== null)
+    .map(([crumb, list]) => [crumb, readList(list, (text) => problems.push({ crumb, text }))] as const);
+  return { options: Object.fromEntries(lists), problems };
+}
 
 export const breadcrumbValuesSchema = z.record(z.string(), z.unknown());
 export type BreadcrumbValues = z.infer<typeof breadcrumbValuesSchema>;

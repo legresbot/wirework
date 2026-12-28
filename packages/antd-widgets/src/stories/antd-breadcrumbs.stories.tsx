@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Breadcrumb, ConfigProvider, theme, type ThemeConfig } from "antd";
-import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, spyOn, userEvent, waitFor, within } from "storybook/test";
 import { antdBreadcrumbs } from "../widgets/antd-breadcrumbs";
 import { breadcrumbsConformance } from "./conformance";
 import { WidgetStory } from "./harness";
@@ -427,6 +427,42 @@ export const ListArrivesWhileOpen: Story = {
     await userEvent.keyboard("{ArrowDown}{Enter}");
     await waitFor(() => expect(store(canvas)).toHaveTextContent('"went": "/applications/checkout/runs"'));
     await expect(choiceOf(canvas)).toHaveFocus();
+  },
+};
+
+/** regression: a list wrong at one place was "Loading…" for ever. What is good in it is offered, and the console says what is not. */
+export const ListWrongAtOnePlace: Story = {
+  render: () => {
+    const [billing, checkout, invoices] = APPLICATIONS;
+    return (
+      <>
+        {story("wrong", {
+          seed: { applications: [billing, { ...checkout, id: 7 }, { ...invoices, href: "https://elsewhere.example" }] },
+        })}
+        {story("no-list", {
+          seed: { applications: "an error page" },
+          viewModel: { items: [{ key: "region", label: "Region", choice: true }] },
+        })}
+      </>
+    );
+  },
+  beforeEach: () => {
+    spyOn(console, "warn").mockImplementation(() => undefined);
+  },
+  play: async ({ canvas }) => {
+    await userEvent.click(choiceOf(canvas));
+    await expect(await page().findAllByRole("option")).toHaveLength(2);
+    await userEvent.click(page().getByRole("option", { name: "Checkout" }));
+    await waitFor(() =>
+      expect(canvas.getAllByTestId("story-store")[0]).toHaveTextContent("/applications/checkout/runs"),
+    );
+    await userEvent.click(choiceOf(canvas, "Region"));
+    await expect(await page().findByText("The list cannot be shown")).toBeInTheDocument();
+    await expect(page().queryByText("Loading…")).toBeNull();
+    const said = (words: RegExp) => expect(console.warn).toHaveBeenCalledWith(expect.stringMatching(words));
+    await said(/^breadcrumbs: "applications": an option has no "id" — it is ignored$/);
+    await said(/^breadcrumbs: "applications": option 3 is left out — href: /);
+    await said(/^breadcrumbs: "applications": not a list of options$/);
   },
 };
 

@@ -75,7 +75,9 @@ behind a name, and people look for it there.
   one for each crumb's key. Else it is the crumb's own `options`. An
   option has a `value` and may have `label`, `icon`, `group` (its
   caption), `href` and `disabled`. A bound port that holds nothing yet is
-  a list on its way.
+  a list on its way. In a list that is wrong at one place the good options
+  are offered: a broken one is left out, a part nobody knows is ignored,
+  and the console says which.
 - **Where a choice leads** is said once, on the crumb: `to`, an address
   with a place for the value. It is filled with the values as they are
   after the choice, and with nothing for the crumbs behind it: a run of
