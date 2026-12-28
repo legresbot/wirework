@@ -309,6 +309,14 @@
   margin-inline-start: auto;
 }
 
+/* Save can name several roles: in a narrow window its words take more lines, and the arrow beside them is as high. */
+.ww-customize-saves .ant-btn {
+  padding-block: 4px;
+  height: auto;
+  min-height: var(--ant-control-height, 32px);
+  white-space: normal;
+}
+
 /* As wide as the wider of its two words: at the first change no button goes to another line, and nothing under them moves. */
 .ww-customize-save {
   display: inline-grid;

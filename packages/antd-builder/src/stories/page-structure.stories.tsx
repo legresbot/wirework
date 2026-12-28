@@ -548,11 +548,25 @@ async function wholePage(canvas: Screen): Promise<HTMLElement> {
 /** Some words of the text put in the place of others: found with Find, `times` places on, which leaves them selected. */
 async function change(canvas: Screen, was: string, is: string, times = 1) {
   await events.click(canvas.getByTestId("structure-find-open"));
-  await events.click(await canvas.findByRole("textbox", { name: "Find" }));
+  // What was looked for last stands there still.
+  await events.clear(await canvas.findByRole("textbox", { name: "Find" }));
   await events.paste(was);
   await events.keyboard("{Enter}".repeat(times));
   await events.keyboard("{Escape}");
   await events.paste(is);
+}
+
+/** The strip made narrower than Save's words: they wrap, and neither Save nor its arrow goes out of it. */
+async function staysInside(strip: HTMLElement, buttons: HTMLElement[]) {
+  strip.style.width = "16rem";
+  const { left, right } = strip.getBoundingClientRect();
+  const boxes = buttons.map((button) => button.getBoundingClientRect());
+  for (const box of boxes) {
+    await expect(box.left).toBeGreaterThanOrEqual(left);
+    await expect(box.right).toBeLessThanOrEqual(right);
+  }
+  await expect(new Set(boxes.map((box) => box.height)).size).toBe(1);
+  strip.style.width = "";
 }
 
 /**
@@ -575,7 +589,9 @@ export const TheWholePage: Story = {
 
     // The same widget once more: where the role sees it, in a part of the text that was put away.
     await change(canvas, '"id": "orders"', '"id": "sales"', 2);
-    await events.click(await canvas.findByRole("button", { name: "Save for everyone and the admin role" }));
+    const save = await canvas.findByRole("button", { name: "Save for everyone and the admin role" });
+    await staysInside(canvas.getByTestId("edit-banner"), [save, canvas.getByTestId("save-others")]);
+    await events.click(save);
     await expect(args.onCommit).toHaveBeenCalledTimes(1);
   },
 };
