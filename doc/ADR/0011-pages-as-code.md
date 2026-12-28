@@ -221,9 +221,10 @@ The file is somebody else's (ADR-0019, finding 5). The engine's
    (`upgradeTrees`) before it meets the tree;
 4. writing widget templates only: every model path it writes
    (`pageFileModels`) is under `widgets.`;
-5. replacing no template the page did not hold: a path that exists in
-   the tree and that no cell of this page points at is another page's — a
-   template left behind by a cell since removed included;
+5. writing at, above or below no template the page did not hold: one that
+   no cell of this page points at is another page's — a template left
+   behind by a cell since removed included. A template is written whole:
+   a part of one by itself, in the page's own too, is refused;
 6. leaving the tree with no validation ERROR it did not have
    (`validateViewModels` before and after). New warnings are shown, not
    refused.

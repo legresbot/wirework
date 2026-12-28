@@ -400,12 +400,10 @@ report) gets a row in the trust table of ADR-0019.
    id. It is never taken from a file.
 3. **A page writes only what is its own**, and a file reaches nothing
    outside its application. A model path in a file is under `widgets.`,
-   and is neither a path another page holds nor above or below one.
-   Today's check compares the exact path only (`page-import.ts`), so
-   `widgets.orders.table.default.on` passes. It is corrected for Import
-   page too. Nothing in a file writes a permission, the session or the
-   order of roles. A layer for a role the host does not list is dropped,
-   and the plan says so.
+   and is neither at, above nor below a template the page did not hold.
+   Import page has the same rule (`page-import.ts`). Nothing in a file
+   writes a permission, the session or the order of roles. A layer for a
+   role the host does not list is dropped, and the plan says so.
 4. **Routes stay inside.** A route is made of kebab-case segments and
    `:param`, relative to the mount, without `..` and `*`. Two pages
    whose routes overlap are refused. No file can take the host's own
@@ -643,9 +641,9 @@ and for these:
 ### Phases
 
 1. **The file.** The schema, `appFile`, `planAppImport`, the limits and
-   rules 1–6, with the correction of Import page (rule 3) and the
-   protected roots; Export and Import application. It is useful alone:
-   an application moves between environments, and an export is a backup.
+   rules 1–6, with the protected roots; Export and Import application.
+   It is useful alone: an application moves between environments, and an
+   export is a backup.
 2. **Kept safely**, in one release, because the readers of pins cannot
    follow later: `@wirework/app-storage` with memory and the browser,
    `openApp`, conflicts by page, History and Restore; all of
