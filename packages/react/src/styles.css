@@ -128,9 +128,13 @@
 }
 
 /* The problem of code that did not arrive carries its own way out. */
-.ww-page-problem .ww-cell-action,
 .ww-widget-error .ww-cell-action {
   margin-left: 0.25rem;
+}
+
+/* The same for a whole layout, with a sentence on either side of the button. */
+.ww-page-problem .ww-cell-action {
+  margin: 0 0.25rem;
 }
 
 /* ---- one widget alone (doc/ADR/0027-one-widget-alone.md) ---- */
