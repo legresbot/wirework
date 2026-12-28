@@ -186,6 +186,8 @@ every layout inside its containers are ONE edit:
   away, the line also says how many changes wait.
 - On the way in the line takes the keyboard, and the window shows it. On the
   way back the widget is shown, with the keyboard on the button that led in.
+- What the keyboard comes to while the line is there is scrolled to under it,
+  not behind it.
 - The strip says whose inside is changed ("You are changing what is inside
   “Preferences” for yourself."). When whoever it is for is shown another
   template of the container, it says that what is changed is not seen there.

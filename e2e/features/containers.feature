@@ -172,6 +172,15 @@ Feature: Containers — a card that holds other widgets
     Then there is no breadcrumb
     And the container "custom-1" holds the cells "date-report-day"
 
+  Scenario: Going up the page with the keyboard, nothing that has the focus is behind the line of the way back
+    Given I open the "settings" page
+    And the server has had time to answer
+    When I edit the page
+    And I edit the content of the cell "card-preferences"
+    And the browser window is 400 pixels tall
+    And I scroll to the end of the page
+    Then nothing has the focus behind the line of the way back, going up the page with the keyboard
+
   Scenario: The browser's Back leads out of a card, one level at a time, and Forward in again
     Given I open the "pagination" page
     When I switch to the "settings" page

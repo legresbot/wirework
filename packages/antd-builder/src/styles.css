@@ -241,7 +241,7 @@
 .ww-way {
   position: sticky;
   z-index: 20;
-  top: var(--ww-way-top, 0);
+  top: var(--ww-way-top, 0px);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -255,7 +255,16 @@
 }
 
 .ww-way-start {
-  scroll-margin-top: var(--ww-way-top, 0);
+  scroll-margin-top: var(--ww-way-top, 0px);
+}
+
+/*
+ * What the keyboard comes to is not left behind the line (two rows of it at most). A margin of what has the focus, not
+ * `scroll-padding` of the page: that would count for the line's own buttons too, which stay at the top — the page would
+ * move whenever one of them got the focus.
+ */
+:root:has(.ww-way) :focus-visible:not(.ww-way, .ww-way *) {
+  scroll-margin-top: calc(var(--ww-way-top, 0px) + 5.5rem);
 }
 
 .ww-way:not([data-audience="me"]) {

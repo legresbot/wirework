@@ -51,8 +51,10 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   "Back to Settings", the names on the way as antd's Breadcrumb, and, while the
   strip is scrolled away, how many changes wait. It stays at the top of the
   window: the element the bar is in has to be as tall as the page. A host with a
-  bar of its own there says how tall that is, `--ww-way-top: 3rem`. `levelTitle`
-  names a level (`usePageToolbar`'s `titleOf`), by the words the widget shows.
+  bar of its own there says on `html` how tall that is, `--ww-way-top: 3rem`.
+  What the keyboard comes to while the line is there is scrolled to under it.
+  `levelTitle` names a level (`usePageToolbar`'s `titleOf`), by the words the
+  widget shows.
 - `CustomizeBar`'s `session` (what `usePageEditing` returns) puts **Undo**,
   **Redo** and **Hidden** into the strip, and the sentence "Nothing is kept
   until you save": give it only where that is true, an added widget included
