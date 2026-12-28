@@ -153,6 +153,10 @@ says so in a sentence, without a file's address: these are a person's to read.
 The list behind a crumb that is a choice (ADR-0035) is late as well. It is
 asked for when a line has such a crumb, so it is there at the press.
 
+So are the tools of the css-grid engine (ADR-0013), 68 kB: they are asked for
+when a page on it is edited. The page is not replaced by a placeholder while
+they are on their way: it stays as it is read, with a line above it.
+
 ### The demo and how it is tested
 
 - The text editor and the text comparison (ADR-0034) on the editor page
@@ -162,7 +166,7 @@ asked for when a line has such a crumb, so it is there at the press.
   the code that arrived. That list is the demo's, not the adapter's.
 - `pnpm check:bundle` (part of `pnpm check`, `scripts/check-bundle.mjs`)
   builds the playground and fails when the mark of anything late — CodeMirror,
-  and the builder's own code above — is in the entry chunk or the
+  the builder's own code and the engine's tools above — is in the entry chunk or the
   entry is over 2,420 kB. It is the regression test: a split
   can be lost by one import and no scenario would notice.
 - Proven by `lazy.test.tsx` and `lazy-widgets.feature`; the builder's by
