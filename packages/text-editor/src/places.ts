@@ -8,7 +8,15 @@
  * types it moves with its line; the caller, who is told the new text, says it anew.
  */
 import { codeFolding, ensureSyntaxTree, foldedRanges, foldEffect, unfoldEffect } from "@codemirror/language";
-import { Facet, StateEffect, StateField, type EditorState, type Extension, type Range } from "@codemirror/state";
+import {
+  Facet,
+  StateEffect,
+  StateField,
+  type EditorState,
+  type Extension,
+  type Line,
+  type Range,
+} from "@codemirror/state";
 import {
   Decoration,
   EditorView,
@@ -286,10 +294,8 @@ interface PlacedProblem {
   at: TextPath | "syntax-error";
 }
 
-interface Drawn {
-  names: DecorationSet;
-  problem: DecorationSet;
-}
+/** … as it stands in this text: what changes before it takes it along. */
+type SaidProblem = Pick<Place, "start" | "to"> & { words: string };
 
 function nameDecorations(state: EditorState, names: readonly PlaceName[]): DecorationSet {
   const drawn: Range<Decoration>[] = [];
@@ -304,43 +310,77 @@ function nameDecorations(state: EditorState, names: readonly PlaceName[]): Decor
 const placeOfProblem = (state: EditorState, { at }: PlacedProblem): Place | undefined =>
   at === "syntax-error" ? syntaxErrorIn(state) : placeAt(state, at);
 
-function problemDecorations(state: EditorState, problem: PlacedProblem | undefined): DecorationSet {
+function saidIn(state: EditorState, problem: PlacedProblem | undefined): SaidProblem | undefined {
   const place = problem === undefined ? undefined : placeOfProblem(state, problem);
-  if (problem === undefined || place === undefined) return Decoration.none;
-  const line = state.doc.lineAt(place.start);
-  const to = Math.min(place.to, line.to);
-  const said = Decoration.widget({ widget: new ProblemWidget(problem.words), side: 2, block: true }).range(line.to);
+  return problem === undefined || place === undefined
+    ? undefined
+    : { start: place.start, to: place.to, words: problem.words };
+}
+
+/** Where a line ends as it is drawn: what is put away behind its first signs stands in it, with all its own lines. */
+function drawnLineEnd(state: EditorState, line: Line): number {
+  let end = line.to;
+  for (let before = -1; before < end;) {
+    before = end;
+    foldedRanges(state).between(end, end, (_, to) => {
+      end = Math.max(end, state.doc.lineAt(to).to);
+    });
+  }
+  return end;
+}
+
+/**
+ * The words stand between two lines, before the next one, and never at the end of their own: a block at the caret's own
+ * place takes the line break after it out of the text when a browser's typing is read back.
+ */
+function problemDecorations(state: EditorState, problem: SaidProblem | undefined): DecorationSet {
+  if (problem === undefined) return Decoration.none;
+  const { start, words } = problem;
+  const line = state.doc.lineAt(start);
+  const to = Math.min(problem.to, line.to);
+  const end = drawnLineEnd(state, line);
+  const last = end === state.doc.length;
+  const why = Decoration.widget({ widget: new ProblemWidget(words), side: last ? 2 : -1, block: true });
+  const said = why.range(last ? end : end + 1);
   // Of a value with lines of its own the first one is marked; where something is missing there is nothing to mark.
-  return Decoration.set(to > place.start ? [wrong.range(place.start, to), said] : [said], true);
+  return Decoration.set(to > start ? [wrong.range(start, to), said] : [said], true);
 }
 
 const saidAnew = StateEffect.define<{ names?: readonly PlaceName[]; problem?: PlacedProblem | undefined }>();
 
-const drawnAtPlaces = StateField.define<Drawn>({
-  create: () => ({ names: Decoration.none, problem: Decoration.none }),
-  update: (drawn, tr) => {
-    let { names, problem } = drawn;
-    if (tr.docChanged) {
-      names = names.map(tr.changes);
-      problem = problem.map(tr.changes);
-    }
-    for (const effect of tr.effects) {
-      if (!effect.is(saidAnew)) continue;
-      if (effect.value.names !== undefined) names = nameDecorations(tr.state, effect.value.names);
-      if ("problem" in effect.value) problem = problemDecorations(tr.state, effect.value.problem);
-    }
-    return names === drawn.names && problem === drawn.problem ? drawn : { names, problem };
+const drawnNames = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update: (names, tr) => {
+    let drawn = tr.docChanged ? names.map(tr.changes) : names;
+    for (const effect of tr.effects)
+      if (effect.is(saidAnew) && effect.value.names !== undefined)
+        drawn = nameDecorations(tr.state, effect.value.names);
+    return drawn;
   },
-  provide: (field) => [
-    EditorView.decorations.from(field, ({ names }) => names),
-    EditorView.decorations.from(field, ({ problem }) => problem),
-  ],
+  provide: (field) => EditorView.decorations.from(field),
+});
+
+/** Apart from the names: what stands for lines that are put away is made of those, and here it is asked what is put away. */
+const drawnProblem = StateField.define<{ said: SaidProblem | undefined; drawn: DecorationSet }>({
+  create: () => ({ said: undefined, drawn: Decoration.none }),
+  update: (before, tr) => {
+    let { said } = before;
+    if (tr.docChanged)
+      said = said && { ...said, start: tr.changes.mapPos(said.start, 1), to: tr.changes.mapPos(said.to) };
+    let putAway = false;
+    for (const effect of tr.effects) {
+      putAway ||= effect.is(foldEffect) || effect.is(unfoldEffect);
+      if (effect.is(saidAnew) && "problem" in effect.value) said = saidIn(tr.state, effect.value.problem);
+    }
+    return said === before.said && !putAway ? before : { said, drawn: problemDecorations(tr.state, said) };
+  },
+  provide: (field) => EditorView.decorations.from(field, ({ drawn }) => drawn),
 });
 
 /** The names that are drawn, each with the line's end it stands at: from one place of the text to another. */
 export function namesIn(state: EditorState, from = 0, to = state.doc.length): { at: number; said: PlaceName }[] {
   const names: { at: number; said: PlaceName }[] = [];
-  state.field(drawnAtPlaces, false)?.names.between(from, to, (at, _, { spec }) => {
+  state.field(drawnNames, false)?.between(from, to, (at, _, { spec }) => {
     const { widget } = spec as { widget: NameWidget };
     names.push({ at, said: widget.said });
   });
@@ -418,7 +458,8 @@ const hanging = ViewPlugin.fromClass(
 /** What a text with places has beside the text itself. */
 export const places = (told: () => TextPlaces | undefined, parts: string): Extension => [
   testIdsBegin.of(parts),
-  drawnAtPlaces,
+  drawnNames,
+  drawnProblem,
   foldsNamed(() => told()?.foldedAs),
   hanging,
 ];

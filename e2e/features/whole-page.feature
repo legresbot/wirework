@@ -44,6 +44,21 @@ Feature: The whole page as text — each widget with what it reads, what it does
     When I discard the text
     Then the structure marks no change
 
+  Scenario: What is typed sign by sign is a text with mistakes on its way, and the lines around it stay as they are
+    Given I open the "settings" page
+    And the server has had time to answer
+    When I sign in as "wirework-admin"
+    And I edit for everyone
+    And I open the whole page as text with Customize
+    And I type '"value": "demo.other"' over '"value": "demo.counter"' in the text
+    Then the line above the text says "At demo.other there is now nothing."
+    When I type '"confirm": "Sure",' on a new line under '"variant": "danger",' in the text
+    Then the text has '"confirm": "Sure",' on a line between '"variant": "danger",' and '"on": {'
+    When I type '"label": "Start again",' over '"label": "Reset counter",' in the text
+    And I save the page
+    Then a toast says "Saved. This is now everyone's page."
+    And the cell "button-reset" reads "Start again"
+
   Scenario: The layout and the whole page are two texts of one edit
     Given I open the "settings" page
     And the server has had time to answer

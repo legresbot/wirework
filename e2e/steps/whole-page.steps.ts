@@ -79,6 +79,33 @@ When(
   },
 );
 
+/** With the keys, one after another: each sign is a text of its own, and most of them are no page. */
+When(/^I type '(.*)' over '(.*)' in the text$/, async ({ page }, is: string, was: string) => {
+  await find(page, was);
+  await page.keyboard.press("ArrowRight");
+  for (const _ of was) await page.keyboard.press("Backspace");
+  await page.keyboard.type(is, { delay: 20 });
+  await page.keyboard.press("Escape");
+});
+
+When(/^I type '(.*)' on a new line under '(.*)' in the text$/, async ({ page }, is: string, above: string) => {
+  await find(page, above);
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(is, { delay: 20 });
+  await page.keyboard.press("Escape");
+});
+
+Then(
+  /^the text has '(.*)' on a line between '(.*)' and '(.*)'$/,
+  async ({ page }, line: string, above: string, under: string) => {
+    const lines = (await editor(page).locator(".cm-line").allTextContents()).map((text) => text.trim());
+    const at = lines.indexOf(line);
+    expect(at).toBeGreaterThan(0);
+    expect([lines[at - 1], lines[at + 1]?.slice(0, under.length)]).toEqual([above, under]);
+  },
+);
+
 /** What is offered where the caret is, asked for with the keys for it and chosen. */
 When(/^I choose "(.*)" from what can stand in the place of '(.*)'$/, async ({ page }, option: string, was: string) => {
   await find(page, was);

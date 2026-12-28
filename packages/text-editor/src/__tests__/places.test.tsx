@@ -4,7 +4,7 @@
  * is in. The text here is about nothing; what a page makes of it is @wirework/antd-builder's.
  */
 import { useState } from "react";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { json } from "@codemirror/lang-json";
 import { foldable, foldedRanges, foldEffect } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
@@ -268,7 +268,19 @@ describe("a problem at its place", () => {
       if (typeof drawnAt !== "function") drawnAt.between(0, state.doc.length, (from) => void at.push(from));
       return at;
     });
-    expect(state.doc.lineAt(problem ?? 0).text).toContain('"third"');
+    expect(state.doc.lineAt((problem ?? 1) - 1).text).toContain('"third"');
+  });
+
+  it("is said under what is put away behind it, also when that is opened or put away meanwhile", () => {
+    const { view } = drawn({ problemAt: ["second"], foldedAtFirst: [["second"]] }, { problem: "It is no berry" });
+    expect(under(view, '"second"')).toBe("It is no berry");
+    act(() => view.contentDOM.querySelector<HTMLElement>(".cm-foldPlaceholder")?.click());
+    expect(under(view, '"second"')).toBe("It is no berry");
+    const { from, to } = lineOf(view, '"second"');
+    const range = foldable(view.state, from, to);
+    if (range !== null) act(() => view.dispatch({ effects: foldEffect.of(range) }));
+    expect(foldsIn(view)).toEqual(['"second": {']);
+    expect(under(view, '"second"')).toBe("It is no berry");
   });
 
   it("is only said with the others where the caller knows no place", () => {
@@ -307,5 +319,63 @@ describe("the caret's place", () => {
     const key = view.state.doc.toString().indexOf('"id": "b"\n') + 3;
     type(view, key, "e");
     expect(onCaret).toHaveBeenLastCalledWith(["second", "ide"], true);
+  });
+});
+
+/**
+ * As a browser does it: the sign is in the page before the editor knows of it, which reads it back from there. What the
+ * editor draws beside the text must not get into the text by that, or take a part of it away.
+ */
+describe("what somebody types while a problem is said", () => {
+  /** The sign where the caret is, and what the text is then. */
+  const typed = async (view: EditorView, sign: string) => {
+    const at = view.domAtPos(view.state.selection.main.head);
+    const node = at.node instanceof Text ? at.node : document.createTextNode("");
+    const offset = at.node instanceof Text ? at.offset : 0;
+    if (node !== at.node) {
+      // An empty line holds what keeps it as high as the others, and the sign takes its place.
+      const next = at.node.childNodes[at.offset] ?? null;
+      at.node.insertBefore(node, next);
+      if (next instanceof HTMLBRElement) next.remove();
+    }
+    await act(async () => {
+      view.focus();
+      node.insertData(offset, sign);
+      document.getSelection()?.collapse(node, offset + sign.length);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    });
+  };
+  const caretTo = (view: EditorView, at: number) => act(() => view.dispatch({ selection: { anchor: at } }));
+  const enter = (view: EditorView) => act(() => void fireEvent.keyDown(view.contentDOM, { key: "Enter", keyCode: 13 }));
+
+  it("is a new line behind the wrong one, and the next one stays a line of its own", async () => {
+    const { view } = drawn({ problemAt: "syntax-error" }, { problem: "This is no JSON" });
+    const end = TEXT.indexOf('"x": 3,') + '"x": 3,'.length;
+    caretTo(view, end);
+    enter(view);
+    for (const sign of '"y": 4,') await typed(view, sign);
+    expect(view.state.doc.toString()).toBe(`${TEXT.slice(0, end)}\n        "y": 4,${TEXT.slice(end)}`);
+  });
+
+  it("is what a text without anything beside it would hold, wherever it is typed", async () => {
+    const { view } = drawn({ names: NAMES, problemAt: "syntax-error" }, { problem: "This is no JSON" });
+    const SIGNS = [...'"a:1, '];
+    for (let round = 0; round < 40; round += 1) {
+      const { doc } = view.state;
+      // A line's end, its beginning and a place in it by turns, over the whole text.
+      const line = doc.line(1 + ((round * 7) % doc.lines));
+      const place = [line.to, line.from, line.from + Math.floor(line.length / 2)][round % 3] ?? 0;
+      caretTo(view, place);
+      if (round % 4 === 0) enter(view);
+      for (let sign = 0; sign < 3; sign += 1) {
+        const { state } = view;
+        const [before, at] = [state.doc.toString(), state.selection.main.head];
+        const next = SIGNS[(round * 5 + sign) % SIGNS.length] ?? "";
+        await typed(view, next);
+        expect(view.state.doc.toString()).toBe(before.slice(0, at) + next + before.slice(at));
+        expect(view.state.selection.main.head).toBe(at + 1);
+      }
+    }
+    expect(screen.getByTestId("text-editor-problem-at-line").textContent).toBe("This is no JSON");
   });
 });
