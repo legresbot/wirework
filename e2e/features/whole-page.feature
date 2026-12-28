@@ -13,7 +13,7 @@ Feature: The whole page as text — each widget with what it reads, what it does
     When I sign in as "admin"
     And I edit for everyone
     And I open the whole page as text with Customize
-    Then the text names the widget "Reset counter"
+    Then the text names the widget "Wirework playground"
     When I look for "Administrator" in the text
     Then the line above the text says "Tag"
     When I look for "Reset counter" in the text
@@ -21,8 +21,8 @@ Feature: The whole page as text — each widget with what it reads, what it does
     When I put '"label": "Start again"' in the place of '"label": "Reset counter"' in the text
     Then the text names the widget "Start again"
     And the whole page marks 1 difference from the saved one
-    When I choose "settings-reset-all" from what can stand in the place of '"call": "reset-counter"'
-    Then the line above the text says "When clicked: runs settings-reset-all."
+    When I choose "settings/reset-all" from what can stand in the place of '"call": "reset-counter"'
+    Then the line above the text says "When clicked: runs settings/reset-all."
     When I save the page
     Then a toast says "Saved. This is now everyone's page."
     And the cell "button-reset" reads "Start again"
@@ -75,9 +75,9 @@ Feature: The whole page as text — each widget with what it reads, what it does
     And the save button reads "Save for everyone and the admin role"
     When I save the page
     Then a toast says "Saved. This is now everyone's page. What these roles see is changed too: admin."
-    And the cell "echo-demo" is shown
+    And the cell "echo-demo" shows its widget
     When I sign in as "admin"
-    Then the cell "echo-state" is shown
+    Then the cell "echo-state" shows its widget
 
   Scenario: An edit for a role changes no other role's part
     Given I open the "settings" page
@@ -99,7 +99,7 @@ Feature: The whole page as text — each widget with what it reads, what it does
     Then the edit banner says "What you changed inside a card changes in every version."
     And "Save as a new version…" behind the arrow beside Save is locked: "What is inside a card is the same in every version for everyone. Use Save."
     When I save the page
-    Then the cell "select-rows" is shown
+    Then the cell "select-rows" shows its widget
 
   Scenario: The whole page is an administrator's, and not to be changed for oneself
     Given I open the "settings" page
