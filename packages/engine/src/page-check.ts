@@ -29,6 +29,7 @@ import {
   type WidgetEvents,
 } from "@wirework/schema";
 import { STANDARD_APPEARANCES } from "./appearances";
+import { valueAt, type FilePath } from "./file-paths";
 import { layoutsUnder } from "./given";
 import { innerCellKey } from "./layers";
 import { problemText } from "./messages";
@@ -39,9 +40,6 @@ import { STANDARD_PREDICATES, whenProblems } from "./predicates";
 import { actionArguments, withDefaultReactions } from "./reactions";
 import { contractProblems, type CheckRegistries, type ResolveCommon } from "./resolve";
 import { hasTemplate } from "./trees";
-
-/** A place in a page file: the keys and the indexes that lead to it from the top. */
-export type FilePath = readonly (string | number)[];
 
 /** The kinds of names a file uses that somebody has to have registered or declared. */
 export type FileWord =
@@ -77,6 +75,8 @@ export type FileFault =
   | { kind: "unused" }
   /** Details in a cell of a layout that a role puts inside a card: they are not read there, but under `widgets`. */
   | { kind: "details-elsewhere" }
+  /** Something has to stand here, and there is nothing between the quotes. */
+  | { kind: "empty" }
   /** Whoever reads this place refuses it; in their words. */
   | { kind: "refused"; detail: string };
 
@@ -178,11 +178,6 @@ const keysNamed = (value: unknown, name: string, at: FilePath = []): FilePath[] 
         ])
       : [];
 
-const valueAt = (value: unknown, path: FilePath): unknown =>
-  path.reduce<unknown>(
-    (held, step) => (held === null || typeof held !== "object" ? undefined : (held as Record<string, unknown>)[step]),
-    value,
-  );
 /** The path as far as the value has it: something that is missing is missing at what should hold it. */
 const standing = (value: unknown, path: FilePath): FilePath => {
   const missing = path.findIndex((_, index) => valueAt(value, path.slice(0, index + 1)) === undefined);
@@ -283,13 +278,21 @@ class FileCheck {
       } else if (issue.code === "invalid_enum_value" && Array.isArray(issue.options)) {
         const choices = issue.options.map(String);
         this.report(place, { kind: "choice", choices, near: nearest(String(issue.received), choices) }, inside);
-      } else {
-        const stands = standing(this.file, place);
-        const missing = place.slice(stands.length).join(".");
-        const detail = missing === "" ? issue.message : `${missing}: ${issue.message}`;
-        this.report(stands, { kind: "refused", detail }, inside);
-      }
+      } else this.refusal(place, issue.message, inside);
     }
+  }
+
+  /** What is refused at a place, or at what should hold it: no name at all, one that no action can have, or in the schema's own words. */
+  refusal(place: FilePath, message: string, inside?: { cell: string; at: FilePath }): void {
+    const { actions } = this.input;
+    const at = standing(this.file, place);
+    const missing = place.slice(at.length).join(".");
+    const held = valueAt(this.file, at);
+    if (missing !== "") this.report(at, { kind: "refused", detail: `${missing}: ${message}` }, inside);
+    else if (held === "") this.report(at, { kind: "empty" }, inside);
+    else if (at.at(-1) === "call" && typeof held === "string" && actions !== undefined) {
+      this.unknown(at, "action", actions.keys(), inside);
+    } else this.report(at, { kind: "refused", detail: message }, inside);
   }
 
   /**
@@ -609,11 +612,8 @@ export function pageFileFindings(input: FileCheckInput, value: unknown): readonl
   if (!parsed.success) {
     for (const issue of parsed.error.issues as readonly Issue[]) {
       for (const { path, keys, message } of told(issue)) {
-        const at = standing(file, path);
-        const missing = path.slice(at.length).join(".");
-        if (keys === undefined) {
-          check.report(at, { kind: "refused", detail: missing === "" ? message : `${missing}: ${message}` });
-        } else for (const key of keys) check.report([...path, key], { kind: "unknown", what: "word", name: key });
+        if (keys === undefined) check.refusal(path, message);
+        else for (const key of keys) check.report([...path, key], { kind: "unknown", what: "word", name: key });
       }
     }
     return check.findings;

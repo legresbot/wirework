@@ -326,6 +326,22 @@ describe("the caret's place", () => {
  * As a browser does it: the sign is in the page before the editor knows of it, which reads it back from there. What the
  * editor draws beside the text must not get into the text by that, or take a part of it away.
  */
+describe("the line a problem is said at", () => {
+  it("is told, and told anew when the text or the problem is another one", () => {
+    const onProblemLine = vi.fn();
+    const at = { problemAt: [...B, "x"], onProblemLine };
+    const { view, again } = drawn(at, { problem: "Three is too many" });
+    const line = lineOf(view, '"x": 3').number;
+    expect(onProblemLine).toHaveBeenLastCalledWith(line);
+    type(view, 1, "\n\n");
+    expect(onProblemLine).toHaveBeenLastCalledWith(line + 2);
+    again({ problemAt: ["third"], onProblemLine }, { problem: "There are two only" });
+    expect(onProblemLine).toHaveBeenLastCalledWith(lineOf(view, '"third"').number);
+    again({ problemAt: ["nowhere"], onProblemLine }, { problem: "It is not there" });
+    expect(onProblemLine).toHaveBeenLastCalledWith(undefined);
+  });
+});
+
 describe("what somebody types while a problem is said", () => {
   /** The sign where the caret is, and what the text is then. */
   const typed = async (view: EditorView, sign: string) => {

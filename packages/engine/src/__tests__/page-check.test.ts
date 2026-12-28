@@ -214,6 +214,24 @@ describe("pageFileFindings", () => {
     expect(others).toEqual([]);
   });
 
+  it.each<[string, FilePath, unknown]>([
+    ["the name of a widget's action", [...N, "on", "changed", 0, "call"], [{ call: "" }]],
+    ["the name of the page's action", ["on", "load", 0, "call"], [{ call: "" }]],
+    ["the id of a cell", [...CELLS, 0, "id"], ""],
+    ["a store path", [...N, "inputs", "value"], ""],
+  ])("says that %s is empty, not how one has to be written", (_, place, value) => {
+    const path = place.at(-1) === "call" ? place.slice(0, -2) : place;
+    expect(found(changed(path, value))[0]).toMatchObject({ at: place, fault: { kind: "empty" } });
+  });
+
+  it("names the action that was meant by a name that no action can have", () => {
+    const [first, ...others] = found(changed([...N, "on", "changed"], [{ call: "Reset counter" }]));
+    const at = [...N, "on", "changed", 0, "call"];
+    const fault = { kind: "unknown", what: "action", name: "Reset counter", near: "reset-counter" };
+    expect(first).toMatchObject({ at, fault });
+    expect(others).toEqual([]);
+  });
+
   it("names the choices where there is a fixed set, and the one that was meant", () => {
     expect(found(changed([...OUTER, "tone"], "lood"))).toEqual([
       { at: [...OUTER, "tone"], fault: { kind: "choice", choices: ["quiet", "loud"], near: "loud" }, cell: "outer" },

@@ -62,6 +62,8 @@ const write = (was: string, is: string, after = "") => {
 };
 const names = () => screen.queryAllByTestId("structure-name").map((name) => name.textContent);
 const atLine = () => screen.queryByTestId("structure-problem-at-line");
+/** What the strip says of a mistake for whoever sees it: without the words that are at its line. */
+const seenOfMistake = () => screen.getByTestId("page-structure-problem").firstChild?.textContent;
 /** Only the lines in sight are drawn: to where some words stand. */
 const goTo = (words: string) => {
   const at = text().indexOf(words);
@@ -460,18 +462,64 @@ describe("what could be written", () => {
 });
 
 describe("a mistake in the whole page", () => {
-  it("is said at its line and in the strip, and Save waits", async () => {
+  it("is said at its line, the strip says which line it is, and Save waits", async () => {
     await open();
     show("Whole page");
     write('"widget": "counter"', '"widget": "countre"');
     const words = "There is no kind of widget called “countre”. Did you mean “counter”?";
     expect(atLine()?.textContent).toBe(words);
     expect(atLine()?.previousElementSibling?.textContent).toContain("countre");
-    expect(strip()).toContain(words);
+    const number = shownText().state.doc.lineAt(text().indexOf("countre")).number;
+    expect(seenOfMistake()).toBe(`A mistake in line ${number}.`);
+    // Who hears the page and does not see the line is told all of it, with the field and with Save.
+    expect(screen.getByTestId("page-structure-problem").textContent).toContain(words);
     expect(button("Save for everyone").disabled).toBe(true);
+    write('"engine": "list"', '"engine":\n"list"');
+    expect(seenOfMistake()).toBe(`A mistake in line ${number + 1}.`);
     write("countre", "counter");
     expect(atLine()).toBeNull();
-    expect(strip()).not.toContain(words);
+    expect(screen.getByTestId("page-structure-problem").textContent).toBe("");
+  });
+
+  it("is not said a second time in the words about the caret's place, which still say what was wrong before", async () => {
+    const trees = versions();
+    trees.viewModels["widgets"] = {
+      ...(trees.viewModels["widgets"] as object),
+      orders: { default: { label: "Orders", on: { gone: [] } } },
+    };
+    await open({ trees });
+    show("Whole page");
+    goTo("gone");
+    expect(screen.getByTestId("structure-said-part").textContent).toBe("gone Counter has no “gone”.");
+    write("gone", "lost");
+    expect(atLine()?.textContent).toBe("This widget never tells “lost”.");
+    expect(screen.getByTestId("structure-said-part").textContent.trim()).toBe("lost");
+  });
+
+  it("is asked about with its line before the text is left", async () => {
+    await open();
+    show("Whole page");
+    write('"widget": "counter"', '"widget": "countre"');
+    press(/Visual editor/);
+    const question = await screen.findByRole("dialog");
+    expect(question.textContent).toMatch(/Line \d+: There is no kind of widget called “countre”/);
+  });
+
+  it("is a name that is empty: something has to stand there", async () => {
+    await open();
+    show("Whole page");
+    write('"id": "orders"', '"id": ""');
+    expect(atLine()?.textContent).toBe("Something has to stand between the quotes here.");
+  });
+
+  it("is what a copied widget says otherwise than the one it is copied from, and what to do", async () => {
+    await open();
+    show("Whole page");
+    write(
+      '"id": "orders"',
+      '"id": "third", "widget": "counter", "model": "widgets.visits", "template": "default", "templates": {}}, {"id": "orders"',
+    );
+    expect(strip()).toContain("Give the new one a “model” of its own.");
   });
 
   it("is a key that stands twice, too: one of the two would be lost", async () => {
@@ -507,7 +555,10 @@ describe("a mistake in the whole page", () => {
     await open();
     show("Whole page");
     write('"id": "orders"', '"id": orders"');
-    expect(atLine()?.textContent).toMatch(/^The text is not valid JSON/);
+    expect(atLine()?.textContent).toBe(
+      "The text is not complete here: a comma, a colon, a quote or a bracket is missing, or there is one too many.",
+    );
+    expect(strip()).not.toMatch(/JSON|position/);
     expect(atLine()?.previousElementSibling?.textContent).toContain('orders"');
   });
 

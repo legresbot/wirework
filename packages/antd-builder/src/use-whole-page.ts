@@ -28,6 +28,9 @@ export interface WholePageInput {
   onCaret: NonNullable<TextPlaces["onCaret"]>;
 }
 
+/** That nobody knows the name at the caret is said once: under its line. */
+const SAID_AT_LINE: Partial<StructureLabels> = { hasNo: "", noAction: "", noKind: "" };
+
 const NO_PAGE: ReadPage = { value: {}, widgets: [], parts: [] };
 
 /** Where the text is wrong: a place of it, or wherever it stops being JSON. What has no place is only said in the strip. */
@@ -47,7 +50,7 @@ function useStored(store: ReadableStore | undefined, path: string | undefined): 
 }
 
 export function useWholePage({ structure, texts, labels, cellTitle, catalog, store, onCaret }: WholePageInput) {
-  const { text, version, opensAt, problem } = structure;
+  const { text, version, opensAt, problem, problemInLine } = structure;
   // While somebody types, a text is no page now and then: until it is one again the names stay as they were.
   const [read, setRead] = useState(() => ({ text, page: readPage(text) ?? NO_PAGE }));
   if (read.text !== text) setRead({ text, page: readPage(text) ?? read.page });
@@ -63,7 +66,11 @@ export function useWholePage({ structure, texts, labels, cellTitle, catalog, sto
     },
     [onCaret],
   );
-  const said = useMemo(() => placeWords(page, caret, { ...words, known }), [page, caret, words, known]);
+  const mistakeHere = problem?.kind === "in-page" && problem.at.join("\n") === caret.join("\n");
+  const said = useMemo(
+    () => placeWords(page, caret, { ...words, known, labels: mistakeHere ? { ...labels, ...SAID_AT_LINE } : labels }),
+    [page, caret, words, known, labels, mistakeHere],
+  );
   // Typed sign by sign it is no path now and then, and the store has no answer for one that is not.
   const path = storePathSchema.safeParse(said.stored).data;
   const stored = useStored(store, path);
@@ -74,6 +81,7 @@ export function useWholePage({ structure, texts, labels, cellTitle, catalog, sto
     opensAt,
     findsFirstIn: version,
     problemAt: placeOfProblem(problem),
+    onProblemLine: problemInLine,
     // Without the one and the other there is nothing to offer, and then the text has no list.
     suggest:
       catalog === undefined && store === undefined

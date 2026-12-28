@@ -129,6 +129,8 @@ export function usePageStructure({
   const [opening, setOpening] = useState<WidgetInHand | undefined>(undefined);
   /** Where the caret was put in the text that is shown. */
   const caret = useRef<FilePath | undefined>(undefined);
+  /** The line the editor says the text's problem at. */
+  const [line, problemInLine] = useState<number | undefined>(undefined);
   /** The text as changed; undefined while it is the page's own. */
   const [changed, setDraft] = useState<Draft | undefined>(undefined);
   /** The text Undo took back, and how far the session was then: Redo brings it while nothing else was done. */
@@ -334,6 +336,9 @@ export function usePageStructure({
     changed: draft !== undefined,
     /** Why the page cannot take the text as it is. */
     problem,
+    /** The line it is said at in the text of the whole page; undefined where it has none. The editor tells it: `problemInLine`. */
+    problemLine: view === "page" && problem !== undefined ? line : undefined,
+    problemInLine,
     formLost: formLost ? editingCell?.key : undefined,
     /** The id of the element that says it: the bar's words, the editor's description. */
     problemId,

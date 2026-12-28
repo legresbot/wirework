@@ -67,6 +67,8 @@ export interface TextPlaces {
    */
   suggest?:
     ((written: Pick<Written, "at" | "part" | "text" | "beside">) => readonly Suggestion[] | undefined) | undefined;
+  /** The line the `problem` is said at, for whoever says elsewhere that there is one; undefined where it has no place. */
+  onProblemLine?: ((line: number | undefined) => void) | undefined;
   /** The caret is in another place — put there by the person, or with the text. */
   onCaret?: ((at: TextPath, byPerson: boolean) => void) | undefined;
 }
@@ -398,6 +400,12 @@ export function tellProblem(state: EditorState, problem: PlacedProblem | undefin
     if (from < at && at < to) effects.push(unfoldEffect.of({ from, to }));
   });
   return effects;
+}
+
+/** The number of the line the problem is said at. */
+export function problemLine(state: EditorState): number | undefined {
+  const said = state.field(drawnProblem, false)?.said;
+  return said === undefined ? undefined : state.doc.lineAt(said.start).number;
 }
 
 /** What puts places away, each in one line: what is on one line already stays as it is. */

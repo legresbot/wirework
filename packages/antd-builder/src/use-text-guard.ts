@@ -6,7 +6,7 @@
 import { useCallback } from "react";
 import type { ModalFuncProps } from "antd";
 import type { PageStructureState } from "@wirework/builder";
-import { filled, structureProblemText, type CustomizeTexts } from "./customize-texts";
+import { filled, problemTextAtLine, structureProblemText, type CustomizeTexts } from "./customize-texts";
 import type { CustomizeSession } from "./edit-strip";
 import { KEEPS } from "./use-save-guard";
 import type { CellTitle } from "./widget-words";
@@ -14,7 +14,7 @@ import type { CellTitle } from "./widget-words";
 export interface TextGuardInput {
   /** `Modal.useModal`'s: where the question appears is the caller's. */
   modal: { confirm: (question: ModalFuncProps) => unknown };
-  structure: Pick<PageStructureState, "problem" | "formLost"> | undefined;
+  structure: Pick<PageStructureState, "problem" | "problemLine" | "formLost"> | undefined;
   cells: CustomizeSession["cells"];
   cellTitle: CellTitle;
   texts: CustomizeTexts;
@@ -22,6 +22,7 @@ export interface TextGuardInput {
 
 export function useTextGuard({ modal, structure, cells, cellTitle, texts }: TextGuardInput) {
   const problem = structure?.problem;
+  const line = structure?.problemLine;
   const formLost = structure?.formLost;
   const { labels } = texts;
   // Settings that are not finished are no change, so nothing keeps them where the text takes their widget away.
@@ -47,14 +48,17 @@ export function useTextGuard({ modal, structure, cells, cellTitle, texts }: Text
       void modal.confirm({
         ...KEEPS,
         title: labels.dropTextTitle,
-        content: structureProblemText(problem, texts),
+        content:
+          line === undefined
+            ? structureProblemText(problem, texts)
+            : filled(labels.lineSays, { line: String(line), problem: problemTextAtLine(problem, texts) }),
         okText: labels.dropTextOk,
         okButtonProps: { danger: true },
         cancelText: labels.keepEditing,
         onOk: action,
       });
     },
-    [problem, closingForm, modal, labels, texts],
+    [problem, line, closingForm, modal, labels, texts],
   );
   return { closingForm, leavingText };
 }

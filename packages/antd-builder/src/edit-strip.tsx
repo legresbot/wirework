@@ -27,7 +27,15 @@ import type {
   PageViewsState,
   usePageEditing,
 } from "@wirework/builder";
-import { counted, filled, forAudience, structureProblemText, viewTitle, type CustomizeTexts } from "./customize-texts";
+import {
+  counted,
+  filled,
+  forAudience,
+  problemTextAtLine,
+  structureProblemText,
+  viewTitle,
+  type CustomizeTexts,
+} from "./customize-texts";
 import { SaveButton } from "./save-button";
 import type { CustomizeUi, EditHistory } from "./use-customize-ui";
 import type { CellTitle } from "./widget-words";
@@ -260,7 +268,10 @@ export function EditStrip({
           <LockOutlined /> {texts.editLocks[lock]}
         </span>
       )}
-      {/* Always there while the text is: a line that comes and goes is not announced when it comes. */}
+      {/*
+       * Always there while the text is, as high as one line: one that comes and goes is not announced when it comes, and
+       * moves the text under it. What is said at its line in the text is seen there, and heard here.
+       */}
       {inText ? (
         <span
           id={structure.problemId}
@@ -268,7 +279,14 @@ export function EditStrip({
           data-testid="page-structure-problem"
           role="status"
         >
-          {problem === undefined ? null : structureProblemText(problem, texts)}
+          {problem === undefined ? null : structure.problemLine === undefined ? (
+            structureProblemText(problem, texts)
+          ) : (
+            <>
+              {filled(labels.mistakeInLine, { line: String(structure.problemLine) })}{" "}
+              <span className="ww-structure-heard">{problemTextAtLine(problem, texts)}</span>
+            </>
+          )}
         </span>
       ) : null}
     </div>

@@ -596,17 +596,21 @@ export const TheWholePage: Story = {
   },
 };
 
-/** What the page cannot take is said under its line, as well as in the strip, and gone once it is put right. */
+/** What the page cannot take is said under its line, the strip says where that is, and what is above the text stays in its place. */
 export const AMistakeInTheWholePage: Story = {
   args: { wholePage: true },
   play: async ({ canvas }) => {
     const text = await wholePage(canvas);
+    const strip = canvas.getByTestId("edit-banner");
+    const height = strip.getBoundingClientRect().height;
     await change(canvas, '"widget": "counter"', '"widget": "countre"');
     const words = "There is no kind of widget called “countre”. Did you mean “counter”?";
     const mistake = await within(text).findByText(words);
     await expect(mistake).toBeVisible();
     await expect(mistake.getBoundingClientRect().left).toBeGreaterThan(text.getBoundingClientRect().left);
-    await expect(canvas.getByTestId("page-structure-problem")).toHaveTextContent(words);
+    await expect(canvas.getByTestId("page-structure-problem")).toHaveTextContent(/^A mistake in line \d+\./);
+    await expect(within(strip).getByText(words).getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    await expect(strip.getBoundingClientRect().height).toBe(height);
     await expect(canvas.getByTestId("page-save")).toBeDisabled();
     await undoKey();
     await waitFor(() => expect(within(text).queryByText(words)).toBeNull());

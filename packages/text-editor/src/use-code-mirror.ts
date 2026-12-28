@@ -54,7 +54,16 @@ import {
   undoKeys,
   type Differences,
 } from "./marks";
-import { pathAt, placeAt, places as textPlaces, putAway, tellNames, tellProblem, type TextPlaces } from "./places";
+import {
+  pathAt,
+  placeAt,
+  places as textPlaces,
+  problemLine,
+  putAway,
+  tellNames,
+  tellProblem,
+  type TextPlaces,
+} from "./places";
 import { suggestions } from "./suggestions";
 import type { TextTestIds } from "./test-ids";
 import { useDifferences, type DifferencesState } from "./use-differences";
@@ -335,6 +344,7 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
     drawn.current = { view, said, past };
     caret.current = undefined;
     tellCaret(view.state, false);
+    latest.current.places?.onProblemLine?.(problemLine(view.state));
     return () => {
       drawn.current = undefined;
       view.destroy();
@@ -378,7 +388,9 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
   const at = places?.problemAt === undefined ? undefined : JSON.stringify(places.problemAt);
   useLayoutEffect(() => {
     const view = drawn.current?.view;
-    view?.dispatch({ effects: tellProblem(view.state, problemOf(latest.current)) });
+    if (view === undefined) return;
+    view.dispatch({ effects: tellProblem(view.state, problemOf(latest.current)) });
+    latest.current.places?.onProblemLine?.(problemLine(view.state));
   }, [problem, at, value]);
 
   // Also what a new editor is first told, so the count is right before anything is typed.

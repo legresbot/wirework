@@ -19,7 +19,7 @@ import {
   type TextEditorProps,
   type TextPlaces,
 } from "@wirework/text-editor/components";
-import { structureProblemText, type CustomizeTexts } from "./customize-texts";
+import { problemTextAtLine, structureProblemText, type CustomizeTexts } from "./customize-texts";
 import { DEFAULT_STRUCTURE_LABELS, type StructureLabels } from "./structure-texts";
 import type { WholePageInput } from "./use-whole-page";
 import { WholePage } from "./whole-page";
@@ -100,7 +100,7 @@ export default function StructureEditor(props: StructureEditorProps) {
     name: view === "page" ? labels.pageText : texts.labels.structure,
     labels: view === "page" ? ofPage : labels,
     language: "json",
-    problem: problem === undefined ? undefined : structureProblemText(problem, texts),
+    problem: problem && (view === "page" ? problemTextAtLine : structureProblemText)(problem, texts),
     describedBy: problemId,
     comparison: { open: comparing, onClose: stopComparing },
     comesIntoSight: true,

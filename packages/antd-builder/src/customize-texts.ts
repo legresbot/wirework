@@ -28,6 +28,7 @@ export type ByAudience = Record<AudienceOption["kind"], string>;
 export type PageProblem =
   | `unknown-${Extract<PageTextFault, { kind: "unknown" }>["what"]}`
   | Exclude<PageTextFault["kind"], "unknown">
+  | "not-json"
   | "fixed-engine"
   | "another-role";
 
@@ -256,6 +257,9 @@ export interface CustomizeTexts {
     none: string;
     /** After a word nobody knows, the one that is nearly the same. */
     didYouMean: string;
+    /** Of a mistake that is said at its line in the text: where it is, in the strip; and with what is wrong, in the question before the text is dropped. */
+    mistakeInLine: string;
+    lineSays: string;
   };
 }
 
@@ -378,11 +382,15 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     choice: "This is one of {choices}.",
     "no-details": "Nothing says what this widget is. Give it its details here, under “templates”.",
     "no-template": "This widget has no details called “{name}”, only {has}.",
-    "two-details": "The details of this widget stand here and somewhere above, and are not the same.",
+    "two-details":
+      "Two places show this widget (the same “model”) and say different things. Give the new one a “model” of its own.",
     "of-page": "“{name}” is only for the page “{page}”.",
     "same-id": "There is another “{id}” in this layout. Each widget needs an id of its own.",
     unused: "No widget of this page uses these details.",
     "details-elsewhere": "Details are not read here. Put them under “widgets”, at the end.",
+    empty: "Something has to stand between the quotes here.",
+    "not-json":
+      "The text is not complete here: a comma, a colon, a quote or a bracket is missing, or there is one too many.",
     refused: "This cannot be used here: {detail}",
     fixed: "“{what}” cannot be changed here. It has to be {is}.",
     "fixed-engine": "The layout engine of a page with widgets cannot be changed. It has to be {is}.",
@@ -498,6 +506,8 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     showStructure: "Text editor",
     goBack: "Visual editor",
     compare: "Compare side by side",
+    mistakeInLine: "A mistake in line {line}.",
+    lineSays: "Line {line}: {problem}",
     dropTextTitle: "Discard what you changed in the text?",
     dropTextOk: "Discard the text",
     dropFormTitle: "Close the settings of “{cell}”?",
@@ -726,6 +736,13 @@ function pageProblemText(fault: PageTextFault, { pageProblems, customizeFor, lab
       return problemWords(pageProblems[fault.kind], fault);
   }
 }
+
+/**
+ * The words for a text of the whole page, at the line that is wrong: of one that is no JSON they say what may be missing
+ * there. The parser's own words help where no line is known (`structureProblemText`).
+ */
+export const problemTextAtLine = (problem: StructureProblem, texts: CustomizeTexts): string =>
+  problem.kind === "not-json" ? texts.pageProblems["not-json"] : structureProblemText(problem, texts);
 
 /** The words for a text the page cannot take. */
 export const structureProblemText = (problem: StructureProblem, texts: CustomizeTexts): string =>
