@@ -70,6 +70,7 @@ export function createAntdTable({
       toolbar,
       filters,
       scroll,
+      box,
       cells: selection,
       selection: rowSelection,
     } = useTable(
@@ -157,6 +158,7 @@ export function createAntdTable({
             onRow={rowProps}
             onChange={change}
             scroll={scroll}
+            {...box}
             // One line a cell: the columns keep their widths whatever the text (styles.css).
             tableLayout={viewModel.wrapCells ? "auto" : "fixed"}
             // A header cut to one line shows its title whole: antd's own "Click to sort" tip would lie over it.

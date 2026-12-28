@@ -22,7 +22,7 @@
  * hovered or holding the focus — never state, a hover must not render a
  * table again.
  */
-import { createElement, useCallback, useMemo, type ComponentType } from "react";
+import { createElement, useCallback, useMemo, type ComponentType, type CSSProperties } from "react";
 import type { TableColumnType } from "antd";
 import type { Emit } from "@wirework/schema";
 import type { RowAction, TableRow, tableRowActionEvents } from "@wirework/widget-contracts";
@@ -43,6 +43,7 @@ export interface TableRowActionProps {
   /** Tell the page: emits the table's `row-action` with this action's name, the row and `detail`. */
   act: (detail?: Record<string, unknown>) => void;
 }
+/** An action has `ROW_ACTION_WIDTH` px of the row: an icon. What is wider — words — is cut there. */
 export type TableRowAction = ComponentType<TableRowActionProps>;
 /** Row actions by name; a page selects them with `rowActions: [{ name }]`. */
 export type TableRowActions = Readonly<Record<string, TableRowAction>>;
@@ -61,9 +62,15 @@ export interface RowActionsView {
   width: number;
 }
 
-/** The width one action takes in the column, px, and the cell's own padding on both sides. */
+/**
+ * The room ONE control — an action, the checkbox — has in the column, px, and all there is: the cell has no padding at its sides.
+ * Four more than the 24 a standard action is wide (and the least a target should be), because an action the host
+ * registers may be this wide. It is said here alone: the style sheet is told it (`ROW_ACTION_ROOM`).
+ */
 export const ROW_ACTION_WIDTH = 28;
-const CELL_PADDING = 16;
+
+/** The same for the style sheet, on an element around the header and the rows: a control is as wide in both. */
+export const ROW_ACTION_ROOM = { "--ww-row-action-width": `${ROW_ACTION_WIDTH}px` } as CSSProperties;
 
 const NO_PARAMS: Record<string, unknown> = {};
 const NO_ACTIONS: RowActionsView = { column: undefined, width: 0 };
@@ -117,7 +124,7 @@ export function useRowActionEntries(
   );
   // The checkbox takes an action's room.
   const controls = entries.length + (selection === undefined ? 0 : 1);
-  const width = controls === 0 ? 0 : controls * ROW_ACTION_WIDTH + CELL_PADDING;
+  const width = controls * ROW_ACTION_WIDTH;
   return useMemo(() => ({ entries, act, selection, width }), [entries, act, selection, width]);
 }
 
@@ -137,6 +144,8 @@ export function useRowActions(
         key: "row-actions",
         title: createElement(RowActionsTitle, { selection }),
         width,
+        // Where the texts decide the widths (`wrapCells`), a long one takes nothing from this column.
+        minWidth: width,
         // In view however far the table is scrolled sideways.
         fixed: "left",
         className: "ww-table__actions",

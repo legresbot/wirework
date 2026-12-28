@@ -105,19 +105,19 @@ Feature: The grid table's columns — the column menu, pinned columns, and the r
     Given I open the "ag-grid" page
     # Nine columns — Reference its own 160 pixels, for its Copy button — and the row actions: more than the page's
     # column is wide.
-    Then the table needs 1062 pixels for its columns
+    Then the table needs 1046 pixels for its columns
     And the table scrolls sideways
     And the "Name" column is 110 pixels wide
     And the "Reference" column is 160 pixels wide
     When I open the column menu of the table
     And I hide the column "Inbound"
-    Then the table needs 952 pixels for its columns
+    Then the table needs 936 pixels for its columns
     When I hide the column "Reference"
     And I hide the column "Runner"
     And I hide the column "Branch"
     And I hide the column "Duration"
-    # Four columns and the row actions need 462 pixels of the 726 there are: the columns share the rest.
-    Then the table needs 462 pixels for its columns
+    # Four columns and the row actions need 446 pixels of the 726 there are: the columns share the rest.
+    Then the table needs 446 pixels for its columns
     And the table fills its box without a sideways scroll
     And the "Name" column is more than 110 pixels wide
 
