@@ -51,10 +51,11 @@ export interface EditedPage {
   pageOf: (trees: EditableTrees) => WholePage;
 }
 
-/** What there is to save: one change for each that a person counts, and the trees with all of them. */
+/** What there is to save: one change for each that a person counts, and the trees with all of them — and before each. */
 export interface Outcome {
   counted: readonly Step[];
   trees: EditableTrees;
+  states: readonly EditableTrees[];
 }
 
 export interface SessionChanges {
@@ -153,7 +154,7 @@ export function sessionChanges(
     const { kept, states, trees } = best;
     // A change that does nothing beside the others is none, and when all of them come to nothing, none is.
     const does = (index: number) => !sameContent(states[index], states[index + 1]);
-    return { trees, counted: sameContent(states[0], trees) ? [] : kept.filter((_, index) => does(index)) };
+    return { trees, states, counted: sameContent(states[0], trees) ? [] : kept.filter((_, index) => does(index)) };
   };
 
   const places = [...new Set(steps.map((step) => step.at))];

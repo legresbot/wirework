@@ -11,6 +11,9 @@ import type { EditableTrees } from "../use-commit";
 import { cell } from "./fixtures";
 import { count, host, list, nested, placed, rolesOf, TARGETS, type HostProps } from "./nested-host";
 
+/** What the first Save wrote. */
+const written = ({ commit }: ReturnType<typeof host>, path: string) => getPath(commit.mock.calls[0]?.[0], path);
+
 describe("one edit of the page and all that is inside its widgets", () => {
   it.each(TARGETS)(
     "%s: goes in, further in and back up with every change kept, and one Save writes them all",
@@ -263,7 +266,6 @@ describe("what Save writes is the page that is shown", () => {
     Object.assign(trees.viewModels.widgets["team"] as object, { shelf: { default: { tabs } } });
     return trees;
   };
-  const written = ({ commit }: ReturnType<typeof host>, path: string) => getPath(commit.mock.calls[0]?.[0], path);
 
   it("regression: a widget added in one tab is saved when the tab before it is taken away", () => {
     const page = host({ target: "base", trees: withTabs("Runs", "History", "More") });
@@ -620,6 +622,141 @@ describe("a layout that is not there any more", () => {
     given({ trees });
     expect(now().at).toBeUndefined();
   });
+});
+
+describe("somebody else saves while a widget is out, or was put back by the text", () => {
+  /** "Top" and the card "Boxed" with a counter in it, all three a builder's: what is taken out for everyone is gone with its words. */
+  const built = (title = "Boxed", ...inside: string[]): EditableTrees => ({
+    viewModels: {
+      pages: { demo: { default: list(own("custom-3"), own("custom-2", "box")) } },
+      widgets: {
+        custom: {
+          "custom-3": count("Top"),
+          "custom-2": { default: { title, content: list(...inside.map((id) => own(id))) } },
+          ...Object.fromEntries(inside.map((id) => [id, count(`${title} ${id}`)])),
+        },
+      },
+    },
+    userViewModels: {},
+  });
+  const own = (id: string, widget = "counter") => cell({ id, widget, model: `widgets.custom.${id}` });
+  const text = ({ now }: ReturnType<typeof host>, layout: string | object) => {
+    act(() => now().structure.show());
+    act(() => now().structure.change(typeof layout === "string" ? layout : JSON.stringify(layout)));
+  };
+  const back = ({ now }: ReturnType<typeof host>) => act(() => now().structure.goBack());
+  const widgets = (page: ReturnType<typeof host>) => written(page, "viewModels.widgets.custom");
+
+  it("regression: a widget taken out and put back is no change, and what they called it stays", () => {
+    const page = host({ target: "base", trees: built("Boxed", "custom-1") });
+    const { now, begin, given, waiting, save } = page;
+    begin();
+    act(() => now().editing.removeCellById("custom-2"));
+    text(page, now().structure.savedText);
+    back(page);
+    expect(waiting()).toBe(0);
+    given({ target: "base", trees: built("Theirs", "custom-1") });
+    expect(waiting()).toBe(0);
+    expect(now().editing.cells.at(-1)?.viewModel).toMatchObject({ title: "Theirs" });
+    expect(save()).toBe("unchanged");
+  });
+
+  it.each(["taken to the page", "still in the text"])(
+    "regression: beside another change it comes back as they saved it, with what they put inside (%s)",
+    (when) => {
+      const page = host({ target: "base", trees: built("Boxed", "custom-1") });
+      const { now, begin, given, save } = page;
+      begin();
+      act(() => now().editing.removeCellById("custom-2"));
+      text(page, list(own("custom-2", "box")));
+      if (when === "taken to the page") back(page);
+      given({ target: "base", trees: built("Theirs", "custom-1", "custom-4") });
+      expect(save()).toBe("committed");
+      const { "custom-3": _out, ...rest } = built("Theirs", "custom-1", "custom-4").viewModels.widgets[
+        "custom"
+      ] as Record<string, unknown>;
+      expect(widgets(page)).toEqual(rest);
+    },
+  );
+
+  it("… and without what they took out of it: nothing of that is left behind", () => {
+    const page = host({ target: "base", trees: built("Boxed", "custom-1") });
+    page.begin();
+    act(() => page.now().editing.removeCellById("custom-2"));
+    text(page, list(own("custom-2", "box")));
+    back(page);
+    page.given({ target: "base", trees: built("Theirs") });
+    page.save();
+    expect(widgets(page)).toEqual({ "custom-2": { default: { title: "Theirs", content: list() } } });
+  });
+
+  it("… with the words this edit gave it before", () => {
+    const page = host({ target: "base", trees: built("Boxed", "custom-1") });
+    const { now } = page;
+    page.begin();
+    act(() => now().editing.selectCell("custom-2"));
+    const open = now().editing.editingCell;
+    act(() => open && now().editing.saveWidget(open, { inputs: {}, on: {} }, { title: "Mine" }));
+    act(() => now().editing.removeCellById("custom-2"));
+    text(page, list(own("custom-2", "box")));
+    back(page);
+    page.given({ target: "base", trees: built("Theirs", "custom-1") });
+    page.save();
+    expect(written(page, "viewModels.widgets.custom.custom-2.default.title")).toBe("Mine");
+    expect(written(page, "viewModels.widgets.custom.custom-1.default.label")).toBe("Theirs custom-1");
+  });
+
+  it("one that they took off the page is whole when the text has it: nothing of theirs is written over", () => {
+    const page = host({ target: "base", trees: built("Boxed", "custom-1") });
+    page.begin();
+    text(page, list(own("custom-2", "box")));
+    back(page);
+    const { "custom-3": top } = built().viewModels.widgets["custom"] as Record<string, unknown>;
+    page.given({
+      target: "base",
+      trees: {
+        viewModels: { pages: { demo: { default: list(own("custom-3")) } }, widgets: { custom: { "custom-3": top } } },
+        userViewModels: {},
+      },
+    });
+    page.save();
+    const { "custom-3": _out, ...rest } = built("Boxed", "custom-1").viewModels.widgets["custom"] as Record<
+      string,
+      unknown
+    >;
+    expect(widgets(page)).toEqual(rest);
+  });
+
+  it.each(TARGETS)(
+    "regression: %s, a layout put back to the saved one is the one THEY saved since, on the page and inside a widget",
+    (_, target) => {
+      const roles = rolesOf(target);
+      const page = host({ target, roles });
+      const { now, begin, into, given, waiting, save } = page;
+      begin();
+      act(() => now().editing.removeCellById("top"));
+      text(page, now().structure.savedText);
+      back(page);
+      into("outer");
+      act(() => now().editing.removeCellById("middle"));
+      text(page, now().structure.savedText);
+      back(page);
+      expect(waiting()).toBe(0);
+      const trees = nested();
+      trees.viewModels.pages["demo"] = {
+        default: list(placed("outer", "box"), placed("shelf", "shelf"), placed("top")),
+      };
+      Object.assign(trees.viewModels.widgets["team"] as object, {
+        outer: { default: { title: "Outer", content: list(placed("deep", "box"), placed("middle"), placed("run")) } },
+      });
+      given({ target, roles, trees });
+      expect(waiting()).toBe(0);
+      expect(now().editing.cells.map(({ key }) => key)).toEqual(["deep", "middle", "run"]);
+      act(() => void now().layout.goUp());
+      expect(now().editing.cells.map(({ key }) => key)).toEqual(["outer", "shelf", "top"]);
+      expect(save()).toBe("unchanged");
+    },
+  );
 });
 
 describe("the end of the edit shows the page", () => {

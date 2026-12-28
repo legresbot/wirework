@@ -51,7 +51,7 @@ interface History {
 
 const STARTED: History = { done: [], undone: [], revision: 0 };
 
-const joined = (first: Step, op: Op): Step => ({ ...first, op: (trees) => op(first.op(trees)) });
+const joined = (first: Step, op: Op): Step => ({ ...first, op: (trees, past) => op(first.op(trees, past), past) });
 
 /**
  * The person's presses — a pointer put down, a key —, counted before anything on the page hears of them; and what the

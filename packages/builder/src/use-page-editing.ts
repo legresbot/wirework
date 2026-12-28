@@ -54,6 +54,7 @@ import {
   roleOf,
   saveWidgetOp,
   setCellViewOp,
+  statesOf,
   wrapCellOp,
   writtenBy,
   type EditContext,
@@ -99,10 +100,6 @@ export interface TemplateChoice {
  * reload.
  */
 export type SaveOutcome = "committed" | "unchanged" | "refused" | "invalid";
-
-/** The trees before the session's first change and after each: the last is what the page shows. */
-const statesOf = (trees: EditableTrees, steps: readonly { op: Op }[]): EditableTrees[] =>
-  steps.reduce<EditableTrees[]>((states, { op }) => [...states, op(states.at(-1) ?? trees)], [trees]);
 
 const NOT_THERE: EditedLayout = { saved: undefined, texts: [] };
 
@@ -258,6 +255,7 @@ export function usePageEditing({
     [added, naming, idsIn, trees],
   );
   const base = useMemo(() => asEdited(trees, takenIds), [trees, takenIds]);
+  /** The trees before the session's first change and after each: the last is what the page shows. */
   const states = useMemo(() => statesOf(base, steps ?? []), [steps, base]);
   const shown = states.at(-1) ?? base;
   const savedId = useCallback((cellId: string) => idAsSaved(cellId, takenIds), [takenIds]);
@@ -288,6 +286,12 @@ export function usePageEditing({
       .map((state) => shownView(state.viewModels, layersOf(where, state), page))
       .find((name) => name !== undefined && Object.hasOwn(kept, name));
   }, [steps, trees, where, page, states]);
+  const chosenView = beganWith !== undefined && steps?.some((step) => step.chose === true) ? beganWith : undefined;
+  /** The stored trees with the view shown that the edit is of: what its layouts are held against. */
+  const asChosen = useCallback(
+    (stored: EditableTrees) => (chosenView === undefined ? stored : chooseViewOp(where, chosenView)(stored)),
+    [where, chosenView],
+  );
   const layoutText = useMemo(() => (plan.problem === undefined ? structureText(plan.template) : undefined), [plan]);
   /**
    * The layouts of the edit — the shown one, and each that a change was made in —, as they are saved: read from the
@@ -296,8 +300,7 @@ export function usePageEditing({
   const editedLayouts = useMemo(() => {
     const layouts = new Map<string | undefined, EditedLayout>();
     if (steps === null || steps.length === 0) return layouts;
-    const chosen = beganWith !== undefined && steps.some((step) => step.chose === true);
-    const source = chosen ? chooseViewOp(where, beganWith)(base) : base;
+    const source = asChosen(base);
     for (const place of new Set([at, ...steps.map((step) => step.at)])) {
       const there = { ...where, at: place };
       const past = states.map((state) => layoutIn(there, state));
@@ -307,22 +310,28 @@ export function usePageEditing({
       });
     }
     return layouts;
-  }, [steps, beganWith, base, states, where, at, registry, rules]);
+  }, [steps, asChosen, base, states, where, at, registry, rules]);
   /** The shown one as it is saved. With no edit it is the shown one itself. */
   const savedLayout = editedLayouts.get(at)?.saved;
   const savedLayoutText = steps === null || steps.length === 0 ? layoutText : savedLayout?.text;
   useEffect(() => savedAs(savedLayoutText), [savedAs, savedLayoutText]);
-  /** The trees with what was changed beside the layout alone: what a widget the text puts back comes back with. */
+  /** The trees with what was changed beside the layout alone: what a text that puts a widget back is written over. */
   const withoutLayout = useMemo(() => statesOf(base, besideLayout(steps ?? [], at)).at(-1) ?? base, [base, steps, at]);
-  /** The shown layout put back to the saved one, as a change; undefined for one that is not saved. */
-  const back = useMemo(
-    () => (savedLayout === undefined ? undefined : replaceLayoutOp(ctx, savedLayout.template, withoutLayout)),
-    [savedLayout, ctx, withoutLayout],
-  );
+  /**
+   * The shown layout put back to the saved one, as a change: the one that is stored when the changes are replayed, which
+   * somebody else may have changed since. Undefined for one that is not saved.
+   */
+  const back = useMemo<Op | undefined>(() => {
+    if (savedLayout === undefined) return undefined;
+    return (source, past = [source]) => {
+      const stored = past[0] === undefined ? undefined : layoutIn(where, asChosen(past[0]));
+      return replaceLayoutOp(ctx, stored?.template ?? savedLayout.template, withoutLayout)(source, past);
+    };
+  }, [savedLayout, where, asChosen, ctx, withoutLayout]);
   /** What the session's changes come to against what is saved (session-changes.ts). */
   const changes = useMemo(() => {
     if (steps === null || steps.length === 0) {
-      const nothing = { counted: [], trees: base };
+      const nothing = { counted: [], trees: base, states: [base] };
       return { lost: [], now: nothing, putBack: nothing };
     }
     const page = {
@@ -421,7 +430,7 @@ export function usePageEditing({
     (last?: StructureChange) => {
       const typedIn = (source: EditableTrees) => (waiting === undefined ? source : waiting.op(source));
       if (last === undefined) return asSaved(withTyped, takenIds);
-      if (last.op !== undefined) return asSaved(last.op(typedIn(now.trees)), takenIds);
+      if (last.op !== undefined) return asSaved(last.op(typedIn(now.trees), now.states), takenIds);
       return asSaved(typedBeside ? typedIn(putBack.trees) : putBack.trees, takenIds);
     },
     [waiting, withTyped, now, putBack, typedBeside, takenIds],
@@ -624,9 +633,9 @@ export function usePageEditing({
   const readLayout = useCallback(
     (text: string): StructureReading => {
       const checks = { actions, predicates, appearances, migrations };
-      return readStructure(text, { ctx, shown, saved: withoutLayout, plan, checks });
+      return readStructure(text, { ctx, shown, past: states, saved: withoutLayout, plan, checks });
     },
-    [ctx, shown, withoutLayout, plan, actions, predicates, appearances, migrations],
+    [ctx, shown, states, withoutLayout, plan, actions, predicates, appearances, migrations],
   );
   const readMeaning = useCallback(
     (text: string): StructureMeaning | undefined => structureMeaning(text, layoutEngines, plan),

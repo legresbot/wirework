@@ -108,7 +108,7 @@ export function host(props: Partial<HostProps> = {}) {
         target: editing.context.target,
         addsToPage: false,
       });
-      return { at, editing, structure, layout };
+      return { at, editing, structure, layout, stored: stored.trees };
     },
     { initialProps },
   );

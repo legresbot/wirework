@@ -92,7 +92,10 @@ There is one edit session, `usePageEditing`'s, and the text is a part of it:
 - Visual editor makes a changed text a change of the session like a drag: the
   shown layout replaced whole (`replaceLayoutOp`). So what somebody else
   changes on the page between that press and Save is replaced too; while the
-  text is still open, it is noticed (`page-changed`, below).
+  text is still open, it is noticed (`page-changed`, below). A text that says
+  the saved layout replaces nothing: it is the layout as it is stored by then.
+  And a widget that was taken out and that a text puts back for everyone has
+  the words and the content that are stored by then, also somebody else's.
 - Save commits it with the others. It goes where the edit target says
   (ADR-0003, ADR-0012): the shared page, the role's own view, or the
   person's own.
