@@ -368,8 +368,8 @@ backslash anywhere in it.
 
 A page file's `widgets` is a map from ANY key to templates
 (`packages/schema/src/models/page-file.ts`). Import page refuses a model
-path outside `widgets.` and a template the page did not hold
-(`importPageFile`, ADR-0011). A developer's `mergePageFiles`
+path outside `widgets.` and one at, above or below a template the page did
+not hold (`importPageFile`, ADR-0011). A developer's `mergePageFiles`
 (`packages/engine/src/pages-file.ts`) does not: it writes each with
 `setPath(viewModels, model, …)`. `pages.settings`, `roles.admin`, another
 page's template are accepted, and replacing what the application had

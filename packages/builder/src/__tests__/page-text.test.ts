@@ -618,8 +618,7 @@ describe("somebody who tries to get around it: another page", () => {
     }
   });
 
-  // Waits for the repair of `importPageFile` (ADR-0011): a path below a template, where nothing stands yet.
-  it.skip("its widget cannot be written: below it, where nothing stands", () => {
+  it("its widget cannot be written: below it, where nothing stands", () => {
     const source = trees();
     delete (source.viewModels.widgets["other"] as Loose).o.default.on;
     expect(

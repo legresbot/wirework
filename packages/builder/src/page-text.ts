@@ -475,17 +475,11 @@ export function pageTextReader(input: PageTextInput): PageTextReader {
     );
     if (bare !== undefined) return refused({ kind: "details-gone" }, bare.at, bare.cell.id);
 
-    let imported: ReturnType<typeof importPageFile>;
-    try {
-      out ??= takenOut(input);
-      const again = out.some((model) => places.details.has(model));
-      const views = isPlainObject(said["templates"]) ? Object.keys(said["templates"]) : [];
-      const into = again ? withSaved(input, views) : shown.viewModels;
-      imported = importPageFile({ viewModels: into, registry, layoutEngines, ...checks }, page, text);
-    } catch (error) {
-      // A path nothing can be written at.
-      imported = { problem: errorText(error) };
-    }
+    out ??= takenOut(input);
+    const again = out.some((model) => places.details.has(model));
+    const views = isPlainObject(said["templates"]) ? Object.keys(said["templates"]) : [];
+    const into = again ? withSaved(input, views) : shown.viewModels;
+    const imported = importPageFile({ viewModels: into, registry, layoutEngines, ...checks }, page, text);
     if ("problem" in imported) {
       const { problem } = imported;
       const about = [...places.details].find(([model]) => problem.includes(JSON.stringify(model)));
