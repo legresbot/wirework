@@ -138,3 +138,15 @@ Feature: The whole page as text — each widget with what it reads, what it does
     And I enable the user overlay
     And I open the page's structure with Customize
     Then the whole page cannot be chosen: "The whole page cannot be changed for yourself: what a widget reads and does is the same for everybody. Customize for everyone or for a role to change it."
+
+  Scenario: When its code does not arrive the switch says so, and a press asks for it again
+    Given I open the "settings" page
+    And the server has had time to answer
+    When I sign in as "wirework-admin"
+    And I edit for everyone
+    And the code of the whole page's text does not arrive the first time
+    And I open the page's structure with Customize
+    Then the switch says "The whole page could not be loaded."
+    When I load the whole page's text again
+    And I show the whole page as text
+    Then the text names the widget "Wirework playground"

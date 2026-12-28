@@ -6,7 +6,7 @@
  * words back the page is the one it was.
  */
 import { useState } from "react";
-import { act, cleanup, configure, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { EditorView } from "@codemirror/view";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { describeCatalog } from "@wirework/engine";
@@ -206,7 +206,9 @@ it.each(DEMO_PAGES)("%s: no half-written word throws, and the old one is the old
   render(<Edited page={page} store={store} />);
   fireEvent.click(screen.getByTestId("page-edit"));
   await screen.findByTestId("page-structure-text");
-  act(() => screen.getByRole("radio", { name: "Whole page" }).click());
+  const choice = screen.getByRole<HTMLInputElement>("radio", { name: "Whole page" });
+  await waitFor(() => expect(choice.disabled).toBe(false));
+  act(() => choice.click());
   const whole = editor().state.doc.toString();
   expect(whole).toContain('"wirework-page"');
   const { oneOf } = chance(DEMO_PAGES.indexOf(page) + 1);

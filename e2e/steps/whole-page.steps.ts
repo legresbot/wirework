@@ -33,6 +33,20 @@ When("I open the whole page as text with Customize", async ({ page }) => {
   await expect(choice(page, "Whole page")).toBeChecked();
 });
 
+When("the code of the whole page's text does not arrive the first time", async ({ page }) => {
+  await page.route(/\/builder\/src\/page-text\.ts/, (route) => route.abort(), { times: 1 });
+});
+
+Then("the switch says {string}", async ({ page }, words: string) => {
+  await expect(page.getByTestId("structure-view-hint")).toHaveText(words);
+  await expect(choice(page, "Whole page")).toBeDisabled();
+});
+
+When("I load the whole page's text again", async ({ page }) => {
+  await page.getByTestId("structure-load-again").click();
+  await expect(choice(page, "Whole page")).toBeEnabled();
+});
+
 When("I show the whole page as text", async ({ page }) => {
   await show(page, "Whole page");
   await expect(choice(page, "Whole page")).toBeChecked();

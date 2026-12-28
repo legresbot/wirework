@@ -73,7 +73,7 @@ export type { PageEditingInput, SaveOutcome, TemplateChoice } from "./use-page-e
 export { readStructure, structureText } from "./page-structure";
 export type { StructureInput, StructureReading } from "./page-structure";
 // … and the whole page, every widget with its details.
-export { pageTextReader, wholePageText } from "./page-text";
+// Its values are a file apart, "@wirework/builder/page-text": loaded when an edit needs it, not with everything here.
 export type { PageTextChange, PageTextInput, PageTextReader, PageTextReading } from "./page-text";
 export { usePageStructure } from "./use-page-structure";
 export type { PageStructureState, StructureSaveOutcome, StructureSession, StructureView } from "./use-page-structure";

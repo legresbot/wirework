@@ -3,7 +3,7 @@
  * page with every widget's details. What is typed in either is a change of the same session, and switching loses nothing.
  * What a text may say is page-text.test.ts.
  */
-import { act, fireEvent, renderHook } from "@testing-library/react";
+import { act, fireEvent, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { exportPageFile, pageFile } from "@wirework/engine";
 import type { UserViewModels, ViewModels } from "@wirework/schema";
@@ -104,6 +104,8 @@ function setup(overrides: Partial<Props> = {}) {
   );
   const structure = () => hook.result.current.structure;
   const editing = () => hook.result.current.editing;
+  /** The code of the whole page's text is there, where an edit asked for it. */
+  const arrived = () => waitFor(() => expect(structure().wholePage).not.toBe("loading"));
   return {
     ...hook,
     commit,
@@ -118,8 +120,10 @@ function setup(overrides: Partial<Props> = {}) {
     layoutEngines,
     structure,
     editing,
-    begin: (view: "layout" | "page" = "page") => {
+    arrived,
+    begin: async (view: "layout" | "page" = "page") => {
       act(() => structure().edit());
+      await arrived();
       if (view === "page") act(() => structure().showView("page"));
     },
     /** Something typed: what the text says, changed. */
@@ -135,33 +139,44 @@ const ADMIN: Partial<Props> = { target: { role: "admin" }, roles: ["admin"] };
 const labelOf = (said: Loose, index = 0) => said.templates.default.cells[index].templates.default;
 
 describe("to whom the whole page is offered", () => {
-  it("whoever administers, in an edit for everyone and for a role; for oneself it says why not", () => {
-    const offered = (overrides: Partial<Props>) => {
+  it("whoever administers, in an edit for everyone and for a role; for oneself it says why not", async () => {
+    const offered = async (overrides: Partial<Props>) => {
       const { begin, structure } = setup(overrides);
-      begin("layout");
+      await begin("layout");
       return structure().wholePage;
     };
-    expect(offered({})).toBe("offered");
-    expect(offered(ADMIN)).toBe("offered");
-    expect(offered({ target: "user" })).toBe("own");
+    expect(await offered({})).toBe("offered");
+    expect(await offered(ADMIN)).toBe("offered");
+    expect(await offered({ target: "user" })).toBe("own");
     // Who does not administer hears nothing of it — and what is everybody's is not changed where wiring is locked.
-    expect(offered({ wholePage: false })).toBeUndefined();
-    expect(offered({ wholePage: false, target: "user" })).toBeUndefined();
-    expect(offered({ ...ADMIN, rewires: false })).toBeUndefined();
+    expect(await offered({ wholePage: false })).toBeUndefined();
+    expect(await offered({ wholePage: false, target: "user" })).toBeUndefined();
+    expect(await offered({ ...ADMIN, rewires: false })).toBeUndefined();
   });
 
-  it("an edit for oneself stays with its layout, also when the whole page is asked for", () => {
+  it("an edit for oneself stays with its layout, also when the whole page is asked for", async () => {
     const { begin, structure, editing } = setup({ target: "user" });
-    begin("page");
+    await begin("page");
     expect(structure().view).toBe("layout");
     expect(structure().text).toBe(editing().layoutText);
   });
 });
 
+it("asked for before its code is there, it does not take the place of what is typed in the layout", async () => {
+  const { structure, type, arrived } = setup();
+  act(() => structure().edit());
+  expect(structure().wholePage).toBe("loading");
+  act(() => structure().showView("page"));
+  type((said) => said.cells.reverse());
+  const typed = structure().text;
+  await arrived();
+  expect(structure()).toMatchObject({ wholePage: "offered", view: "layout", text: typed, pendingChanges: 1 });
+});
+
 describe("two texts of one edit", () => {
-  it("opens on the layout, and shows the whole page when it is asked for — until the edit ends", () => {
+  it("opens on the layout, and shows the whole page when it is asked for — until the edit ends", async () => {
     const { begin, structure, editing } = setup();
-    begin("layout");
+    await begin("layout");
     expect([structure().view, structure().version]).toEqual(["layout", undefined]);
     act(() => structure().showView("page"));
     expect([structure().view, structure().version]).toEqual(["page", ["templates", "default"]]);
@@ -176,9 +191,9 @@ describe("two texts of one edit", () => {
     expect(structure().view).toBe("layout");
   });
 
-  it("adds up what is changed in both; Undo takes it back one by one and Redo brings it again", () => {
+  it("adds up what is changed in both; Undo takes it back one by one and Redo brings it again", async () => {
     const { begin, type, structure, commit, committed } = setup();
-    begin();
+    await begin();
     type((said) => (labelOf(said).label = "First"));
     expect(structure().pendingChanges).toBe(1);
     act(() => structure().showView("layout"));
@@ -203,9 +218,9 @@ describe("two texts of one edit", () => {
     expect(committed()).toEqual(expected);
   });
 
-  it("keeps what a widget reads and does when the layout is put back to the saved one", () => {
+  it("keeps what a widget reads and does when the layout is put back to the saved one", async () => {
     const { begin, type, structure, committed } = setup();
-    begin();
+    await begin();
     type((said) => {
       labelOf(said).label = "Kept";
       said.templates.default.cells.reverse();
@@ -220,9 +235,9 @@ describe("two texts of one edit", () => {
     expect(committed()).toEqual(expected);
   });
 
-  it("… for a role too: nothing is left of the copy of the page that a widget moved there and back would make", () => {
+  it("… for a role too: nothing is left of the copy of the page that a widget moved there and back would make", async () => {
     const { begin, type, structure, committed } = setup({ target: { role: "guest" }, roles: ["guest"] });
-    begin("layout");
+    await begin("layout");
     type((said) => said.cells.reverse());
     act(() => structure().showView("page"));
     expect(JSON.parse(structure().text).roles.guest.templates.guest.cells).toHaveLength(2);
@@ -236,9 +251,9 @@ describe("two texts of one edit", () => {
     expect(committed().widgets.demo.one.default.label).toBe("Kept");
   });
 
-  it("is no change when the text says the saved page again, in whatever spacing", () => {
+  it("is no change when the text says the saved page again, in whatever spacing", async () => {
     const { begin, type, structure, commit } = setup();
-    begin();
+    await begin();
     type((said) => (labelOf(said).label = "x"));
     act(() => structure().showView("layout"));
     act(() => structure().showView("page"));
@@ -249,9 +264,9 @@ describe("two texts of one edit", () => {
     expect(commit).not.toHaveBeenCalled();
   });
 
-  it("is the saved page at once when it is that to the letter", () => {
+  it("is the saved page at once when it is that to the letter", async () => {
     const { begin, type, structure } = setup();
-    begin();
+    await begin();
     type((said) => (labelOf(said).label = "x"));
     act(() => structure().showView("layout"));
     act(() => structure().showView("page"));
@@ -261,9 +276,9 @@ describe("two texts of one edit", () => {
     expect(structure().pendingChanges).toBe(0);
   });
 
-  it("a mistake is said, saved by nobody, and dropped by going to the other text", () => {
+  it("a mistake is said, saved by nobody, and dropped by going to the other text", async () => {
     const { begin, type, structure, commit } = setup();
-    begin();
+    await begin();
     type((said) => (labelOf(said).lable = "x"));
     expect(structure().problem).toMatchObject({ kind: "in-page", fault: { name: "lable" }, cell: "one" });
     act(() => expect(structure().save()).toBe("invalid"));
@@ -274,9 +289,9 @@ describe("two texts of one edit", () => {
     expect(structure().text).toBe(structure().savedText);
   });
 
-  it("a text that Undo took back comes again with Redo, and shows where it was typed", () => {
+  it("a text that Undo took back comes again with Redo, and shows where it was typed", async () => {
     const { begin, type, structure } = setup();
-    begin();
+    await begin();
     type((said) => (labelOf(said).label = "Typed"));
     const typed = structure().text;
     act(() => structure().undo());
@@ -286,9 +301,9 @@ describe("two texts of one edit", () => {
     expect([structure().view, structure().text]).toEqual(["page", typed]);
   });
 
-  it("does not save over a page that somebody else changed after the text was begun; what is a change already stays", () => {
+  it("does not save over a page that somebody else changed after the text was begun; what is a change already stays", async () => {
     const { begin, type, structure, rerender, props, committed } = setup();
-    begin();
+    await begin();
     type((said) => (labelOf(said).label = "Mine"));
     act(() => structure().showView("layout"));
     act(() => structure().showView("page"));
@@ -303,9 +318,9 @@ describe("two texts of one edit", () => {
     expect([one.default.label, inside.default.label]).toEqual(["Mine", "Theirs"]);
   });
 
-  it("a widget that the text adds goes by another id when somebody else took that one meanwhile", () => {
+  it("a widget that the text adds goes by another id when somebody else took that one meanwhile", async () => {
     const { begin, type, structure, rerender, props, committed } = setup();
-    begin();
+    await begin();
     const added = cell({ id: "custom-1", model: "widgets.custom.custom-1" });
     type((said) => said.templates.default.cells.push({ ...added, templates: { default: counting("Mine") } }));
     act(() => structure().showView("layout"));
@@ -324,9 +339,9 @@ describe("two texts of one edit", () => {
     ]);
   });
 
-  it("an exported file put over everything is the same page in this text's form", () => {
+  it("an exported file put over everything is the same page in this text's form", async () => {
     const { begin, structure, registry, layoutEngines } = setup();
-    begin();
+    await begin();
     const viewModels = trees().viewModels;
     (viewModels as Loose).widgets.demo.one.default.label = "From the file";
     const file = pageFile({ viewModels, registry, layoutEngines }, "demo");
@@ -338,9 +353,9 @@ describe("two texts of one edit", () => {
     expect(structure().text).toBe(structure().savedText);
   });
 
-  it("details typed apart by hand stay where they are typed", () => {
+  it("details typed apart by hand stay where they are typed", async () => {
     const { begin, structure } = setup();
-    begin();
+    await begin();
     const said = JSON.parse(structure().text) as Loose;
     said.widgets["widgets.demo.one"] = said.templates.default.cells[0].templates;
     delete said.templates.default.cells[0].templates;
@@ -353,9 +368,10 @@ describe("two texts of one edit", () => {
 });
 
 describe("a widget's form under the text", () => {
-  it("asks for an unfinished one whose widget the text set up otherwise, and not for another", () => {
-    const { begin, type, structure, editing } = setup();
+  it("asks for an unfinished one whose widget the text set up otherwise, and not for another", async () => {
+    const { type, structure, editing, arrived, begin } = setup();
     act(() => editing().startEditing());
+    await arrived();
     act(() => editing().selectCell("one"));
     act(() => editing().editingCell?.typed?.("unfinished"));
     act(() => structure().showView("page"));
@@ -365,16 +381,17 @@ describe("a widget's form under the text", () => {
     expect(structure().formLost).toBe("one");
     act(() => structure().showView("layout"));
     expect(editing().editingCell).toBeUndefined();
-    begin("layout");
+    await begin("layout");
   });
 });
 
 describe("where the whole page opens", () => {
   const card = ["templates", "default", "cells", 1];
 
-  it("at the widget whose settings were opened last, and at none when there was none", () => {
-    const { structure, editing } = setup();
+  it("at the widget whose settings were opened last, and at none when there was none", async () => {
+    const { structure, editing, arrived } = setup();
     act(() => editing().startEditing());
+    await arrived();
     act(() => structure().showView("page"));
     expect(structure().opensAt).toBeUndefined();
     act(() => structure().goBack());
@@ -383,9 +400,9 @@ describe("where the whole page opens", () => {
     expect(structure().opensAt).toEqual(card);
   });
 
-  it("at the widget the caret was in, in the text before — or that was worked on after that", () => {
+  it("at the widget the caret was in, in the text before — or that was worked on after that", async () => {
     const { begin, structure, editing } = setup();
-    begin("layout");
+    await begin("layout");
     act(() => structure().caretAt(["cells", 1, "widget"]));
     act(() => structure().showView("page"));
     expect(structure().opensAt).toEqual(card);
@@ -400,9 +417,10 @@ describe("where the whole page opens", () => {
     expect(structure().opensAt).toEqual(["templates", "default", "cells", 0]);
   });
 
-  it("at the widget that was added, or dragged", () => {
-    const { structure, editing } = setup();
+  it("at the widget that was added, or dragged", async () => {
+    const { structure, editing, arrived } = setup();
     act(() => editing().startEditing());
+    await arrived();
     act(() => void editing().placeWidget("dial", { inputs: { value: "demo.count" }, on: {} }, {}));
     act(() => structure().showView("page"));
     expect(structure().opensAt).toEqual(["templates", "default", "cells", 2]);
@@ -421,15 +439,15 @@ describe("where the whole page opens", () => {
 });
 
 describe("whom Save reaches", () => {
-  it("names a role while its part is typed, and everybody while a role's edit sets up what they have too", () => {
+  it("names a role while its part is typed, and everybody while a role's edit sets up what they have too", async () => {
     const { begin, type, structure } = setup();
-    begin();
+    await begin();
     expect(structure().reach).toEqual({ everyone: false, roles: [], pages: [] });
     type((said) => (said.roles.admin.view = "default"));
     expect(structure().reach.roles).toEqual(["admin"]);
 
     const forAdmin = setup(ADMIN);
-    forAdmin.begin();
+    await forAdmin.begin();
     forAdmin.type((said) => said.roles.admin.templates.admin.cells.pop());
     expect(forAdmin.structure().reach.everyone).toBe(false);
     act(() => forAdmin.structure().undo());
@@ -440,9 +458,9 @@ describe("whom Save reaches", () => {
     expect(forAdmin.editing().reachesEveryone).toBe(true);
   });
 
-  it("the version a role sees, chosen in its text, is the one the layout is of from then on", () => {
+  it("the version a role sees, chosen in its text, is the one the layout is of from then on", async () => {
     const { begin, type, structure, committed } = setup(ADMIN);
-    begin();
+    await begin();
     type((said) => (said.roles.admin.view = "default"));
     act(() => structure().showView("layout"));
     expect(JSON.parse(structure().text).cells).toHaveLength(2);
@@ -451,9 +469,9 @@ describe("whom Save reaches", () => {
     expect(committed().roles.admin.pages.demo.view).toBe("default");
   });
 
-  it("nothing of it is somebody's own document", () => {
+  it("nothing of it is somebody's own document", async () => {
     const { begin, type, structure, commit } = setup({ trees: { ...trees(), userViewModels: {} as UserViewModels } });
-    begin();
+    await begin();
     type((said) => (labelOf(said).label = "x"));
     act(() => void structure().save());
     expect(Object.keys(commit.mock.calls[0]?.[0] ?? {})).toEqual(["viewModels"]);
@@ -464,10 +482,10 @@ describe("saved as a new version", () => {
   /** What is inside the card of the page's text; the page's own cells are said before it. */
   const inCard = (said: Loose) => said.templates.default.cells[1].templates.default.content;
 
-  it("tells what is inside a card from what a version has for itself: alone, or beside it", () => {
+  it("tells what is inside a card from what a version has for itself: alone, or beside it", async () => {
     const { begin, type, structure, result } = setup();
     const shared = () => result.current.views.sharedInside;
-    begin();
+    await begin();
     expect(shared()).toBeUndefined();
     type((said) => (labelOf(said).label = "Two"));
     expect(shared()).toBeUndefined();
@@ -480,20 +498,20 @@ describe("saved as a new version", () => {
     expect(shared()).toBe("also");
   });
 
-  it("… and a card that is new or taken off is the version's own, with what is in it", () => {
+  it("… and a card that is new or taken off is the version's own, with what is in it", async () => {
     // A card that the builder made goes with its details.
     const { viewModels, userViewModels } = JSON.parse(
       JSON.stringify(trees()).replaceAll("widgets.demo.card", "widgets.custom.card"),
     ) as { viewModels: Loose; userViewModels: EditableTrees["userViewModels"] };
     viewModels.widgets.custom = { card: viewModels.widgets.demo.card };
     const taken = setup({ trees: { viewModels, userViewModels } });
-    taken.begin();
+    await taken.begin();
     taken.type((said) => said.templates.default.cells.pop());
     expect(taken.structure().problem).toBeUndefined();
     expect((taken.structure().shownTrees?.viewModels.widgets as Loose).custom?.card).toBeUndefined();
     expect(taken.result.current.views.sharedInside).toBeUndefined();
     const added = setup();
-    added.begin();
+    await added.begin();
     added.type((said) =>
       said.templates.default.cells.push({
         ...cell({ id: "other", widget: "box", model: "widgets.demo.other" }),
@@ -504,19 +522,19 @@ describe("saved as a new version", () => {
     expect(added.result.current.views.sharedInside).toBeUndefined();
   });
 
-  it("… for a role: what it has inside a card for itself is its version's, what everybody has is not", () => {
+  it("… for a role: what it has inside a card for itself is its version's, what everybody has is not", async () => {
     const stored = trees();
     const page = (stored.viewModels as Loose).roles.admin.pages.demo;
     page.templates.admin.cells.push(cell({ id: "card", widget: "box", model: "widgets.demo.card" }));
     const empty = { engine: "list", cells: [] };
     page.viewCells = { admin: { card: { settings: { default: { content: { engine: "list", cells: [boxed] } } } } } };
     const own = setup({ ...ADMIN, trees: stored });
-    own.begin();
+    await own.begin();
     own.type((said) => (said.roles.admin.viewCells.admin.card.settings.default.content = empty));
     expect(own.structure().problem).toBeUndefined();
     expect(own.result.current.views.sharedInside).toBeUndefined();
     const all = setup({ ...ADMIN, trees: stored });
-    all.begin();
+    await all.begin();
     all.type((said) => (said.roles.admin.templates.admin.cells[1].templates.default.content = empty));
     expect(all.structure().problem).toBeUndefined();
     expect(all.result.current.views.sharedInside).toBe("alone");
@@ -524,13 +542,13 @@ describe("saved as a new version", () => {
     expect(all.result.current.views.sharedInside).toBe("also");
   });
 
-  it("keeps what the text changed in other versions and roles; the version it was of stays as it was", () => {
+  it("keeps what the text changed in other versions and roles; the version it was of stays as it was", async () => {
     const stored = trees();
     const [one] = (stored.viewModels as Loose).pages.demo.default.cells;
     (stored.viewModels as Loose).pages.demo.compact = { engine: "list", cells: [one] };
     (stored.viewModels as Loose).pages.demo.old = { engine: "list", cells: [] };
     const { begin, type, structure, saveAs, committed, editing } = setup({ trees: stored });
-    begin();
+    await begin();
     type((said) => {
       said.templates.default.cells.reverse();
       said.templates.compact.cells = [];
@@ -552,12 +570,12 @@ describe("saved as a new version", () => {
     expect([editing().editing, structure().open]).toEqual([false, false]);
   });
 
-  it("… for a role: its other versions, and none of the one the edit made on the way", () => {
+  it("… for a role: its other versions, and none of the one the edit made on the way", async () => {
     const stored = trees();
     const page = (stored.viewModels as Loose).roles.admin.pages.demo;
     page.templates.spare = page.templates.admin;
     const { begin, type, saveAs, committed } = setup({ ...ADMIN, trees: stored });
-    begin();
+    await begin();
     type((said) => {
       said.roles.admin.templates.admin.cells = [cell({ id: "card", widget: "box", model: "widgets.demo.card" })];
       said.roles.admin.templates.spare = { engine: "list", cells: [] };
@@ -570,7 +588,7 @@ describe("saved as a new version", () => {
     expect(view).toBe("mine");
 
     const guest = setup({ target: { role: "guest" }, roles: ["guest"] });
-    guest.begin("layout");
+    await guest.begin("layout");
     guest.type((said) => said.cells.reverse());
     guest.saveAs("mine");
     expect(Object.keys(guest.committed().roles.guest.pages.demo.templates)).toEqual(["mine"]);

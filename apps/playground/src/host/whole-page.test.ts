@@ -11,7 +11,8 @@ import {
   pageFileInPlace,
   type PageVersion,
 } from "@wirework/engine";
-import { DEFAULT_BUILDER_NAMING, pageTextReader, wholePageText, type EditTarget } from "@wirework/builder";
+import { DEFAULT_BUILDER_NAMING, type EditTarget } from "@wirework/builder";
+import { pageTextReader, wholePageText } from "@wirework/builder/page-text";
 import type { ViewModels } from "@wirework/schema";
 import { DEMO_PAGES, type DemoPage } from "@wirework/view-data-models-examples";
 import { pageViewModels } from "../pages";

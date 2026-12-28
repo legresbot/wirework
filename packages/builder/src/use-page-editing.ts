@@ -70,7 +70,6 @@ import {
   type StructureReading,
 } from "./page-structure";
 import { NOBODY_ELSE, reachOf, type Reach } from "./page-reach";
-import { pageAsText } from "./page-text";
 import { sameContent } from "./same-content";
 import { sessionChanges, settingsLast, type SessionChanges } from "./session-changes";
 import { modelNamespaceOf } from "./naming";
@@ -78,6 +77,7 @@ import type { BuilderNaming, PlacedWidget } from "./use-builder";
 import type { Commit, EditableTrees } from "./use-commit";
 import { useEditHistory, type ChangeNote, type Step } from "./use-edit-history";
 import { useOpenEditor } from "./use-open-editor";
+import { useWholePageCode } from "./use-whole-page-code";
 import type { EditableCell, FinishedWidget } from "./use-widget-editor";
 import type { WidgetSettings } from "./form-drafts";
 
@@ -322,7 +322,6 @@ export function usePageEditing({
   /* ---- the whole page as text (doc/ADR/0033-page-structure-as-text.md) ---- */
 
   /** Never for oneself: what a widget reads and does is everybody's. */
-  const wholePageLock = target === "user" ? "own" : undefined;
   const offersWhole = administers && (target === "base" || (rewires && target !== "user"));
   /** The version the edit began with, and whose it is: it stands first in the text, changed as it is and as it is saved. */
   const firstVersion = useMemo<PageVersion | undefined>(() => {
@@ -333,10 +332,15 @@ export function usePageEditing({
       .find((role) => Object.hasOwn(base.viewModels.roles?.[role]?.pages?.[page]?.templates ?? {}, view));
     return holder === undefined ? { view } : { view, role: holder };
   }, [beganWith, pageView, roles, base, page]);
+  const asksForText = offersWhole && firstVersion !== undefined && steps !== null;
+  const { module: pageText, failed: textFailed, loadAgain: loadWholePage } = useWholePageCode(asksForText);
+  /** Why it is not there: it is somebody's own page, its code is on the way, or did not arrive. */
+  const wholePageLock =
+    target === "user" ? "own" : !asksForText || pageText ? undefined : textFailed ? "failed" : "loading";
   const wholePage = useMemo(
     () =>
-      offersWhole && firstVersion !== undefined
-        ? pageAsText({
+      offersWhole && firstVersion !== undefined && pageText !== undefined
+        ? pageText.pageAsText({
             ctx,
             shown: kept,
             saved: base,
@@ -344,7 +348,20 @@ export function usePageEditing({
             checks: { actions, predicates, appearances, migrations, knownRoles, pieces },
           })
         : undefined,
-    [offersWhole, firstVersion, ctx, kept, base, actions, predicates, appearances, migrations, knownRoles, pieces],
+    [
+      offersWhole,
+      firstVersion,
+      pageText,
+      ctx,
+      kept,
+      base,
+      actions,
+      predicates,
+      appearances,
+      migrations,
+      knownRoles,
+      pieces,
+    ],
   );
 
   /** An overlay takes settings alone: wiring is written on the shared page — and by a ROLE's edit that `rewires`, for everyone. */
@@ -796,6 +813,8 @@ export function usePageEditing({
     /** The whole page as text; undefined where it is not offered — and `wholePageLock` why, to who could have it otherwise. */
     wholePage,
     wholePageLock: administers ? wholePageLock : undefined,
+    /** Asks for its code again after that has "failed". */
+    loadWholePage,
     /** Whether these are the trees as they are stored: saved, nothing would be another. */
     isStored: useCallback((saves: EditableTrees) => sameContent(saves.viewModels, trees.viewModels), [trees]),
     widgetInHand,

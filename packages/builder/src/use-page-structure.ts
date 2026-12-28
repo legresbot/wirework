@@ -50,6 +50,7 @@ export type StructureSession = Pick<
   | "takeTyped"
   | "wholePage"
   | "wholePageLock"
+  | "loadWholePage"
   | "changesUnfinished"
   | "isStored"
   | "reaches"
@@ -114,6 +115,7 @@ export function usePageStructure({
   takeTyped,
   wholePage,
   wholePageLock,
+  loadWholePage,
   changesUnfinished,
   isStored,
   reaches,
@@ -262,10 +264,11 @@ export function usePageStructure({
       setOpening(widgetInHand());
       setDraft(undefined);
       setCompared(false);
-      setView(next);
+      // Asked for before its code is there, it does not take the place of the layout in the middle of what is typed.
+      setView(wholePage === undefined ? "layout" : next);
       setWanted(true);
     },
-    [takeTyped, last, changeWhole, leaveCaret, widgetInHand],
+    [takeTyped, last, changeWhole, leaveCaret, widgetInHand, wholePage],
   );
   const compare = useCallback(() => setCompared(true), []);
   const stopComparing = useCallback(() => setCompared(false), []);
@@ -315,6 +318,8 @@ export function usePageStructure({
     showView,
     /** Whether the whole page is offered — `undefined`: to nobody here —, or why it is not in this edit. */
     wholePage: wholePageLock ?? (wholePage === undefined ? undefined : "offered"),
+    /** Asks for it again after it has "failed" to load. */
+    loadWholePage,
     /** In the whole page's text: where the version stands that is changed, and the widget to open it at. */
     version: view === "page" ? wholePage?.version : undefined,
     opensAt: useMemo(

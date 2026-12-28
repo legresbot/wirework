@@ -79,6 +79,9 @@ async function open(props: CustomizedProps = {}) {
   const drawn = render(<Customized text wholePage target="base" trees={versions()} {...props} />, { wrapper: unmoved });
   fireEvent.click(screen.getByTestId("page-edit"));
   await screen.findByTestId("page-structure-text");
+  // The code of the whole page's text is a file of its own.
+  if (props.wholePage !== false && props.target !== "user")
+    await waitFor(() => expect(choice("Whole page").disabled).toBe(false));
   return drawn;
 }
 

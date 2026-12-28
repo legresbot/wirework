@@ -46,15 +46,15 @@ const pageWords = (labels: StructureLabels): StructureLabels => ({
 });
 
 interface SwitchProps {
-  structure: Pick<PageStructureState, "view" | "wholePage">;
+  structure: Pick<PageStructureState, "view" | "wholePage" | "loadWholePage">;
   labels: StructureLabels;
   onView: (view: StructureView) => void;
   onFind: () => void;
 }
 
-function TextSwitch({ structure: { view, wholePage }, labels, onView, onFind }: SwitchProps) {
+function TextSwitch({ structure: { view, wholePage, loadWholePage }, labels, onView, onFind }: SwitchProps) {
   const hintId = useId();
-  const locked = wholePage === "own";
+  const why = { own: labels.pageOwn, failed: labels.pageNotLoaded };
   return (
     <div className="ww-structure-switch">
       <Segmented<StructureView>
@@ -62,18 +62,26 @@ function TextSwitch({ structure: { view, wholePage }, labels, onView, onFind }: 
         onChange={onView}
         options={[
           { value: "layout", label: labels.showLayout },
-          { value: "page", label: labels.showPage, disabled: locked },
+          { value: "page", label: labels.showPage, disabled: wholePage !== "offered" },
         ]}
         aria-label={labels.textShows}
         aria-describedby={hintId}
         data-testid="structure-view"
       />
       <span id={hintId} className="ww-customize-quiet" data-testid="structure-view-hint">
-        {view === "page" ? labels.pageHint : locked ? labels.pageOwn : labels.layoutHint}
+        {view === "page"
+          ? labels.pageHint
+          : wholePage === "own" || wholePage === "failed"
+            ? why[wholePage]
+            : labels.layoutHint}
       </span>
       {view === "page" ? (
         <Button size="small" icon={<SearchOutlined />} data-testid="structure-find-open" onClick={onFind}>
           {labels.find}
+        </Button>
+      ) : wholePage === "failed" ? (
+        <Button size="small" data-testid="structure-load-again" onClick={loadWholePage}>
+          {labels.loadAgain}
         </Button>
       ) : null}
     </div>
