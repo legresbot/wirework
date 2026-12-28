@@ -23,6 +23,8 @@ import {
   resizerPoint,
   type WhichMenu,
 } from "../support/menu";
+import { barBottom } from "../support/breadcrumbs";
+import { openInAnotherTab, otherTab } from "../support/tabs";
 
 const { Given, When, Then } = createBdd();
 
@@ -58,22 +60,12 @@ When(/^I pick "([^"]*)" in the (menu|page's menu)$/, async ({ page }, key: strin
   await menuItem(page, key, which).click();
 });
 
-/**
- * With the key that opens a link in ANOTHER tab: the browser's own business. The step waits for that tab — so what
- * follows it is asserted after the click was dealt with, not before — and keeps it for the scenario to ask about.
- */
-const otherTabs = new WeakMap<Page, Page>();
 When("I pick {string} in the menu for another tab", async ({ page }, key: string) => {
-  const [tab] = await Promise.all([
-    page.context().waitForEvent("page"),
-    menuItemLabel(page, key).click({ modifiers: ["ControlOrMeta"] }),
-  ]);
-  otherTabs.set(page, tab);
+  await openInAnotherTab(page, (how) => menuItemLabel(page, key).click(how));
 });
 
 Then("the other tab shows the address {string}", async ({ page }, path: string) => {
-  const tab = otherTabs.get(page);
-  if (tab === undefined) throw new Error("No other tab was opened in this scenario");
+  const tab = otherTab(page);
   await expect(tab).toHaveURL((url) => url.pathname === path);
   await tab.close();
 });
@@ -240,13 +232,13 @@ Then("the page beside the menu is {int} pixels wide", async ({ page }, width: nu
   await expect.poll(async () => (await page.locator(".pg-main").boundingBox())?.width).toBe(width);
 });
 
-Then("the menu is as tall as the window and at its top", async ({ page }) => {
+Then("the menu stands between the bar and the bottom of the window", async ({ page }) => {
   await expect
     .poll(async () => {
       const box = await menuOf(page).boundingBox();
-      return box === null ? "" : `${box.y}/${box.height}`;
+      return box === null ? "" : `${box.y} to ${box.y + box.height}`;
     })
-    .toBe(`0/${page.viewportSize()?.height ?? 0}`);
+    .toBe(`${await barBottom(page)} to ${page.viewportSize()?.height ?? 0}`);
 });
 
 /* ----------------------------- the toggle button ----------------------------- */

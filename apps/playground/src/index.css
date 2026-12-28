@@ -3,19 +3,98 @@
  * utility-class frameworks). Everything with a look of its own is an antd
  * component; this file only places things on the page.
  */
+/* What the browser itself scrolls into view stops under the bar: the keyboard's place, a cell just added, an anchor. */
+:root {
+  --pg-bar-height: 3rem;
+  --ww-way-top: var(--pg-bar-height);
+  scroll-padding-top: calc(var(--pg-bar-height) + 0.5rem);
+}
+
+/*
+ * The bar across the window: the application's name, where one is. It stays in view while the page scrolls — also to the
+ * right, where a page is wider than the window: the margin is the room it has beside itself to stay in.
+ */
+.pg-bar {
+  position: sticky;
+  top: 0;
+  inset-inline-start: 0;
+  width: 100%;
+  margin-inline-end: -100%;
+  z-index: 30;
+  box-sizing: border-box;
+  height: var(--pg-bar-height);
+  padding-inline: 1.5rem;
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+  background: var(--ant-color-bg-container, #fff);
+  border-bottom: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+}
+
+.pg-bar__home {
+  flex: none;
+  font-size: 1rem;
+  font-weight: 600;
+  color: inherit;
+}
+
+/* antd's separator, between the name and the first crumb. */
+.pg-bar__separator {
+  flex: none;
+  margin-inline: 0.75rem;
+  color: var(--ant-color-text-description, rgba(0, 0, 0, 0.45));
+}
+
+.pg-bar__crumbs {
+  flex: 1;
+  min-width: 0;
+}
+
+.pg-bar__home-icon {
+  display: none;
+}
+
+/* A phone: the name gives its room to the crumbs, a house stands for it. */
+@media (max-width: 40rem) {
+  .pg-bar {
+    padding-inline: 1rem;
+  }
+
+  .pg-bar__home-icon {
+    display: inline;
+  }
+
+  .pg-bar__home-name {
+    display: none;
+  }
+
+  .pg-bar__separator {
+    margin-inline: 0.5rem;
+  }
+}
+
+/* For a finger the name, or the house, is as large to press as a crumb: 40 px each way, taken from the bar around it. */
+@media (pointer: coarse) {
+  .pg-bar__home {
+    display: flex;
+    align-items: center;
+    height: 40px;
+    padding-inline: 1rem 0.5rem;
+    margin-inline: -1rem -0.5rem;
+  }
+}
+
 /* The menu at the left, the pages beside it. */
 .pg-shell {
   display: flex;
   align-items: flex-start;
 }
 
-/* The menu is as tall as the window and stays in view while the page scrolls; how wide it is is the menu's own. */
+/* The menu is as tall as the window under the bar and stays in view while the page scrolls; how wide it is is the menu's own. */
 .pg-menu {
   position: sticky;
-  top: 0;
+  top: var(--pg-bar-height);
   z-index: 20;
   flex: none;
-  height: 100vh;
+  height: calc(100vh - var(--pg-bar-height));
 }
 
 .pg-main {
@@ -24,7 +103,9 @@
   min-width: 0;
   max-width: 100rem;
   margin: 0 auto;
-  padding: 1.5rem;
+  padding: 1rem 1.5rem 1.5rem;
+  /* A layer of its own: whatever lies over what INSIDE the page (a table's status line, a pinned column) stays under the bar. */
+  isolation: isolate;
 }
 
 /*
@@ -53,24 +134,24 @@
   align-content: start;
 }
 
-/* Shell: the title and the menu stay while the router swaps the page. */
-.pg-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem 2rem;
-  margin-bottom: 1rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid rgba(5, 5, 5, 0.12);
-}
-
-.pg-title.pg-title {
-  margin: 0;
-}
-
 .pg-note.pg-note {
   margin-bottom: 0.75rem;
   font-size: 0.85em;
+}
+
+/* Said, not seen. A page that brings a first heading of its own has that one alone. */
+.pg-page-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.pg-page-title:has(~ h1, ~ * h1) {
+  display: none;
 }
 
 /* "Sign in as": the host's switch between the demo's people, above the page toolbar. */
