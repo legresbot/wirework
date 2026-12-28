@@ -180,6 +180,10 @@ function holdingsOf(input: PageImportInput, page: string): Holdings {
   };
 }
 
+/** Why a widget template may not be written: it is not the page's. */
+export const notHeld = (model: string): string =>
+  `the file replaces the widget template "${model}", which this page did not hold`;
+
 /** Why the file may not write what it writes into this tree, or undefined when all of it is its own page's. */
 function reachesTooFar(viewModels: ViewModels, { own, others, awaited }: Holdings, file: PageFile): string | undefined {
   const models = pageFileModels(file);
@@ -191,8 +195,7 @@ function reachesTooFar(viewModels: ViewModels, { own, others, awaited }: Holding
   const nearestOwn = nearestOf([...own, ...models, ...cells.filter(nothingAt)]);
   for (const model of models) {
     if (own.has(model)) continue;
-    if (awaited.has(model) || !nothingAt(model))
-      return `the file replaces the widget template "${model}", which this page did not hold`;
+    if (awaited.has(model) || !nothingAt(model)) return notHeld(model);
     const changed = nearestOther(model);
     if (changed !== undefined)
       return `the file changes the widget template "${changed}", which this page did not hold: it writes "${model}"`;

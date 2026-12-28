@@ -629,6 +629,32 @@ describe("somebody who tries to get around it: another page", () => {
     ).toMatchObject({ kind: "in-page", fault: { kind: "refused" } });
   });
 
+  it.each([
+    ["the widget", "widgets.other.o", (templates: Loose) => (templates.default.label = "Mine now")],
+    ["another form of it", "widgets.other.o", (templates: Loose) => (templates.big = counting("Mine now"))],
+    ["what is above it", "widgets.other", (templates: Loose) => (templates.o.default.label = "Mine now")],
+    ["what is in it", "widgets.other.o.default", (templates: Loose) => (templates.on.changed = [])],
+  ])("the whole page's text changes only widgets of this page, by the page as it is saved: %s", (_, model, change) => {
+    const saved = trees();
+    const shown = trees();
+    (shown.viewModels.pages["demo"] as Loose).default.cells.push(cellOf("x", "counter", model));
+    (shown.viewModels.roles as Loose).admin.pages.demo.templates.admin.cells.push(cellOf("x", "counter", model));
+    for (const session of [EVERYONE, ADMIN]) {
+      const problem = problemOf({ ...session, saved, shown }, (file) => {
+        const layout = session === EVERYONE ? file.templates.default : file.roles.admin.templates.admin;
+        change(inText(layout, "x").templates);
+      });
+      const detail: unknown = expect.stringContaining("which this page did not hold");
+      expect(problem).toMatchObject({ kind: "in-page", fault: { kind: "refused", detail } });
+    }
+    // The page's own widgets are changed beside it.
+    expect(
+      problemOf({ ...EVERYONE, saved, shown }, (file) => {
+        inText(file.templates.default, "title").templates.default.label = "Typed";
+      }),
+    ).toBeUndefined();
+  });
+
   it("another page's view, reactions or role's part have no place in the text", () => {
     expect(problemOf(EVERYONE, (file) => (file.pages = { other: {} }))).toMatchObject({ fault: { kind: "unknown" } });
     expect(problemOf(EVERYONE, (file) => (file.roles.admin.pages = { other: {} }))).toMatchObject({

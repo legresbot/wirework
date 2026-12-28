@@ -29,6 +29,7 @@ import {
   layoutsOf,
   layoutsSetInside,
   mergePageFiles,
+  notHeld,
   pageFile,
   pageFileFindings,
   pageFileInPlace,
@@ -268,15 +269,19 @@ const refused = (fault: PageTextFault, at: FilePath = [], cell?: string): { prob
 /** The facts of a page file that an edit of the page does not change: which page it is, and how the file is written. */
 const FIXED = ["kind", "version", "versions", "page"] as const;
 
+/** The widgets that the page holds in a state of the trees. */
+function heldBy(
+  { ctx: { registry, layoutEngines, page } }: PageTextInput,
+  { viewModels }: EditableTrees,
+): readonly string[] {
+  const file = pageFile({ viewModels, registry, layoutEngines }, page);
+  return file === undefined ? [] : pageFileModels(file);
+}
+
 /** The widgets that the page held as it is saved, and that this edit took out of it. */
-function takenOut({ ctx, shown, saved }: PageTextInput): string[] {
-  const { registry, layoutEngines, page } = ctx;
-  const heldBy = ({ viewModels }: EditableTrees) => {
-    const file = pageFile({ viewModels, registry, layoutEngines }, page);
-    return file === undefined ? [] : pageFileModels(file);
-  };
-  const now = new Set(heldBy(shown));
-  return heldBy(saved).filter((model) => !now.has(model));
+function takenOut(input: PageTextInput): string[] {
+  const now = new Set(heldBy(input, input.shown));
+  return heldBy(input, input.saved).filter((model) => !now.has(model));
 }
 
 /** Every layout of the page as it is saved: its versions, the roles', and the ones inside their containers. */
@@ -495,6 +500,7 @@ export function pageTextReader(input: PageTextInput): PageTextReader {
   };
   let warned: ReadonlySet<string> | undefined;
   let out: readonly string[] | undefined;
+  let ofPage: ReadonlySet<string> | undefined;
 
   return (text) => {
     let value: unknown;
@@ -573,6 +579,16 @@ export function pageTextReader(input: PageTextInput): PageTextReader {
       const top = placeOf({ ...change, value: undefined });
       return refused({ kind: "fixed", what: "engine", is: found.engine }, [...top, ...found.at]);
     }
+
+    // Whose a widget is goes by the page as it is saved.
+    const foreign = changes.find(
+      ({ model }) =>
+        model !== undefined &&
+        getPath(saved.viewModels, model) !== undefined &&
+        !(ofPage ??= new Set(heldBy(input, saved))).has(model),
+    );
+    if (foreign?.model !== undefined)
+      return refused({ kind: "refused", detail: notHeld(foreign.model) }, placeOf(foreign));
 
     const brought = changes.flatMap(({ model }) =>
       model !== undefined && getPath(shown.viewModels, model) === undefined ? [model] : [],
