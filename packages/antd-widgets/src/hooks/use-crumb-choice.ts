@@ -91,9 +91,12 @@ export function useCrumbChoice(crumb: Crumb, onChoose: (option: OfferedOption) =
 
   const options = crumb.choice?.options;
   const chosen = crumb.choice?.value ?? "";
-  const searches = (options?.length ?? 0) >= SEARCH_FROM;
+  const offered = options?.length ?? 0;
+  const searches = offered >= SEARCH_FROM;
+  // The list may be another one while it is open: with no box to see it in, what was typed looks for nothing.
+  const typed = searches ? query : "";
   // In the order they are SHOWN: under their captions — what the arrow keys walk through.
-  const groups = useMemo(() => groupedOptions(foundOptions(options ?? [], query)), [options, query]);
+  const groups = useMemo(() => groupedOptions(foundOptions(options ?? [], typed)), [options, typed]);
   const usable = useMemo(() => groups.flatMap((group) => group.options).filter((option) => !option.disabled), [groups]);
   // The first one while the keyboard was nowhere, or where it was is not among what was found.
   const active = usable.find((option) => option.value === at) ?? usable[0];
@@ -189,12 +192,17 @@ export function useCrumbChoice(crumb: Crumb, onChoose: (option: OfferedOption) =
 
   /**
    * The list is there: the keyboard goes to its search box — or to the list itself where there is none, and where a
-   * finger opened it: a box in focus would bring up the keyboard of a phone over the options.
+   * finger opened it: a box in focus would bring up the keyboard of a phone over the options. While there is nothing in
+   * the list the keyboard waits on the crumb. A new function whenever that place becomes another one — the options
+   * arrive, or are others, while the list is open —, and whoever draws the list calls it again then.
    */
+  const filled = offered > 0;
   const onShown = useCallback(() => {
-    const target = byFinger.current ? list.current : (box.current ?? list.current);
-    target?.focus({ preventScroll: true });
-  }, []);
+    // Somewhere else by now: left where it is.
+    if (![document.body, button.current, list.current].includes(document.activeElement as HTMLElement)) return;
+    const inside = searches && !byFinger.current ? (box.current ?? list.current) : list.current;
+    (filled ? inside : button.current)?.focus({ preventScroll: true });
+  }, [filled, searches]);
 
   // The option the keyboard is at stays in view. Only the list scrolls, never the page behind it.
   const activeValue = open ? active?.value : undefined;
@@ -213,7 +221,7 @@ export function useCrumbChoice(crumb: Crumb, onChoose: (option: OfferedOption) =
     open,
     opening,
     change,
-    query,
+    query: typed,
     search: setQuery,
     searches,
     groups,

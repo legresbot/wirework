@@ -73,6 +73,7 @@ function ChoiceList({
   loading: boolean;
 }) {
   const { opening, onShown, holdBox, holdList } = view;
+  // At every opening, and when the options come or change while it is open.
   useEffect(() => onShown(), [opening, onShown]);
   const name = crumb.choice?.name ?? crumb.text;
   const waiting = crumb.choice?.options === undefined && loading;

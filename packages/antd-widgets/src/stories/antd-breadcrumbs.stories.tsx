@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Breadcrumb, ConfigProvider, theme, type ThemeConfig } from "antd";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 import { antdBreadcrumbs } from "../widgets/antd-breadcrumbs";
 import { breadcrumbsConformance } from "./conformance";
 import { WidgetStory } from "./harness";
@@ -377,33 +377,56 @@ export const TwoChoices: Story = {
   },
 };
 
-/** The list arrives while it is open: the options stand where "Loading…" stood. */
+/** The list arrives while it is open, and becomes another one: each press on the button is the server's next answer. */
+const ANSWERS = [undefined, APPLICATIONS, APPLICATIONS.slice(0, 3), [], APPLICATIONS.slice(0, 3)];
 function ListArrives() {
-  const [arrived, setArrived] = useState(false);
+  const [answer, setAnswer] = useState(0);
   return (
     <>
       <WidgetStory
         definition={antdBreadcrumbs}
         seed={{ route: { application: "billing" } }}
-        data={{ applications: arrived ? APPLICATIONS : undefined }}
-        viewModel={{ inputs: { values: "route", options: "applications" }, items: ITEMS }}
+        data={{ applications: ANSWERS[answer] }}
+        viewModel={{
+          inputs: { values: "route", options: "applications" },
+          on: { selected: [{ set: "went", from: "href" }] },
+          items: ITEMS,
+        }}
       />
-      <button type="button" onFocus={() => setArrived(true)}>
-        The list arrives
+      <button type="button" onClick={() => setAnswer((before) => before + 1)}>
+        The next answer
       </button>
     </>
   );
 }
+/** The options stand where "Loading…" stood, and the keyboard is always where it can be used: in the search, in the list, or on the crumb. */
 export const ListArrivesWhileOpen: Story = {
   render: () => <ListArrives />,
   play: async ({ canvas }) => {
-    await userEvent.click(choiceOf(canvas));
+    // Only the click: a real press on the button would take the keyboard, and close the list.
+    const answer = () => fireEvent.click(canvas.getByRole("button", { name: "The next answer" }));
+    choiceOf(canvas).focus();
+    await userEvent.keyboard("{Enter}");
     // The list opens with a fade: visible when it ends.
     await waitFor(() => expect(page().getByText("Loading…")).toBeVisible());
-    canvas.getByRole("button", { name: "The list arrives" }).focus();
-    await expect(await page().findByRole("option", { name: "Shop" })).toBeInTheDocument();
+    await answer();
+    await waitFor(() => expect(searchBox()).toHaveFocus());
     await expect(page().queryByText("Loading…")).toBeNull();
     await expect(choiceOf(canvas)).toHaveTextContent("Billing");
+    await userEvent.keyboard("shop");
+    await expect(page().getAllByRole("option")).toHaveLength(1);
+    // Fewer options: no search any more, so nothing is looked for.
+    await answer();
+    await waitFor(() => expect(page().getByRole("listbox", { name: "Application" })).toHaveFocus());
+    await expect(page().getAllByRole("option")).toHaveLength(3);
+    await answer();
+    await expect(await page().findByText("Nothing to choose from")).toBeInTheDocument();
+    await expect(choiceOf(canvas)).toHaveFocus();
+    await answer();
+    await waitFor(() => expect(page().getByRole("listbox", { name: "Application" })).toHaveFocus());
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    await waitFor(() => expect(store(canvas)).toHaveTextContent('"went": "/applications/checkout/runs"'));
+    await expect(choiceOf(canvas)).toHaveFocus();
   },
 };
 
