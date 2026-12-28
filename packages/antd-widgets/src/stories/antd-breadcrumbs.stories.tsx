@@ -428,6 +428,53 @@ export const Narrow: Story = {
   },
 };
 
+/**
+ * regression: the builder's preview draws the line smaller. It folds there what it folds at full size, and then rests:
+ * measured as it was drawn, it folded and unfolded without end.
+ */
+export const DrawnSmaller: Story = {
+  render: () => (
+    <>
+      {[1, 0.6].map((scale) => (
+        <div
+          key={scale}
+          data-testid={`scale-${scale}`}
+          style={{ transform: `scale(${scale})`, transformOrigin: "0 0" }}
+        >
+          {story("drawn", { cellWidth: 400, showStore: false })}
+        </div>
+      ))}
+    </>
+  ),
+  play: async ({ canvas }) => {
+    const full = canvas.getByTestId("scale-1");
+    const smaller = canvas.getByTestId("scale-0.6");
+    const frames = async (count: number) => {
+      for (let left = count; left > 0; left -= 1) await new Promise(requestAnimationFrame);
+    };
+    const foldedIn = (line: HTMLElement) =>
+      within(line)
+        .queryAllByRole("button", { name: /^Show / })
+        .map((button) => button.getAttribute("aria-label"));
+    const seen = new Set<string>();
+    for (const width of [400, 280, 250, 220, 190, 160]) {
+      for (const cell of canvas.getAllByRole("navigation").map((line) => line.closest<HTMLElement>(".ww-cell")))
+        cell?.style.setProperty("width", `${width}px`);
+      await frames(4);
+      const changed = fn();
+      const watch = new MutationObserver(changed);
+      watch.observe(smaller, { subtree: true, childList: true });
+      await frames(6);
+      watch.disconnect();
+      await expect(changed, `at ${width} px`).not.toHaveBeenCalled();
+      await expect(foldedIn(smaller), `at ${width} px`).toEqual(foldedIn(full));
+      seen.add(foldedIn(full).join());
+    }
+    // The widths are such that something is folded at one and nothing at another: the comparison compares something.
+    await expect(seen.size).toBeGreaterThan(1);
+  },
+};
+
 /** A name longer than the line is cut and still whole in its tip; the choice before it can be pressed. */
 export const LongNames: Story = {
   render: () =>

@@ -124,11 +124,17 @@ const STAYS_WIDTH = 240;
 /** What is left of the last crumb before a choice is cut too — its least width in styles.css. */
 const LAST_WIDTH = 80;
 
+/**
+ * Everything here is measured as it is laid out, never as it is drawn (getBoundingClientRect): a preview draws the line
+ * smaller, and drawn widths counted against the laid out room fold and unfold it without end.
+ */
+const laidOutWidth = (element: Element): number => parseFloat(getComputedStyle(element).width) || 0;
+
 /** How wide a crumb is with its whole text: a cut one lacks what its text has more than it shows. */
 function wholeWidth(place: Element): number {
   const text = place.querySelector("[data-crumb-text]");
   const cut = text === null ? 0 : text.scrollWidth - text.clientWidth;
-  return place.getBoundingClientRect().width + Math.max(0, cut);
+  return laidOutWidth(place) + Math.max(0, cut);
 }
 
 /** A separator with its margins, as the theme has it. */
@@ -136,7 +142,7 @@ function separatorWidth(list: Element): number {
   const between = [...list.children].find((child) => child.ariaHidden === "true" && child.clientWidth > 0);
   if (between === undefined) return 0;
   const { marginInlineStart, marginInlineEnd } = getComputedStyle(between);
-  return between.getBoundingClientRect().width + parseFloat(marginInlineStart) + parseFloat(marginInlineEnd);
+  return laidOutWidth(between) + parseFloat(marginInlineStart) + parseFloat(marginInlineEnd);
 }
 
 /**
