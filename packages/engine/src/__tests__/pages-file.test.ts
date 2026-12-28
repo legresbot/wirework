@@ -10,6 +10,7 @@ import {
   importPageFile,
   mergePageFiles,
   pageFile,
+  pageFileInPlace,
   pageFileName,
   pageFolder,
   pageFromFolder,
@@ -326,5 +327,73 @@ describe("mergePageFiles", () => {
     expect(merged.viewModels.widgets).toMatchObject({ demo: { counter: { default: { label: "mine" } } } });
     expect(mergePageFiles([demo, demo]).problems).toEqual(['page "demo" is in two files']);
     expect(mergePageFiles([demo, other]).problems).toEqual([]);
+  });
+});
+
+describe("pageFileInPlace", () => {
+  const at = (id: string, over: object = {}) => cell({ id, model: "widgets.demo.counter", ...over });
+  const counterCell = { ...at("inner"), templates: counterTemplates };
+  const filled = {
+    ...cell({ id: "box-1", widget: "box", model: "widgets.demo.box" }),
+    templates: { default: { content: layout([counterCell]) } },
+  };
+
+  it("puts what a widget is into its first cell, down into the cards, and leaves nothing beside", () => {
+    const file = pageFileInPlace(input, "demo");
+    expect(file).toEqual({
+      kind: "wirework-page",
+      version: 1,
+      page: "demo",
+      templates: { default: layout([filled]), compact: viewModels.pages.demo.compact },
+      on: viewModels.on.demo,
+      widgets: {},
+    });
+    expect(pageFileInPlace(input, "nobody")).toBeUndefined();
+  });
+
+  it("begins with the version that is changed: that one carries what its widgets are", () => {
+    const file = pageFileInPlace(input, "demo", { view: "compact" });
+    expect(Object.keys(file?.templates ?? {})).toEqual(["compact", "default"]);
+    expect(file?.templates["compact"]).toEqual(
+      layout([{ ...at("c"), templates: counterTemplates }, cell({ id: "ghost", model: "widgets.nobody" })]),
+    );
+    expect(file?.templates["default"]).toEqual(layout([boxCell]));
+  });
+
+  it("begins with a role's version, and keeps under `widgets` what no template has a cell for", () => {
+    const own = {
+      ...viewModels,
+      roles: {
+        auditor: { pages: { demo: { view: "compact" } } },
+        admin: {
+          pages: {
+            demo: {
+              templates: { short: layout([]), mine: layout([at("m")]) },
+              viewCells: {
+                mine: {
+                  "box-1": { settings: { default: { content: layout([cell({ id: "s", model: "widgets.own" })]) } } },
+                },
+              },
+            },
+          },
+        },
+      },
+      widgets: { ...viewModels.widgets, own: { default: { inputs: { value: "demo.own" } } } },
+    };
+    const file = pageFileInPlace({ ...input, viewModels: own }, "demo", { role: "admin", view: "mine" });
+    const keys = Object.keys(file ?? {});
+    expect(keys.indexOf("roles")).toBeLessThan(keys.indexOf("templates"));
+    expect(Object.keys(file?.roles ?? {})).toEqual(["admin", "auditor"]);
+    expect(Object.keys(file?.roles?.["admin"]?.templates ?? {})).toEqual(["mine", "short"]);
+    expect(file?.roles?.["admin"]?.templates?.["mine"]).toEqual(layout([{ ...at("m"), templates: counterTemplates }]));
+    expect(file?.templates["compact"]).toEqual(viewModels.pages.demo.compact);
+    expect(file?.widgets).toEqual({ "widgets.own": own.widgets.own });
+  });
+
+  it("is a page file that Import reads: the same page comes back, whichever version stands first", () => {
+    for (const view of ["default", "compact"]) {
+      const back = importPageFile(input, "demo", JSON.stringify(pageFileInPlace(input, "demo", { view })));
+      expect("problem" in back ? back.problem : back.viewModels, view).toEqual(viewModels);
+    }
   });
 });

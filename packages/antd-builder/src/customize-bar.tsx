@@ -226,6 +226,7 @@ export function CustomizeBar({
             history={history}
             onAddWidget={onAddWidget}
             cellTitle={cellTitle}
+            pageTitle={pageTitle}
             texts={words}
             ui={ui}
             engine={engine}

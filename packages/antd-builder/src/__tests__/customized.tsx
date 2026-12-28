@@ -20,6 +20,8 @@ import {
   type LayoutLevel,
   type SaveOutcome,
 } from "@wirework/builder";
+import { createAppearances, createPredicates, describeCatalog } from "@wirework/engine";
+import type { Pieces } from "@wirework/schema";
 import { createStore } from "@wirework/store";
 import { CustomizeBar, type CustomizeBarProps } from "../customize-bar";
 import { PageStructure } from "../page-structure";
@@ -33,7 +35,17 @@ const withCards = registryWith(counter, card, panels);
 const engines = layoutEngines();
 const noActions = actions();
 const noContracts = contracts();
-const store = createStore({ demo: { count: 1 } });
+/** The page's data, for a test that changes it. */
+export const store = createStore({ demo: { count: 1 } });
+/** What the application has, as a host reads it from its registries. */
+const catalog = () =>
+  describeCatalog({
+    registry: counters,
+    layoutEngines: engines,
+    actions: noActions,
+    predicates: createPredicates(),
+    appearances: createAppearances(),
+  });
 
 const placed = (id: string) => ({ id, widget: "counter", model: `widgets.${id}`, template: "default" });
 const saying = (label: string) => ({
@@ -73,7 +85,7 @@ export const nestedCards = (own: EditableTrees["userViewModels"] = {}): Editable
 
 export interface CustomizedProps {
   trees?: EditableTrees | undefined;
-  /** The page of cards in cards (`nestedCards`), in place of the one with two counters. */
+  /** The application has widgets that hold others, too, and the page is one of cards in cards (`nestedCards`). */
   cards?: boolean | undefined;
   /** What somebody else saves while the edit is open, at the press of a button. */
   theirs?: EditableTrees | undefined;
@@ -90,8 +102,12 @@ export interface CustomizedProps {
   answers?: SaveOutcome | undefined;
   /** An administrator's: each widget has a button that changes what it reads. */
   rewires?: boolean | undefined;
+  /** An administrator's too: the text can be the whole page. */
+  wholePage?: boolean | undefined;
   /** With the forms of a page: Edit on each widget opens its own, and one adds a new widget. */
   forms?: boolean | undefined;
+  /** Which page each action was made for. */
+  pieces?: Pieces | undefined;
   /** The write path writes nothing, and says so. */
   refuses?: boolean | undefined;
   onCommit?: ((change: unknown) => void) | undefined;
@@ -113,7 +129,9 @@ export function Customized({
   tellsSession = true,
   answers,
   rewires = false,
+  wholePage = false,
   forms = false,
+  pieces,
   refuses = false,
   onCommit,
   goUp,
@@ -155,6 +173,9 @@ export function Customized({
     trees,
     naming: DEFAULT_BUILDER_NAMING,
     rewires,
+    wholePage,
+    knownRoles,
+    pieces,
   });
   const { target, roles } = editing.context;
   const structure = usePageStructure(editing);
@@ -184,7 +205,7 @@ export function Customized({
     onSelectEngine: () => undefined,
     editing: editing.editing,
     pendingChanges: text ? structure.pendingChanges : editing.pendingChanges,
-    reachesEveryone: editing.reachesEveryone,
+    ...(text ? { reach: structure.reach } : { reachesEveryone: editing.reachesEveryone }),
     unplaced: editing.unplaced,
     editLock,
     ownEditLock,
@@ -297,7 +318,13 @@ export function Customized({
           Somebody else saves
         </button>
       )}
-      {text ? <PageStructure structure={structure}>{page}</PageStructure> : page}
+      {text ? (
+        <PageStructure structure={structure} session={editing} catalog={catalog} store={store}>
+          {page}
+        </PageStructure>
+      ) : (
+        page
+      )}
     </>
   );
 }

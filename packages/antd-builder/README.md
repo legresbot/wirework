@@ -78,7 +78,12 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   side by side shows the saved layout and the text beside each other in a
   dialog that is resized by its edges, and one above the other where there is
   no room; the text can be changed there too. The editor's code is a chunk of
-  its own, asked for when it is first shown.
+  its own, asked for when it is first shown. Where the session has `wholePage`,
+  a switch above the text shows the whole page, every widget with its details,
+  with **Find** beside it. For that `PageStructure` takes `session` (whose `cells`
+  name the widgets), `cellTitle`, `catalog` (`() => describeCatalog(…)`, asked for
+  only then) and `store`: with the last two it says what a setting is and what
+  stands at a path now, and offers what could be written.
 - `useSaveGuard(toolbar, texts, asText)` asks before a step that SAVES on its
   way (`guarded(step)`, `holder`): "Edit content" of a container, in a host in
   which each layout is an edit of its own (`useLayoutNavigation`'s `save`).
@@ -149,7 +154,10 @@ field), `page-structure-copy`, `page-structure-compare`,
 the buttons above it), `structure-undo` (one for each group of changed lines, with `data-kind`: `changed`, `added` or `removed`; the
 lines themselves carry `data-change`), `structure-differences` (which one it
 is, or how many there are), `structure-previous`, `structure-next` and
-`structure-bring-back` (in the dialog too), the dialog's `structure-compare`
+`structure-bring-back` (in the dialog too), `structure-view` (the switch between
+layout and whole page) with `structure-view-hint`, `structure-find-open`,
+`structure-said` (the line about the caret), `structure-name` (one for each name
+drawn in the text) and `structure-problem-at-line`, the dialog's `structure-compare`
 with `structure-compare-saved` and `structure-compare-now` (its two sides; the
 saved one is not there where there is room for one text only),
 `structure-compare-differences`, `structure-compare-problem` and

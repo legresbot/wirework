@@ -33,6 +33,21 @@ export interface TextLabels {
   resize: string;
   /** Said after the name of the side that is only read, where the other one is changed. */
   readOnly: string;
+  /** Find: the field and its buttons, how many there are, and that there is nothing. */
+  find: string;
+  findNext: string;
+  findPrevious: string;
+  matchCase: string;
+  pattern: string;
+  wholeWords: string;
+  replace: string;
+  /** Where there is no room: the button that shows the field and the two buttons of it. */
+  showReplace: string;
+  replaceAll: string;
+  closeFind: string;
+  foundCount: string;
+  foundAt: string;
+  foundNothing: string;
   /** What is wrong with a text; `{language}` and `{detail}` are filled in. */
   notValid: string;
   /** What the page's data has in the place of the text `{name}` is something else: a number, a list, an object. */
@@ -61,6 +76,19 @@ export const DEFAULT_TEXT_LABELS: TextLabels = {
   unchangedLines: "$ unchanged lines",
   resize: "Resize: drag, or press the arrow keys",
   readOnly: "{name} — read only",
+  find: "Find",
+  findNext: "Next",
+  findPrevious: "Previous",
+  matchCase: "Match case",
+  pattern: "Pattern",
+  wholeWords: "Whole words",
+  replace: "Replace",
+  showReplace: "Replace…",
+  replaceAll: "Replace all",
+  closeFind: "Close",
+  foundCount: "{count} found",
+  foundAt: "{current} of {count}",
+  foundNothing: "Nothing found",
   notValid: "The text is not valid {language}: {detail}",
   notText: "“{name}” is not a text in the page's data, so it cannot be shown.",
 };

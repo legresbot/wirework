@@ -39,7 +39,7 @@ export function SaveButton({ toolbar, views, blockedBy, texts, ui }: SaveButtonP
           }),
         ];
   return (
-    <Space.Compact>
+    <Space.Compact className="ww-customize-saves">
       <Button type="primary" data-testid="page-save" disabled={blocked} {...described} onClick={ui.save}>
         <span className="ww-customize-save" data-other={nothingYet ? saveFor : labels.done}>
           {nothingYet ? labels.done : saveFor}

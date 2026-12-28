@@ -2,12 +2,20 @@
  * "Save as a new version" while an edit is open (doc/ADR/0026-customization-ux.md): the copy keeps EVERYTHING the edit
  * holds — its layout and the ones inside its containers, the widgets that were added, what was set in a widget —, and
  * the view the edit was of stays as it is stored. A view alone is its layout (doc/ADR/0006-page-views.md); the rest is
- * the page's, and is written with it.
+ * the page's, and is written with it: also the page's other views, where the text of the whole page changed them
+ * (doc/ADR/0033-page-structure-as-text.md).
  */
 import { deletePath, getPath, setPath, type PageViewModel, type WidgetUserViewModel } from "@wirework/schema";
-import { layoutsOf, putPageTemplate, putUserPageTemplate, putUserViewCells, widgetTemplates } from "@wirework/engine";
+import {
+  layoutsOf,
+  putPageTemplate,
+  putUserPageTemplate,
+  putUserViewCells,
+  shownView,
+  widgetTemplates,
+} from "@wirework/engine";
 import { layoutIn } from "./page-cells";
-import { cellsOfPage, overlayTargetOf, referencedModels, type EditContext } from "./page-edits";
+import { cellsOfPage, layersOf, overlayTargetOf, referencedModels, type EditContext } from "./page-edits";
 import { sameContent } from "./same-content";
 import type { EditableTrees } from "./use-commit";
 
@@ -41,25 +49,50 @@ export const reachesPage = (where: CopyContext, stored: EditableTrees, edited: E
     return now !== undefined && !sameContent(getPath(stored.viewModels, model), now);
   });
 
-/**
- * Whether an edit of the SHARED page took a layout out of a widget that stays, or put another in its place: a tab taken
- * away in the widget's form. What a widget holds is every view's (doc/ADR/0009-containers.md), so the views that stay
- * would lose it with the new one. A widget that is gone itself takes nothing from them (`withCopy`).
- */
-export const takesLayouts = (
+/** The layouts inside the widgets that an edit leaves on the page: before it and after, with where each of them is. */
+const layoutsInside = (
   where: Pick<EditContext, "registry" | "layoutEngines" | "page">,
   stored: EditableTrees,
   edited: EditableTrees,
-): boolean =>
-  cellsOfPage(where, stored).some(({ widget, model }) => {
+) =>
+  cellsOfPage(where, stored).flatMap(({ widget, model }) => {
     const definition = where.registry.get(widget);
-    if (definition?.contains === undefined) return false;
-    return Object.entries(widgetTemplates(stored.viewModels, model) ?? {}).some(([name, was]) => {
+    if (definition?.contains === undefined) return [];
+    const held = (details: unknown) => layoutsOf(definition, details).filter((layout) => layout.template !== undefined);
+    return Object.entries(widgetTemplates(stored.viewModels, model) ?? {}).flatMap(([name, was]) => {
       const now = widgetTemplates(edited.viewModels, model)?.[name];
-      const held = now === undefined ? [] : layoutsOf(definition, was);
-      return held.some(({ path, template }) => template !== undefined && !sameContent(getPath(now, path), template));
+      return now === undefined ? [] : [{ was: held(was), now: held(now) }];
     });
   });
+
+/**
+ * Whether an edit took a layout out of a widget that stays, or put another in its place: a tab taken away in the
+ * widget's form. What a widget holds is every view's (doc/ADR/0009-containers.md), so the views that stay would lose it
+ * with the new one. A widget that is gone itself takes nothing from them (`withCopy`).
+ */
+export const takesLayouts = (...edit: Parameters<typeof layoutsInside>): boolean =>
+  layoutsInside(...edit).some(({ was, now }) =>
+    was.some(({ path, template }) => !now.some((one) => one.path === path && sameContent(one.template, template))),
+  );
+
+/** … or whether it changed anything there, a new layout with the others: in the text of the whole page that is one change. */
+export const changesLayouts = (...edit: Parameters<typeof layoutsInside>): boolean =>
+  layoutsInside(...edit).some(({ was, now }) => !sameContent(was, now));
+
+/** The views as an edit leaves them, but for the one it was of: that is as it is stored, or not there at all. */
+function withStored<T>(of: string | undefined, stored: Record<string, T> = {}, edited: Record<string, T> = {}) {
+  const views = Object.fromEntries(
+    Object.entries({ ...stored, ...edited }).filter(([name]) => Object.hasOwn(edited, name) || name === of),
+  );
+  if (of === undefined) return views;
+  const { [of]: _changed, ...others } = views;
+  const was = Object.hasOwn(stored, of) ? stored[of] : undefined;
+  return was === undefined ? others : { ...views, [of]: was };
+}
+
+/** A part of what is stored of a page: none, where there is nothing in it. */
+const someOf = <K extends string, T>(key: K, held: Record<string, T>): Partial<Record<K, Record<string, T>>> =>
+  (Object.keys(held).length === 0 ? {} : { [key]: held }) as Partial<Record<K, Record<string, T>>>;
 
 /** The trees with the view added, made of what an edit shows: `stored` without the edit, `edited` with it. */
 export function withCopy(
@@ -70,10 +103,13 @@ export function withCopy(
 ): EditableTrees {
   const { page } = where;
   const { name, template } = copy;
+  const of = shownView(edited.viewModels, layersOf({ ...where, at: undefined }, edited), page);
   const overlay = overlayTargetOf(where.target, where.migrations);
   if (overlay === undefined) {
     // The shared page: the edit's widgets, and the ones it dropped that a view which stays still shows.
-    const added = putPageTemplate({ ...edited.viewModels, pages: stored.viewModels.pages }, page, name, template);
+    const views = withStored(of, stored.viewModels.pages[page], edited.viewModels.pages[page]);
+    const pages = { ...edited.viewModels.pages, [page]: views };
+    const added = putPageTemplate({ ...edited.viewModels, pages }, page, name, template);
     const dropped = [...referencedModels(where, stored)].filter(
       (model) => getPath(edited.viewModels, model) === undefined && getPath(stored.viewModels, model) !== undefined,
     );
@@ -84,15 +120,19 @@ export function withCopy(
       viewModels: dropped.filter((model) => !used.has(model)).reduce((next, model) => deletePath(next, model), whole),
     };
   }
-  const { cells: before = {}, ...held } = overlay.read(stored).pages?.[page] ?? {};
+  const { cells: before = {}, ...was } = overlay.read(stored).pages?.[page] ?? {};
+  const { cells: after, templates, viewCells, ...is } = overlay.read(edited).pages?.[page] ?? {};
   // What is set in a widget is every version's. A widget the edit took out of ITS view keeps it for the others.
   const taken = Object.entries(before).filter(([key]) => !shows(where, edited, key));
-  const cells = { ...Object.fromEntries(taken), ...overlay.read(edited).pages?.[page]?.cells };
+  const cells = { ...Object.fromEntries(taken), ...after };
+  const held = {
+    ...is,
+    ...someOf("templates", withStored(of, was.templates, templates)),
+    ...someOf("viewCells", withStored(of, was.viewCells, viewCells)),
+    ...someOf("cells", cells),
+  };
   return overlay.write(edited, (entry) => {
-    const asStored = {
-      ...entry,
-      pages: { ...entry.pages, [page]: { ...held, ...(Object.keys(cells).length === 0 ? {} : { cells }) } },
-    };
+    const asStored = { ...entry, pages: { ...entry.pages, [page]: held } };
     return putUserViewCells(putUserPageTemplate(asStored, page, name, template), page, name, copy.cells);
   });
 }

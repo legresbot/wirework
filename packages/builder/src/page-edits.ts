@@ -426,12 +426,20 @@ export function isEveryones(ctx: EditContext, source: EditableTrees, model: stri
   return !model.startsWith(`${modelNamespaceOf(ctx.naming)}.`) || referencedModels(ctx, source, others).has(model);
 }
 
-/** Builder-owned template maps an op stopped referencing — a removed cell's, a removed tab's — go with it. */
-const withoutOrphans = (ctx: EditContext, before: EditableTrees, after: EditableTrees): EditableTrees => {
+/**
+ * Builder-owned template maps an op stopped referencing — a removed cell's, a removed tab's — go with it: those that no
+ * other page shows either.
+ */
+export const withoutOrphans = (ctx: EditContext, before: EditableTrees, after: EditableTrees): EditableTrees => {
   const namespace = `${modelNamespaceOf(ctx.naming)}.`;
   const kept = referencedModels(ctx, after);
-  return [...referencedModels(ctx, before)]
-    .filter((model) => model.startsWith(namespace) && !kept.has(model))
+  const orphans = [...referencedModels(ctx, before)].filter((model) => model.startsWith(namespace) && !kept.has(model));
+  if (orphans.length === 0) return after;
+  const elsewhere = Object.keys(after.viewModels.pages)
+    .filter((page) => page !== ctx.page)
+    .map((page) => referencedModels({ ...ctx, page }, after));
+  return orphans
+    .filter((model) => !elsewhere.some((models) => models.has(model)))
     .reduce((next, model) => ({ ...next, viewModels: deletePath(next.viewModels, model) }), after);
 };
 

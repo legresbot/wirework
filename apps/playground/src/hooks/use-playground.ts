@@ -242,6 +242,10 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     // An admin's edit for a ROLE may change what a widget reads or does — for everyone, and every place that says who
     // will see the change says so (doc/ADR/0026-customization-ux.md). In an edit for oneself nobody's does: the editor locks it.
     rewires: isAdmin,
+    // The whole page as text, with what its widgets read and do, is an administrator's, as its file is.
+    wholePage: administers,
+    knownRoles,
+    pieces: playground.pieces,
   });
   /**
    * Whom the page is shown and changed for: the choice above — or, while an edit is open, whom it was begun for, also
@@ -459,7 +463,7 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     onSelectEngine: setEngine,
     editing: editing.editing,
     pendingChanges: structure.pendingChanges,
-    reachesEveryone: editing.reachesEveryone,
+    reach: structure.reach,
     unplaced: editing.unplaced,
     editLock,
     // Also while the page is seen as somebody else has it: the way back to one's own version leads to no edit that cannot be saved.
@@ -610,6 +614,8 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     exporting: administers ? exporting : undefined,
     importing: administers ? importing : undefined,
     instructing: administers ? instructing : undefined,
+    /** What the application has, in words: the instructions are made from it, and the whole page's text goes by it. */
+    catalog,
     ...editing,
     /** The edit session itself, for the bar's Undo and its hidden widgets. */
     session: editing,

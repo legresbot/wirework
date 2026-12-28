@@ -3,13 +3,14 @@
  * one again — a widget dragged there and back, hidden and shown again, each change undone in its text — is no change
  * (doc/ADR/0033-page-structure-as-text.md). Nothing of it is counted, asked about or saved then, and nobody gets a view
  * of their own that is the one it was made from. What was changed BESIDE the layout stays: a widget's settings, the
- * view a role sees.
+ * view a role sees, and whatever else the text of the whole page changed.
  *
  * One edit is of the page and of every layout inside its widgets (doc/ADR/0009-containers.md), so each layout is
  * compared with itself as it is saved — not only the one shown —, and what was done inside a widget that this edit
  * added and took away again is nobody's. Such changes are only a GUESS at what can be left out: another change may have
  * had a hand in it — a tab before this one was removed, the widget was wrapped in a card, or reset. So they are left out
- * only while the page is the same without them: what Save writes always gives the page that is shown.
+ * only while the page is the same without them: what Save writes always gives the page that is shown — and in every other
+ * version, where the text of the whole page changed those too, what all the changes made of it.
  *
  * What was done inside a widget that SOMEBODY ELSE took away meanwhile is `lost`: it has nowhere to go, is not counted,
  * and is said before Save.
@@ -49,6 +50,8 @@ export interface EditedPage {
   replay: (steps: readonly Step[]) => { states: readonly EditableTrees[]; trees: EditableTrees };
   /** The page trees give whoever the edit is for. */
   pageOf: (trees: EditableTrees) => WholePage;
+  /** Whether two states of the trees give everybody else the same page, where the steps can have changed theirs. */
+  sameForOthers: (one: EditableTrees, other: EditableTrees) => boolean;
 }
 
 /** What there is to save: one change for each that a person counts, and the trees with all of them — and before each. */
@@ -72,7 +75,7 @@ export interface SessionChanges {
  * comes back (doc/ADR/0026-customization-ux.md "Hidden, not gone").
  */
 export const settingsLast = (steps: readonly Step[], saved: SavedLayout | undefined, cell: string): boolean =>
-  saved?.cells.has(cell) !== false || steps.every((step) => step.added !== cell);
+  saved?.cells.has(cell) !== false || steps.every((step) => step.added?.includes(cell) !== true);
 
 const lastIndex = <T>(items: readonly T[], fits: (item: T) => boolean): number =>
   items.reduce((found, item, index) => (fits(item) ? index : found), -1);
@@ -81,7 +84,10 @@ const lastIndex = <T>(items: readonly T[], fits: (item: T) => boolean): number =
 const lastChosen = (steps: readonly Step[]): number => lastIndex(steps, (step) => step.chose === true);
 
 /** What a step is without the layout's changes: undefined for one that is nothing else. */
-const apart = (step: Step): Step | undefined => (step.cell === undefined ? undefined : { ...step, op: step.own });
+const apart = (step: Step): Step | undefined => {
+  if (step.beside !== undefined) return { ...step, op: step.beside };
+  return step.cell === undefined ? undefined : { ...step, op: step.own };
+};
 
 /** What was changed beside the shown layout, whatever it comes to: what a widget its text puts back comes back with. */
 export const besideLayout = (steps: readonly Step[], at: string | undefined): readonly Step[] => {
@@ -95,7 +101,7 @@ type LeftOut = ReadonlyMap<number, Step | undefined>;
 /** `back`: the shown layout put back to the saved one, where it is not (its text says that one again). */
 export function sessionChanges(
   steps: readonly Step[],
-  { at, layoutAt, replay, pageOf }: EditedPage,
+  { at, layoutAt, replay, pageOf, sameForOthers }: EditedPage,
   back: Op | undefined,
 ): SessionChanges {
   const chosen = lastChosen(steps);
@@ -106,21 +112,23 @@ export function sessionChanges(
       steps.flatMap((step, index) => (index > chosen && fits(step, index) ? [[index, rest(step)] as const] : [])),
     );
 
-  /** In a layout that is the saved one, what was set in a widget stays. */
-  const ofWidget = (step: Step) =>
-    step.cell !== undefined && settingsLast(steps, layoutAt(step.at).saved, step.cell) ? apart(step) : undefined;
+  /** In a layout that is the saved one, what was set in a widget stays, and what a text changed elsewhere on the page. */
+  const stays = (step: Step) =>
+    step.cell === undefined || settingsLast(steps, layoutAt(step.at).saved, step.cell) ? apart(step) : undefined;
   /** What was done to a layout before it was the saved one, the last time that it was. */
   const undone = (where: string | undefined): LeftOut => {
     const { saved, texts } = layoutAt(where);
     const until = saved === undefined ? 0 : lastIndex(texts, (text) => text === saved.text);
-    return leftOut((step, index) => step.at === where && index < until, ofWidget);
+    return leftOut((step, index) => step.at === where && index < until, stays);
   };
   /** What was done inside a widget the edit added that is nowhere on the page. */
   const nobodys = ({ cells }: WholePage): LeftOut =>
     leftOut(
       (step) =>
         step.at !== undefined &&
-        chainSteps(step.at).some(({ cell }) => !cells.has(cell) && steps.some((other) => other.added === cell)),
+        chainSteps(step.at).some(
+          ({ cell }) => !cells.has(cell) && steps.some((other) => other.added?.includes(cell) === true),
+        ),
       () => undefined,
     );
 
@@ -135,10 +143,13 @@ export function sessionChanges(
   };
   /** The fewest of the changes that give the page which all of them give, with these `after` them. */
   const fewest = (guesses: readonly LeftOut[], after: readonly Step[] = []): Outcome => {
-    let best = without([], after);
-    const page = pageOf(best.trees);
+    const every = without([], after);
+    let best = every;
+    const page = pageOf(every.trees);
     const all = [...guesses, nobodys(page)].filter((guess) => guess.size > 0);
-    const gives = (tried: typeof best) => sameContent(pageOf(tried.trees).says, page.says);
+    const gives = ({ trees }: typeof best) =>
+      sameContent(trees, every.trees) ||
+      (sameContent(pageOf(trees).says, page.says) && sameForOthers(trees, every.trees));
     const atOnce = without(all, []);
     if (gives(atOnce)) best = atOnce;
     else {
@@ -158,7 +169,7 @@ export function sessionChanges(
   };
 
   const places = [...new Set(steps.map((step) => step.at))];
-  const here: LeftOut = leftOut((step) => step.at === at, ofWidget);
+  const here: LeftOut = leftOut((step) => step.at === at, stays);
   return {
     lost: steps.filter(isLost),
     now: fewest(places.map(undone)),

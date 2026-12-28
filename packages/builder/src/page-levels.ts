@@ -16,9 +16,11 @@ import {
   type LayoutPart,
   type ResolvedCell,
 } from "@wirework/engine";
+import type { ViewModels } from "@wirework/schema";
 import { layoutIn } from "./page-cells";
 import { chained, layersOf, plannedInput, type EditContext, type EditLocation } from "./page-edits";
 import type { StructureInput } from "./page-structure";
+import { sameContent } from "./same-content";
 import type { EditableTrees } from "./use-commit";
 
 /** One layout of the page: its own, or the one inside a widget. */
@@ -87,4 +89,44 @@ export function wholePage(where: EditLocation, source: EditableTrees, rules: Lev
   };
   const says = layoutAt(undefined, 0);
   return { cells: ids, says };
+}
+
+/**
+ * Whether two states of the trees give the same page to EVERYBODY, in each version that both have: everybody's, and with
+ * what each role has of its own. The text of the whole page changes them all, and only one is the page that is shown. A
+ * version that one state has alone was made by the edit for whom it is for, and shown to them (`wholePage`).
+ */
+export function sameForAll(
+  where: EditLocation,
+  [one, other]: readonly [EditableTrees, EditableTrees],
+  rules: LevelRules,
+): boolean {
+  const { page } = where;
+  const views = ({ viewModels: { pages, roles } }: EditableTrees, role?: string): string[] =>
+    Object.keys({ ...pages[page], ...(role === undefined ? {} : roles?.[role]?.pages?.[page]?.templates) });
+  const says = (source: EditableTrees, view: string, role?: string): unknown => {
+    const { pages, roles } = source.viewModels;
+    const entry = role === undefined ? undefined : roles?.[role];
+    const shown =
+      role === undefined
+        ? { pages: { ...pages, [page]: { default: pages[page]?.[view] } } }
+        : {
+            roles: {
+              ...roles,
+              [role]: { ...entry, pages: { ...entry?.pages, [page]: { ...entry?.pages?.[page], view } } },
+            },
+          };
+    const whose = role === undefined ? { target: "base" as const, roles: [] } : { target: { role }, roles: [role] };
+    const viewModels = { ...source.viewModels, ...shown } as ViewModels;
+    return wholePage({ ...where, ...whose }, { ...source, viewModels }, rules).says;
+  };
+  const roles = [one, other].flatMap(({ viewModels }) =>
+    Object.entries(viewModels.roles ?? {}).flatMap(([role, { pages }]) => (pages?.[page] === undefined ? [] : [role])),
+  );
+  return [undefined, ...new Set(roles)].every((role) => {
+    const theirs = new Set(views(other, role));
+    return views(one, role)
+      .filter((view) => theirs.has(view))
+      .every((view) => sameContent(says(one, view, role), says(other, view, role)));
+  });
 }

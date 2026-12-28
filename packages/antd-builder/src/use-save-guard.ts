@@ -19,8 +19,8 @@ export function audienceShown({ audience }: Pick<PageToolbarState, "audience">):
   return listed ?? { value: audience.value, kind: "role", role: audience.value.replace(/^role:/, "") };
 }
 
-/** What the toolbar says of an edit that Save's words depend on. A host's own toolbar may leave the last one out. */
-type Saving = Pick<PageToolbarState, "audience"> & Partial<Pick<PageToolbarState, "reachesEveryone">>;
+/** What the toolbar says of an edit that Save's words depend on. A host's own toolbar may leave the last two out. */
+type Saving = Pick<PageToolbarState, "audience"> & Partial<Pick<PageToolbarState, "reachesEveryone" | "alsoRoles">>;
 
 /** A question before something is thrown away has the keyboard on the button that keeps it: one Enter too many loses nothing. */
 export const KEEPS = { focusable: { autoFocusButton: "cancel" } } satisfies ModalFuncProps;
@@ -51,13 +51,29 @@ export function discardQuestion(
   };
 }
 
-/** What Save says, before and after it: for whom — everyone too, where a role's edit changed what a widget reads or does. */
+/** The other roles an edit reaches, by name: as their sentence in `alsoRoles`, or nothing. */
+function ofRoles(words: string, { alsoRoles = [] }: Saving): string | undefined {
+  return alsoRoles.length === 0 ? undefined : filled(words, { roles: alsoRoles.join(", ") });
+}
+const sentences = (...said: (string | undefined)[]): string => said.filter(Boolean).join(" ");
+
+/**
+ * What Save says, before and after it: for whom — everyone too, where a role's edit changed what a widget reads or
+ * does, and each other role whose part of the page was changed.
+ */
 export function saveWords(toolbar: Saving, texts: CustomizeTexts): { save: string; saved: string } {
   const audience = audienceShown(toolbar);
-  const { saveFor, saved } = texts.alsoEveryone;
-  return audience.kind === "role" && toolbar.reachesEveryone === true
-    ? { save: filled(saveFor, { role: audience.role ?? "" }), saved: filled(saved, { role: audience.role ?? "" }) }
-    : { save: forAudience(texts.saveFor, audience), saved: forAudience(texts.saved, audience) };
+  const { alsoEveryone, alsoRoles } = texts;
+  const words =
+    audience.kind === "role" && toolbar.reachesEveryone === true
+      ? alsoEveryone
+      : { saveFor: forAudience(texts.saveFor, audience), saved: forAudience(texts.saved, audience) };
+  const role = { role: audience.role ?? "" };
+  const more = toolbar.alsoRoles?.length === 1 ? alsoRoles.saveForOne : alsoRoles.saveFor;
+  return {
+    save: sentences(filled(words.saveFor, role), ofRoles(more, toolbar)),
+    saved: sentences(filled(words.saved, role), ofRoles(alsoRoles.saved, toolbar)),
+  };
 }
 
 /** What is said of a new view: what follows from it, what else it changes — if it does —, and both once it is there. */
@@ -82,8 +98,8 @@ export function newViewWords(
         : undefined;
   return {
     follows: forAudience(texts.newView, audience),
-    also: also?.whoSees,
-    done: [forAudience(texts.newViewDone, audience), also?.savedAs ?? ""].filter((words) => words !== "").join(" "),
+    also: sentences(also?.whoSees, ofRoles(texts.alsoRoles.whoSees, toolbar)) || undefined,
+    done: sentences(forAudience(texts.newViewDone, audience), also?.savedAs, ofRoles(texts.alsoRoles.saved, toolbar)),
   };
 }
 

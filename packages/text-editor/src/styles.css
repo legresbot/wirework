@@ -264,7 +264,7 @@
 }
 
 /* Where the longest that is said here takes two lines, the shorter ones have the room of both. */
-@container (width < 20rem) or ((width >= 36rem) and (width < 43rem)) {
+@container (width < 24rem) or ((width >= 36rem) and (width < 43rem)) {
   .ww-text-differences [role="status"] {
     display: grid;
     align-content: center;
@@ -479,6 +479,264 @@
   flex: none;
   padding: 0 0 0.5rem;
   border: 0;
+}
+
+/*
+ * What a caller says of a JSON text's places (places.ts): a name at the end of a line, with less weight what is said
+ * after it; the lines that are put away; and what is wrong, underlined where it stands, with why under its line. None of
+ * it is code, so none of it has the code's letters.
+ */
+.ww-text-code .ww-text-name,
+.ww-text-code .ww-text-wrong-why,
+.ww-text-code .cm-foldPlaceholder {
+  font-family: var(--ant-font-family, system-ui, sans-serif);
+  text-indent: 0;
+}
+
+.ww-text-code .ww-text-name {
+  margin-inline-start: 0.75rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 0.25rem;
+  background: var(--ant-color-fill-secondary, rgba(0, 0, 0, 0.06));
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+  font-size: 0.75rem;
+  font-weight: 600;
+  user-select: none;
+}
+
+.ww-text-code .ww-text-name > span {
+  margin-inline-start: 0.15rem;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+  font-weight: 400;
+}
+
+.ww-text-code .ww-text-name-quiet {
+  background: none;
+}
+
+.ww-text-code .cm-foldPlaceholder {
+  padding: 0 0.4rem;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.ww-text-code .ww-text-wrong {
+  text-decoration: underline wavy var(--ant-color-error, #ff4d4f);
+  text-underline-offset: 0.2em;
+}
+
+.ww-text-code .ww-text-wrong-why {
+  margin: 0.15rem 0 0.25rem 2.25rem;
+  padding: 0.3rem 0.6rem;
+  border-inline-start: 3px solid var(--ant-color-error, #ff4d4f);
+  background: var(--ant-color-error-bg, #fff2f0);
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+  font-size: 0.8125rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * A line too long for its room goes on under its own beginning, and not at the edge: how far it stands to the right is
+ * what says where it belongs. On a phone a line far to the right keeps some of the room all the same.
+ */
+.ww-text-code .cm-editor .cm-line {
+  --ww-text-hangs: var(--ww-text-indent, 0ch);
+
+  padding-left: calc(2.75rem + var(--ww-text-hangs));
+  text-indent: calc(-1 * var(--ww-text-hangs));
+}
+
+@media (max-width: 40rem) {
+  .ww-text-code .cm-editor .cm-line {
+    --ww-text-hangs: min(var(--ww-text-indent, 0ch), 14ch);
+  }
+}
+
+.ww-text-code .cm-editor .cm-line::before {
+  text-indent: 0;
+}
+
+/* Find, over the text: the library's panel with the letters, the fields and the buttons of the page around it. */
+.ww-text-code .cm-panels {
+  border: 0;
+  background: var(--ant-color-bg-container, #ffffff);
+  color: inherit;
+}
+
+/*
+ * Find: as large as the small buttons above the text. The library says smaller letters of its own for each part, so
+ * every rule here names the panel in full.
+ */
+.ww-text-code .cm-panels-top {
+  container-type: inline-size;
+}
+
+.ww-text-code .cm-search.ww-text-find {
+  --ww-find-height: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.5rem;
+  /* At its end the cross has room. */
+  padding: 0.5rem calc(var(--ww-find-height) + 1.25rem) 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  font-family: var(--ant-font-family, system-ui, sans-serif);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.ww-text-code .cm-search.ww-text-find :is(input, button, label) {
+  margin: 0;
+  font: inherit;
+}
+
+.ww-text-code .cm-search.ww-text-find :is(.cm-textfield, .cm-button) {
+  height: var(--ww-find-height);
+  box-sizing: border-box;
+  padding: 0 0.5rem;
+  border: 1px solid var(--ant-color-border, #d9d9d9);
+  border-radius: 0.25rem;
+  background: var(--ant-color-bg-container, #ffffff);
+  color: inherit;
+}
+
+.ww-text-code .cm-search.ww-text-find .cm-textfield {
+  flex: 0 1 13rem;
+  min-width: 8rem;
+}
+
+.ww-text-code .cm-search.ww-text-find .cm-button:hover {
+  border-color: var(--ant-color-primary, #1677ff);
+}
+
+.ww-text-code .cm-search.ww-text-find :is(input, button):focus-visible {
+  outline: 2px solid var(--ant-color-primary, #1677ff);
+  outline-offset: -1px;
+}
+
+.ww-text-code .cm-search.ww-text-find label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: var(--ww-find-height);
+}
+
+/* As wide as "12 of 345": the buttons beside it stay while somebody types. */
+.ww-text-find-count {
+  min-width: 6.5rem;
+}
+
+.ww-text-find-nothing {
+  /* The palette's darker red, as every problem here. */
+  color: var(--ant-red-7, #cf1322);
+}
+
+.ww-text-code .cm-search.ww-text-find .cm-button[name="close"] {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.75rem;
+  min-width: var(--ww-find-height);
+  border-color: transparent;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.ww-text-code .cm-search.ww-text-find .cm-button[name="more"] {
+  display: none;
+}
+
+/*
+ * Too narrow for one line: the field has a line of its own beside the cross, with what it is for under it; and what
+ * replaces, its field on a line of its own as well, comes with a press on its button.
+ */
+@container (width < 36rem) {
+  .ww-text-code .cm-search.ww-text-find {
+    padding-inline-end: 0.75rem;
+  }
+
+  .ww-text-code .cm-search.ww-text-find .cm-textfield {
+    flex-basis: 100%;
+  }
+
+  .ww-text-code .cm-search.ww-text-find .cm-textfield[name="search"] {
+    flex-basis: calc(100% - var(--ww-find-height) - 0.5rem);
+    margin-inline-end: calc(var(--ww-find-height) + 0.5rem);
+  }
+
+  .ww-text-find-count {
+    min-width: 5.5rem;
+  }
+
+  .ww-text-code .cm-search.ww-text-find .cm-button[name="more"] {
+    display: inline-block;
+  }
+
+  .ww-text-code .cm-search.ww-text-find:not(.ww-text-find-replaces) :is([name="replace"], [name="replaceAll"]) {
+    display: none;
+  }
+}
+
+/* For a finger, and with letters at which a phone does not zoom in on a field. */
+@media (pointer: coarse) {
+  .ww-text-code .cm-search.ww-text-find {
+    --ww-find-height: 2.75rem;
+  }
+
+  .ww-text-code .cm-search.ww-text-find .cm-textfield {
+    font-size: 1rem;
+  }
+
+  .ww-text-code .cm-search.ww-text-find input[type="checkbox"] {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+
+/* What could be written at the caret, as the page's own lists look; what it is stands beside it, in the page's letters. */
+.ww-text-code .cm-tooltip.cm-tooltip-autocomplete {
+  overflow: hidden;
+  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  border-radius: 0.5rem;
+  background: var(--ant-color-bg-elevated, #ffffff);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+
+.ww-text-code .cm-tooltip.cm-tooltip-autocomplete > ul {
+  max-width: min(27rem, 90vw);
+  font-family: inherit;
+  font-size: 0.8125rem;
+}
+
+.ww-text-code .cm-tooltip.cm-tooltip-autocomplete > ul > li {
+  overflow: hidden;
+  padding: 0.3rem 0.6rem;
+  text-overflow: ellipsis;
+}
+
+.ww-text-code .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--ant-color-primary-bg, #e6f4ff);
+  color: inherit;
+}
+
+.ww-text-code .cm-completionLabel {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.ww-text-code .cm-completionDetail {
+  margin-inline-start: 0.6rem;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+  font-style: normal;
+}
+
+/* A name that is found, as the library marks a text that is, and the one that was gone to. */
+.ww-text-code .ww-text-found .ww-text-name {
+  background: #ffff0054;
+}
+
+.ww-text-code .ww-text-found-this .ww-text-name {
+  background: #ff6a0054;
 }
 
 /* Why the text cannot be taken as it is, under it; empty, it stays (a live region) and takes no line. */

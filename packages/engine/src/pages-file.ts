@@ -20,6 +20,7 @@ import {
   pageViewModelFileSchema,
   pageWidgetsFileSchema,
   setPath,
+  type CellBase,
   type PageFile,
   type PageFolder,
   type PageFolderPart,
@@ -58,6 +59,96 @@ function mapCells(value: unknown, map: (cell: Cell) => Cell): unknown {
   return Object.fromEntries(Object.entries(mapped).map(([key, held]) => [key, mapCells(held, map)]));
 }
 
+/** One version of a page: a prebuilt view, or one of a role's own. */
+export interface PageVersion {
+  view: string;
+  role?: string | undefined;
+}
+
+/** The same record with one key first. */
+const leading = <T>(record: Record<string, T>, key: string): Record<string, T> => {
+  const first = record[key];
+  return first === undefined ? record : { [key]: first, ...record };
+};
+
+/**
+ * One page cut out of the tree: `nests` says which widgets' template maps go into their cells; the version `first`
+ * stands before the others, so its cells are the ones that carry them.
+ */
+function cutPage(
+  { viewModels, registry, layoutEngines }: PageFileInput,
+  page: string,
+  nests: (cell: CellBase) => boolean,
+  first?: PageVersion,
+): Omit<PageFile, "route"> | undefined {
+  const stored = viewModels.pages[page];
+  if (stored === undefined) return undefined;
+  const leadingRole = first?.role;
+  const templates = first === undefined || leadingRole !== undefined ? stored : leading(stored, first.view);
+  // What every role says about this page (doc/ADR/0012-roles.md): its layouts travel with the page.
+  const said = Object.fromEntries(
+    Object.entries(viewModels.roles ?? {}).flatMap(([role, entry]) => {
+      const held = entry.pages?.[page];
+      return held === undefined ? [] : [[role, held] as const];
+    }),
+  );
+  const roles = leadingRole === undefined ? said : leading(said, leadingRole);
+  const roleLayouts = Object.values(roles).flatMap((held) => [
+    ...Object.values(held.templates ?? {}),
+    ...layoutsSetInside(held),
+  ]);
+  const cells = [...Object.values(templates), ...roleLayouts].flatMap((template) =>
+    cellsWithin(registry, layoutEngines, viewModels, template),
+  );
+  const nested = new Set(cells.filter(nests).map((cell) => cell.model));
+  const written = new Set<string>();
+  const nest = (value: unknown) =>
+    mapCells(value, (cell) => {
+      const model = cell["model"];
+      if (typeof model !== "string" || !nested.has(model) || written.has(model)) return cell;
+      written.add(model);
+      const held = getPath(viewModels, model);
+      return isPlainObject(held) ? { ...cell, [NESTED]: held } : cell;
+    });
+  const nestedRoles = () =>
+    Object.fromEntries(
+      Object.entries(roles).map(([role, held]) => {
+        if (held.templates === undefined) return [role, held];
+        const own = role === leadingRole && first !== undefined ? leading(held.templates, first.view) : held.templates;
+        return [role, { ...held, templates: nest(own) as typeof held.templates }];
+      }),
+    );
+  // In the order they are written in: the first cell that names a widget is the one that carries it.
+  const layouts =
+    leadingRole === undefined
+      ? { templates: nest(templates) as PageFile["templates"], roles: nestedRoles() }
+      : { roles: nestedRoles(), templates: nest(templates) as PageFile["templates"] };
+  const widgets = Object.fromEntries(
+    [...new Set(cells.map((cell) => cell.model))]
+      .filter((model) => !written.has(model))
+      .sort()
+      .flatMap((model) => {
+        const held = getPath(viewModels, model);
+        return isPlainObject(held) ? [[model, held] as const] : [];
+      }),
+  );
+  const on = viewModels.on?.[page];
+  const { templates: views, roles: byRole } = layouts;
+  const holdsRoles = Object.keys(byRole).length > 0;
+  return {
+    kind: PAGE_FILE_KIND,
+    version: PAGE_FILE_VERSION,
+    // The data format of what the file carries is the tree's it was cut from (doc/ADR/0017-versioning-and-upgrades.md).
+    ...(viewModels.versions === undefined ? {} : { versions: viewModels.versions }),
+    page,
+    ...(holdsRoles && leadingRole !== undefined ? { roles: byRole } : {}),
+    templates: views,
+    ...(on === undefined ? {} : { on }),
+    widgets,
+    ...(holdsRoles && leadingRole === undefined ? { roles: byRole } : {}),
+  };
+}
+
 /**
  * One page as a file, or undefined when the tree has no such page. A cell
  * of a widget whose definition `contains` a layout carries the widget's
@@ -71,69 +162,29 @@ function mapCells(value: unknown, map: (cell: Cell) => Cell): unknown {
  * to nest it in. A dangling model path contributes nothing — boot
  * validation reports it, the file does not invent it.
  */
-export function pageFile(
-  { viewModels, registry, layoutEngines }: PageFileInput,
-  page: string,
-  route?: PageRoute,
-): PageFile | undefined {
-  const templates = viewModels.pages[page];
-  if (templates === undefined) return undefined;
-  // What every role says about this page (doc/ADR/0012-roles.md): its layouts travel with the page.
-  const roles = Object.fromEntries(
-    Object.entries(viewModels.roles ?? {}).flatMap(([role, entry]) => {
-      const held = entry.pages?.[page];
-      return held === undefined ? [] : [[role, held] as const];
-    }),
-  );
-  const roleLayouts = Object.values(roles).flatMap((held) => [
-    ...Object.values(held.templates ?? {}),
-    ...layoutsSetInside(held),
-  ]);
-  const cells = [...Object.values(templates), ...roleLayouts].flatMap((template) =>
-    cellsWithin(registry, layoutEngines, viewModels, template),
-  );
-  const containers = new Set(
-    cells.filter((cell) => (registry.get(cell.widget)?.contains?.length ?? 0) > 0).map((cell) => cell.model),
-  );
-  const written = new Set<string>();
-  const nest = (value: unknown) =>
-    mapCells(value, (cell) => {
-      const model = cell["model"];
-      if (typeof model !== "string" || !containers.has(model) || written.has(model)) return cell;
-      written.add(model);
-      const held = getPath(viewModels, model);
-      return isPlainObject(held) ? { ...cell, [NESTED]: held } : cell;
-    });
-  const nestedTemplates = nest(templates) as PageFile["templates"];
-  const nestedRoles = Object.fromEntries(
-    Object.entries(roles).map(([role, held]) => [
-      role,
-      held.templates === undefined ? held : { ...held, templates: nest(held.templates) as typeof held.templates },
-    ]),
-  );
-  const widgets = Object.fromEntries(
-    [...new Set(cells.map((cell) => cell.model))]
-      .filter((model) => !written.has(model))
-      .sort()
-      .flatMap((model) => {
-        const held = getPath(viewModels, model);
-        return isPlainObject(held) ? [[model, held] as const] : [];
-      }),
-  );
-  const on = viewModels.on?.[page];
+export function pageFile(input: PageFileInput, page: string, route?: PageRoute): PageFile | undefined {
+  const { registry } = input;
+  const cut = cutPage(input, page, (cell) => (registry.get(cell.widget)?.contains?.length ?? 0) > 0);
+  if (cut === undefined) return undefined;
+  const { kind, version, versions, page: name, ...held } = cut;
   return {
-    kind: PAGE_FILE_KIND,
-    version: PAGE_FILE_VERSION,
-    // The data format of what the file carries is the tree's it was cut from (doc/ADR/0017-versioning-and-upgrades.md).
-    ...(viewModels.versions === undefined ? {} : { versions: viewModels.versions }),
-    page,
+    kind,
+    version,
+    ...(versions === undefined ? {} : { versions }),
+    page: name,
     ...(route === undefined ? {} : { route }),
-    templates: nestedTemplates,
-    ...(on === undefined ? {} : { on }),
-    widgets,
-    ...(Object.keys(nestedRoles).length === 0 ? {} : { roles: nestedRoles }),
+    ...held,
   };
 }
+
+/**
+ * The same page with EVERY widget's template map in its cell (doc/ADR/0033-page-structure-as-text.md, "The whole
+ * page"): what a widget is stands where the widget does. It is a page file like the other — `importPageFile` reads
+ * both —, written for a person who changes one version of the page: that one stands first and carries what its widgets
+ * are, another names a widget that stood above. Only what no template has a cell for is left under `widgets`.
+ */
+export const pageFileInPlace = (input: PageFileInput, page: string, first?: PageVersion): PageFile | undefined =>
+  cutPage(input, page, () => true, first);
 
 /**
  * Every model path a file WRITES when merged: the keys of `widgets` and the

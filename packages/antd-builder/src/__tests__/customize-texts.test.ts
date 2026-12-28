@@ -4,12 +4,14 @@
  * it; and "Back to the original" says a sentence for each thing that goes.
  */
 import { describe, expect, it } from "vitest";
+import type { PageTextFault } from "@wirework/builder";
 import {
   counted,
   DEFAULT_CUSTOMIZE_TEXTS,
   forAudience,
   isViewTitle,
   originalTexts,
+  structureProblemText,
   textsOf,
   viewProblemText,
   viewTitle,
@@ -51,6 +53,34 @@ describe("viewProblemText", () => {
 
   it("says a problem without facts as it is", () => {
     expect(viewProblemText({ kind: "empty-name" }, DEFAULT_CUSTOMIZE_TEXTS)).toBe("Give the version a name");
+  });
+});
+
+describe("structureProblemText", () => {
+  const said = (fault: PageTextFault, texts = DEFAULT_CUSTOMIZE_TEXTS) =>
+    structureProblemText({ kind: "in-page", fault, at: [] }, texts);
+
+  it("says what is wrong in the text of the whole page, and the word that was probably meant", () => {
+    const misspelt = { kind: "unknown", what: "action", name: "reset-countr" } as const;
+    expect(said(misspelt)).toBe("There is no action “reset-countr”.");
+    expect(said({ ...misspelt, near: "reset-counter" })).toBe(
+      "There is no action “reset-countr”. Did you mean “reset-counter”?",
+    );
+    expect(said({ kind: "choice", choices: ["primary", "link"] })).toBe("This is one of primary, link.");
+    expect(said({ kind: "refused", detail: "x: Required" })).toBe("This cannot be used here: x: Required");
+    expect(said({ kind: "fixed", what: "engine", is: "flex-rows" })).toContain('It has to be "flex-rows".');
+    expect(said({ kind: "fixed", what: "versions", is: undefined })).toBe(
+      "“versions” cannot be changed here. It has to be none.",
+    );
+  });
+
+  it("says where another's part is changed, in the words of the entry there — also a host's own", () => {
+    expect(said({ kind: "not-yours" })).toContain("choose “Customize for everyone”");
+    expect(said({ kind: "not-yours", role: "admin" })).toBe(
+      "People with the admin role see this. To change it, save or discard first, then choose “Customize for the admin role”.",
+    );
+    const texts = textsOf({ customizeFor: { role: "Change it for {role}" } });
+    expect(said({ kind: "not-yours", role: "qa" }, texts)).toContain("choose “Change it for qa”");
   });
 });
 

@@ -5,6 +5,8 @@
  * no user-facing text lives in this package.
  */
 
+import type { FileFault, FilePath } from "@wirework/engine";
+
 /** Why the builder's Add is locked: the user may not change pages, a page edit is open, or a user's own view is shown. (For a ROLE, Add places the widget in the role's own view — doc/ADR/0012-roles.md.) */
 export type AddLock = "permission" | "editing" | "user-view";
 
@@ -83,4 +85,18 @@ export type StructureProblem =
   /** A cell would show a problem in place of its widget — and did not before. */
   | { kind: "broken-cell"; cell: string; detail: string }
   /** In a user's OWN view: a cell the page does not give them there, or not in the template it names (doc/ADR/0019-security.md) — what refuses a view file. */
-  | { kind: "foreign-cell"; cell: string };
+  | { kind: "foreign-cell"; cell: string }
+  /** In the text of the WHOLE page: what is wrong, and the place in it — the keys and indexes that lead there. */
+  | { kind: "in-page"; fault: PageTextFault; at: FilePath; cell?: string };
+
+/** What is wrong with a page as text (doc/ADR/0033-page-structure-as-text.md, "The whole page"). */
+export type PageTextFault =
+  | FileFault
+  /** What this text does not change: which page it is, how the file is written, the engine of a layout that has widgets. */
+  | { kind: "fixed"; what: "kind" | "version" | "versions" | "page" | "engine"; is: unknown }
+  /** In an edit for a ROLE: this is everybody's part of the page, or — `role` — another role's. */
+  | { kind: "not-yours"; role?: string | undefined }
+  /** The key stands there a second time: one of the two would be lost. */
+  | { kind: "twice"; name: string }
+  /** The cell stands there and its widget's details are gone from the text. */
+  | { kind: "details-gone" };

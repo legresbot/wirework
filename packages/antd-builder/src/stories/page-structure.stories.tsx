@@ -518,3 +518,149 @@ export const SavedMeanwhile: Story = {
     await expect(inside.getByTestId("structure-compare-problem")).not.toBeEmptyDOMElement();
   },
 };
+
+/* ---- the whole page as text ---- */
+
+/** A page that the role "admin" sees in a version of its own. */
+const pageWithRole = (): EditableTrees => {
+  const { viewModels, userViewModels } = twoCounters();
+  const placed = (id: string) => ({ id, widget: "counter", model: `widgets.${id}`, template: "default" });
+  const admin = { engine: "list", cells: [placed("visits"), placed("orders")] };
+  return {
+    viewModels: { ...viewModels, roles: { admin: { pages: { demo: { view: "admin", templates: { admin } } } } } },
+    userViewModels,
+  };
+};
+type Screen = Pick<
+  ReturnType<typeof within>,
+  "getByRole" | "findByRole" | "getByTestId" | "findByTestId" | "queryAllByTestId" | "queryAllByRole"
+>;
+const names = (canvas: Screen): (string | null)[] =>
+  canvas.queryAllByTestId("structure-name").map((name: HTMLElement) => name.textContent);
+
+/** Everyone's page begun, with the text of all of it: the switch, and the field it leads to. */
+async function wholePage(canvas: Screen): Promise<HTMLElement> {
+  await events.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
+  const choice = within(await canvas.findByTestId("structure-view"));
+  // Its code is a file of its own, which the edit has just asked for.
+  await waitFor(() => expect(choice.getByRole("radio", { name: "Whole page" })).toBeEnabled());
+  // The switch's button lies over the radio it stands for.
+  await events.click(choice.getByText("Whole page"));
+  return canvas.findByRole("textbox", { name: "The whole page" });
+}
+/** Some words of the text put in the place of others: found with Find, `times` places on, which leaves them selected. */
+async function change(canvas: Screen, was: string, is: string, times = 1) {
+  await events.click(canvas.getByTestId("structure-find-open"));
+  // What was looked for last stands there still.
+  await events.clear(await canvas.findByRole("textbox", { name: "Find" }));
+  await events.paste(was);
+  await events.keyboard("{Enter}".repeat(times));
+  await events.keyboard("{Escape}");
+  await events.paste(is);
+}
+
+/** The strip made narrower than Save's words: they wrap, and neither Save nor its arrow goes out of it. */
+async function staysInside(strip: HTMLElement, buttons: HTMLElement[]) {
+  strip.style.width = "16rem";
+  const { left, right } = strip.getBoundingClientRect();
+  const boxes = buttons.map((button) => button.getBoundingClientRect());
+  for (const box of boxes) {
+    await expect(box.left).toBeGreaterThanOrEqual(left);
+    await expect(box.right).toBeLessThanOrEqual(right);
+  }
+  await expect(new Set(boxes.map((box) => box.height)).size).toBe(1);
+  strip.style.width = "";
+}
+
+/**
+ * An administrator's: each widget's name stands at its place, with everything the widget is set to; another role's part
+ * is put away, and Save names the role once that part was changed as well.
+ */
+export const TheWholePage: Story = {
+  args: { wholePage: true, trees: pageWithRole() },
+  play: async ({ canvas, args }) => {
+    const text = await wholePage(canvas);
+    await waitFor(() => expect(names(canvas)).toEqual(expect.arrayContaining(["Visits Counter", "Orders Counter"])));
+    await expect(text).toHaveTextContent('"label": "Visits"');
+    await expect(said(canvas)).toHaveTextContent("Nothing differs from the saved page");
+
+    await change(canvas, '"label": "Visits"', '"label": "Guests"');
+    await waitFor(() => expect(names(canvas)).toContain("Guests Counter"));
+    await expect(said(canvas)).toHaveTextContent("Difference 1 of 1");
+    await expect(canvas.getByTestId("structure-said")).toHaveTextContent("Guests");
+    await expect(canvas.getByRole("button", { name: "Save for everyone" })).toBeEnabled();
+
+    // The same widget once more: where the role sees it, in a part of the text that was put away.
+    await change(canvas, '"id": "orders"', '"id": "sales"', 2);
+    const save = await canvas.findByRole("button", { name: "Save for everyone and the admin role" });
+    await staysInside(canvas.getByTestId("edit-banner"), [save, canvas.getByTestId("save-others")]);
+    await events.click(save);
+    await expect(args.onCommit).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** What the page cannot take is said under its line, the strip says where that is, and what is above the text stays in its place. */
+export const AMistakeInTheWholePage: Story = {
+  args: { wholePage: true },
+  play: async ({ canvas }) => {
+    const text = await wholePage(canvas);
+    const strip = canvas.getByTestId("edit-banner");
+    const height = strip.getBoundingClientRect().height;
+    await change(canvas, '"widget": "counter"', '"widget": "countre"');
+    const words = "There is no kind of widget called “countre”. Did you mean “counter”?";
+    const mistake = await within(text).findByText(words);
+    await expect(mistake).toBeVisible();
+    await expect(mistake.getBoundingClientRect().left).toBeGreaterThan(text.getBoundingClientRect().left);
+    await expect(canvas.getByTestId("page-structure-problem")).toHaveTextContent(/^A mistake in line \d+\./);
+    await expect(within(strip).getByText(words).getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    await expect(strip.getBoundingClientRect().height).toBe(height);
+    await expect(canvas.getByTestId("page-save")).toBeDisabled();
+    await undoKey();
+    await waitFor(() => expect(within(text).queryByText(words)).toBeNull());
+    await expect(canvas.getByRole("button", { name: "Done" })).toBeEnabled();
+  },
+};
+
+/** On a phone's width the switch, Find and the line about the caret have room, and no line of the text goes out of it. */
+export const TheWholePageInANarrowWindow: Story = {
+  args: { wholePage: true, trees: pageWithRole() },
+  play: async ({ canvas }) => {
+    const text = await wholePage(canvas);
+    const section: unknown = text.closest(".ww-structure");
+    const scroller: unknown = text.closest(".cm-scroller");
+    if (!(section instanceof HTMLElement && scroller instanceof HTMLElement)) throw new Error("no editor");
+    section.style.width = "22rem";
+    await events.click(canvas.getByTestId("structure-find-open"));
+    const find = await canvas.findByRole("textbox", { name: "Find" });
+    await waitFor(() => expect(scroller.scrollWidth).toBe(scroller.clientWidth));
+    const { left, right } = section.getBoundingClientRect();
+    const panel = within(canvas.getByTestId("structure-find"));
+    // To look for something takes less room than to replace it, which is there with a press.
+    const high = find.closest(".cm-search");
+    const instead: unknown = high?.querySelector('input[name="replace"]');
+    const before = high?.getBoundingClientRect().height ?? 0;
+    await expect(instead).not.toBeVisible();
+    await events.click(panel.getByRole("button", { name: "Replace…" }));
+    await expect(instead).toBeVisible();
+    await expect(high?.getBoundingClientRect().height).toBeGreaterThan(before + 50);
+    const controls = [...(high?.querySelectorAll("input, button") ?? []), canvas.getByTestId("structure-said")];
+    await expect(controls.length).toBeGreaterThan(3);
+    for (const control of controls) {
+      const box = control.getBoundingClientRect();
+      await expect(box.left).toBeGreaterThanOrEqual(left);
+      await expect(box.right).toBeLessThanOrEqual(right + 1);
+    }
+  },
+};
+
+/** In an administrator's edit for themselves the whole page is not theirs to change: the switch is there, with the reason. */
+export const TheWholePageIsNotForOneself: Story = {
+  args: { wholePage: true, target: "user" },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Customize for me/ }));
+    await field(canvas);
+    await expect(canvas.getByRole("radio", { name: "Whole page" })).toBeDisabled();
+    await expect(canvas.getByTestId("structure-view-hint")).toBeVisible();
+    await expect(canvas.getByTestId("structure-view-hint")).toHaveTextContent(/is the same for everybody/);
+  },
+};

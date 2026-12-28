@@ -12,6 +12,7 @@ import type {
   EditLock,
   LayoutCrumb,
   OverlayLock,
+  PageTextFault,
   PageViewChoice,
   PageViewDone,
   PageViewKind,
@@ -23,6 +24,14 @@ import type { StructureLabels } from "./structure-texts";
 
 /** A text for each audience: for me, for everyone, for a role — whose name fills `{role}`. */
 export type ByAudience = Record<AudienceOption["kind"], string>;
+
+/** What is wrong in the text of the whole page: a name nobody knows by what kind of name it is, everything else by itself. */
+export type PageProblem =
+  | `unknown-${Extract<PageTextFault, { kind: "unknown" }>["what"]}`
+  | Exclude<PageTextFault["kind"], "unknown">
+  | "not-json"
+  | "fixed-engine"
+  | "another-role";
 
 export interface CustomizeTexts {
   /** The button that begins a change, and each entry behind its arrow: they say whose page is changed. */
@@ -41,6 +50,13 @@ export interface CustomizeTexts {
    * Save, after it — and after it is saved as a new view.
    */
   alsoEveryone: { whoSees: string; saveFor: string; saved: string; savedAs: string };
+  /**
+   * An edit that also changed what other ROLES have for themselves, in the whole page's text: in the strip, behind what
+   * Save says — for one of them, for several —, and after it. `{roles}` are their names.
+   */
+  alsoRoles: { whoSees: string; saveForOne: string; saveFor: string; saved: string };
+  /** An edit of a widget that OTHER PAGES show too, by their names, `{pages}`. */
+  alsoPages: string;
   /** What follows from a new view, a copy or an imported one: said in its dialog, and once it is there. Empty: nothing to say. */
   newView: ByAudience;
   newViewDone: ByAudience;
@@ -60,11 +76,15 @@ export interface CustomizeTexts {
   /** Why a submit was refused; `{name}`, `{page}`, `{detail}`, `{cell}` and `{containers}` are filled in. */
   problems: Record<ViewProblem["kind"], string>;
   /** Why the page cannot take its structure as the text says it; `{detail}`, `{engine}` and `{cell}` are filled in. */
-  structureProblems: Record<StructureProblem["kind"], string>;
+  structureProblems: Record<Exclude<StructureProblem["kind"], "in-page">, string>;
+  /** … and as the text of the whole page says it, where it says it; `{customize}` is the entry to change it with. */
+  pageProblems: Record<PageProblem, string>;
   /** Why the shown view cannot be renamed or deleted though the user may edit: it is not the audience's own. */
   notOwnView: string;
   /** Why an edit for everyone of what is INSIDE a widget is not saved as a new version: there is one such layout, for every version. */
   sharedContent: string;
+  /** Said in the text of the whole page once such a layout is among what it changed. */
+  insideChanged: string;
   /** … back on the page, once something inside a widget was changed. */
   sharedContentChanged: string;
   /** … when a widget's form took away one of the layouts inside it, a tab. */
@@ -164,6 +184,8 @@ export interface CustomizeTexts {
     lostChanges: string;
     /** What can be done here — in the text (of the page, of what is inside a widget), on the page —; that Save is what keeps it; and which widgets taken out cannot be shown again then. */
     textHint: string;
+    /** … while the text is the whole page, in which the widgets can be set up too. */
+    wholePageHint: string;
     textHintInside: string;
     dragHint: string;
     saveHint: string;
@@ -260,6 +282,11 @@ export interface CustomizeTexts {
     replacePage: string;
     summary: string;
     none: string;
+    /** After a word nobody knows, the one that is nearly the same. */
+    didYouMean: string;
+    /** Of a mistake that is said at its line in the text: where it is, in the strip; and with what is wrong, in the question before the text is dropped. */
+    mistakeInLine: string;
+    lineSays: string;
   };
 }
 
@@ -310,6 +337,13 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     saved: "Saved for the {role} role. What a widget reads or does is changed for everyone.",
     savedAs: "What a widget reads or does is changed for everyone.",
   },
+  alsoRoles: {
+    whoSees: "You also changed what these roles see: {roles}.",
+    saveForOne: "and the {roles} role",
+    saveFor: "and the roles {roles}",
+    saved: "What these roles see is changed too: {roles}.",
+  },
+  alsoPages: "A widget you changed is on other pages too and changes there: {pages}.",
   newView: {
     me: "",
     everyone: "It goes into everybody's list, where each person can choose it.",
@@ -370,8 +404,43 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     "foreign-cell":
       "The page does not have the cell “{cell}” here for you, or not in this form. Your own version can move, resize and leave out what the page has, and brings nothing of its own.",
   },
+  pageProblems: {
+    "unknown-word": "There is nothing called “{name}” here.",
+    "unknown-widget": "There is no kind of widget called “{name}”.",
+    "unknown-engine": "There is no layout engine “{name}”.",
+    "unknown-action": "There is no action “{name}”.",
+    "unknown-event": "This widget never tells “{name}”.",
+    "unknown-input": "This widget does not read “{name}”.",
+    "unknown-field": "“{name}” does not come with this event.",
+    "unknown-condition": "There is no condition “{name}”.",
+    "unknown-appearance": "There is no way to appear called “{name}”.",
+    "unknown-version": "This page has no version “{name}”.",
+    "unknown-role": "There is no role “{name}”.",
+    choice: "This is one of {choices}.",
+    "no-details": "Nothing says what this widget is. Give it its details here, under “templates”.",
+    "no-template": "This widget has no details called “{name}”, only {has}.",
+    "two-details":
+      "Two places show this widget (the same “model”) and say different things. Give the new one a “model” of its own.",
+    "of-page": "“{name}” is only for the page “{page}”.",
+    "same-id": "There is another “{id}” in this layout. Each widget needs an id of its own.",
+    unused: "No widget of this page uses these details.",
+    "details-elsewhere": "Details are not read here. Put them under “widgets”, at the end.",
+    empty: "Something has to stand between the quotes here.",
+    "no-path": "A path is names with a dot between them, such as “demo.counter”.",
+    "not-json":
+      "The text is not complete here: a comma, a colon, a quote or a bracket is missing, or there is one too many.",
+    refused: "This cannot be used here: {detail}",
+    fixed: "“{what}” cannot be changed here. It has to be {is}.",
+    "fixed-engine": "The layout engine of a page with widgets cannot be changed. It has to be {is}.",
+    "not-yours": "Everyone sees this. To change it, save or discard first, then choose “{customize}”.",
+    "another-role":
+      "People with the {role} role see this. To change it, save or discard first, then choose “{customize}”.",
+    twice: "“{name}” stands twice here. Take one of the two out.",
+    "details-gone": "The details of this widget are gone. Choose Undo to have them back, or take the whole widget out.",
+  },
   notOwnView: "Only versions made for this audience can be renamed or deleted — save a copy to change this one",
   sharedContent: "What is inside a card is the same in every version for everyone. Use Save.",
+  insideChanged: "What you changed inside a card changes in every version.",
   sharedContentChanged: "You changed what is inside a card. That is the same in every version for everyone. Use Save.",
   sharedContentTaken: "You took a tab or a panel away. It would be gone in every version for everyone. Use Save.",
   done: {
@@ -460,6 +529,8 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     samePage: "The text differs, the page does not.",
     unsavedBeside: "Settings of a widget, not saved yet.",
     textHint: "Below is what the page is made of. To move, resize or set up its widgets, choose “Visual editor”.",
+    wholePageHint:
+      "Below is the whole page, with what its widgets are set to. To change it by sight, choose “Visual editor”.",
     textHintInside: "Below is what is inside “{name}”. To move, resize or set up its widgets, choose “Visual editor”.",
     dragHint: "Drag a widget by its name to move it, by the mark in its corner to resize it.",
     saveHint: "Nothing is kept until you save.",
@@ -476,6 +547,8 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     showStructure: "Text editor",
     goBack: "Visual editor",
     compare: "Compare side by side",
+    mistakeInLine: "A mistake in line {line}.",
+    lineSays: "Line {line}: {problem}",
     dropTextTitle: "Discard what you changed in the text?",
     dropTextOk: "Discard the text",
     dropFormTitle: "Close the settings of “{cell}”?",
@@ -540,6 +613,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     replacePage: "Replace the shared page",
     summary: "Versions: {views} · roles: {roles} · widget templates: {widgets}",
     none: "none",
+    didYouMean: "Did you mean “{name}”?",
   },
 };
 
@@ -687,7 +761,7 @@ const factText = (fact: unknown): string | undefined =>
   typeof fact === "string" ? fact : Array.isArray(fact) ? fact.join(", ") : undefined;
 
 /** A problem's own facts filled into its words. */
-function problemWords(words: string, problem: ViewProblem | StructureProblem): string {
+function problemWords(words: string, problem: ViewProblem | StructureProblem | PageTextFault): string {
   const facts: Record<string, string> = Object.fromEntries(
     Object.entries(problem).flatMap(([name, fact]: [string, unknown]) => {
       const text = name === "kind" ? undefined : factText(fact);
@@ -701,6 +775,38 @@ function problemWords(words: string, problem: ViewProblem | StructureProblem): s
 export const viewProblemText = (problem: ViewProblem, texts: CustomizeTexts): string =>
   problemWords(texts.problems[problem.kind], problem);
 
-/** The words for a structure the page cannot take. */
+/** What is wrong in the text of the whole page. */
+function pageProblemText(fault: PageTextFault, { pageProblems, customizeFor, labels }: CustomizeTexts): string {
+  switch (fault.kind) {
+    case "unknown": {
+      const words = problemWords(pageProblems[`unknown-${fault.what}`], fault);
+      return fault.near === undefined ? words : `${words} ${filled(labels.didYouMean, { name: fault.near })}`;
+    }
+    case "fixed":
+      return filled(pageProblems[fault.what === "engine" ? "fixed-engine" : "fixed"], {
+        what: fault.what,
+        is: JSON.stringify(fault.is) ?? labels.none,
+      });
+    case "not-yours": {
+      const { role } = fault;
+      if (role === undefined) return filled(pageProblems["not-yours"], { customize: customizeFor.everyone });
+      const customize = forAudience(customizeFor, { kind: "role", role });
+      return filled(pageProblems["another-role"], { role, customize });
+    }
+    default:
+      return problemWords(pageProblems[fault.kind], fault);
+  }
+}
+
+/**
+ * The words for a text of the whole page, at the line that is wrong: of one that is no JSON they say what may be missing
+ * there. The parser's own words help where no line is known (`structureProblemText`).
+ */
+export const problemTextAtLine = (problem: StructureProblem, texts: CustomizeTexts): string =>
+  problem.kind === "not-json" ? texts.pageProblems["not-json"] : structureProblemText(problem, texts);
+
+/** The words for a text the page cannot take. */
 export const structureProblemText = (problem: StructureProblem, texts: CustomizeTexts): string =>
-  problemWords(texts.structureProblems[problem.kind], problem);
+  problem.kind === "in-page"
+    ? pageProblemText(problem.fault, texts)
+    : problemWords(texts.structureProblems[problem.kind], problem);

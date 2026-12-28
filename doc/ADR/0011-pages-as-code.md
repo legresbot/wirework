@@ -143,6 +143,8 @@ Pure — no React, no I/O; the engine stays free of zod at run time.
   a walk over every cell wherever its engine keeps it; `cellsWithin`
   reaches the cells inside containers, `layoutsSetInside` what the roles
   put there).
+- `pageFileInPlace` is the same file with every widget's template map in its
+  cell: the whole page as "Customize" shows it (ADR-0033).
 - `exportPageFile` pretty-prints it.
 - `parsePageFile(text)` checks the shape and says what is wrong in the
   schema's words.

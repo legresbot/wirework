@@ -4,7 +4,7 @@
  * each layout is counted against itself as it is saved; Undo leads to where a change was made; a layout that is gone
  * leads up; and nobody may do more on two levels than on one.
  */
-import { act } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { getPath } from "@wirework/schema";
 import type { EditableTrees } from "../use-commit";
@@ -757,6 +757,133 @@ describe("somebody else saves while a widget is out, or was put back by the text
       expect(save()).toBe("unchanged");
     },
   );
+});
+
+describe("the text of the whole page, on whatever level somebody is", () => {
+  const page = async (props: Partial<HostProps> = {}) => {
+    const one = host({ target: "base", wholePage: true, rewires: true, ...props });
+    one.begin();
+    await waitFor(() => expect(one.now().structure.wholePage).toBe("offered"));
+    return one;
+  };
+  type Page = Awaited<ReturnType<typeof page>>;
+  const type = ({ now }: Page, from: string, to: string) => {
+    act(() => now().structure.showView("page"));
+    expect(now().structure.text).toContain(from);
+    act(() => now().structure.change(now().structure.text.replace(from, to)));
+    expect(now().structure.problem).toBeUndefined();
+  };
+
+  it("is a change of the page: said to be there, also while it is typed, and Undo and Redo lead there", async () => {
+    const one = await page();
+    one.into("outer");
+    one.change(list(placed("middle")));
+    type(one, '"label": "Top"', '"label": "Typed"');
+    expect([one.waiting(), one.names()]).toEqual([2, ["the page", "outer"]]);
+    act(() => one.now().structure.showView("layout"));
+    expect([one.waiting(), one.names(), one.now().at]).toEqual([2, ["the page", "outer"], "outer"]);
+    act(() => one.now().structure.undo());
+    expect([one.waiting(), one.names(), one.now().at]).toEqual([1, ["outer"], undefined]);
+    one.into("outer");
+    act(() => one.now().structure.redo());
+    expect([one.waiting(), one.now().at]).toEqual([2, undefined]);
+  });
+
+  it("goes along to another level, and a change that it undoes there is none any more", async () => {
+    const one = await page();
+    one.into("outer");
+    one.change(list(placed("middle")));
+    act(() => one.now().structure.showView("page"));
+    act(() => one.now().structure.change(` ${one.now().structure.savedText}`));
+    expect([one.waiting(), one.names()]).toEqual([0, []]);
+    one.up();
+    expect([one.now().structure.view, one.now().at, one.waiting()]).toEqual(["page", undefined, 0]);
+    expect(one.save()).toBe("unchanged");
+  });
+
+  /** Another version of the page, everybody's or a role's own, has the box too: what is inside is the same for both. */
+  const inTwoVersions = (own = false): EditableTrees => {
+    const { viewModels, userViewModels } = nested();
+    const short = { short: list(placed("outer", "box")) };
+    const boss = { pages: { demo: { view: "short", ...(own ? { templates: short } : {}) } } };
+    const pages = { demo: { ...viewModels.pages["demo"], ...(own ? {} : short) } };
+    return { viewModels: { ...viewModels, pages, roles: { boss } }, userViewModels };
+  };
+  const inOuter = (one: Page) => {
+    const held = getPath(one.now().stored.viewModels, "widgets.team.outer.default.content.cells");
+    return (held as { id: string }[]).map(({ id }) => id);
+  };
+
+  /** The two widgets in the box change places in the text of the whole page, and are put back in the box itself. */
+  const thereAndBack = async (own = false) => {
+    const one = await page({ trees: inTwoVersions(own) });
+    act(() => one.now().structure.showView("page"));
+    const said = JSON.parse(one.now().structure.text) as object;
+    (getPath(said, "templates.default.cells.1.templates.default.content.cells") as unknown[]).reverse();
+    act(() => one.now().structure.change(JSON.stringify(said)));
+    act(() => one.now().structure.goBack());
+    expect(one.waiting()).toBe(1);
+    one.into("outer");
+    one.change(list(placed("middle"), placed("deep", "box")));
+    expect(one.waiting()).toBe(0);
+    one.up();
+    return one;
+  };
+
+  it.each([
+    ["everybody's", false],
+    ["a role's own", true],
+  ])(
+    "regression: what was put back after it is as it was in another version, %s, when the widget it is in is taken off this one",
+    async (_, own) => {
+      const one = await thereAndBack(own);
+      const before = inOuter(one);
+      one.change(list(placed("top"), placed("shelf", "shelf")));
+      expect(one.save()).toBe("committed");
+      expect(inOuter(one)).toEqual(before);
+    },
+  );
+
+  it("regression: … nor is it a change again when somebody else takes that widget off this version", async () => {
+    const one = await thereAndBack();
+    const before = inOuter(one);
+    const theirs = inTwoVersions();
+    const { short = list() } = theirs.viewModels.pages["demo"] ?? {};
+    theirs.viewModels.pages["demo"] = { default: list(placed("top"), placed("shelf", "shelf")), short };
+    one.given({ target: "base", wholePage: true, rewires: true, trees: theirs });
+    expect([one.waiting(), one.now().structure.place.lost]).toEqual([0, 0]);
+    one.save();
+    expect(inOuter(one)).toEqual(before);
+  });
+
+  /** Somebody else takes the box "Outer" off the page. */
+  const withoutOuter = (one: Page) => {
+    const theirs = nested();
+    theirs.viewModels.pages["demo"] = { default: list(placed("top"), placed("shelf", "shelf")) };
+    one.given({ target: "base", wholePage: true, rewires: true, trees: theirs });
+  };
+
+  it("with a mistake it is of the page too, and stays there when somebody else takes away the widget one is in", async () => {
+    const one = await page();
+    one.into("outer");
+    act(() => one.now().structure.showView("page"));
+    act(() => one.now().structure.change("{"));
+    expect([one.waiting(), one.names()]).toEqual([1, ["the page"]]);
+    withoutOuter(one);
+    expect([one.now().at, one.now().structure.text, one.now().structure.place.lost]).toEqual([undefined, "{", 0]);
+    expect(one.now().structure.problem).toEqual({ kind: "page-changed" });
+  });
+
+  it("is not lost with the widget it was typed in: somebody else took that off the page", async () => {
+    const one = await page();
+    one.into("outer");
+    type(one, '"label": "Top"', '"label": "Typed"');
+    act(() => one.now().structure.goBack());
+    withoutOuter(one);
+    expect([one.now().at, one.now().structure.place.lost, one.waiting()]).toEqual([undefined, 0, 1]);
+    expect(one.save()).toBe("committed");
+    expect(getPath(one.now().stored.viewModels, "widgets.team.top.default.label")).toBe("Typed");
+  });
 });
 
 describe("what every version of the shared page has, and no new one can have alone", () => {

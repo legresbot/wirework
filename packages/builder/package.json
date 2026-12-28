@@ -15,11 +15,16 @@
       ".": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
+      },
+      "./page-text": {
+        "types": "./dist/page-text.d.ts",
+        "default": "./dist/page-text.js"
       }
     }
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./page-text": "./src/page-text.ts"
   },
   "types": "./src/index.ts",
   "scripts": {

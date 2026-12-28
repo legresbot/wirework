@@ -27,7 +27,7 @@ export { resolveCells, resolvePage, shownLayers, shownView, widgetTemplates } fr
 export type { CellProblem, ResolvedCell, ResolvedCellOk, ResolvedPage, ResolveInput, ResolveLayers } from "./resolve";
 export { foldViewCells, overlayLayers, ownPlace, viewLayers } from "./layers";
 export type { Layer, Overlays, OwnPlace } from "./layers";
-export { givenAt } from "./given";
+export { givenAt, layoutsUnder } from "./given";
 export type { Given, GivenInput } from "./given";
 export { checkOverlay } from "./overlay";
 export type { CheckedOverlay } from "./overlay";
@@ -48,7 +48,7 @@ export {
   updateUserLayoutAt,
 } from "./nesting";
 export type { ChainStep, Container, HeldLayout, LayoutPart, LocatedLayout } from "./nesting";
-export { describeCatalog } from "./catalog";
+export { describeCatalog, isForPage } from "./catalog";
 export type {
   Catalog,
   CatalogAction,
@@ -69,14 +69,19 @@ export {
   exportPageFile,
   mergePageFiles,
   pageFile,
+  pageFileInPlace,
   pageFileModels,
   pageFileName,
   pageFolder,
   pageFromFolder,
   parsePageFile,
 } from "./pages-file";
-export type { MergedPages, PageFileInput } from "./pages-file";
-export { importPageFile } from "./page-import";
+export type { MergedPages, PageFileInput, PageVersion } from "./pages-file";
+export { pageFileFindings } from "./page-check";
+export type { FileCheckInput, FileFault, FileFinding, FileWord } from "./page-check";
+export { heldAt, startsWith, valueAt } from "./file-paths";
+export type { FilePath } from "./file-paths";
+export { importPageFile, notHeld } from "./page-import";
 export type { PageImport, PageImportInput } from "./page-import";
 export {
   createMigrations,

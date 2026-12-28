@@ -101,6 +101,25 @@ describe("the editor", () => {
     expect(browsersLine()).not.toContain("30");
   });
 
+  it("marks a word that is marked wherever else it stands, and leaves equal spaces alone", () => {
+    const value = ["{", '  "one": "jam",', '  "two": "jam"', "}"].join("\n");
+    drawn({ value, compareWith: undefined });
+    const view = viewIn(EDITOR);
+    const mark = (from: number, to: number) => act(() => view.dispatch({ selection: { anchor: from, head: to } }));
+    const marked = () => [...view.dom.querySelectorAll(".cm-selectionMatch")].map((found) => found.textContent);
+    mark(value.indexOf("jam"), value.indexOf("jam") + 3);
+    expect(marked()).toEqual(["jam"]);
+    mark(value.indexOf('  "one"'), value.indexOf('"one"'));
+    expect(marked()).toEqual([]);
+  });
+
+  it("has what the caller says above it between the line of the differences and the text", () => {
+    drawn({ above: <p>Here is a fruit.</p> });
+    const parts = [...screen.getByTestId("text-editor").children];
+    expect(parts.map(({ textContent }) => textContent).indexOf("Here is a fruit.")).toBe(1);
+    expect(parts).toHaveLength(3);
+  });
+
   it("says a host's own words, and its own where the host has none", async () => {
     drawn({ name: "Der Text", labels: { nextDifference: "Weiter" } });
     expect(await screen.findByRole("textbox", { name: "Der Text" })).toBeDefined();

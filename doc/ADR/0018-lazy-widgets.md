@@ -145,7 +145,9 @@ module, `widget-forms.ts` — are asked for when an edit BEGINS
 opens at once. Forms that did not arrive are asked for again by the next edit
 as well as by "Load again", after which the keyboard is in the form. A host
 without the bar gets them with the first form it renders. The forms are 62 kB,
-which nobody who only looks at a page downloads any more. What does not arrive
+which nobody who only looks at a page downloads any more. The code of the whole
+page's text (ADR-0033) is asked for then too, where the edit offers it: it has no
+screen of its own, so a hook of the builder loads it. What does not arrive
 says so in a sentence, without a file's address: these are a person's to read.
 
 The list behind a crumb that is a choice (ADR-0035) is late as well. It is
@@ -161,7 +163,7 @@ asked for when a line has such a crumb, so it is there at the press.
 - `pnpm check:bundle` (part of `pnpm check`, `scripts/check-bundle.mjs`)
   builds the playground and fails when the mark of anything late — CodeMirror,
   and the builder's own code above — is in the entry chunk or the
-  entry is over 2,400 kB. It is the regression test: a split
+  entry is over 2,420 kB. It is the regression test: a split
   can be lost by one import and no scenario would notice.
 - Proven by `lazy.test.tsx` and `lazy-widgets.feature`; the builder's by
   `lazy-dialogs.test.tsx` and `lazy-widget-forms.test.tsx`.

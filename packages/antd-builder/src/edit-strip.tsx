@@ -27,7 +27,15 @@ import type {
   PageViewsState,
   usePageEditing,
 } from "@wirework/builder";
-import { counted, filled, forAudience, structureProblemText, viewTitle, type CustomizeTexts } from "./customize-texts";
+import {
+  counted,
+  filled,
+  forAudience,
+  problemTextAtLine,
+  structureProblemText,
+  viewTitle,
+  type CustomizeTexts,
+} from "./customize-texts";
 import { SaveButton } from "./save-button";
 import type { CustomizeUi, EditHistory } from "./use-customize-ui";
 import type { CellTitle } from "./widget-words";
@@ -48,6 +56,8 @@ export interface EditStripProps {
   history: EditHistory | undefined;
   onAddWidget: (() => void) | undefined;
   cellTitle: CellTitle;
+  /** What a page of the application is called, by its name in the view models. */
+  pageTitle: ((page: string) => string | undefined) | undefined;
   texts: CustomizeTexts;
   ui: CustomizeUi;
   /** The layout engine's choice, while the layout is empty; and the three dots. */
@@ -131,18 +141,20 @@ export function EditStrip({
   history,
   onAddWidget,
   cellTitle,
+  pageTitle,
   texts,
   ui,
   engine,
   menu,
 }: EditStripProps) {
   const { labels } = texts;
-  const { pendingChanges } = toolbar;
+  const { pendingChanges, alsoRoles = [], alsoPages = [] } = toolbar;
   const alsoEveryone = audience.kind === "role" && toolbar.reachesEveryone;
-  /** Inside a widget: what it is called. */
-  const inside = toolbar.crumbs.length > 1 ? (toolbar.crumbs.at(-1)?.label ?? "") : undefined;
   const problem = structure?.problem;
   const inText = structure?.open === true;
+  const ofPage = inText && structure.view === "page";
+  /** Inside a widget: what it is called. The text of the whole page is of the page, wherever somebody asked for it. */
+  const inside = toolbar.crumbs.length > 1 && !ofPage ? (toolbar.crumbs.at(-1)?.label ?? "") : undefined;
   const version = views === undefined ? undefined : versionText(views, audience, texts);
   const apart = audience.kind === "everyone" ? (views?.rolesApart ?? []) : [];
   // Taken out of the only layout that has them: until Save they are under "Hidden" like the others, then nowhere.
@@ -177,18 +189,31 @@ export function EditStrip({
             : null}
           {apart.length === 0 ? null : ` ${filled(labels.rolesApart, { roles: apart.join(", ") })}`}
           {alsoEveryone ? ` ${texts.alsoEveryone.whoSees}` : null}
+          {alsoRoles.length === 0 ? null : ` ${filled(texts.alsoRoles.whoSees, { roles: alsoRoles.join(", ") })}`}
+          {ofPage && toolbar.everyVersion === "inside" ? ` ${texts.insideChanged}` : null}
+          {alsoPages.length === 0
+            ? null
+            : ` ${filled(texts.alsoPages, { pages: alsoPages.map((page) => pageTitle?.(page) ?? page).join(", ") })}`}
           {version === undefined ? null : <span data-testid="edit-banner-note"> {version}</span>}
         </span>
         <span>
-          <strong data-testid="pending-changes" aria-live="polite">
+          <strong
+            className={ofPage ? "ww-structure-changed" : undefined}
+            data-testid="pending-changes"
+            aria-live="polite"
+          >
             {changesText(pendingChanges, structure, texts)}
           </strong>{" "}
           <span className="ww-customize-quiet">
-            {!inText
-              ? labels.dragHint
-              : inside === undefined
-                ? labels.textHint
-                : filled(labels.textHintInside, { name: inside })}
+            {!inText ? (
+              labels.dragHint
+            ) : ofPage ? (
+              <span className="ww-structure-wide">{labels.wholePageHint}</span>
+            ) : inside === undefined ? (
+              labels.textHint
+            ) : (
+              filled(labels.textHintInside, { name: inside })
+            )}
             {/* Said only where it is so: a host that adds widgets at once does not give its session. */}
             {session === undefined ? null : ` ${labels.saveHint}`}
             {gone.length === 0 ? null : ` ${filled(labels.goneHint, { names: gone.join(", ") })}`}
@@ -273,7 +298,11 @@ export function EditStrip({
           <LockOutlined /> {texts.editLocks[lock]}
         </span>
       )}
-      {/* Always there while the text is: a line that comes and goes is not announced when it comes. */}
+      {/*
+       * Always there while the text is: one that comes and goes is not announced when it comes. As high as one line, so
+       * that the text under it stays where it is — but on a phone, where the text needs the room more. What is said at its
+       * line in the text is seen there, and heard here.
+       */}
       {inText ? (
         <span
           id={structure.problemId}
@@ -281,7 +310,14 @@ export function EditStrip({
           data-testid="page-structure-problem"
           role="status"
         >
-          {problem === undefined ? null : structureProblemText(problem, texts)}
+          {problem === undefined ? null : structure.problemLine === undefined ? (
+            structureProblemText(problem, texts)
+          ) : (
+            <>
+              {filled(labels.mistakeInLine, { line: String(structure.problemLine) })}{" "}
+              <span className="ww-structure-heard">{problemTextAtLine(problem, texts)}</span>
+            </>
+          )}
         </span>
       ) : null}
     </div>

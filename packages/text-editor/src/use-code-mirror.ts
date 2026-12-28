@@ -11,7 +11,7 @@
  *
  * What differs from `compareWith` is marked where it is (marks.ts), for as long as it differs, and the text opens on the
  * first of it: that is what somebody looks for. The same text can stand in a second view, the comparison side by side:
- * `editor` is what that one holds on to.
+ * `editor` is what that one holds on to. What the caller knows of the places of a JSON text is drawn there (places.ts).
  *
  * Tab is not taken: the keyboard leaves the editor as it leaves any field (doc/ADR/0026-customization-ux.md).
  */
@@ -26,7 +26,7 @@ import {
   syntaxHighlighting,
 } from "@codemirror/language";
 import { getOriginalDoc, originalDocChangeEffect } from "@codemirror/merge";
-import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
+import { highlightSelectionMatches, openSearchPanel } from "@codemirror/search";
 import {
   Annotation,
   ChangeSet,
@@ -42,6 +42,7 @@ import { EditorView, highlightActiveLine, keymap, lineNumbers, scrollPastEnd, Vi
 import { compareTexts } from "./compare-texts";
 import type { TextLanguage } from "./contracts";
 import type { TextLabels } from "./labels";
+import { find } from "./find";
 import { supportOf } from "./languages";
 import {
   changeMarks,
@@ -53,6 +54,17 @@ import {
   undoKeys,
   type Differences,
 } from "./marks";
+import {
+  pathAt,
+  placeAt,
+  places as textPlaces,
+  problemLine,
+  putAway,
+  tellNames,
+  tellProblem,
+  type TextPlaces,
+} from "./places";
+import { suggestions } from "./suggestions";
 import type { TextTestIds } from "./test-ids";
 import { useDifferences, type DifferencesState } from "./use-differences";
 
@@ -78,6 +90,10 @@ export interface CodeMirrorInput {
    * begins again there, or its key would bring the old text back as something newly typed.
    */
   undoneByCaller: boolean;
+  /** Why the text cannot be taken, in words: said at its place too, where the caller knows one. */
+  problem: string | undefined;
+  /** What the caller knows of the places of a JSON text. */
+  places: TextPlaces | undefined;
 }
 
 /** The editor, for a second view of its text. */
@@ -86,6 +102,8 @@ export interface EditorHandle {
   view: () => EditorView | undefined;
   /** Whatever is done in the text is done in `other` as well, until the function this returns is called. */
   follow: (other: EditorView) => () => void;
+  /** Find is opened, with the keyboard in its field. */
+  find: () => void;
   /** The other view is closed: the text shows where the caret went to meanwhile, and has the keyboard when nothing else has. */
   resume: () => void;
 }
@@ -215,12 +233,12 @@ export const tells = (other: () => EditorView | undefined): Extension =>
     }
   });
 
-/** A text's state with the caret on the first group that differs. */
-function onTheFirst(state: EditorState) {
-  const first = groupToShow(state);
-  return first === undefined
+/** A text's state with the caret where it opens: at a place, or on the first group that differs. */
+function opened(state: EditorState, { opensAt }: TextPlaces = {}) {
+  const at = (opensAt === undefined ? undefined : placeAt(state, opensAt)?.start) ?? groupToShow(state)?.fromB;
+  return at === undefined
     ? { state }
-    : { state: state.update({ selection: { anchor: first.fromB } }).state, scrollTo: inTheMiddle(first.fromB) };
+    : { state: state.update({ selection: { anchor: at } }).state, scrollTo: inTheMiddle(at) };
 }
 
 /** Where a text opens whose other one has only come now: at its first difference, as if it had been there before. */
@@ -230,6 +248,10 @@ export function openOnTheFirst(view: EditorView): void {
   view.dispatch({ selection: { anchor: first.fromB }, effects: inTheMiddle(first.fromB), annotations: asData });
 }
 
+/** The problem, where the caller knows its place. */
+const problemOf = ({ problem, places }: CodeMirrorInput) =>
+  problem === undefined || places?.problemAt === undefined ? undefined : { words: problem, at: places.problemAt };
+
 /** How soon it is looked again whether an input method is done, in milliseconds. */
 const LOOKS_AGAIN = 50;
 
@@ -238,7 +260,8 @@ export const news = (now: Differences) => (was: Differences | undefined) =>
   was?.count === now.count && was.current === now.current && was.undone === now.undone ? was : now;
 
 export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
-  const { value, compareWith, name, language, invalid, describedBy, testIds, undoneByCaller } = input;
+  const { value, compareWith, name, language, invalid, describedBy, testIds, undoneByCaller, problem, places } = input;
+  const names = places?.names;
   const compares = compareWith !== undefined;
   const parent = useRef<HTMLDivElement>(null);
   const drawn = useRef<{ view: EditorView; said: Compartment; past: Compartment } | undefined>(undefined);
@@ -252,9 +275,11 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
   const [told, tell] = useReducer((times: number) => times + 1, 0);
   /** … and up to which of these times it was looked at. */
   const answered = useRef(0);
+  /** Where the caret is, as it was told last. */
+  const caret = useRef<string | undefined>(undefined);
   // What the editor starts with and whom it tells, read when they are needed: a new function is no new editor.
   const latest = useRef(input);
-  useEffect(() => {
+  useLayoutEffect(() => {
     latest.current = input;
   });
 
@@ -262,7 +287,16 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
     if (parent.current === null) return undefined;
     const said = new Compartment();
     const past = new Compartment();
-    const { value, compareWith: original, testIds, comesIntoSight } = latest.current;
+    const { value, compareWith: original, testIds, comesIntoSight, places } = latest.current;
+    const tellCaret = (state: EditorState, byPerson: boolean) => {
+      const { onCaret } = latest.current.places ?? {};
+      if (onCaret === undefined) return;
+      const at = pathAt(state, state.selection.main.head);
+      const now = JSON.stringify([at, byPerson]);
+      if (caret.current === now) return;
+      caret.current = now;
+      onCaret(at, byPerson);
+    };
     const marked =
       !compares || original === undefined
         ? []
@@ -282,24 +316,35 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
         foldGutter(),
         past.of(history()),
         highlightActiveLine(),
-        highlightSelectionMatches(),
+        // Where a whole word is marked, the same word elsewhere is, too: marked spaces are no word.
+        highlightSelectionMatches({ wholeWords: true }),
         undoKeys(undo, redo),
-        keymap.of([...searchKeymap, ...defaultKeymap, ...historyKeymap, ...foldKeymap]),
+        find({ labels: () => latest.current.labels, places: () => latest.current.places, parts: testIds.parts }),
+        keymap.of([...defaultKeymap, ...historyKeymap, ...foldKeymap]),
         marked,
+        language === "json" ? textPlaces(() => latest.current.places, testIds.parts) : [],
+        places?.suggest === undefined ? [] : suggestions(() => latest.current.places?.suggest),
         said.of(attributes({ testId: testIds.text, ...latest.current })),
         tells(() => follower.current),
-        EditorView.updateListener.of(({ state, transactions }) => {
+        EditorView.updateListener.of(({ state, transactions, docChanged, selectionSet }) => {
           setDifferences(news(differencesIn(state)));
           const persons = transactions.filter(isPersons);
           if (persons.length > 0) touched.current = true;
+          if (docChanged || selectionSet) tellCaret(state, persons.length > 0);
           if (!persons.some((done) => done.docChanged)) return;
           latest.current.onChange(state.doc.toString());
           tell();
         }),
       ],
     });
-    const view = new EditorView({ parent: parent.current, ...onTheFirst(state) });
+    const named = state.update({ effects: tellNames(places?.names ?? []) }).state;
+    const folded = named.update({ effects: putAway(named, places?.foldedAtFirst ?? []) }).state;
+    const withProblem = folded.update({ effects: tellProblem(folded, problemOf(latest.current)) }).state;
+    const view = new EditorView({ parent: parent.current, ...opened(withProblem, places) });
     drawn.current = { view, said, past };
+    caret.current = undefined;
+    tellCaret(view.state, false);
+    latest.current.places?.onProblemLine?.(problemLine(view.state));
     return () => {
       drawn.current = undefined;
       view.destroy();
@@ -332,9 +377,21 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
       ...(answer ? { annotations: asAnswer, filter: false } : { annotations: asData }),
     });
     if (steps) view.dispatch({ effects: past.reconfigure(history()) });
-    if (nothingYet && !steps && !touched.current) openOnTheFirst(view);
+    if (nothingYet && !steps && !touched.current && latest.current.places?.opensAt === undefined) openOnTheFirst(view);
     return undefined;
   }, [value, compareWith, told, undoneByCaller]);
+
+  // Where the names and the problem stand now, in the text that was just put in.
+  useLayoutEffect(() => {
+    drawn.current?.view.dispatch({ effects: tellNames(names ?? []) });
+  }, [names]);
+  const at = places?.problemAt === undefined ? undefined : JSON.stringify(places.problemAt);
+  useLayoutEffect(() => {
+    const view = drawn.current?.view;
+    if (view === undefined) return;
+    view.dispatch({ effects: tellProblem(view.state, problemOf(latest.current)) });
+    latest.current.places?.onProblemLine?.(problemLine(view.state));
+  }, [problem, at, value]);
 
   // Also what a new editor is first told, so the count is right before anything is typed.
   useEffect(() => {
@@ -351,6 +408,9 @@ export function useCodeMirror(input: CodeMirrorInput): CodeMirrorState {
         return () => {
           follower.current = undefined;
         };
+      },
+      find: () => {
+        if (drawn.current !== undefined) openSearchPanel(drawn.current.view);
       },
       resume: () => {
         const current = drawn.current?.view;

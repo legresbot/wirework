@@ -9,6 +9,7 @@ import { ConfigProvider } from "antd";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { getPath } from "@wirework/schema";
 import { usePageToolbar, type EditTarget, type PageImportState } from "@wirework/builder";
+import { createStore } from "@wirework/store";
 import { CustomizeBar, type CustomizeBarProps } from "../customize-bar";
 import { DEFAULT_CUSTOMIZE_TEXTS } from "../customize-texts";
 import { useSaveGuard } from "../use-save-guard";
@@ -1255,6 +1256,16 @@ describe("cellTitle — a placed widget's name", () => {
     expect(cellTitle("greeting", { widget: "antd-label", viewModel }, read)).toBe("Night runs");
     const empty = { inputs: { text: "demo.empty" }, text: "Runs" };
     expect(cellTitle("greeting", { widget: "antd-label", viewModel: empty }, read)).toBe("Runs");
+  });
+
+  it("does not ask a store for a path that somebody is typing", () => {
+    const { get } = createStore({ demo: { name: "Night runs" } });
+    const called = (text: string) =>
+      cellTitle("greeting", { widget: "antd-label", viewModel: { inputs: { text }, text: "Runs" } }, get);
+    expect(["demo.name", "demo.nam", "demo.", "demo..name", "", "de mo"].map(called)).toEqual([
+      "Night runs",
+      ...Array.from({ length: 5 }, () => "Runs"),
+    ]);
   });
 
   it("is the id in words when it says nothing — and the kind of widget when the builder made the id", () => {

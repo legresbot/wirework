@@ -251,7 +251,9 @@ with `data-audience`, stands in the line's place:
   page once something inside one was changed (`sharedContentChanged`), and once
   a widget's form took a tab or a panel away (`sharedContentTaken`). The line
   under it says which. What is inside a card that this edit made locks nothing:
-  no other version has the card. What stands behind the arrow is a list
+  no other version has the card. The whole page's text can change the inside of a
+  card from the page, and in a role's edit too: then it is locked there as well
+  (ADR-0033). What stands behind the arrow is a list
   (`save-button.tsx`): another way to save would be one entry more. A host that
   gives the bar no `views` has Save alone.
 
@@ -288,6 +290,10 @@ owner decided what an edit for somebody does with that (26 December 2026):
   everyone's, four times: in the editor before anything is typed
   (`wiring-for-everyone`), in the strip, on Save ("Save for the admin role and
   everyone") and after it.
+- **In the whole page as text** (ADR-0033) an edit for everyone can also change
+  what a role has for itself. Each such role is then named in the strip, on Save
+  ("Save for everyone and the admin role") and after it. The strip also names
+  other pages that show a changed widget.
 
 ### One press is one change
 

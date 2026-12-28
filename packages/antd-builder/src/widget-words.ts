@@ -2,7 +2,7 @@
  * The words the add-widget card and the widget editor share (doc/ADR/0026-customization-ux.md "Adding a widget"):
  * a widget's name as a person reads it, and what the form still needs, said in the form's own section words.
  */
-import { isPlainObject } from "@wirework/schema";
+import { isPlainObject, storePathSchema } from "@wirework/schema";
 import type { AddLock, FormGap, LayoutLevel } from "@wirework/builder";
 
 /**
@@ -45,7 +45,9 @@ export function cellTitle(id: string, { widget, viewModel }: NamedCell, read?: (
     const path = Object.hasOwn(inputs, name) ? inputs[name] : undefined;
     if (typeof path !== "string") return [model[name]];
     // Data takes the setting's place — once there is some. Who gives no `read` cannot tell, and says neither.
-    return read === undefined ? [] : [read(path), model[name]];
+    if (read === undefined) return [];
+    // One that somebody is typing is no path yet: a store has no answer for it, and throws.
+    return storePathSchema.safeParse(path).success ? [read(path), model[name]] : [model[name]];
   }).find((words): words is string => typeof words === "string" && words.trim() !== "");
   const number = /^[a-z0-9]+-(\d+)$/.exec(id)?.[1];
   return said ?? (number === undefined ? widgetTitle(id) : `${widgetTitle(widget)} ${number}`);

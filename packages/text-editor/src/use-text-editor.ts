@@ -4,12 +4,19 @@
  * its own —, where a problem is said, what is said while there is no text to compare with, and the text's own line ends
  * (line-ends.ts).
  */
-import { useCallback, useId, useMemo, useState } from "react";
+import { useCallback, useId, useImperativeHandle, useMemo, useState, type ReactNode, type Ref } from "react";
 import type { TextLanguage } from "./contracts";
 import { DEFAULT_TEXT_LABELS, type TextLabels } from "./labels";
 import { endedWith, lineEndOf, plainEnds } from "./line-ends";
+import type { TextPlaces } from "./places";
 import { DEFAULT_TEST_IDS, type TextTestIds } from "./test-ids";
 import { useCodeMirror } from "./use-code-mirror";
+
+/** What a caller can ask of the editor. */
+export interface TextEditorControls {
+  /** Opens Find, as its key does. */
+  find: () => void;
+}
 
 export interface TextEditorProps {
   value: string;
@@ -39,6 +46,12 @@ export interface TextEditorProps {
    * this text's Undo begins again with such a value. Otherwise it still takes back what was typed before it, and only that.
    */
   undoneByCaller?: boolean | undefined;
+  /** What the caller knows of the places of a text in JSON: their names, what is folded, where the problem is. */
+  places?: TextPlaces | undefined;
+  /** What the caller says right above the text, under the line of its differences: about where the caret is, for one. */
+  above?: ReactNode;
+  /** For a button of the caller's: what the editor does when it is asked. */
+  controls?: Ref<TextEditorControls> | undefined;
   /** Words of the caller's own, over the defaults (English). */
   labels?: Partial<TextLabels> | undefined;
   testIds?: TextTestIds | undefined;
@@ -56,6 +69,8 @@ export function useTextEditor({
   comparison,
   comesIntoSight = false,
   undoneByCaller = false,
+  places,
+  controls,
   labels: own,
   testIds = DEFAULT_TEST_IDS,
 }: TextEditorProps) {
@@ -81,7 +96,11 @@ export function useTextEditor({
     testIds,
     comesIntoSight,
     undoneByCaller,
+    problem,
+    places,
   });
+
+  useImperativeHandle(controls, () => ({ find: editor.find }), [editor]);
 
   const [opened, setOpened] = useState(false);
   const compare = useCallback(() => setOpened(true), []);
