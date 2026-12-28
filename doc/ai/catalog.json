@@ -669,7 +669,7 @@
           "name": "items",
           "kind": "items",
           "required": false,
-          "description": "The crumbs, from the outermost to where one is; {name} in a label or an address is filled from values",
+          "description": "The crumbs, from the outermost to where one is; {name} in a label or an address is filled from values. A crumb's key is the name of the place it fills: a choice before it empties that place",
           "defaultValue": [
             {
               "key": "home",

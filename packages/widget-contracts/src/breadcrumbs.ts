@@ -30,7 +30,8 @@
  *   places, filled with the values AS THEY WOULD BE AFTER THE CHOICE — the
  *   new one, and nothing for the crumbs behind it: a run of Billing is not
  *   one of Shop. An option may have an address of its own (`href`), which
- *   wins.
+ *   wins. Nothing for a crumb is nothing at its KEY: name a crumb as the place
+ *   it fills (`run` for "Run {run}"), or a choice before it leaves the old run.
  * - A crumb with `choice` AND `href` is both: its name is the link, and an
  *   arrow beside it opens the choice. Without `href` the whole crumb opens it.
  * - The widget only says what the user did. `selected` — go there: a link was
@@ -307,7 +308,7 @@ export const breadcrumbsContract = defineContract({
         { key: "here", label: "Here" },
       ])
       .describe(
-        "The crumbs, from the outermost to where one is; {name} in a label or an address is filled from values",
+        "The crumbs, from the outermost to where one is; {name} in a label or an address is filled from values. A crumb's key is the name of the place it fills: a choice before it empties that place",
       ),
     placeholder: z.string().min(1).default("Select…").describe("Shown at a choice while nothing is chosen"),
   }),

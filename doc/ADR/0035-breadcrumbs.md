@@ -81,7 +81,8 @@ behind a name, and people look for it there.
 - **Where a choice leads** is said once, on the crumb: `to`, an address
   with a place for the value. It is filled with the values as they are
   after the choice, and with nothing for the crumbs behind it: a run of
-  Billing is none of Shop. An option's own `href` wins. An option that
+  Billing is none of Shop. So a crumb's key is the name of the place it
+  fills. An option's own `href` wins. An option that
   should lead somewhere and has no usable address is disabled.
 - **A link and a choice.** With `choice` and `href` the name is a link,
   and an arrow beside it opens the list. Without `href` the whole crumb

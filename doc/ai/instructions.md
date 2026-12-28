@@ -533,7 +533,7 @@ A line of small links that says where one is; a crumb can be a choice, for examp
 **Settings** (the template's other keys):
 
 - `label` — text, default "Breadcrumbs" — The accessible name of the navigation
-- `items` — a list of { key, label, icon, href, choice, to, options }, default [{"key":"home","label":"Home","href":"/"},{"key":"here","label":"Here"}] — The crumbs, from the outermost to where one is; {name} in a label or an address is filled from values
+- `items` — a list of { key, label, icon, href, choice, to, options }, default [{"key":"home","label":"Home","href":"/"},{"key":"here","label":"Here"}] — The crumbs, from the outermost to where one is; {name} in a label or an address is filled from values. A crumb's key is the name of the place it fills: a choice before it empties that place
 - `placeholder` — text, default "Select…" — Shown at a choice while nothing is chosen
 
 **A template that works:**

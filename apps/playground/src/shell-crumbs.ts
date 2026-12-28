@@ -20,7 +20,7 @@ const LINES: Partial<Record<PageRoute["page"], CrumbLine>> = {
   run: {
     items: [
       { key: "runs", label: "Pagination", href: "/demo/pagination" },
-      { key: "run", label: "Run {runId}" },
+      { key: "runId", label: "Run {runId}" },
     ],
   },
   applications: {

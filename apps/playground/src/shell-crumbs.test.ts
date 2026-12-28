@@ -43,6 +43,15 @@ describe("crumbsAt", () => {
     expect(texts("/demo/runs/100%")).toEqual(["Pagination", "Run 100%"]);
   });
 
+  it("names a crumb as the place it fills, so that a choice before it empties that place", () => {
+    for (const { path } of PAGE_ROUTES) {
+      for (const { key, label } of crumbsAt(path).items) {
+        const places = [...label.matchAll(/\{(\w+)\}/g)].map(([, name]) => name);
+        if (places.length > 0) expect(places, path).toContain(key);
+      }
+    }
+  });
+
   it("leads only to pages there are, and an application to the same place of another one", () => {
     const shown = PAGE_ROUTES.flatMap(({ path }) => lineAt(path.replace(/:\w+\??/g, "1")));
     const addresses = shown.flatMap((crumb) => [
