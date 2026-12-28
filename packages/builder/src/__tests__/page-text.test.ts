@@ -464,6 +464,38 @@ describe("what a text cannot say", () => {
     });
   });
 
+  it("… nor a widget's that only another version or a role shows", () => {
+    const source = trees();
+    (source.viewModels.pages["demo"]?.["compact"] as Loose).cells.push(cellOf("card2", "box", "widgets.demo.card2"));
+    (source.viewModels.widgets["demo"] as Loose).card2 = {
+      default: { title: "Second", content: list(cellOf("deep", "counter", "widgets.demo.deep")) },
+    };
+    (source.viewModels.widgets["demo"] as Loose).deep = { default: counting("Deep") };
+    const gone = { fault: { kind: "details-gone" } };
+    const saved = { saved: source };
+    const audit = (file: Loose) => inText(file.roles.admin.templates.admin, "audit");
+    expect(problemOf(saved, (file) => delete audit(file).templates)).toMatchObject({
+      ...gone,
+      at: ["roles", "admin", "templates", "admin", "cells", 1],
+    });
+    const second = (file: Loose) => inText(file.templates.compact, "card2");
+    expect(problemOf(saved, (file) => delete second(file).templates)).toMatchObject({ ...gone, cell: "card2" });
+    expect(problemOf(saved, (file) => delete second(file).templates.default.content.cells[0].templates)).toMatchObject({
+      ...gone,
+      cell: "deep",
+    });
+    // Moved inside its version it is the same cell.
+    expect(
+      problemOf(saved, (file) => {
+        delete audit(file).templates;
+        file.roles.admin.templates.admin.cells.reverse();
+      }),
+    ).toMatchObject(gone);
+    // Taken out where its details stood, it stays where another version shows it.
+    const { next } = edited(saved, (file) => (file.templates.default.cells = []));
+    expect((next.viewModels.widgets["demo"] as Loose).title).toEqual({ default: levelled("Level") });
+  });
+
   it("__proto__, wherever it stands", () => {
     const { read, text } = opened(EVERYONE);
     const slipped = text.replace('"label": "Level"', '"__proto__": { "label": "Level" }');

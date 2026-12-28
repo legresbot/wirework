@@ -22,6 +22,7 @@ import {
 } from "@wirework/schema";
 import {
   errorText,
+  heldAt,
   importPageFile,
   layoutsOf,
   layoutsSetInside,
@@ -33,7 +34,9 @@ import {
   pageFileModels,
   resolveTemplate,
   shownView,
+  startsWith,
   validateViewModels,
+  valueAt,
   type FilePath,
   type PageVersion,
 } from "@wirework/engine";
@@ -146,20 +149,11 @@ function placesIn(file: Record<string, unknown>): Places {
   return { details, cells };
 }
 
-const startsWith = (path: FilePath, start: FilePath): boolean => start.every((step, index) => path[index] === step);
 /** Where a version stands in a page file. */
 export const versionPlace = ({ view, role }: PageVersion): FilePath =>
   role === undefined ? ["templates", view] : ["roles", role, "templates", view];
 
 /* ---- what differs ---- */
-
-const heldAt = (holder: unknown, key: string | number): unknown =>
-  Array.isArray(holder)
-    ? holder[Number(key)]
-    : isPlainObject(holder) && Object.hasOwn(holder, key)
-      ? holder[key]
-      : undefined;
-const valueAt = (root: unknown, path: FilePath): unknown => path.reduce<unknown>(heldAt, root);
 
 /** The tree with a value at a path of keys, whatever signs a key has; `undefined` takes the key away. */
 function put(holder: unknown, [key, ...rest]: readonly string[], value: unknown): unknown {
@@ -442,6 +436,13 @@ export function pageTextReader(input: PageTextInput): PageTextReader {
   const already = (same: string): boolean =>
     (wrong ??= new Set(pageFileFindings(ruled, own).map((finding) => finding.same))).has(same);
   const held = new Set(own === undefined ? [] : pageFileModels(own));
+  let where: Places["details"] | undefined;
+  /** Whether it is the cell that has its widget's details in the page's own text: the same one of the same version. */
+  const carried = ({ id, model }: CellBase, at: FilePath): boolean => {
+    const was = (where ??= placesIn(own ?? {}).details).get(model)?.slice(0, -1);
+    if (was === undefined || !startsWith(at, was.slice(0, was[0] === "roles" ? 4 : 2))) return false;
+    return valueAt(own, [...was, "id"]) === id;
+  };
   let warned: ReadonlySet<string> | undefined;
   let out: readonly string[] | undefined;
 
@@ -470,7 +471,7 @@ export function pageTextReader(input: PageTextInput): PageTextReader {
       ({ cell, at }) =>
         held.has(cell.model) &&
         !places.details.has(cell.model) &&
-        (startsWith(at, home) || Object.hasOwn(own.widgets, cell.model)),
+        (startsWith(at, home) || Object.hasOwn(own.widgets, cell.model) || carried(cell, at)),
     );
     if (bare !== undefined) return refused({ kind: "details-gone" }, bare.at, bare.cell.id);
 

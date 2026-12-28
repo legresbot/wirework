@@ -3,6 +3,7 @@
  * have on the page, its versions and what each role sees by what the bar calls them, and which of these are put away
  * when the text opens. The text itself holds none of these words. Loaded with the editor.
  */
+import { startsWith } from "@wirework/engine";
 import { cellBaseSchema, isPlainObject } from "@wirework/schema";
 import type { CellBase } from "@wirework/schema";
 import type { PlaceName, TextPath } from "@wirework/text-editor/components";
@@ -134,8 +135,6 @@ export function namesIn({ widgets, parts }: ReadPage, words: NamingWords): Place
     })),
   ];
 }
-
-const startsWith = (path: TextPath, start: TextPath): boolean => start.every((step, index) => path[index] === step);
 
 /** What is put away when the text opens: every version and every role but the one that is changed. */
 export const putAwayFirst = ({ parts }: ReadPage, changed: TextPath): TextPath[] =>

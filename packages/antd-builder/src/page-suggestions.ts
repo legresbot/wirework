@@ -4,11 +4,11 @@
  * they are given, the checks of a condition, and the paths of the page's data. All of it is read from the application's
  * catalog and its store: nothing is offered that is not there, and nothing that another page made for itself. Pure.
  */
-import { compatibleStorePaths, isForPage, type CatalogEvent, type CatalogField } from "@wirework/engine";
+import { compatibleStorePaths, isForPage, valueAt, type CatalogEvent, type CatalogField } from "@wirework/engine";
 import { isPlainObject, storePathSchema, type ReadableStore } from "@wirework/schema";
 import type { Suggestion, TextPath, TextPlaces } from "@wirework/text-editor/components";
 import { filled } from "./customize-texts";
-import { spotOf, valueAt } from "./page-spot";
+import { spotOf } from "./page-spot";
 import { PAGE_EVENTS, sentence, valueWords, type KnownParts } from "./page-words";
 import type { ReadPage } from "./read-page";
 import type { StructureLabels } from "./structure-texts";

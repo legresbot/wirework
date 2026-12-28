@@ -3,7 +3,7 @@
  * which part of what that widget reads, does and is set to. The words about the caret (page-words.ts) and what is
  * offered while somebody types (page-suggestions.ts) both go by it.
  */
-import { isPlainObject } from "@wirework/schema";
+import { startsWith, valueAt } from "@wirework/engine";
 import type { TextPath } from "@wirework/text-editor/components";
 import type { PlacedWidget, ReadPage } from "./read-page";
 
@@ -23,20 +23,6 @@ export interface Spot {
   details: DetailsSpot | undefined;
   /** The role whose part of the page it is in. */
   role: string | undefined;
-}
-
-export const startsWith = (path: TextPath, start: TextPath): boolean =>
-  start.length <= path.length && start.every((step, index) => path[index] === step);
-
-/** What the text says at a place; undefined where it says nothing. */
-export function valueAt(value: unknown, path: TextPath): unknown {
-  let held = value;
-  for (const step of path) {
-    if (Array.isArray(held) && typeof step === "number") held = held[step];
-    else if (isPlainObject(held) && Object.hasOwn(held, step)) held = held[step];
-    else return undefined;
-  }
-  return held;
 }
 
 /** The widget whose place is the innermost around a path. */

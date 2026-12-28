@@ -9,6 +9,7 @@
 import { isPlainObject, pageEvents, whenSchema } from "@wirework/schema";
 import {
   createPredicates,
+  valueAt,
   whenText,
   type Catalog,
   type CatalogAction,
@@ -18,7 +19,7 @@ import {
 } from "@wirework/engine";
 import type { TextPath } from "@wirework/text-editor/components";
 import { filled, viewTitle } from "./customize-texts";
-import { spotOf, valueAt, type DetailsSpot, type Spot } from "./page-spot";
+import { spotOf, type DetailsSpot, type Spot } from "./page-spot";
 import { nameOf, type NamingWords, type PlacedWidget, type ReadPage } from "./read-page";
 import type { StructureLabels } from "./structure-texts";
 import { widgetTitle } from "./widget-words";

@@ -4,9 +4,9 @@
  */
 import { describe, expect, it } from "vitest";
 import { DEFAULT_TEXT_LABELS } from "@wirework/text-editor/components";
+import { valueAt } from "@wirework/engine";
 import { isPlainObject } from "@wirework/schema";
 import { createStore } from "@wirework/store";
-import { valueAt } from "../page-spot";
 import { suggestionsAt, type SuggestionInput } from "../page-suggestions";
 import { NOTHING_KNOWN } from "../page-words";
 import { readPage } from "../read-page";

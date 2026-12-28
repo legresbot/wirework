@@ -6,7 +6,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_TEXT_LABELS } from "@wirework/text-editor/components";
 import { DEFAULT_CUSTOMIZE_TEXTS, textsOf } from "../customize-texts";
-import { valueAt } from "../page-spot";
 import { NOTHING_KNOWN, placeWords, storedWords, type KnownParts } from "../page-words";
 import { DEFAULT_STRUCTURE_LABELS } from "../structure-texts";
 import { cellTitle } from "../widget-words";
@@ -195,12 +194,6 @@ describe("what is in no widget", () => {
     expect(at("roles/admin/viewCells/admin/go/settings/default/wide").part?.says).toBe("true or false.");
     expect(at("widgets/widgets.lost/spare/label")).toMatchObject({ title: "Lost", part: { says: "What it says." } });
   });
-});
-
-it("finds what the text says, and nothing that only an object of the language has", () => {
-  expect(valueAt({ a: [{ b: 1 }] }, ["a", 0, "b"])).toBe(1);
-  expect(valueAt({ a: {} }, ["a", "constructor"])).toBeUndefined();
-  expect(valueAt({ a: [1] }, ["a", "length"])).toBeUndefined();
 });
 
 describe("what stands at a store path now", () => {
