@@ -122,6 +122,23 @@ Feature: Customizing a page — one bar, plain words, nothing lost without askin
     And I discard the changes
     Then the "pagination" page is shown
 
+  # Every step in the menu starts a page over, also the one that is shown: inside a card its entry looks like a way back.
+  Scenario: The menu's entry for the page one is on asks before it starts the page over
+    Given I open the "settings" page
+    When I edit the page
+    And I edit the content of the cell "card-preferences"
+    And I remove the cell "date-report-day"
+    And I press "settings" in the menu
+    Then I am asked to discard the unsaved changes
+    When I keep editing
+    Then the breadcrumb reads "Settings › Preferences"
+    And the edit banner counts 1 change
+    When I press "settings" in the menu
+    And I discard the changes
+    Then there is no breadcrumb
+    And there is no edit banner
+    And the "settings" page is shown
+
   Scenario: Signing in as somebody else with unsaved changes asks first
     Given I open the "settings" page
     When I edit the page

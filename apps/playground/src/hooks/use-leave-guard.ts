@@ -1,10 +1,12 @@
 /**
  * What ends an edit from OUTSIDE the customize bar asks first, as the bar does (doc/ADR/0026-customization-ux.md):
- * leaving the page — the menu, Back, a link — while the layout holds unsaved changes is held by the router until
- * the person answers; "Sign in as" goes through `guarded`. The question is the antd builder's own; `asText`: the edit
- * shows the page's structure as text.
+ * a navigation — the menu, Back, a link — while there are unsaved changes is held by the router until the person
+ * answers. Also one to the page that is shown: every navigation opens a visit anew (host/router.tsx). (The levels
+ * inside a page never reach the router: host/inside-history.ts.) "Sign in as" goes through `guarded`, which ends the
+ * edit once it is answered, so that the navigation that follows asks nothing more. The question is the antd builder's
+ * own; `asText`: the edit shows the page's structure as text.
  */
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useBlocker } from "react-router";
 import type { PageToolbarState } from "@wirework/builder";
 import { DEFAULT_CUSTOMIZE_TEXTS, useDiscardGuard, type DiscardGuard } from "@wirework/antd-builder";
@@ -15,16 +17,14 @@ export interface LeaveGuard extends DiscardGuard {
 }
 
 export function useLeaveGuard(
-  toolbar: Pick<PageToolbarState, "editing" | "pendingChanges" | "changedIn">,
+  toolbar: Pick<PageToolbarState, "editing" | "pendingChanges" | "changedIn" | "cancel">,
   asText: boolean,
 ): LeaveGuard {
   const guard = useDiscardGuard(toolbar, DEFAULT_CUSTOMIZE_TEXTS, asText);
-  const unsaved = toolbar.editing && toolbar.pendingChanges > 0;
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) => unsaved && currentLocation.pathname !== nextLocation.pathname,
-  );
+  const { editing, pendingChanges, cancel } = toolbar;
+  const blocker = useBlocker(editing && pendingChanges > 0);
   // Asked ONCE per navigation held: a render while the question is open asks nothing more.
-  const { ask } = guard;
+  const { ask, guarded } = guard;
   const asked = useRef(false);
   useEffect(() => {
     if (blocker.state !== "blocked") {
@@ -35,5 +35,13 @@ export function useLeaveGuard(
     asked.current = true;
     ask(blocker.proceed, blocker.reset);
   }, [blocker, ask]);
-  return { ...guard, asking: blocker.state !== "unblocked" };
+  const ending = useCallback(
+    (action: () => void) =>
+      guarded(() => {
+        if (editing) cancel();
+        action();
+      }),
+    [guarded, editing, cancel],
+  );
+  return { ...guard, guarded: ending, asking: blocker.state !== "unblocked" };
 }

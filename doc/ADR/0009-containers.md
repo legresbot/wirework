@@ -197,6 +197,9 @@ every layout inside its containers are ONE edit:
   level and lets its router hear of none, because every navigation the
   router knows of opens the page anew. Loaded again inside a container, the
   page opens at its start, as after any reload.
+- Opening the page that is shown once more, by its own entry in the demo's
+  menu, starts it over and ends the edit, so it asks first too: inside a
+  container that entry looks like the way back.
 
 ### A layout's engine
 
