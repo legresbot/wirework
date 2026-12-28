@@ -1,6 +1,7 @@
 /** Page layout: the engine and view in use, cells and their placement, the edit session (drag, resize, save, cancel). */
 import { expect, type Page } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
+import { barBottom } from "../support/breadcrumbs";
 import { discardingChanges } from "../support/customize";
 import { dragBetween, dragOnto, dragToPart, gridItem, settledBox } from "../support/grid";
 import { cell, live } from "../support/page";
@@ -274,6 +275,12 @@ When("I go back with the button {string}", async ({ page }, name: string) => {
 
 Then("the button {string} is in the window", async ({ page }, name: string) => {
   await expect(page.getByTestId("layout-way").getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+});
+
+/** Not behind it, and with nothing of the page between the two. */
+Then("the line of the way back stands right under the bar", async ({ page }) => {
+  const under = async () => ((await page.getByTestId("layout-way").boundingBox())?.y ?? NaN) - (await barBottom(page));
+  await expect.poll(under).toBe(0);
 });
 
 Then("the way back holds the keyboard's focus", async ({ page }) => {

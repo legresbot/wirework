@@ -222,11 +222,13 @@ Feature: Containers — a card that holds other widgets
     Then the breadcrumb reads "Settings › Preferences › Card 1"
     When I scroll to the end of the page
     Then the button "Back to Preferences" is in the window
+    And the line of the way back stands right under the bar
     # The strip is scrolled away, so the line says what waits to be saved.
     And the line of the way back counts 1 change
     When the browser window is 390 pixels wide
     And I scroll to the end of the page
     Then the button "Back to Preferences" is in the window
+    And the line of the way back stands right under the bar
     When I follow the breadcrumb "Settings"
     Then there is no breadcrumb
     And the container "custom-1" holds the cells "date-report-day"
