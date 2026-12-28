@@ -65,6 +65,9 @@ export interface HostProps {
   roles?: readonly string[];
   canEdit?: boolean;
   staysInside?: boolean;
+  /** An administrator's edit: the text of the page can be the whole page. */
+  wholePage?: boolean;
+  rewires?: boolean;
 }
 
 export const registry = registryWith(counter, box, shelf);

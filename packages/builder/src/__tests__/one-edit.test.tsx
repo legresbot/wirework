@@ -4,7 +4,7 @@
  * each layout is counted against itself as it is saved; Undo leads to where a change was made; a layout that is gone
  * leads up; and nobody may do more on two levels than on one.
  */
-import { act } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { getPath } from "@wirework/schema";
 import type { EditableTrees } from "../use-commit";
@@ -757,6 +757,78 @@ describe("somebody else saves while a widget is out, or was put back by the text
       expect(save()).toBe("unchanged");
     },
   );
+});
+
+describe("the text of the whole page, on whatever level somebody is", () => {
+  const page = async (props: Partial<HostProps> = {}) => {
+    const one = host({ target: "base", wholePage: true, rewires: true, ...props });
+    one.begin();
+    await waitFor(() => expect(one.now().structure.wholePage).toBe("offered"));
+    return one;
+  };
+  type Page = Awaited<ReturnType<typeof page>>;
+  const type = ({ now }: Page, from: string, to: string) => {
+    act(() => now().structure.showView("page"));
+    expect(now().structure.text).toContain(from);
+    act(() => now().structure.change(now().structure.text.replace(from, to)));
+    expect(now().structure.problem).toBeUndefined();
+  };
+
+  it("is a change of the page: said to be there, also while it is typed, and Undo and Redo lead there", async () => {
+    const one = await page();
+    one.into("outer");
+    one.change(list(placed("middle")));
+    type(one, '"label": "Top"', '"label": "Typed"');
+    expect([one.waiting(), one.names()]).toEqual([2, ["the page", "outer"]]);
+    act(() => one.now().structure.showView("layout"));
+    expect([one.waiting(), one.names(), one.now().at]).toEqual([2, ["the page", "outer"], "outer"]);
+    act(() => one.now().structure.undo());
+    expect([one.waiting(), one.names(), one.now().at]).toEqual([1, ["outer"], undefined]);
+    one.into("outer");
+    act(() => one.now().structure.redo());
+    expect([one.waiting(), one.now().at]).toEqual([2, undefined]);
+  });
+
+  it("goes along to another level, and a change that it undoes there is none any more", async () => {
+    const one = await page();
+    one.into("outer");
+    one.change(list(placed("middle")));
+    act(() => one.now().structure.showView("page"));
+    act(() => one.now().structure.change(` ${one.now().structure.savedText}`));
+    expect([one.waiting(), one.names()]).toEqual([0, []]);
+    one.up();
+    expect([one.now().structure.view, one.now().at, one.waiting()]).toEqual(["page", undefined, 0]);
+    expect(one.save()).toBe("unchanged");
+  });
+
+  /** Somebody else takes the box "Outer" off the page. */
+  const withoutOuter = (one: Page) => {
+    const theirs = nested();
+    theirs.viewModels.pages["demo"] = { default: list(placed("top"), placed("shelf", "shelf")) };
+    one.given({ target: "base", wholePage: true, rewires: true, trees: theirs });
+  };
+
+  it("with a mistake it is of the page too, and stays there when somebody else takes away the widget one is in", async () => {
+    const one = await page();
+    one.into("outer");
+    act(() => one.now().structure.showView("page"));
+    act(() => one.now().structure.change("{"));
+    expect([one.waiting(), one.names()]).toEqual([1, ["the page"]]);
+    withoutOuter(one);
+    expect([one.now().at, one.now().structure.text, one.now().structure.place.lost]).toEqual([undefined, "{", 0]);
+    expect(one.now().structure.problem).toEqual({ kind: "page-changed" });
+  });
+
+  it("is not lost with the widget it was typed in: somebody else took that off the page", async () => {
+    const one = await page();
+    one.into("outer");
+    type(one, '"label": "Top"', '"label": "Typed"');
+    act(() => one.now().structure.goBack());
+    withoutOuter(one);
+    expect([one.now().at, one.now().structure.place.lost, one.waiting()]).toEqual([undefined, 0, 1]);
+    expect(one.save()).toBe("committed");
+    expect(getPath(one.now().stored.viewModels, "widgets.team.top.default.label")).toBe("Typed");
+  });
 });
 
 describe("what every version of the shared page has, and no new one can have alone", () => {

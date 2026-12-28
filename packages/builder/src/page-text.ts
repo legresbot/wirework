@@ -372,9 +372,19 @@ function layoutPlace(ctx: EditContext, source: EditableTrees): readonly string[]
 }
 
 /** The changes as an edit of the page, and as one that leaves its shown layout as it is. */
-function opsOf(ctx: EditContext, changes: readonly Change[], brought: readonly string[]): { op: Op; beside: Op } {
-  const tidy = (before: EditableTrees, after: EditableTrees) =>
-    ctx.target === "base" ? withoutOrphans(ctx, before, after) : after;
+function opsOf(ctx: EditContext, changes: readonly Change[]): { op: Op; beside: Op } {
+  const models = new Set(changes.flatMap(({ model }) => model ?? []));
+  const tidy = (before: EditableTrees, after: EditableTrees): EditableTrees => {
+    // Details of a widget that is nowhere on the page are nobody's: it came with the layout that is left out, or somebody
+    // else took it off the page meanwhile.
+    const written = [...models].filter((model) => getPath(before.viewModels, model) === undefined);
+    const used = written.length === 0 ? undefined : referencedModels(ctx, after);
+    const next = written
+      .filter((model) => used?.has(model) !== true)
+      .reduce((tree, model) => put(tree, model.split("."), undefined) as ViewModels, after.viewModels);
+    const trees = { ...after, viewModels: next };
+    return ctx.target === "base" ? withoutOrphans(ctx, before, trees) : trees;
+  };
   return {
     op: (source, past = [source]) => tidy(source, applied(changes, source, past)),
     beside: (source, past = [source]) => {
@@ -382,18 +392,7 @@ function opsOf(ctx: EditContext, changes: readonly Change[], brought: readonly s
       const [was, is] = [layoutPlace(ctx, source), layoutPlace(ctx, next)];
       if (was === undefined || is === undefined || was.join("\n") !== is.join("\n")) return tidy(source, next);
       const layout = valueAt(source.viewModels, was);
-      const kept = { ...next, viewModels: put(next.viewModels, was, layout) as ViewModels };
-      // A widget that came with the layout is nobody's without it.
-      const used = referencedModels(ctx, kept);
-      const left = brought.filter((model) => !used.has(model));
-      return tidy(
-        source,
-        applied(
-          left.map((model) => ({ path: model.split("."), before: undefined, value: undefined })),
-          kept,
-          past,
-        ),
-      );
+      return tidy(source, { ...next, viewModels: put(next.viewModels, was, layout) as ViewModels });
     },
   };
 }
@@ -548,7 +547,7 @@ export function pageTextReader(input: PageTextInput): PageTextReader {
     });
     // The text is of the page, wherever in it somebody is.
     const view = shownView(shown.viewModels, layersOf(ctx, shown), page);
-    const { op, beside } = opsOf({ ...ctx, at: undefined, view }, typed, [...new Set(brought)]);
+    const { op, beside } = opsOf({ ...ctx, at: undefined, view }, typed);
     const next = op(shown, past);
 
     if (role !== undefined) {

@@ -59,6 +59,14 @@ const trees = (): EditableTrees => ({
   userViewModels: {},
 });
 
+/** The same page with every widget a builder's: one that is on no page goes with what it says. */
+const built = (): EditableTrees =>
+  JSON.parse(
+    JSON.stringify(trees())
+      .replaceAll("widgets.demo.", "widgets.custom.")
+      .replace('"widgets":{"demo":', '"widgets":{"custom":'),
+  ) as EditableTrees;
+
 interface Props {
   target: EditTarget;
   trees: EditableTrees;
@@ -316,6 +324,72 @@ describe("two texts of one edit", () => {
     act(() => expect(structure().save()).toBe("committed"));
     const { one, inside } = committed().widgets.demo;
     expect([one.default.label, inside.default.label]).toEqual(["Mine", "Theirs"]);
+  });
+
+  it("regression: what a text puts back is as it is stored by now, not as it was when it was typed", async () => {
+    const theirs = built();
+    const { one, card } = (theirs.viewModels as Loose).widgets.custom;
+    one.default.label = "Theirs";
+    card.default.content.cells.push(cell({ id: "again", model: "widgets.custom.inside" }));
+    /** What is saved once each of these was typed, taken to the page, and then somebody else saved theirs. */
+    const saved = async (
+      first: ((page: ReturnType<typeof setup>) => void) | undefined,
+      ...texts: ((said: Loose) => void)[]
+    ) => {
+      const page = setup({ trees: built() });
+      await page.begin();
+      first?.(page);
+      for (const text of texts) {
+        page.type(text);
+        expect(page.structure().problem).toBeUndefined();
+        act(() => page.structure().goBack());
+        act(() => page.structure().show());
+      }
+      page.rerender({ ...page.props, trees: theirs });
+      act(() => expect(page.structure().save()).toBe("committed"));
+      return page.committed().widgets.custom;
+    };
+    const cells = (said: Loose) => said.templates.default.cells;
+    let out: Loose;
+    const takeOut = (index: number) => (said: Loose) => ([out] = cells(said).splice(index, 1));
+    const putBack = (index: number) => (said: Loose) => cells(said).splice(index, 0, out);
+    const other = (said: Loose) => (labelOf(said, 1).title = "Mine");
+
+    // A word changed and changed back; a widget taken out and in again.
+    const word = (label: string) => (said: Loose) => (labelOf(said).label = label);
+    const typed = await saved(undefined, word("x"), (said) => [word("One")(said), other(said)]);
+    expect([typed.one.default.label, typed.card.default.title]).toEqual(["Theirs", "Mine"]);
+    const again = await saved(undefined, takeOut(0), (said) => [putBack(0)(said), other(said)]);
+    expect([again.one.default.label, again.card.default.title]).toEqual(["Theirs", "Mine"]);
+    // … and one that this edit had set something in before: with that, and with what they did.
+    const named = await saved(
+      ({ editing }) => {
+        act(() => editing().selectCell("card"));
+        const { editingCell } = editing();
+        if (editingCell === undefined) throw new Error("no form");
+        act(() => editing().saveWidget(editingCell, { inputs: {}, on: {} }, { title: "Mine" }));
+      },
+      takeOut(1),
+      putBack(1),
+    );
+    expect(named.card.default.title).toBe("Mine");
+    expect(named.card.default.content.cells.map(({ id }: Loose) => id)).toEqual(["inside", "again"]);
+  });
+
+  it("regression: writes nothing about a widget that somebody else took off the page meanwhile", async () => {
+    const { begin, type, structure, rerender, props, committed } = setup({ trees: built() });
+    await begin();
+    type((said) => [(labelOf(said).label = "Mine"), (labelOf(said, 1).title = "Mine")]);
+    act(() => structure().goBack());
+    const theirs = built();
+    const { pages, roles, widgets } = theirs.viewModels as Loose;
+    pages.demo.default.cells.shift();
+    roles.admin.pages.demo.templates.admin.cells = [];
+    delete widgets.custom.one;
+    rerender({ ...props, trees: theirs });
+    act(() => expect(structure().save()).toBe("committed"));
+    const { card, one } = committed().widgets.custom;
+    expect([card.default.title, one]).toEqual(["Mine", undefined]);
   });
 
   it("a widget that the text adds goes by another id when somebody else took that one meanwhile", async () => {
