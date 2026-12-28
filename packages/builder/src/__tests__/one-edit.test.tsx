@@ -4,147 +4,12 @@
  * each layout is counted against itself as it is saved; Undo leads to where a change was made; a layout that is gone
  * leads up; and nobody may do more on two levels than on one.
  */
-import { useState } from "react";
-import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
-import { z } from "zod";
-import {
-  getPath,
-  NO_EVENTS,
-  pageViewModelSchema,
-  widgetBindingsSchema,
-  type AnyWidgetDefinition,
-} from "@wirework/schema";
-import { DEFAULT_BUILDER_NAMING } from "../use-builder";
-import type { Commit, EditableTrees } from "../use-commit";
-import type { EditTarget } from "../page-edits";
-import { useLayoutNavigation } from "../use-layout-navigation";
-import { usePageEditing } from "../use-page-editing";
-import { usePageStructure } from "../use-page-structure";
-import type { SaveOutcome } from "../use-page-editing";
-import { actions, box, cell, counter, enginesWith, gridEngine, listEngine, registryWith } from "./fixtures";
-
-/** Tabs: a list of layouts, each with a label. */
-const shelf: AnyWidgetDefinition = {
-  type: "shelf",
-  io: { inputs: {} },
-  events: NO_EVENTS,
-  viewModel: widgetBindingsSchema({ inputs: {} }, NO_EVENTS).extend({
-    tabs: z.array(z.object({ label: z.string(), content: pageViewModelSchema.optional() })).default([]),
-  }),
-  contains: ["tabs"],
-  component: () => null,
-};
-
-const placed = (id: string, widget = "counter") => cell({ id, widget, model: `widgets.team.${id}` });
-const list = (...cells: ReturnType<typeof placed>[]) => ({ engine: "list", cells });
-const count = (label: string) => ({
-  default: { inputs: { value: "demo.count" }, on: { changed: [{ set: "demo.count" }] }, label },
-});
-
-/** The page: "Top", the box "Outer" with "Middle" and the box "Deep" with "Bottom" in it, and a shelf with two tabs. */
-const nested = (): EditableTrees => ({
-  viewModels: {
-    pages: { demo: { default: list(placed("top"), placed("outer", "box"), placed("shelf", "shelf")) } },
-    widgets: {
-      team: {
-        top: count("Top"),
-        outer: { default: { title: "Outer", content: list(placed("middle"), placed("deep", "box")) } },
-        middle: count("Middle"),
-        deep: { default: { title: "Deep", content: list(placed("bottom")) } },
-        bottom: count("Bottom"),
-        shelf: {
-          default: {
-            tabs: [
-              { label: "Runs", content: list(placed("run")) },
-              { label: "", content: list() },
-            ],
-          },
-        },
-        run: count("Run"),
-      },
-    },
-  },
-  userViewModels: {},
-});
-
-interface HostProps {
-  trees: EditableTrees;
-  target: EditTarget;
-  roles?: readonly string[];
-  canEdit?: boolean;
-  staysInside?: boolean;
-}
-
-const registry = registryWith(counter, box, shelf);
-const engines = enginesWith(listEngine, gridEngine);
-const noActions = actions();
-
-function host(props: Partial<HostProps> = {}) {
-  const commit = vi.fn<Commit>();
-  const initialProps: HostProps = { trees: nested(), target: "user", ...props };
-  const hook = renderHook(
-    ({ canEdit = true, trees: given, ...asked }: HostProps) => {
-      const [at, setAt] = useState<string | undefined>(undefined);
-      // As in a store: what is saved is what is shown then, and what somebody else saves takes its place.
-      const [stored, setStored] = useState({ given, trees: given });
-      if (stored.given !== given) setStored({ given, trees: given });
-      const editing = usePageEditing({
-        commit: (change) => {
-          const written = commit(change) !== false;
-          if (written) setStored((current) => ({ ...current, trees: { ...current.trees, ...change } }));
-          return written;
-        },
-        canEdit,
-        registry,
-        layoutEngines: engines,
-        actions: noActions,
-        page: "demo",
-        naming: DEFAULT_BUILDER_NAMING,
-        at,
-        onAt: setAt,
-        trees: stored.trees,
-        ...asked,
-      });
-      const structure = usePageStructure(editing);
-      const { startEditing } = editing;
-      const layout = useLayoutNavigation({
-        at,
-        onAt: setAt,
-        session: editing,
-        structure,
-        startEditing,
-        target: editing.context.target,
-        addsToPage: false,
-      });
-      return { at, editing, structure, layout };
-    },
-    { initialProps },
-  );
-  const now = () => hook.result.current;
-  const begin = () => act(() => now().editing.startEditing());
-  const into = (cellId: string, layoutPath = "content") => act(() => void now().layout.editLayout(cellId, layoutPath));
-  const up = () => act(() => void now().layout.goUp());
-  const change = (layout: object) => act(() => now().editing.changeLayout(layout));
-  const save = () => {
-    let outcome: SaveOutcome | undefined;
-    act(() => {
-      outcome = now().structure.save();
-    });
-    return outcome;
-  };
-  const given = (next: Partial<HostProps>) => hook.rerender({ ...initialProps, ...next });
-  const waiting = () => now().structure.pendingChanges;
-  const names = () => now().structure.place.changedIn.map(({ at }) => at ?? "the page");
-  return { commit, now, begin, into, up, change, save, given, waiting, names };
-}
-
-const TARGETS: readonly [name: string, target: EditTarget][] = [
-  ["for oneself", "user"],
-  ["for everyone", "base"],
-  ["for a role", { role: "qa" }],
-];
-const rolesOf = (target: EditTarget) => (typeof target === "object" ? [target.role] : []);
+import { act } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { getPath } from "@wirework/schema";
+import type { EditableTrees } from "../use-commit";
+import { cell } from "./fixtures";
+import { count, host, list, nested, placed, rolesOf, TARGETS, type HostProps } from "./nested-host";
 
 describe("one edit of the page and all that is inside its widgets", () => {
   it.each(TARGETS)(
@@ -361,6 +226,119 @@ describe("what the changes of several layouts come to", () => {
     expect(getPath(commit.mock.calls[0]?.[0], "userViewModels")).toEqual({
       pages: { demo: { cells: { "outer/middle": { settings: { default: { label: "Mine" } } } } } },
     });
+  });
+});
+
+describe("what Save writes is the page that is shown", () => {
+  /** A widget's form filled in and taken into the edit. */
+  const say = ({ now }: ReturnType<typeof host>, cellId: string, settings: Record<string, unknown>) => {
+    act(() => now().editing.selectCell(cellId));
+    const open = now().editing.editingCell;
+    if (open === undefined) throw new Error("no form is open");
+    act(() => now().editing.saveWidget(open, { inputs: {}, on: {} }, settings));
+  };
+  const add = ({ now }: ReturnType<typeof host>, widget: string, settings: Record<string, unknown> = {}) =>
+    act(() => void now().editing.placeWidget(widget, { inputs: {}, on: {} }, settings));
+  /** A page with one shelf, and the tabs it is saved with. */
+  const withTabs = (...labels: string[]): EditableTrees => {
+    const trees = nested();
+    const tabs = labels.map((label) => ({ label, content: list() }));
+    Object.assign(trees.viewModels.widgets["team"] as object, { shelf: { default: { tabs } } });
+    return trees;
+  };
+  const written = ({ commit }: ReturnType<typeof host>, path: string) => getPath(commit.mock.calls[0]?.[0], path);
+
+  it("regression: a widget added in one tab is saved when the tab before it is taken away", () => {
+    const page = host({ target: "base", trees: withTabs("Runs", "History", "More") });
+    page.begin();
+    page.into("shelf", "tabs.1.content");
+    add(page, "counter", { label: "New" });
+    page.up();
+    say(page, "shelf", {
+      tabs: [
+        { label: "History", content: list(cell()) },
+        { label: "More", content: list() },
+      ],
+    });
+    expect(page.waiting()).toBe(2);
+    expect(page.names()).toEqual(["the page", "shelf/tabs.1.content"]);
+    expect(page.save()).toBe("committed");
+    expect(written(page, "viewModels.widgets.team.shelf.default.tabs.0.content")).toEqual(list(cell()));
+    expect(written(page, "viewModels.widgets.custom.custom-1.default")).toMatchObject({ label: "New" });
+  });
+
+  it("regression: … and one taken out again, once its tab has another number, is not", () => {
+    const page = host({ target: "base", trees: withTabs("Runs", "History", "More") });
+    page.begin();
+    page.into("shelf", "tabs.2.content");
+    add(page, "counter");
+    page.up();
+    say(page, "shelf", {
+      tabs: [
+        { label: "Runs", content: list() },
+        { label: "More", content: list(cell()) },
+      ],
+    });
+    page.into("shelf", "tabs.1.content");
+    act(() => page.now().editing.removeCellById("custom-1"));
+    page.save();
+    expect(written(page, "viewModels.widgets.team.shelf.default.tabs")).toEqual([
+      { label: "Runs", content: list() },
+      { label: "More", content: list() },
+    ]);
+  });
+
+  it("regression: what is inside a card added in this edit stays in it when that card is wrapped in another", () => {
+    const page = host({ target: "base" });
+    page.begin();
+    page.into("outer");
+    add(page, "box");
+    page.into("custom-1");
+    add(page, "counter", { label: "Kept" });
+    page.up();
+    act(() => page.now().editing.wrapCell("custom-1", "box"));
+    expect(page.waiting()).toBe(3);
+    page.save();
+    const inside = (id: string) => getPath(written(page, `viewModels.widgets.custom.${id}.default`), "content.cells");
+    expect(inside("custom-3")).toMatchObject([{ id: "custom-1" }]);
+    expect(inside("custom-1")).toMatchObject([{ id: "custom-2" }]);
+    expect(written(page, "viewModels.widgets.custom.custom-2.default")).toMatchObject({ label: "Kept" });
+  });
+
+  it.each(["taken to the page", "still in the text"])(
+    "regression: a card reset to the original, and its own inside put back by text (%s), is saved with that inside",
+    (when) => {
+      const own = host();
+      own.begin();
+      own.into("outer");
+      own.change(list(placed("middle")));
+      own.save();
+      own.begin();
+      act(() => own.now().editing.resetLayout("outer"));
+      own.into("outer");
+      expect(own.now().editing.cells).toHaveLength(2);
+      act(() => own.now().structure.show());
+      const text = own.now().structure.savedText;
+      act(() => own.now().structure.change(when === "still in the text" ? `${text} ` : text));
+      if (when !== "still in the text") act(() => own.now().structure.goBack());
+      own.save();
+      own.begin();
+      own.into("outer");
+      expect(own.now().editing.cells.map(({ key }) => key)).toEqual(["middle"]);
+    },
+  );
+
+  it("changes that come to nothing together are none: made inside a card, then the card reset", () => {
+    const { now, begin, into, up, change, waiting, names, save, commit } = host();
+    begin();
+    into("outer");
+    change(list(placed("middle")));
+    up();
+    act(() => now().editing.resetLayout("outer"));
+    expect(waiting()).toBe(0);
+    expect(names()).toEqual([]);
+    expect(save()).toBe("unchanged");
+    expect(commit).not.toHaveBeenCalled();
   });
 });
 

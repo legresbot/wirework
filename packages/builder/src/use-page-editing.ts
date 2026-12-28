@@ -63,7 +63,7 @@ import {
 } from "./page-edits";
 import { hiddenCells, lastingCells, layoutIn, newWidget, placeOf, placeWidgetOp, restoreCellOp } from "./page-cells";
 import { asEdited, asSaved, idAsSaved, placedIds, takenMeanwhile } from "./page-ids";
-import { levelsTo, type LayoutLevel } from "./page-levels";
+import { levelsTo, wholePage, type LayoutLevel } from "./page-levels";
 import {
   readStructure,
   structureIn,
@@ -74,7 +74,7 @@ import {
   type StructureReading,
 } from "./page-structure";
 import { sameContent } from "./same-content";
-import { sessionChanges, settingsLast, type EditedLayout, type SessionChanges } from "./session-changes";
+import { besideLayout, sessionChanges, settingsLast, type EditedLayout } from "./session-changes";
 import type { BuilderNaming, PlacedWidget } from "./use-builder";
 import type { Commit, EditableTrees } from "./use-commit";
 import { useEditHistory, type ChangeNote } from "./use-edit-history";
@@ -103,12 +103,8 @@ export type SaveOutcome = "committed" | "unchanged" | "refused" | "invalid";
 /** The trees before the session's first change and after each: the last is what the page shows. */
 const statesOf = (trees: EditableTrees, steps: readonly { op: Op }[]): EditableTrees[] =>
   steps.reduce<EditableTrees[]>((states, { op }) => [...states, op(states.at(-1) ?? trees)], [trees]);
-/** … and after all of them. */
-const replayed = (trees: EditableTrees, steps: readonly { op: Op }[]): EditableTrees =>
-  steps.reduce((current, { op }) => op(current), trees);
 
-const NO_CHANGES: SessionChanges = { counted: [], left: [], lost: [], kept: [], restored: [], beside: [] };
-const NOT_THERE: EditedLayout = { saved: undefined, texts: [], cells: new Set() };
+const NOT_THERE: EditedLayout = { saved: undefined, texts: [] };
 
 /** Where on the page one is, and where the open edit changed something: what a host's bar says of it. */
 export interface PagePlace {
@@ -303,7 +299,6 @@ export function usePageEditing({
       layouts.set(place, {
         saved: structureIn(source, there, registry, rules),
         texts: past.map((layout) => (layout === undefined ? undefined : structureText(layout.template))),
-        cells: new Set(past.at(-1)?.cells.map((cell) => cell.id)),
       });
     }
     return layouts;
@@ -312,26 +307,32 @@ export function usePageEditing({
   const savedLayout = editedLayouts.get(at)?.saved;
   const savedLayoutText = steps === null || steps.length === 0 ? layoutText : savedLayout?.text;
   useEffect(() => savedAs(savedLayoutText), [savedAs, savedLayoutText]);
-  /** What the session's changes come to against them (session-changes.ts). */
-  const changes = useMemo(
-    () =>
-      steps === null || steps.length === 0
-        ? NO_CHANGES
-        : sessionChanges(steps, at, (place) => editedLayouts.get(place) ?? NOT_THERE),
-    [steps, at, editedLayouts],
-  );
   /** The trees with what was changed beside the layout alone: what a widget the text puts back comes back with. */
-  const withoutLayout = useMemo(() => replayed(base, changes.beside), [base, changes]);
-  /** … and what is saved once the layout is the saved one again: no view of the target's own that is the one it was made from. */
-  const restored = useMemo(() => replayed(base, changes.restored), [base, changes]);
-  /** The page as shown — without what was done in ANOTHER layout and undone there by hand, which is nobody's to save. */
-  const edited = useMemo(() => {
-    const all = steps ?? [];
-    const whole = changes.kept.length === all.length && changes.kept.every((step, index) => step === all[index]);
-    return whole ? shown : replayed(base, changes.kept);
-  }, [changes, steps, shown, base]);
-  /** What there is to save. */
-  const kept = layoutText !== undefined && layoutText === savedLayoutText ? restored : edited;
+  const withoutLayout = useMemo(() => statesOf(base, besideLayout(steps ?? [], at)).at(-1) ?? base, [base, steps, at]);
+  /** The shown layout put back to the saved one, as a change; undefined for one that is not saved. */
+  const back = useMemo(
+    () => (savedLayout === undefined ? undefined : replaceLayoutOp(ctx, savedLayout.template, withoutLayout)),
+    [savedLayout, ctx, withoutLayout],
+  );
+  /** What the session's changes come to against what is saved (session-changes.ts). */
+  const changes = useMemo(() => {
+    if (steps === null || steps.length === 0) {
+      const nothing = { counted: [], trees: base };
+      return { lost: [], now: nothing, putBack: nothing };
+    }
+    const page = {
+      at,
+      layoutAt: (place: string | undefined) => editedLayouts.get(place) ?? NOT_THERE,
+      replay: (some: readonly { op: Op }[]) => {
+        const past = statesOf(base, some);
+        return { states: past, trees: past.at(-1) ?? base };
+      },
+      pageOf: (source: EditableTrees) => wholePage(where, source, rules),
+    };
+    return sessionChanges(steps, page, back);
+  }, [steps, at, editedLayouts, base, where, rules, back]);
+  /** What there is to save; and what there is once the shown layout is the saved one again. */
+  const { now, putBack = now } = changes;
 
   /** An overlay takes settings alone: wiring is written on the shared page — and by a ROLE's edit that `rewires`, for everyone. */
   const writesWiring = target === "base" || (rewires && target !== "user");
@@ -391,22 +392,22 @@ export function usePageEditing({
     close: clearCell,
   } = editor;
   const setUp = inSession && unplaced ? 1 : 0;
-  const pending = changes.counted.length + (typed ? 1 : 0) + setUp;
+  const pending = now.counted.length + (typed ? 1 : 0) + setUp;
   /** What is typed is a change still with the layout put back — but for a card that this edit made. */
   const typedBeside = typed && editingCell !== undefined && settingsLast(steps ?? [], savedLayout, editingCell.key);
-  const besideLayout = changes.left.length + (typedBeside ? 1 : 0) + setUp;
+  const changesBeside = putBack.counted.length + (typedBeside ? 1 : 0) + setUp;
 
   /** The trees with what is typed in the open editor: what is saved, and what is said of it, goes by these. */
-  const withTyped = useMemo(() => (waiting === undefined ? kept : waiting.op(kept)), [waiting, kept]);
+  const withTyped = useMemo(() => (waiting === undefined ? now.trees : waiting.op(now.trees)), [waiting, now]);
   /** The trees as Save would write them now — with the text's change, when there is one that is not the session's yet. */
   const wouldSave = useCallback(
     (last?: StructureChange) => {
       const typedIn = (source: EditableTrees) => (waiting === undefined ? source : waiting.op(source));
       if (last === undefined) return asSaved(withTyped, takenIds);
-      if (last.op !== undefined) return asSaved(last.op(typedIn(edited)), takenIds);
-      return asSaved(typedBeside ? typedIn(restored) : restored, takenIds);
+      if (last.op !== undefined) return asSaved(last.op(typedIn(now.trees)), takenIds);
+      return asSaved(typedBeside ? typedIn(putBack.trees) : putBack.trees, takenIds);
     },
-    [waiting, withTyped, edited, restored, typedBeside, takenIds],
+    [waiting, withTyped, now, putBack, typedBeside, takenIds],
   );
 
   /** Whether a role's session changed what a widget reads or does where that is everyone's (`rewires`): Save then reaches them. */
@@ -463,7 +464,7 @@ export function usePageEditing({
       // changes may come to nothing: a widget moved there and back).
       // "Saved" is said of what was written, and of nothing else.
       const next = writtenBy(target, wouldSave(last));
-      const changed = last === undefined ? pending > 0 : last.op !== undefined || besideLayout > 0;
+      const changed = last === undefined ? pending > 0 : last.op !== undefined || changesBeside > 0;
       let outcome: SaveOutcome;
       if (changed && !canEdit) outcome = "refused";
       else if (!changed || sameContent(next, writtenBy(target, trees))) outcome = "unchanged";
@@ -476,7 +477,7 @@ export function usePageEditing({
     },
     [
       pending,
-      besideLayout,
+      changesBeside,
       unfinished,
       parts,
       point,
@@ -527,14 +528,14 @@ export function usePageEditing({
   /** The layouts with changes that wait, each as the page showed it last. */
   const changedIn = useMemo(() => {
     const beside = typed || setUp > 0 ? [at] : [];
-    const places = new Set([...changes.counted.map((step) => step.at), ...beside]);
+    const places = new Set([...now.counted.map((step) => step.at), ...beside]);
     const inside = [...places].filter((where) => where !== undefined);
     const lastSeen = [...states].reverse();
     return [...(places.has(undefined) ? [undefined] : []), ...inside].map((place): LayoutLevel => {
       const known = lastSeen.map((state) => levelsIn(place, state).at(-1)).find((level) => level?.at === place);
       return known ?? { at: place };
     });
-  }, [changes, typed, setUp, at, states, levelsIn]);
+  }, [now, typed, setUp, at, states, levelsIn]);
   const place = useMemo<PagePlace>(
     () => ({ levels, changedIn, lost: changes.lost.length, gone }),
     [levels, changedIn, changes, gone],
@@ -623,10 +624,9 @@ export function usePageEditing({
       // Typed in a widget's form before the text was changed: a change of its own, and the first of the two.
       takeTyped();
       if (parts(change)) clearCell();
-      const back = savedLayout === undefined ? undefined : replaceLayoutOp(ctx, savedLayout.template, withoutLayout);
       push(change.op ?? back);
     },
-    [mayEdit, takeTyped, parts, clearCell, savedLayout, ctx, withoutLayout, push],
+    [mayEdit, takeTyped, parts, clearCell, back, push],
   );
 
   const removeCellById = useCallback(
@@ -793,8 +793,8 @@ export function usePageEditing({
      * Those that are not of the shown layout: what is left when its text is the saved one again. `settingsBeside`:
      * they are the settings of widgets, and nothing else is among them.
      */
-    changesBeside: besideLayout,
-    settingsBeside: setUp === 0 && changes.left.every((step) => step.cell !== undefined),
+    changesBeside,
+    settingsBeside: setUp === 0 && putBack.counted.every((step) => step.cell !== undefined),
     /** Where one is on the page, and where the edit changed something. */
     place,
     /** A widget is set up in the form for new ones and not on the page: Save would leave it out. The form says so (`setUnplaced`). */

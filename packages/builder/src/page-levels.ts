@@ -6,14 +6,18 @@
  */
 import {
   chainSteps,
+  layoutChain,
   layoutPart,
+  layoutsOf,
   locateLayoutAt,
+  MAX_LAYOUT_DEPTH,
   resolveCells,
+  resolvePage,
   type LayoutPart,
   type ResolvedCell,
 } from "@wirework/engine";
 import { layoutIn } from "./page-cells";
-import { layersOf, plannedInput, type EditContext, type EditLocation } from "./page-edits";
+import { chained, layersOf, plannedInput, type EditContext, type EditLocation } from "./page-edits";
 import type { StructureInput } from "./page-structure";
 import type { EditableTrees } from "./use-commit";
 
@@ -56,4 +60,31 @@ export function levelsTo(where: EditLocation, source: EditableTrees, rules: Leve
     });
   }
   return levels;
+}
+
+/** The page with all that is inside its widgets, as whoever it is for sees it. */
+export interface WholePage {
+  /** The id of every widget on it, on whatever level. */
+  cells: ReadonlySet<string>;
+  /** Every layout, and every widget as it is resolved: what two pages are compared by. */
+  says: unknown;
+}
+
+export function wholePage(where: EditLocation, source: EditableTrees, rules: LevelRules): WholePage {
+  const ids = new Set<string>();
+  const layoutAt = (at: string | undefined, depth: number): unknown => {
+    if (depth > MAX_LAYOUT_DEPTH) return undefined;
+    const input = plannedInput({ ...where, at }, source);
+    const plan = resolvePage({ ...input, layoutEngines: where.layoutEngines, ...rules });
+    if (plan.problem !== undefined) return plan.problem;
+    const cells = plan.cells.map(({ definition, ...cell }) => {
+      ids.add(cell.key);
+      const held = definition === undefined ? [] : layoutsOf(definition, cell.viewModel);
+      const inside = held.map(({ path }) => layoutAt(chained(at, layoutChain(cell.key, path)), depth + 1));
+      return { cell, inside };
+    });
+    return { template: plan.template, cells };
+  };
+  const says = layoutAt(undefined, 0);
+  return { cells: ids, says };
 }
