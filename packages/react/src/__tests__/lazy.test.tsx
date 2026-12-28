@@ -240,7 +240,9 @@ describe("a layout engine whose library is late", () => {
     open(engines, { onError });
     await fail();
     const problem = screen.getByTestId("layout-error");
-    expect(problem.textContent).toBe("The layout could not be loaded. Load again");
+    expect(problem.textContent).toBe(
+      "The layout could not be loaded. Load again If that does not help, reload the page.",
+    );
     expect(onError).toHaveBeenCalledTimes(1);
     expect(onError.mock.calls[0]?.[0]).toMatchObject({ in: "layout", engine: "list", error: { message: "offline" } });
 

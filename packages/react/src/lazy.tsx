@@ -150,7 +150,8 @@ export function lazyComponent<P extends object>(load: ComponentLoader<P>, option
 
 /**
  * A layout engine's renderer whose library is asked for by the pages that use it: the same loading, drawn for a whole
- * page — the places of its widgets meanwhile, and one sentence with "Load again" when the library does not arrive.
+ * page — the places of its widgets meanwhile, and one sentence with "Load again" when the library does not arrive. A
+ * file that a new version of the application replaced never does: then only the page loaded again helps, and it says so.
  */
 export function lazyLayout<P extends object>(
   load: ComponentLoader<P>,
@@ -169,7 +170,8 @@ export function lazyLayout<P extends object>(
         The layout could not be loaded.{" "}
         <button type="button" className="ww-cell-action" data-testid="layout-load-again" onClick={retry}>
           Load again
-        </button>
+        </button>{" "}
+        If that does not help, reload the page.
       </div>
     ),
     waiting: (props) => (
