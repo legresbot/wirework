@@ -158,10 +158,10 @@ When("I look for {string} in the text and leave Find open", async ({ page }, wor
   await page.keyboard.press("Enter");
 });
 
-/** Without what the playground has around its page, which is made for a wide window. */
+/** Under the bar, and without what the playground has beside its page, which is made for a wide window. */
 When("the page has a phone's window to itself", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.addStyleTag({ content: ".pg-menu, .pg-header, .pg-side, .pg-note { display: none !important; }" });
+  await page.addStyleTag({ content: ".pg-menu, .pg-side, .pg-note { display: none !important; }" });
 });
 
 Then("at least {int} lines of the text are in view with nothing scrolled", async ({ page }, lines: number) => {
