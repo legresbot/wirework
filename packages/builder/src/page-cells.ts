@@ -10,7 +10,14 @@
  * meanwhile. The roles are those the edit began with, until it is over (use-page-editing.ts): what only a role gives
  * can still be shown again and saved when the person lost the role meanwhile. The page shows it no more after that.
  */
-import type { AnyLayoutEngine, CellBase, PageViewModel, WidgetBindings } from "@wirework/schema";
+import type {
+  AnyLayoutEngine,
+  CellBase,
+  CellSize,
+  PageViewModel,
+  WidgetBindings,
+  WidgetDefinition,
+} from "@wirework/schema";
 import {
   layoutsOf,
   locateLayoutAt,
@@ -36,12 +43,17 @@ import type { EditableTrees } from "./use-commit";
 
 /* ---- a new widget ---- */
 
-/** A widget as a builder places it: its cell, the template that is everyone's, and the layouts it holds, by path. */
+/** A widget as a builder places it: its cell and that one's room, the template that is everyone's, and the layouts it holds, by path. */
 export interface NewWidget {
   cell: CellBase;
+  size: CellSize;
   template: Record<string, unknown>;
   layouts: string[];
 }
+
+/** The room a cell asks for: twice the usual for a container, whose layout needs it, and for a widget that says so. */
+const sizeOf = (definition: WidgetDefinition | undefined, holdsLayout: boolean): CellSize =>
+  holdsLayout ? "tall" : (definition?.cellSize ?? "default");
 
 /** The widget somebody filled the form for, under an id that is free. */
 export function newWidget(
@@ -54,19 +66,18 @@ export function newWidget(
 ): NewWidget {
   const definition = registry.get(widget);
   const template = withEmptyLayouts(definition, templateOf(bindings, settings), engine);
+  const layouts = definition ? layoutsOf(definition, template).map((held) => held.path) : [];
   return {
     cell: { id, widget, model: `${modelNamespaceOf(naming)}.${id}`, template: naming.widgetTemplate },
+    size: sizeOf(definition, layouts.length > 0),
     template,
-    layouts: definition ? layoutsOf(definition, template).map((held) => held.path) : [],
+    layouts,
   };
 }
 
-/** The room a cell asks for: a container's layout needs twice the usual. */
-export const sizeOf = (holdsLayout: boolean) => (holdsLayout ? ("tall" as const) : ("default" as const));
-
 /** The new widget placed: its cell appended to the shown layout, its template under the builder's group. A layout that is gone takes neither. */
-export const placeWidgetOp = (ctx: EditContext, { cell, template, layouts }: NewWidget): Op => {
-  const place = pageOp(ctx, (engine, shown) => engine.appendCell(shown, cell, sizeOf(layouts.length > 0)));
+export const placeWidgetOp = (ctx: EditContext, { cell, size, template }: NewWidget): Op => {
+  const place = pageOp(ctx, (engine, shown) => engine.appendCell(shown, cell, size));
   return (source) => {
     const placed = place(source);
     return placed === source
@@ -195,7 +206,8 @@ export function placeOf(
 export const restoreCellOp = (ctx: EditContext, hidden: CellBase, like: PageViewModel | undefined): Op => {
   const { id, widget, model, template } = hidden;
   const cell: CellBase = { id, widget, model, template };
-  const holdsLayout = (ctx.registry.get(cell.widget)?.contains ?? []).length > 0;
+  const definition = ctx.registry.get(cell.widget);
+  const holdsLayout = (definition?.contains ?? []).length > 0;
   const restore = pageOp(ctx, (engine, shown) => {
     const ids = new Set(engine.cells(shown).map((other) => other.id));
     if (ids.has(id)) return shown;
@@ -207,7 +219,7 @@ export const restoreCellOp = (ctx: EditContext, hidden: CellBase, like: PageView
       if (JSON.stringify(engine.removeCell(place, id)) === JSON.stringify(shown)) return place;
       if (engine.placeCell !== undefined) return engine.placeCell(shown, id, place);
     }
-    return engine.appendCell(shown, cell, sizeOf(holdsLayout));
+    return engine.appendCell(shown, cell, sizeOf(definition, holdsLayout));
   });
   return (source) => (givesAt(ctx, source)(cell) ? restore(source) : source);
 };

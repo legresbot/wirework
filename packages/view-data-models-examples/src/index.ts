@@ -273,6 +273,29 @@ export const sampleInvoices = (): Invoice[] =>
     due: `2026-12-${String(10 + index).padStart(2, "0")}`,
   }));
 
+/** The plan of the nightly test runs, as the page "editor" shows it: a small file, as JSON. */
+const publishedPlan = {
+  name: "nightly",
+  branch: "main",
+  startsAt: "02:00",
+  suites: ["smoke", "regression"],
+  retries: 1,
+  parallel: 4,
+  stopOnFirstFailure: false,
+  notify: { channel: "#test-runs", onlyFailed: true },
+};
+/** … and its draft: a suite more, more tries, one setting taken out and one put in. */
+const draftPlan = {
+  name: "nightly",
+  branch: "main",
+  startsAt: "02:00",
+  suites: ["smoke", "regression", "performance"],
+  retries: 3,
+  parallel: 4,
+  notify: { channel: "#test-runs", onlyFailed: true, mention: "on-call" },
+};
+const textOf = (plan: object): string => JSON.stringify(plan, null, 2);
+
 /**
  * The DATA each page's visit starts with. Server data is deliberately NOT
  * here: runs and one run reach the store only when the (fake) server
@@ -288,8 +311,8 @@ export const demoPageData: Record<DemoPage, Record<string, unknown>> = {
   settings: { demo: { counter: 0 } },
   flexlayout: { demo: { counter: 0 } },
   roles: {},
-  // The code the editor opens with: three lines, so the page shows what a change does.
-  editor: { editor: { source: '{\n  "hello": "world"\n}' } },
+  // Two texts, the way a server keeps a file: what is published, and the draft of it that somebody has begun to change.
+  editor: { editor: { draft: textOf(draftPlan), published: textOf(publishedPlan) } },
   // Twelve invoices the page's actions change in the store: nothing selected, nothing done yet.
   selection: { selection: { rows: sampleInvoices(), selected: [], last: "Nothing yet" } },
   // The instructions for an AI agent: nothing until the page's `load` has asked the application for them.

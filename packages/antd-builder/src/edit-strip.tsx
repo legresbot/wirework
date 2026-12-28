@@ -28,8 +28,8 @@ import type {
   usePageEditing,
 } from "@wirework/builder";
 import { counted, filled, forAudience, structureProblemText, viewTitle, type CustomizeTexts } from "./customize-texts";
+import { SaveButton } from "./save-button";
 import type { CustomizeUi, EditHistory } from "./use-customize-ui";
-import { saveWords } from "./use-save-guard";
 import type { CellTitle } from "./widget-words";
 
 /** What the open edit takes back, hides and shows again, and takes along from an open form: what `usePageEditing` returns. */
@@ -138,7 +138,6 @@ export function EditStrip({
 }: EditStripProps) {
   const { labels } = texts;
   const { pendingChanges } = toolbar;
-  const { save: saveFor } = saveWords(toolbar, texts);
   const alsoEveryone = audience.kind === "role" && toolbar.reachesEveryone;
   /** Inside a widget: what it is called. */
   const inside = toolbar.crumbs.length > 1 ? (toolbar.crumbs.at(-1)?.label ?? "") : undefined;
@@ -267,17 +266,7 @@ export function EditStrip({
         <Button data-testid="page-cancel" onClick={() => ui.guarded(toolbar.cancel)}>
           {labels.discard}
         </Button>
-        <Button
-          type="primary"
-          data-testid="page-save"
-          disabled={saveBlockedBy !== undefined}
-          {...(saveBlockedBy === undefined ? {} : { "aria-describedby": saveBlockedBy })}
-          onClick={ui.save}
-        >
-          <span className="ww-customize-save" data-other={pendingChanges === 0 ? saveFor : labels.done}>
-            {pendingChanges === 0 ? labels.done : saveFor}
-          </span>
-        </Button>
+        <SaveButton toolbar={toolbar} views={views} blockedBy={saveBlockedBy} texts={texts} ui={ui} />
       </div>
       {lock === undefined ? null : (
         <span id={lockId} className="ww-structure-problem" data-testid="save-lock-reason" role="status">

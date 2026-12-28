@@ -17,8 +17,16 @@ import { box, cell, counter, enginesWith, gridEngine, listEngine, registryWith }
 const emptyPage = (): ViewModels => ({ pages: { builder: { default: { engine: "list", cells: [] } } }, widgets: {} });
 const registry = registryWith(counter, box);
 const layoutEngines = enginesWith(listEngine, gridEngine);
+const known = { registry, layoutEngines };
 
-function setup(viewModels: ViewModels, canEdit = true, at?: string, context?: EditContext, commits?: Commit) {
+function setup(
+  viewModels: ViewModels,
+  canEdit = true,
+  at?: string,
+  context?: EditContext,
+  commits?: Commit,
+  registries = known,
+) {
   const store = createStore({ viewModels, userViewModels: {} });
   const saved: EditableTrees[] = [];
   const commit: Commit = commits ?? ((next) => commitTrees(store, (trees) => void saved.push(trees), next));
@@ -30,8 +38,7 @@ function setup(viewModels: ViewModels, canEdit = true, at?: string, context?: Ed
         store,
         commit,
         canEdit,
-        registry,
-        layoutEngines,
+        ...registries,
         page: "builder",
         at,
         naming: DEFAULT_BUILDER_NAMING,
@@ -106,6 +113,22 @@ describe("useBuilder", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(saved).toHaveLength(2);
     expect(Object.keys(saved[1]?.viewModels.widgets["custom"] as object)).toEqual(["custom-1", "custom-2"]);
+  });
+
+  it("regression: gives a widget of many lines the tall cell it asks for, as a container, and every other the usual one", () => {
+    const essay = { ...counter, type: "essay", cellSize: "tall" as const };
+    const appendCell = vi.fn(listEngine.appendCell);
+    const { result } = setup(emptyPage(), true, undefined, undefined, undefined, {
+      registry: registryWith(counter, box, essay),
+      layoutEngines: enginesWith({ ...listEngine, appendCell }),
+    });
+    for (const type of ["essay", "box", "counter"])
+      act(() => result.current.addWidget(type, { inputs: {}, on: {} }, {}));
+    expect(appendCell.mock.calls.map(([, placed, size]) => [placed.widget, size])).toEqual([
+      ["essay", "tall"],
+      ["box", "tall"],
+      ["counter", "default"],
+    ]);
   });
 
   it("writes nothing without the permission", () => {

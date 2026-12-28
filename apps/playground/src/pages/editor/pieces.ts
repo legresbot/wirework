@@ -1,8 +1,4 @@
-/** The pieces of the page "editor" — the only place they are named: imports and one list. */
+/** The page "editor" has no pieces of its own: its two widgets are the library's (host/text-widgets.ts). */
 import { definePieces } from "@wirework/engine";
-import codeEditor from "./widgets/code-editor";
 
-export default definePieces({
-  page: "editor",
-  pieces: [codeEditor],
-});
+export default definePieces({ page: "editor" });

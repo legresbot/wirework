@@ -17,7 +17,8 @@ line's place: "**You are changing this page for yourself.** Nobody else will
 see it.", how many changes wait, **Undo**, **Redo**, **Discard** and **Save
 for me** — in another colour when it is anybody else's page. NOTHING IS KEPT
 BEFORE SAVE, an added widget neither; one press is one change, and one Undo
-takes one back.
+takes one back. Behind the arrow of **Save for me** what was changed becomes a
+new version under a name, and the one it was changed in keeps its layout.
 
 What is seldom needed — save a copy, rename, share, import, delete, see the
 page as somebody else — is ONE menu behind three dots and opens DIALOGS; the
@@ -235,6 +236,20 @@ with `data-audience`, stands in the line's place:
   brought back by its name.
 - **Discard** (`page-cancel`) and **Save for me** (`page-save`), which says
   once more for whom — **Done** while nothing changed.
+- **The arrow beside Save** (`save-others`, "Other ways to save" to a screen
+  reader): **Save as a new version…** (`save-as-new`), for who has changes and
+  wants to keep the old and the new. It was in the three dots alone, where
+  nobody who is about to save looks; it is there still. A line under it says
+  which version keeps its layout, and that what is set in a widget changes in
+  every version (ADR-0006); then the dialog asks for the name. Save has its
+  word, its place and its effect as before.
+  The arrow is locked when Save is, for the same reason, and while there is
+  nothing to save. An unfinished form comes first, as with Save. Inside a card,
+  in an edit for EVERYONE, the entry is locked, here and in the three dots
+  (`sharedContent`): that layout is the card's own, the same in every version
+  (ADR-0009), so the old version would have the change as well. What stands
+  behind it is a list (`save-button.tsx`): another way to save would be one
+  entry more. A host that gives the bar no `views` has Save alone.
 
 Its buttons do not come and go with the first change: what has nothing to do
 yet is there and disabled, so the page under the strip stays where it was.
@@ -437,11 +452,12 @@ before it. When it does not arrive, the bar says so, with **Load again** and
   my page" go with what they did, and hand the focus to Customize too — to the
   three dots where it is locked.
 - What opened something gets the focus back when it is closed: a widget's
-  button after its form, the three dots after a dialog or a question that came
-  from their menu — the entry itself is gone by then. "Edit content" goes with
-  its page, so the focus moves to the line that says where one is, with the way
-  back next; coming back it is on that "Edit content" again (ADR-0009). A place
-  the person went to in the meantime keeps it.
+  button after its form, the three dots — or the arrow beside Save — after a
+  dialog or a question that came from their menu: the entry itself is gone by
+  then. "Edit content" goes with its page, so the focus moves to the line that
+  says where one is, with the way back next; coming back it is on that "Edit
+  content" again (ADR-0009). A place the person went to in the meantime keeps
+  it.
 - A widget hidden takes its button, and the focus, with it: the focus goes on
   to the next widget's. Undo and Redo hand it to each other when there is no
   more of the one pressed.
@@ -493,6 +509,10 @@ set up in the form for new ones and not added yet counts too, and Save asks
 
 A question before something is thrown away has the keyboard on the button that
 keeps it, and the Enter that chose it in the menu does not go on to answer it.
+"Discard 3 unsaved changes?" has two answers and no third, "Save as a new
+version": that one would ask for a name, save, and only then go where the
+person was going, with a way back from each step that fails. **Keep editing**
+leaves Save and its arrow in sight, one press away.
 
 A question may stand for a while, and what is stored may change under it, as by
 a second tab. The answer acts on the page as it is by then: Delete on the view
@@ -628,7 +648,8 @@ it does.
   to the original and what it says first, no button cut off in a narrow
   window, the one menu behind three dots with the page's file under "Admin",
   the keyboard's place, everything that asks before changes are lost, the
-  toasts, Save as saying for whom, a locked action's reason, a refused name,
+  toasts, Save as saying for whom, the new version made beside Save, a locked
+  action's reason, a refused name,
   Import page saying what the file holds before its destructive button is
   offered. `roles.feature` and `containers.feature`: an added widget is
   nobody's before Save; the way into a card asks first.
@@ -668,3 +689,5 @@ it does.
 | J. Whom it is for as a list, set before the edit     | Declined after use. It was set, forgotten, and the button said nothing of it. Now the button says it.               |
 | K. The page's own tools beside the text, all at once | Declined. Eleven controls, the text and the page on the first screen; the page began under its lower edge.          |
 | L. Settings tied to a view instead of the page       | Not now. It changes what is stored; the question before Back to the original says what goes.                        |
+| M. "Save as a new version" as a button beside Save   | Declined for the arrow. As much weight for the rarer choice as for Save, and no room for it in a narrow window.     |
+| N. Save asks each time: this version or a new one    | Declined. It changes what Save does, and asks everybody what few want.                                              |

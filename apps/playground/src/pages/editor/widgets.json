@@ -1,26 +1,31 @@
 {
-  "widgets.editor.code": {
+  "widgets.editor.comparison": {
     "default": {
       "inputs": {
-        "value": "editor.source"
+        "value": "editor.draft",
+        "compareWith": "editor.published"
       },
-      "label": "Source",
+      "label": "Draft",
+      "compareWithLabel": "Published",
       "language": "json",
-      "rows": 10
+      "rows": 18
     }
   },
-  "widgets.editor.source": {
+  "widgets.editor.draft": {
     "default": {
       "inputs": {
-        "text": "editor.source"
+        "value": "editor.draft",
+        "compareWith": "editor.published"
       },
-      "text": "",
-      "tone": "muted"
+      "label": "Draft",
+      "compareWithLabel": "Published",
+      "language": "json",
+      "rows": 22
     }
   },
   "widgets.editor.title": {
     "default": {
-      "text": "Editor — a heavy widget whose code only this page loads",
+      "text": "Editor — the plan of the nightly runs: what is published, and the draft somebody works on",
       "tone": "accent"
     }
   }

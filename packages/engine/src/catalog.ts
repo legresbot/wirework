@@ -16,6 +16,7 @@ import {
   type AnyLayoutEngine,
   type AnyWidgetDefinition,
   type CellBase,
+  type CellSize,
   type ExtensionPoint,
   type Pieces,
   type PieceScope,
@@ -79,6 +80,8 @@ export interface CatalogWidget {
   description?: string;
   /** The settings that hold a layout inside the widget (a card's `content`). */
   contains: string[];
+  /** "tall" when a cell of a grid's usual height shows too little of it. */
+  cellSize?: CellSize;
   inputs: CatalogPort[];
   events: CatalogEvent[];
   settings: CatalogField[];
@@ -163,12 +166,13 @@ const fieldsOf = (validator: Validator<unknown> | undefined): CatalogField[] =>
   validator === undefined ? [] : settingFields(validator, { json: true }).map(field);
 
 function widget(definition: AnyWidgetDefinition): CatalogWidget {
-  const { type, kind, description, contains, io, events, viewModel, preview } = definition;
+  const { type, kind, description, contains, cellSize, io, events, viewModel, preview } = definition;
   return {
     type,
     ...(kind === undefined ? {} : { kind }),
     ...(description === undefined ? {} : { description }),
     contains: [...(contains ?? [])],
+    ...(cellSize === undefined ? {} : { cellSize }),
     inputs: Object.entries(io.inputs).map(([name, port]) => ({
       name,
       required: port.required !== false,

@@ -28,7 +28,7 @@ import {
 } from "@wirework/schema";
 import type { LayoutEngineRegistry } from "./layout-engines";
 import { errorText, issuesText } from "./messages";
-import { cellsWithin } from "./nesting";
+import { cellsWithin, layoutsSetInside } from "./nesting";
 import type { WidgetRegistry } from "./registry";
 import { updateRole } from "./trees";
 
@@ -66,8 +66,10 @@ function mapCells(value: unknown, map: (cell: Cell) => Cell): unknown {
  * and what is inside it in one place; the other widgets are the template
  * MAPS at the model paths the page's cells point at (a user may pick any
  * template of a model), each once, sorted by path so the file reads the
- * same whatever the layout's order. A dangling model path contributes
- * nothing — boot validation reports it, the file does not invent it.
+ * same whatever the layout's order. A container that only a layout a role
+ * put inside another one has is among them: there is no cell of a template
+ * to nest it in. A dangling model path contributes nothing — boot
+ * validation reports it, the file does not invent it.
  */
 export function pageFile(
   { viewModels, registry, layoutEngines }: PageFileInput,
@@ -83,8 +85,11 @@ export function pageFile(
       return held === undefined ? [] : [[role, held] as const];
     }),
   );
-  const roleTemplates = Object.values(roles).flatMap((held) => Object.values(held.templates ?? {}));
-  const cells = [...Object.values(templates), ...roleTemplates].flatMap((template) =>
+  const roleLayouts = Object.values(roles).flatMap((held) => [
+    ...Object.values(held.templates ?? {}),
+    ...layoutsSetInside(held),
+  ]);
+  const cells = [...Object.values(templates), ...roleLayouts].flatMap((template) =>
     cellsWithin(registry, layoutEngines, viewModels, template),
   );
   const containers = new Set(
@@ -108,7 +113,7 @@ export function pageFile(
   );
   const widgets = Object.fromEntries(
     [...new Set(cells.map((cell) => cell.model))]
-      .filter((model) => !containers.has(model))
+      .filter((model) => !written.has(model))
       .sort()
       .flatMap((model) => {
         const held = getPath(viewModels, model);

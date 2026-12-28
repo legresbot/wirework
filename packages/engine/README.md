@@ -152,7 +152,9 @@ which of several one is, by its number and its label; `innerCellKey`, `innerOver
 `chainSteps(at)` reads a chain of containers; `layoutPathAt(layoutEngines,
 viewModels, page, at)` finds where such a layout lives in the view models;
 `cellsWithin(registry, layoutEngines, viewModels, template)` lists a
-layout's cells, the ones inside its containers included. The registry
+layout's cells, the ones inside its containers included, in every template
+a container has; `layoutsSetInside(entry)` lists the layouts that a role's
+or a person's entry for a page puts inside its containers. The registry
 refuses a `contains` naming a setting the widget does not have.
 
 ## Events and reactions

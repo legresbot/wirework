@@ -11,6 +11,7 @@ import {
   setPath,
   type AnyWidgetDefinition,
   type CellBase,
+  type PageUserViewModel,
   type UserViewModels,
   type ViewModels,
 } from "@wirework/schema";
@@ -235,8 +236,11 @@ export const innerOverlays = (
 
 /**
  * Every cell of a layout, the ones inside its containers included — what a
- * builder walks to know whether a widget template is still referenced.
- * Reads the containers' RAW templates: no overlay, no resolution.
+ * builder walks to know whether a widget template is still referenced, and
+ * the page file to know what goes into it. A container is followed into
+ * EVERY template it has: the cell names one of them, and a role or a person
+ * may pick another. Reads the containers' RAW templates: no overlay, no
+ * resolution — the layouts a layer puts inside are `layoutsSetInside`.
  */
 export function cellsWithin(
   registry: WidgetRegistry,
@@ -248,14 +252,36 @@ export function cellsWithin(
   if (depth >= MAX_LAYOUT_DEPTH) return [];
   return cellsOf(layoutEngines, [template]).flatMap((cell) => {
     const definition = registry.get(cell.widget);
-    const inner = definition
-      ? layoutsOf(definition, getPath(viewModels, [...cell.model.split("."), cell.template])).flatMap((held) =>
-          cellsWithin(registry, layoutEngines, viewModels, held.template, depth + 1),
-        )
-      : [];
+    const templates = getPath(viewModels, cell.model);
+    const inner =
+      definition && isPlainObject(templates)
+        ? Object.values(templates).flatMap((viewModel) =>
+            layoutsOf(definition, viewModel).flatMap((held) =>
+              cellsWithin(registry, layoutEngines, viewModels, held.template, depth + 1),
+            ),
+          )
+        : [];
     return [cell, ...inner];
   });
 }
+
+/** The objects among what an object holds: none of what is no object itself. */
+const objectsIn = (held: unknown): Record<string, unknown>[] =>
+  Object.values(isPlainObject(held) ? held : {}).filter(isPlainObject);
+
+/**
+ * The layouts that a layer puts INSIDE the containers of a page, for every
+ * view of it and for one: settings of the container like any other. What
+ * else is set there comes along, and is no layout to an engine (`cellsOf`).
+ * A person's document is read here as it is stored, also one the page
+ * refuses, so what has another shape than a layer's holds no layout.
+ */
+export const layoutsSetInside = (entry: PageUserViewModel | undefined): unknown[] =>
+  [entry?.cells, ...objectsIn(entry?.viewCells)]
+    .flatMap(objectsIn)
+    .flatMap(({ settings }) => objectsIn(settings))
+    .flatMap((held) => Object.keys(held).flatMap((setting) => layoutsUnder(setting, held)))
+    .map(({ template }) => template);
 
 /**
  * The user overlay as the cells INSIDE a container see it: their entries,

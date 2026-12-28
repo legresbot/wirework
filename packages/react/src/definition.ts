@@ -79,6 +79,7 @@ export function implementContract<C extends AnyWidgetContract>(
     kind: contract.kind,
     ...(preview === undefined ? {} : { preview }),
     ...(contract.contains === undefined ? {} : { contains: contract.contains }),
+    ...(contract.cellSize === undefined ? {} : { cellSize: contract.cellSize }),
     io: contract.io,
     events: contract.events,
     viewModel: contract.viewModel,
