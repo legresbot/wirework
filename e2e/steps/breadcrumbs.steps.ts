@@ -3,7 +3,7 @@
  * page holds. Beside them the bar itself: it stays in view, and what the page does goes on under it.
  */
 import { expect, type Page } from "@playwright/test";
-import { createBdd } from "playwright-bdd";
+import { createBdd, type DataTable } from "playwright-bdd";
 import {
   bar,
   barBottom,
@@ -153,6 +153,30 @@ Then("the list of the breadcrumbs is closed", async ({ page }) => {
 
 Then("the {string} of the breadcrumbs holds the keyboard's focus", async ({ page }, name: string) => {
   await expect(choice(page, name)).toBeFocused();
+});
+
+/* ------------------------------- the headings ------------------------------- */
+
+const firstHeading = (page: Page) => page.getByRole("heading", { level: 1 });
+
+Then("these addresses have one first heading, the page's title:", async ({ page }, pages: DataTable) => {
+  for (const [address = "", title = ""] of pages.raw()) {
+    await page.goto(address);
+    await expect(firstHeading(page), address).toHaveText([title]);
+  }
+});
+
+/** As a widget of the page would draw it: somewhere in the page, not beside the host's own. */
+When("the page has the first heading {string} of its own", async ({ page }, words: string) => {
+  await live(page).evaluate((view, text) => {
+    const heading = document.createElement("h1");
+    heading.textContent = text;
+    view.append(heading);
+  }, words);
+});
+
+Then("the only first heading of the page is {string}", async ({ page }, words: string) => {
+  await expect(firstHeading(page)).toHaveText([words]);
 });
 
 /* --------------------------------- the bar --------------------------------- */

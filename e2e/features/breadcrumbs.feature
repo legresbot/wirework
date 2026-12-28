@@ -30,6 +30,25 @@ Feature: The breadcrumbs — where one is, in a bar across the window, and a cru
     Then the address is "/demo/pagination"
     And the breadcrumbs read "Pagination"
 
+  Scenario: Every page has one first heading, its title — a screen reader finds the page by it
+    Then these addresses have one first heading, the page's title:
+      | /demo/pagination                       | Pagination      |
+      | /demo/infinite-list                    | Infinite List   |
+      | /demo/ag-grid                          | AG Grid         |
+      | /demo/settings                         | Settings        |
+      | /demo/flexlayout                       | FlexLayout      |
+      | /demo/roles                            | Roles           |
+      | /demo/editor                           | Editor          |
+      | /demo/selection                        | Row selection   |
+      | /demo/ai                               | AI instructions |
+      | /demo/runs/123456                      | Run             |
+      | /demo/applications                     | Applications    |
+      | /demo/applications/billing/runs/123456 | Applications    |
+      | /builder                               | Builder         |
+    # The bar's title is no second one for a page that has written its own.
+    When the page has the first heading "What is new" of its own
+    Then the only first heading of the page is "What is new"
+
   Scenario: A run stands behind the page its runs are on, which is one press away
     Given I open the address "/demo/runs/123456"
     Then the breadcrumbs read "Pagination / Run 123456"

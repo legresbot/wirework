@@ -145,6 +145,9 @@ application's name, a link to its first page, and the line, mounted with
 
 - `shell-crumbs.ts` says the line of a page that has something above it
   or a choice in it. Any other page has its title.
+- The bar has taken the place of a big title over every page. The page's
+  title is still its first heading, not seen, for a screen reader to find
+  the page by. A page that brings a first heading has that one alone.
 - What a choice offers is read in the data of the page that is open.
   Until a page just opened has its list, the one before it stays, so the
   crumb reads "Shop" at once and never `shop`.

@@ -130,6 +130,21 @@
   font-size: 0.85em;
 }
 
+/* Said, not seen. A page that brings a first heading of its own has that one alone. */
+.pg-page-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.pg-page-title:has(~ h1, ~ * h1) {
+  display: none;
+}
+
 /* "Sign in as": the host's switch between the demo's people, above the page toolbar. */
 .pg-sign-in {
   margin-bottom: 0.5rem;
