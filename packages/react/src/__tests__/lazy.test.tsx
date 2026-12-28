@@ -6,7 +6,7 @@
  * condition hides is not asked for until it shows; a lazy renderer and the
  * widgets under it are asked for together.
  */
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentType } from "react";
 import { z } from "zod";
@@ -228,7 +228,7 @@ describe("a layout engine whose library is late", () => {
     expect(screen.getByTestId("page").getAttribute("data-loading")).toBe("true");
     const waiting = screen.getByTestId("layout-loading");
     expect(waiting.getAttribute("aria-busy")).toBe("true");
-    expect(waiting.querySelectorAll(".ww-layout-place")).toHaveLength(2);
+    expect(within(waiting).getAllByTestId("layout-place")).toHaveLength(2);
     expect(waiting.querySelector<HTMLElement>(".ww-layout-places")?.style.height).toBe("100px");
     expect(screen.queryByTestId("echo")).toBeNull();
 
@@ -306,7 +306,7 @@ describe("a layout engine whose library is late", () => {
     expect(screen.getByTestId("page").hasAttribute("data-loading")).toBe(false);
     const inner = screen.getByTestId("layout");
     expect(inner.getAttribute("data-loading")).toBe("true");
-    expect(inner.querySelectorAll(".ww-layout-place")).toHaveLength(1);
+    expect(within(inner).getAllByTestId("layout-place")).toHaveLength(1);
     // The widget beside the card does not wait.
     expect(screen.getAllByTestId("echo")).toHaveLength(1);
 

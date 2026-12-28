@@ -27,7 +27,7 @@ export function LayoutPlaces({ places }: { places?: LayoutPlacesOf | undefined }
     // Computed from the template: the inline styles the guidelines allow.
     <div className="ww-layout-places" style={{ height: places.height }}>
       {places.cells.map(({ id, ...box }) => (
-        <div key={id} className="ww-layout-place" data-place={id} style={box} />
+        <div key={id} className="ww-layout-place" data-testid="layout-place" data-place={id} style={box} />
       ))}
     </div>
   );
