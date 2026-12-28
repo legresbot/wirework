@@ -14,9 +14,9 @@ side** shows the saved layout and the text beside each other, in a dialog of
 any size. **Visual editor** shows the page itself: there widgets are moved,
 resized, added and hidden, and their settings and what they read are changed.
 **Text editor** leads to the text again. For an administrator a switch above
-the text, **Layout | Whole page**, shows every widget with what it reads, what
-it does and how it is set up, in the widget's own place. **Undo**, **Discard**
-and **Save** are the edit's own. A text the page cannot take says why and is not saved. The
+the text, **Layout | Whole page**, shows every widget in its place with what it
+reads, what it does and how it is set up. **Undo**, **Discard** and **Save** are
+the edit's own. A text the page cannot take says why and is not saved. The
 editor's code is loaded when it is first shown.
 
 ## 2. Problem
@@ -122,63 +122,51 @@ css-grid's `areas` — wants the cell taken out of both, and says so.
 
 ### The whole page
 
-`Export full page…` gives a page file (ADR-0011) in which a widget's place and
-its details are hundreds of lines apart. The whole page's text is the same file
-with the details inside the places (`pageFileInPlace`): each widget complete,
-once, also inside a card. It stays a page file: Import takes a copy of it, and
-an exported file can be pasted over it, which is then rewritten in this form.
+An administrator can switch the text from the layout to the whole page. It is
+the page file (ADR-0011) with every widget's details inside its place, so each
+widget is read in one go, also inside a card. Import takes a copy of it. An
+exported file can be pasted over it and is then rewritten in this form.
 
-- The version that is being changed stands first and holds the details. Where
-  another version or role shows the same widget, a name says "details above".
-- Only the parts that the text changed are written. A widget taken out of the
-  text keeps its details where another version shows it.
-- `route` is left out: it is the source's.
+- **What stands where.** The version that is being changed comes first and
+  holds the details. Another version that shows the same widget says "details
+  above".
+- **One edit.** Both texts are drawn from the same edit, so what is changed in
+  one is in the other, and Undo, the marks and Save are the same. Only the parts
+  that the text changed are written.
+- **For whom.** In an edit for everyone all of the page can be changed, the
+  roles' parts too. In an edit for a role it is that role's part and the
+  widgets' details, which are everyone's. In an edit for oneself the switch is
+  locked and says why: what a widget reads and does is the same for everybody.
+- **Who.** The host says who administers, as it does for Export and Import.
 
-**One edit.** Both texts are drawn from the same edit, so what is changed in one
-is in the other. The switch asks before it drops a text that the page cannot
-take, as Visual editor does. Whether something was changed is judged for the
-layout and for the details apart.
+**How a widget is found.** There is no list beside the text.
 
-**How a widget is found.** There is no list beside the text; it was built once,
-seen, and taken out (section 4).
+- Its name on the page and its kind stand at its first line. They are drawn
+  there and are no part of the text, so no copy holds them.
+- Find knows these names too. It looks in the version that is being changed
+  first, and it says how many places it found, or that there is none.
+- The other versions and the roles are put away, each in one line. Find opens
+  the one it finds something in.
+- The text opens at the widget that was in hand, in the Visual editor or in the
+  layout's text.
+- The line above the text says which widget the caret is in, what that reads
+  and does, and what the setting there means. At a path of the page's data it
+  says what stands there now.
 
-- Its name, as the page shows it, and its kind stand at its first line. They are
-  drawn there and are no part of the text.
-- **Find** knows these names too, looks in the version that is being changed
-  first, says how many it found, and says when there is nothing.
-- Other versions and roles are put away in one line each when the text opens;
-  Find opens the one it finds something in.
-- The text opens at the widget one had in hand: in the Visual editor, or with
-  the caret under Layout. Otherwise it opens at its first difference.
-- The line above the text says which widget the caret is in, what that reads and
-  does, and what the setting there means; at a path of the page's data, what
-  stands there now (`page-words.ts`).
+**Help while typing.** Offered are kinds of widgets, settings and their choices,
+inputs, events, actions, conditions and paths. They come from the catalog that
+the AI instructions are made from (ADR-0032). They only propose; what is taken is
+decided below.
 
-**What could stand there** is offered while something is typed, or with
-Ctrl+Space: kinds of widgets, settings and their choices, inputs, events,
-actions, conditions and paths (`page-suggestions.ts`). It comes from the catalog
-that the AI instructions are made of (ADR-0032) and from what the page holds; it
-proposes, and the checks below decide. A place to write to is offered only when a
-widget of the page reads it.
+**Whom Save reaches.** The strip, the Save button and the message after it name
+each role that something was changed for: "Save for everyone and the admin
+role". The strip also names other pages that show a changed widget, as far as
+they are loaded. And it says when something inside a card was changed, because
+every version shares that (ADR-0009).
 
-**For whom.**
-
-| Edit         | What the text may change                                                             |
-| ------------ | ------------------------------------------------------------------------------------ |
-| For everyone | All of the page, the roles' parts too                                                |
-| For a role   | This role's part, and the widgets' details, which are everybody's                    |
-| For oneself  | Not offered. What a widget reads and does is everybody's; the switch says so, locked |
-
-The strip and the Save button name everyone it reaches: "Save for everyone and
-the admin role". The strip also names the other pages that show a widget which
-was changed, as far as they are loaded, and says when something inside a card
-was changed, which every version shares (ADR-0009). The host says who
-administers (`wholePage` of `usePageEditing`), as it does for Export and Import.
-
-**Save as a new version** goes by what the copy would keep apart. The version it
-is made from keeps its layout; what is set in a widget, and what is inside a
-card, changes in both. When nothing was changed but the inside of a card, the
-two would be the same, so it is locked and says why.
+**Save as a new version.** The version it was made from keeps its layout. What is
+set in a widget, and what is inside a card, changes in both. If only the inside
+of a card was changed, the two would be the same, so it is locked and says why.
 
 ### Two ways to take something back
 
@@ -325,22 +313,19 @@ shows it as it did, with a problem in its place.
 While there is a problem, Save is locked and the reason stands under it. Visual
 editor asks before it drops the text.
 
-The whole page goes through `importPageFile` itself, so the text takes nothing
-that Import refuses: this page only, its own paths, the strict schema, no new
-error. Besides (`pageTextReader`, `pageFileFindings`):
+The whole page goes through Import itself, so the text takes nothing that Import
+refuses. It also refuses:
 
-- a word that nothing knows is refused, `wdith` for `width`; Import leaves it out
-  and says nothing;
-- which page it is, how the file is written and the layout engine of a layout
-  that has widgets are not changed here;
-- in an edit for a role, a change of another role's part, or of the versions for
-  everyone, is refused at its line, with where to make it: "Customize for the qa
-  role";
-- a widget whose details are gone from the text while it still stands there.
+- a word that nothing knows, `wdith` for `w`, which Import leaves out silently;
+- another page's name, another format, and another layout engine for a layout
+  that has widgets;
+- in an edit for a role, a change of what everyone or another role has, with
+  where to make it: "Customize for the qa role";
+- a widget that still stands there while its details are gone.
 
-A finding has a place and a reason in plain words, with what was probably meant:
-"There is no action “reset-countr”. Did you mean “reset-counter”?" It is said
-under its line and in the strip. What was wrong before this edit may stay.
+Each reason stands under its line and in the strip, in plain words and with what
+was probably meant: "There is no action “reset-countr”. Did you mean
+“reset-counter”?" What was wrong before the edit may stay.
 
 ### Security
 
@@ -357,12 +342,11 @@ text is held to that. A view that holds another cell already can be edited
 around it, and is rid of it by leaving it out. A role's view and the shared
 page are not held to this: whoever edits those may place widgets.
 
-The whole page as text is not held to this rule, because it is not offered in an
-edit for oneself: neither the switch nor the session has it there. An edit for a
-role compares what the text would write with what is stored, part by part, and
-refuses every part that is another's (`page-reach.ts`), also inside a card that
-stands in a card. A reaction in the text may write what one set in a widget's
-form may, no more and no less (ADR-0019).
+The whole page is not offered in an edit for oneself, so this rule has nothing
+to say about it. In an edit for a role every part that the text would write is
+compared with what is stored, and a part of another role is refused, however deep
+in cards it stands. A reaction may write what one made in a widget's form may
+(ADR-0019).
 
 While the page refuses a person's whole document, "Customize for me" is locked,
 and with it the text (`refused-data`, ADR-0019). Customizing for a role or for
@@ -378,9 +362,9 @@ everyone stays open.
   outlined in the theme's accent: it is seen before every other, and Save
   stays the one filled button. The keyboard's focus stays with the strip when
   the two change places. Tab leaves the editor, as it leaves any field.
-- Above the text, for an administrator: the switch (`structure-view`), a line on
-  what it shows, and **Find** (`structure-find-open`). In a narrow window the
-  buttons of Find stand in rows, and for a finger each is 44 pixels high.
+- An administrator has the switch above the text, with a line on what it shows,
+  and Find beside it. On a phone the parts of Find stand in rows, each large
+  enough for a finger.
 - The page stays mounted under the text, unseen and inert, as wide as it
   was: its widgets ask for nothing again on the way back, and a form half
   filled in is kept. So what a host shows beside the page — the form that
@@ -409,20 +393,18 @@ marks and the same comparison; it is resized by a small hook of our own
 (`use-resizable.ts`), since antd's dialog cannot be. `PageStructure` loads the
 editor with the adapter's `lazyComponent`, so it is in a chunk apart, with the
 dialog and the words of both; `pnpm check:bundle` fails when it gets into the
-entry. The names, what is put away, the place of a problem, what Find looks in
-first and what is offered are general options of `TextEditor` (`places`,
-ADR-0034); what they say of a page is `use-whole-page.ts`.
+entry. The names, the parts put away, the place of a problem and the help while
+typing are general options of the editor, which knows no page (ADR-0034).
 
 ### Packages
 
 - `@wirework/builder`: `usePageStructure` (given what `usePageEditing`
   returns), `readStructure`, `structureText`, `replaceLayoutOp`; for the whole
-  page `wholePageText`, `pageTextReader` and `Reach`.
+  page `wholePageText` and `pageTextReader`.
 - `@wirework/antd-builder`: `PageStructure` around the page, the
   `structure` prop of `CustomizeBar`. A host that gives neither has a
-  Customize that opens on the page. `PageStructure` takes the application's
-  `catalog` and `store` for what it says and offers in the whole page; without
-  them it says less.
+  Customize that opens on the page. From the host's `catalog` and `store` comes
+  what the whole page explains and offers.
 - `@wirework/text-editor`: the editor and its dialog, as plain components. Its
   stylesheet comes with that of `@wirework/antd-builder`.
 - `@wirework/engine`: `cellProblemMessage`, the boot report's words for a
@@ -434,10 +416,8 @@ Tested by `use-page-structure.test.tsx`, `use-page-editing.test.tsx`,
 `page-structure.test.tsx`, the tests and stories of `@wirework/text-editor`, the
 stories of `page-structure.stories.tsx`,
 `e2e/features/page-structure.feature` and, for a
-person's own view, `e2e/features/own-view.feature`. The whole page: by
-`page-text.test.ts` (with who tries to get around it), `page-check.test.ts`,
-`page-words.test.ts`, `page-suggestions.test.ts`, the two `whole-page.test.tsx`,
-the demo's `whole-page.test.ts` over each of its pages, and
+person's own view, `e2e/features/own-view.feature`. The whole page:
+`page-text.test.ts`, both `whole-page.test.tsx` and
 `e2e/features/whole-page.feature`.
 
 ### For the owner to decide
@@ -449,10 +429,10 @@ the demo's `whole-page.test.ts` over each of its pages, and
    It was called Edit by drag and drop; since more is done there than
    dragging, the owner had it renamed the same day: **Visual editor**, and
    the way back **Text editor**.
-2. Whether the text should hold the widgets' settings too. **Decided by the
-   owner on 27 December 2026:** yes, as a second form of the text for
-   administrators, "Whole page". A widget's details stand inside its place, and
-   an edit for everyone may change what a role sees, too, when it is said.
+2. Whether the text should hold the widgets' settings too. **Decided:** yes, for
+   administrators, as a second form of the text. The details stand inside the
+   widget's place, and an edit for everyone may change what a role sees when it
+   says so.
 
 ## 4. Options weighed
 

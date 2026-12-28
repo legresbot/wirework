@@ -286,14 +286,10 @@ owner decided what an edit for somebody does with that (26 December 2026):
   everyone's, four times: in the editor before anything is typed
   (`wiring-for-everyone`), in the strip, on Save ("Save for the admin role and
   everyone") and after it.
-- **In the whole page as text** (ADR-0033) an administrator's edit for everyone
-  can also change what a role has for itself. Then each such role is named, in
-  the same three places: in the strip ("You also changed what these roles see:
-  admin."), on Save ("Save for everyone and the admin role") and after it. The
-  strip also names other pages that show a widget which was changed, and says
-  when something inside a card was (`alsoRoles`, `alsoPages`,
-  `sharedContentChanged`). A host gives `usePageToolbar` the edit's `reach`, and
-  the bar says it.
+- **In the whole page as text** (ADR-0033) an edit for everyone can also change
+  what a role has for itself. Each such role is then named in the strip, on Save
+  ("Save for everyone and the admin role") and after it. The strip also names
+  other pages that show a changed widget.
 
 ### One press is one change
 

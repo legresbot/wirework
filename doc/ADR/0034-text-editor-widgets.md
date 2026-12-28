@@ -30,9 +30,8 @@ own layout. A team that needed the same for its data had to build it again.
 
 - In: a text to write in; what differs from a second text; two texts to read;
   plain text and JSON; the same editor for a page's layout.
-- Not in: other languages; several files; merging three texts; reading or saving
-  a file. Completion and help while typing are the editor's to draw and a
-  caller's to say (`places`, below); the two widgets of a page have neither.
+- Not in: other languages; completion and help while typing in the two widgets;
+  several files; merging three texts; reading or saving a file.
 
 **Acceptance criteria.**
 
@@ -170,18 +169,14 @@ labels })`. What the two texts are called is the page author's: `label` and
   there. The widgets do not take it: what comes from the data leaves the
   person's steps as they are.
 - `places` is for a caller who knows what stands where in a text in JSON, as
-  Customize does with the whole page (ADR-0033). It names places by their path in
-  the JSON and never by a line, so nothing of it goes wrong while somebody
-  types: names drawn at a place's first line and known to Find, what is put away
-  at first, where the text opens, where Find looks first, the place of the
-  problem — said under its line —, what could be written at the caret, and to be
-  told where the caret is. The editor knows no page; it asks and draws. `above`
-  is what the caller says between the buttons and the text, and `controls` opens
-  Find for a button of the caller's.
-- Search is a panel of our own over `@codemirror/search`: it looks in the drawn
-  names too, says how many it found and says when there is nothing. Suggestions
-  are drawn by `@codemirror/autocomplete`, the one package that came with them.
-- Wrapped lines keep their line's indentation, in the widgets as well.
+  Customize does with the whole page (ADR-0033): names drawn in the text, parts
+  put away at first, where the text opens, where a problem is, and what could be
+  written at the caret. A place is a path in the JSON and never a line number, so
+  it holds while somebody types.
+- Find is a panel of our own over `@codemirror/search`: it knows the drawn names
+  and says how many places it found. Suggestions are drawn by
+  `@codemirror/autocomplete`.
+- Wrapped lines keep their indentation.
 - The two contracts are here and not in `@wirework/widget-contracts`: nobody
   else draws them.
 
