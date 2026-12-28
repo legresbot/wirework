@@ -43,3 +43,5 @@ export {
   timelineConformance,
 } from "./conformance";
 export type { ContainerInside } from "./conformance";
+// Where the controls at the start of a row stand: the same measurements for every table made of the table kit.
+export { tableRowControls } from "./row-controls";
