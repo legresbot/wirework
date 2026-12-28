@@ -5,7 +5,13 @@
  */
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { NO_EVENTS, widgetBindingsSchema, pageViewModelSchema, type AnyWidgetDefinition } from "@wirework/schema";
+import {
+  NO_EVENTS,
+  widgetBindingsSchema,
+  pageViewModelSchema,
+  type AnyWidgetDefinition,
+  type PageUserViewModel,
+} from "@wirework/schema";
 import { createRegistry, validateViewModels } from "../index";
 import {
   innerCellKey,
@@ -13,6 +19,7 @@ import {
   innerOverlays,
   layoutPathAt,
   layoutsOf,
+  layoutsSetInside,
   locateLayoutAt,
   MAX_LAYOUT_DEPTH,
   overlaysNamed,
@@ -48,6 +55,36 @@ describe("layoutsOf", () => {
     expect(layoutsOf(box, viewModel).map(({ path }) => path)).toEqual(["content", "tabs.0.content"]);
     expect(layoutsOf(box, { inputs: {}, on: {} })).toEqual([]);
     expect(layoutsOf(counter, { inputs: {}, on: {} })).toEqual([]);
+  });
+});
+
+describe("layoutsSetInside", () => {
+  const own = layout([cell({ id: "own" })]);
+
+  it("lists the layouts a layer puts inside the containers of a page: for every view, and for one", () => {
+    const tab = layout([cell({ id: "in-a-tab" })]);
+    const entry = {
+      cells: { "box-1": { settings: { default: { content: own, title: "Mine" } } } },
+      viewCells: { mine: { "box-2": { settings: { other: { tabs: [{ key: "a", content: tab }, { key: "b" }] } } } } },
+    };
+    expect(layoutsSetInside(entry)).toEqual(expect.arrayContaining([own, tab]));
+    expect(layoutsSetInside({ view: "mine" })).toEqual([]);
+    expect(layoutsSetInside(undefined)).toEqual([]);
+  });
+
+  it("finds no layout, and does not fail, where a stored document has another shape than a layer's", () => {
+    const good = { settings: { default: { content: own } } };
+    // A person's document is read as it is stored, also one the page refuses: this may be anything.
+    const stored: unknown[] = [
+      { cells: { broken: null, "box-1": good } },
+      { cells: { broken: { settings: null }, "box-1": good } },
+      { cells: { broken: { settings: { default: null, other: "text" } }, "box-1": good } },
+      { cells: "text", viewCells: { broken: null, mine: { "box-1": good } } },
+      { cells: null, viewCells: { mine: { broken: 1, "box-1": good } } },
+    ];
+    for (const entry of stored)
+      expect(layoutsSetInside(entry as PageUserViewModel), JSON.stringify(entry)).toEqual([own]);
+    expect(layoutsSetInside({ viewCells: null } as unknown as PageUserViewModel)).toEqual([]);
   });
 });
 

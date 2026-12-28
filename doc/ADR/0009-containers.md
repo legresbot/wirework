@@ -201,8 +201,10 @@ layout, shown AS the page:
   concept: a card with one widget is the frame.
 - **Removing a container** drops its builder-owned template and the
   templates of the cells inside it that nothing else references
-  (`cellsWithin` walks the layouts inside containers; `isModelReferenced`
-  uses it).
+  (`cellsWithin` walks the layouts inside containers, `referencedModels`
+  uses it). A role's version of a container — another template of it, or a
+  layout of the role's own inside — references what it shows: a widget
+  taken out of a card for everyone keeps its template while a role has it.
 
 ### Sharing, views and the user's own layout
 

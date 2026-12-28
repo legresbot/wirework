@@ -9,7 +9,7 @@
  * router leaving the page — asks the same question with it.
  */
 import { createElement, Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { message, Modal, type ModalFuncProps } from "antd";
+import { message, Modal, type MenuProps, type ModalFuncProps } from "antd";
 import { freeTemplateName, roleOf } from "@wirework/builder";
 import type { PageStructureState, PageToolbarState, PageViewChoice, PageViewsState } from "@wirework/builder";
 import {
@@ -147,16 +147,22 @@ export interface CustomizeUi {
   confirmDelete: () => void;
   /** Give the page back as it was before the person changed it — asking first when anything of theirs goes with it. */
   confirmOriginal: () => void;
-  /** A dialog is gone from the screen: the keyboard goes back to the three dots it was opened from, unless it has a place. */
+  /**
+   * What a menu does with every entry chosen in it, given the id of its button: the keyboard comes back there once the
+   * dialog or the question that the entry led to is gone.
+   */
+  chosenFrom: (buttonId: string) => NonNullable<MenuProps["onClick"]>;
+  /** A dialog is gone from the screen: the keyboard goes back to the button it was opened from, unless it has a place. */
   dialogClosed: () => void;
   copy: (text: string) => void;
   /** A dropped or chosen file's text, handed to `take`; false keeps antd's upload from sending it anywhere. */
   readFile: (file: File, take: (text: string) => void) => false;
-  /** The ids of where the keyboard goes: to the strip when an edit begins, back to Customize when it ends — or to the three dots, while that is locked —, to the arrow beside Customize after "Add a role…"; Undo, Redo. */
+  /** The ids of where the keyboard goes: to the strip when an edit begins, back to Customize when it ends — or to the three dots, while that is locked —, to the arrow beside Customize after "Add a role…"; the arrow beside Save; Undo, Redo. */
   bannerId: string;
   editId: string;
   othersId: string;
   menuId: string;
+  saveOthersId: string;
   undoId: string;
   redoId: string;
 }
@@ -228,9 +234,21 @@ export function useCustomizeUi(
   const editId = useId();
   const othersId = useId();
   const menuId = useId();
-  // What was opened from the three dots cannot give the focus back to its entry, which is gone by then.
+  const saveOthersId = useId();
+  // What was opened from a menu cannot give the focus back to its entry, which is gone by then: the menu's button has it.
+  const chosenIn = useRef(menuId);
+  const chosenFrom = useCallback(
+    (buttonId: string): NonNullable<MenuProps["onClick"]> =>
+      ({ domEvent }) => {
+        // The Enter that chooses an entry is that press alone: left alone it goes on to the button that the question it
+        // opens puts the keyboard on — and answers it unread.
+        domEvent.preventDefault();
+        chosenIn.current = buttonId;
+      },
+    [],
+  );
   const dialogClosed = useCallback(() => {
-    if (focusLost()) focusFirst(menuId, editId);
+    if (focusLost()) focusFirst(chosenIn.current, menuId, editId);
   }, [menuId, editId]);
   const inText = structure?.open === true;
   const guard = useDiscardGuard(toolbar, texts, inText, dialogClosed);
@@ -508,6 +526,7 @@ export function useCustomizeUi(
     settled,
     confirmDelete,
     confirmOriginal,
+    chosenFrom,
     dialogClosed,
     copy,
     readFile,
@@ -515,6 +534,7 @@ export function useCustomizeUi(
     editId,
     othersId,
     menuId,
+    saveOthersId,
     ...stepping,
   };
 }

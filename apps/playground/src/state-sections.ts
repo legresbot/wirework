@@ -30,7 +30,7 @@ import {
   type UserViewModels,
   type ViewModels,
 } from "@wirework/schema";
-import { cellsWithin, type LayoutEngineRegistry, type WidgetRegistry } from "@wirework/engine";
+import { cellsWithin, layoutsSetInside, type LayoutEngineRegistry, type WidgetRegistry } from "@wirework/engine";
 import { APP_ROOTS } from "./host/boot";
 
 export type StateObject = Record<string, unknown>;
@@ -105,10 +105,10 @@ function modelsOf(
   userViewModels: UserViewModels | undefined,
   page: string,
 ): string[] {
+  const layers = [...Object.values(rolesOf(viewModels, page)), userViewModels].map((held) => held?.pages?.[page]);
   const templates = [
     ...Object.values(viewModels.pages[page] ?? {}),
-    ...Object.values(rolesOf(viewModels, page)).flatMap((held) => Object.values(held.pages?.[page]?.templates ?? {})),
-    ...Object.values(userViewModels?.pages?.[page]?.templates ?? {}),
+    ...layers.flatMap((held) => [...Object.values(held?.templates ?? {}), ...layoutsSetInside(held)]),
   ];
   const models = templates.flatMap((template) => cellsWithin(registry, layoutEngines, viewModels, template));
   return [...new Set(models.map((cell) => cell.model))].sort();

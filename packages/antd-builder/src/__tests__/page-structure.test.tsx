@@ -198,6 +198,29 @@ describe("what differs, in the text and around it", () => {
     expect(pending()).toBe("Settings of a widget, not saved yet.");
   });
 
+  it("locks both ways to save while the text has a mistake, for the one reason, and takes the text into a new version", async () => {
+    const onCommit = vi.fn();
+    await open({ onCommit });
+    write("{");
+    const ways = ["Save for me", "Other ways to save"].map((name) => button(name));
+    const reason = screen.getByTestId("page-structure-problem");
+    expect(reason.textContent).not.toBe("");
+    expect(ways.map((way) => [way.disabled, way.getAttribute("aria-describedby")])).toEqual([
+      [true, reason.id],
+      [true, reason.id],
+    ]);
+    write(listOf("orders"));
+    expect(ways.map((way) => way.disabled)).toEqual([false, false]);
+    fireEvent.click(button("Other ways to save"));
+    fireEvent.click(await screen.findByTestId("save-as-new"));
+    fireEvent.change(await screen.findByTestId("view-name"), { target: { value: "short" } });
+    fireEvent.click(screen.getByTestId("view-apply"));
+    await waitFor(() => expect(onCommit).toHaveBeenCalledTimes(1));
+    expect(getPath(onCommit.mock.calls[0]?.[0], "userViewModels.pages.demo.templates")).toEqual({
+      short: listOf("orders"),
+    });
+  });
+
   it("says none in the question before a view is deleted, nor where a step up cannot save any more", async () => {
     const goUp = vi.fn();
     const mine = { view: "mine", templates: { mine: listOf("visits", "orders") } };
