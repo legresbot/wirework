@@ -170,7 +170,9 @@ every layout inside its containers are ONE edit:
   is the saved one again, and those inside a container the edit added and took
   away, are left out of Save only while the page, with every layout inside its
   widgets, is the same without them. Another step may have had a hand in it: a
-  tab before it is gone, or its card is wrapped or reset.
+  tab before it is gone, or its card is wrapped or reset. With a text of the
+  whole page (ADR-0033) among the steps every other version has to be the same
+  too.
 - **A new widget never gets an id that the saved page has, on any level, or
   that the edit has given.** Its settings are kept under its id, so it would
   come with those of the widget that was taken out.

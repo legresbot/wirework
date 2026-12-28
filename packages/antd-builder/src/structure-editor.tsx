@@ -68,7 +68,12 @@ function TextSwitch({ structure: { view, wholePage, loadWholePage }, labels, onV
         aria-describedby={hintId}
         data-testid="structure-view"
       />
-      <span id={hintId} className="ww-customize-quiet" data-testid="structure-view-hint">
+      {/* What describes the switch is read out though it is not seen. */}
+      <span
+        id={hintId}
+        className={view === "page" ? "ww-customize-quiet ww-structure-wide" : "ww-customize-quiet"}
+        data-testid="structure-view-hint"
+      >
         {view === "page"
           ? labels.pageHint
           : wholePage === undefined || wholePage === "offered"

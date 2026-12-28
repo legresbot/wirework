@@ -264,7 +264,7 @@
 }
 
 /* Where the longest that is said here takes two lines, the shorter ones have the room of both. */
-@container (width < 20rem) or ((width >= 36rem) and (width < 43rem)) {
+@container (width < 24rem) or ((width >= 36rem) and (width < 43rem)) {
   .ww-text-differences [role="status"] {
     display: grid;
     align-content: center;

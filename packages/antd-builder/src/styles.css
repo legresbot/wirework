@@ -610,7 +610,7 @@
 }
 
 /*
- * Where the caret is, in words, between the text and what is above it. Two lines, and five where they are short: the
+ * Where the caret is, in words, between the text and what is above it. Two lines, and three where they are short: the
  * text under it does not move from one place to the next; what is longer is scrolled to.
  */
 .ww-structure-said {
@@ -642,11 +642,11 @@
 
 @media (max-width: 40rem) {
   .ww-structure-said {
-    height: 5lh;
+    height: 3lh;
   }
 }
 
-/* What the switch says already, in fewer words. */
+/* What the line above the text says already: on a phone the room is the text's. */
 @media (max-width: 40rem) {
   .ww-structure-wide {
     display: none;
@@ -667,6 +667,21 @@
   /* The palette's darker red: about 5:1 on the banner's blue, where the theme's error colour falls under AA. */
   color: var(--ant-red-7, #cf1322);
   overflow-wrap: anywhere;
+}
+
+/* A line of its own where it is short, so that no line more is needed once something is changed. */
+@media (max-width: 40rem) {
+  .ww-structure-changed {
+    display: block;
+  }
+}
+
+/* On a phone it has no room until there is something to say; it is there all the same, so that it is announced then. */
+@media (max-width: 40rem) {
+  .ww-structure-problem:empty {
+    position: absolute;
+    min-height: 0;
+  }
 }
 
 /* Seen at its line in the text. */

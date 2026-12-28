@@ -135,9 +135,9 @@ exported file can be pasted over it and is then rewritten in this form.
   above".
 - **One edit.** Both texts are drawn from the same edit, so what is changed in
   one is in the other, and Undo, the marks and Save are the same. Only the parts
-  that the text changed are written. What it puts back, a word or a widget that
-  was taken out, is as it is stored when the edit is saved, also when somebody
-  else changed it meanwhile.
+  that the text changed are written, of a widget each setting by itself. What it
+  puts back, a word or a widget that was taken out, is as it is stored when the
+  edit is saved, also when somebody else changed it meanwhile.
 - **Of the page.** Inside a card (ADR-0009) it is the whole page too. The strip
   then speaks of the page, and Undo leads to the page.
 - **For whom.** In an edit for everyone all of the page can be changed, the
@@ -340,7 +340,8 @@ refuses. It also refuses:
 Each reason stands at its line, in plain words and with what was probably meant:
 "There is no action “reset-countr”. Did you mean “reset-counter”?" The strip says
 only the line, "A mistake in line 77.", and keeps the room for it, so the text
-does not jump while somebody types. What was wrong before the edit may stay.
+does not jump while somebody types. On a phone it has room only when there is a
+mistake. What was wrong before the edit may stay.
 
 ### Security
 
@@ -379,7 +380,8 @@ everyone stays open.
   the two change places. Tab leaves the editor, as it leaves any field.
 - An administrator has the switch above the text, with a line on what it shows,
   and Find beside it. On a phone the parts of Find stand in rows, each large
-  enough for a finger, and what replaces comes with a press.
+  enough for a finger, and what replaces comes with a press. The line on what the
+  switch shows is only read out there, so the first lines of the text are in view.
 - The page stays mounted under the text, unseen and inert, as wide as it
   was: its widgets ask for nothing again on the way back, and a form half
   filled in is kept. So what a host shows beside the page — the form that

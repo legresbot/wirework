@@ -71,6 +71,18 @@ Feature: The whole page as text — each widget with what it reads, what it does
     When I look for "Reset counter" in the text and leave Find open
     Then Find has room for the text, and what replaces is there with a press
 
+  Scenario: On a phone the text is in view when the whole page is chosen, and stays where it is while one types
+    Given I open the "settings" page
+    And the server has had time to answer
+    When I sign in as "wirework-admin"
+    And I edit for everyone
+    And the page has a phone's window to itself
+    And I open the whole page as text with Customize
+    Then at least 5 lines of the text are in view with nothing scrolled
+    When I look for '"Reset counter"' in the text and leave Find open
+    Then the text stays where it is while I write " again" after what was found, on a phone 390 or 430 pixels wide
+    And the text moves no more than a line when I write '"' there, for "A mistake in line"
+
   Scenario: The layout and the whole page are two texts of one edit
     Given I open the "settings" page
     And the server has had time to answer

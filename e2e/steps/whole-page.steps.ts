@@ -158,6 +158,65 @@ When("I look for {string} in the text and leave Find open", async ({ page }, wor
   await page.keyboard.press("Enter");
 });
 
+/** Without what the playground has around its page, which is made for a wide window. */
+When("the page has a phone's window to itself", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addStyleTag({ content: ".pg-menu, .pg-header, .pg-side, .pg-note { display: none !important; }" });
+});
+
+Then("at least {int} lines of the text are in view with nothing scrolled", async ({ page }, lines: number) => {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const inView = () =>
+    editor(page)
+      .locator(".cm-line")
+      .evaluateAll((all) => all.filter((line) => line.getBoundingClientRect().bottom <= window.innerHeight).length);
+  await expect.poll(inView).toBeGreaterThanOrEqual(lines);
+});
+
+/** How far the text begins below the top of what one edits with: the same wherever the page is scrolled to. */
+async function above(page: Page): Promise<number> {
+  const [strip, said] = await Promise.all([
+    page.getByTestId("edit-banner").boundingBox(),
+    page.getByTestId("structure-said").boundingBox(),
+  ]);
+  if (strip === null || said === null) throw new Error("The strip or the text is not shown.");
+  return said.y + said.height - strip.y;
+}
+
+Then(
+  "the text stays where it is while I write {string} after what was found, on a phone {int} or {int} pixels wide",
+  async ({ page }, words: string, width: number, other: number) => {
+    const places = async () => {
+      const found = [];
+      for (const wide of [other, width]) {
+        await page.setViewportSize({ width: wide, height: 844 });
+        found.push(Math.round(await above(page)));
+      }
+      return found;
+    };
+    await page.getByRole("textbox", { name: "Find" }).press("Escape");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowLeft");
+    const before = await places();
+    for (const sign of words) {
+      await page.keyboard.type(sign);
+      // Time for what is said about the text: it is read a moment after each sign.
+      await page.waitForTimeout(300);
+      expect(await places()).toEqual(before);
+    }
+  },
+);
+
+Then(
+  "the text moves no more than a line when I write {string} there, for {string}",
+  async ({ page }, sign: string, said: string) => {
+    const before = await above(page);
+    await page.keyboard.type(sign);
+    await expect(page.getByTestId("page-structure-problem")).toContainText(said);
+    expect(await above(page)).toBeLessThan(before + 40);
+  },
+);
+
 Then("Find has room for the text, and what replaces is there with a press", async ({ page }) => {
   const panel = page.getByTestId("structure-find");
   const instead = panel.getByRole("textbox", { name: "Replace" });

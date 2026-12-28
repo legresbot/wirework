@@ -14,15 +14,14 @@ export interface WholePageProps extends WholePageInput {
 }
 
 /** Which widget the caret is in, and what stands there: always as high, so that the text under it stays where it is. */
-function PlaceSaid({ said, stored, ofPage }: Omit<ReturnType<typeof useWholePage>, "places">) {
+function PlaceSaid({ said, stored }: Omit<ReturnType<typeof useWholePage>, "places">) {
   const { title, kind, says, part } = said;
   return (
     // What does not go into its lines is scrolled to: with the keyboard, too.
     <div className="ww-structure-said" role="status" tabIndex={0} data-testid="structure-said">
       <div>
         <strong>{title}</strong>
-        {kind === undefined ? null : <span className="ww-customize-quiet"> {kind}</span>}{" "}
-        <span className={ofPage ? "ww-structure-wide" : undefined}>{says}</span>
+        {kind === undefined ? null : <span className="ww-customize-quiet"> {kind}</span>} <span>{says}</span>
       </div>
       {part === undefined ? null : (
         <div data-testid="structure-said-part">

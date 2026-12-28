@@ -197,7 +197,11 @@ export function EditStrip({
           {version === undefined ? null : <span data-testid="edit-banner-note"> {version}</span>}
         </span>
         <span>
-          <strong data-testid="pending-changes" aria-live="polite">
+          <strong
+            className={ofPage ? "ww-structure-changed" : undefined}
+            data-testid="pending-changes"
+            aria-live="polite"
+          >
             {changesText(pendingChanges, structure, texts)}
           </strong>{" "}
           <span className="ww-customize-quiet">
@@ -295,8 +299,9 @@ export function EditStrip({
         </span>
       )}
       {/*
-       * Always there while the text is, as high as one line: one that comes and goes is not announced when it comes, and
-       * moves the text under it. What is said at its line in the text is seen there, and heard here.
+       * Always there while the text is: one that comes and goes is not announced when it comes. As high as one line, so
+       * that the text under it stays where it is — but on a phone, where the text needs the room more. What is said at its
+       * line in the text is seen there, and heard here.
        */}
       {inText ? (
         <span

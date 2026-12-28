@@ -92,8 +92,6 @@ export function useWholePage({ structure, texts, labels, cellTitle, catalog, sto
   return {
     places,
     said,
-    /** It says what a page is, as the switch does: once is enough where there is no room. */
-    ofPage: said.says === labels.thePageIs,
     /** What stands now at the store path the caret is on. */
     stored: store === undefined || path === undefined ? undefined : storedWords(path, stored, labels),
   };
