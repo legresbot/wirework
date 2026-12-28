@@ -235,9 +235,11 @@ are kept.
   (`placeCell` of the engine, appended without it), `goesForGood(id)` says
   that one cannot be shown again once it is out and saved — of one that is out
   already, that no version of the page has it —, `placeWidget` adds a
-  widget as a change of the session. An id it gave that somebody else saved
-  a widget under meanwhile stays theirs: the added widget is saved under a
-  free one (`page-ids.ts`; `savedId(cellId)` says which — give it to
+  widget as a change of the session. A new widget never gets an id that the
+  saved page has, on any level, or that the session has given; nor does the
+  container of `wrapCell`. An id it gave that somebody else saved a widget
+  under meanwhile stays theirs: the added widget is saved under a free one
+  (`page-ids.ts`; `savedId(cellId)` says which — give it to
   `useLayoutNavigation`). `chooseEngine` is an empty layout's,
   and `arrived` names the cell a change brought (`PageView`'s prop). `save`
   answers `"committed"`, `"unchanged"`, `"refused"` or `"invalid"` (a widget's
@@ -285,8 +287,8 @@ are kept.
   `staysInside`, where widgets are added with no edit open. `place` says where
   one is: `levels` from the page down (`LayoutLevel`: the widget, and which of
   its tabs), `changedIn` (the levels with unsaved changes), `lost` (changes in
-  a layout that is gone, which Save leaves out) and `gone`, a new object each
-  time one was led up. Give it to `usePageToolbar`. Without `onAt` nothing leads
+  a layout that is gone, which Save would have written and now leaves out) and
+  `gone`, a new object each time one was led up. Give it to `usePageToolbar`. Without `onAt` nothing leads
   anywhere, and a host saves or cancels before it changes `at`.
 - `usePageStructure` — the shown layout as text (doc/ADR/0033-page-structure-as-text.md):
   given what `usePageEditing` returns, `edit` opens the session on the

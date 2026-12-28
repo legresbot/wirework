@@ -166,12 +166,20 @@ every layout inside its containers are ONE edit:
   (`session-changes.ts`), and the strip says the sum. The question before
   Discard names the layouts when one does not see them all: "Discard 2
   unsaved changes on Settings and inside “Preferences”?".
+- **What Save writes is the page that is shown.** The steps in a layout that
+  is the saved one again, and those inside a container the edit added and took
+  away, are left out of Save only while the page, with every layout inside its
+  widgets, is the same without them. Another step may have had a hand in it: a
+  tab before it is gone, or its card is wrapped or reset.
+- **A new widget never gets an id that the saved page has, on any level, or
+  that the edit has given.** Its settings are kept under its id, so it would
+  come with those of the widget that was taken out.
 - **Undo and Redo lead to the layout the change was made in.** Undo of the
   container one is inside of leads one level up.
 - **A layout that is gone leads up** to the nearest one that is there, and a
   toast says so: somebody else took the container off, or another version
   hides it. The changes made inside cannot be saved then. The strip counts
-  them, and Save keeps the others.
+  those that Save would have written, and Save keeps the others.
 - For whom the edit is stays fixed for all its layouts (ADR-0012). On every
   level a person's own copy takes only what the page gives there (ADR-0019).
 
