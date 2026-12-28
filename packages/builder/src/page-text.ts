@@ -9,7 +9,9 @@
  * widgets that everybody or that role sees, and no other role's (page-reach.ts).
  *
  * Only what DIFFERS is written, part by part: a version, a widget's template, what a role says of one cell. What
- * somebody else saves meanwhile in another part stays.
+ * somebody else saves meanwhile in another part stays — and in the same one, where the text only says again what is
+ * saved, or what the edit had taken out: that is as it is stored by now, as with every other change that brings
+ * something back.
  */
 import {
   cellBaseSchema,
@@ -26,7 +28,6 @@ import {
   importPageFile,
   layoutsOf,
   layoutsSetInside,
-  locateLayoutAt,
   mergePageFiles,
   pageFile,
   pageFileFindings,
@@ -189,6 +190,8 @@ interface Change {
   model?: string;
   before: unknown;
   value: unknown;
+  /** The text says it again as it is saved, or as the edit had it before it took it out: nobody typed anything new. */
+  again?: "saved" | "taken-out";
 }
 
 /** The parts that differ, `depth` keys below the path: a part is written whole. */
@@ -227,7 +230,7 @@ function otherEngine(
 /** What a changed text of the whole page comes to. */
 export interface PageTextChange {
   op: Op;
-  /** The same without what it does to the shown layout; absent when it does nothing else. */
+  /** The same without what it does to the page's shown layout; absent when it does nothing else. */
   beside?: Op | undefined;
   /** The ids of the builder's widgets it adds. */
   added: readonly string[];
@@ -245,6 +248,8 @@ export interface PageTextInput {
   ctx: EditContext;
   /** The trees as the session shows them: what the text is an edit of. */
   shown: EditableTrees;
+  /** Those before the session's first change and after each: what it took out, and the text says again, is known by them. */
+  past: readonly EditableTrees[];
   /** The trees as they are saved. */
   saved: EditableTrees;
   /** The version that stands first. */
@@ -337,36 +342,43 @@ function pageChanges(page: string, before: ViewModels, after: ViewModels, models
   ];
 }
 
-const applied = (changes: readonly Change[], source: EditableTrees): EditableTrees => ({
-  ...source,
-  viewModels: changes.reduce((tree, { path, value }) => put(tree, path, value) as ViewModels, source.viewModels),
-});
+/** A part as the last of some trees has it that has it at all. */
+const lastSaid = (past: readonly EditableTrees[], path: readonly string[]): unknown =>
+  past.reduce<unknown>((found, { viewModels }) => valueAt(viewModels, path) ?? found, undefined);
 
-/** Where the shown layout is in the tree, when it is the target's own; undefined for a role that has none yet. */
-function layoutPlace(ctx: EditContext, source: EditableTrees): readonly string[] | undefined {
-  const { page, at, target, view, layoutEngines } = ctx;
-  const role = roleOf(target);
-  if (role === undefined) return locateShown(ctx, source)?.path;
-  const entry = ["roles", role, "pages", page];
-  const standing = (path: readonly string[]) => (valueAt(source.viewModels, path) === undefined ? undefined : path);
-  if (at === undefined) return view === undefined ? undefined : standing([...entry, "templates", view]);
-  const layers = layersOf(ctx, source);
-  const name = shownView(source.viewModels, layers, page);
-  const located = locateLayoutAt(layoutEngines, source.viewModels, layers, page, at);
-  if (name === undefined || located === undefined) return undefined;
-  const { container, holder } = located;
-  const setting = [container.key, "settings", container.template, holder.setting, ...holder.within];
-  return standing([...entry, "viewCells", name, ...setting]);
+/** What a part is from now on, over the trees of a replay (`Op`): as it is stored by now where it is only said `again`. */
+function valueOf({ path, value, again }: Change, past: readonly EditableTrees[]): unknown {
+  const stored = past[0] === undefined ? undefined : valueAt(past[0].viewModels, path);
+  if (again === undefined || stored === undefined) return value;
+  return again === "saved" ? stored : lastSaid(past, path);
 }
 
-/** The changes as an edit, and as one that leaves the shown layout as it is. */
+const applied = (changes: readonly Change[], source: EditableTrees, past: readonly EditableTrees[]): EditableTrees => ({
+  ...source,
+  viewModels: changes.reduce(
+    (tree, change) => put(tree, change.path, valueOf(change, past)) as ViewModels,
+    source.viewModels,
+  ),
+});
+
+/** Where the page's shown layout is in the tree, when it is the target's own; undefined for a role that has none yet. */
+function layoutPlace(ctx: EditContext, source: EditableTrees): readonly string[] | undefined {
+  const { page, target, view } = ctx;
+  const role = roleOf(target);
+  if (role === undefined) return locateShown(ctx, source)?.path;
+  if (view === undefined) return undefined;
+  const own = ["roles", role, "pages", page, "templates", view];
+  return valueAt(source.viewModels, own) === undefined ? undefined : own;
+}
+
+/** The changes as an edit of the page, and as one that leaves its shown layout as it is. */
 function opsOf(ctx: EditContext, changes: readonly Change[], brought: readonly string[]): { op: Op; beside: Op } {
   const tidy = (before: EditableTrees, after: EditableTrees) =>
     ctx.target === "base" ? withoutOrphans(ctx, before, after) : after;
   return {
-    op: (source) => tidy(source, applied(changes, source)),
-    beside: (source) => {
-      const next = applied(changes, source);
+    op: (source, past = [source]) => tidy(source, applied(changes, source, past)),
+    beside: (source, past = [source]) => {
+      const next = applied(changes, source, past);
       const [was, is] = [layoutPlace(ctx, source), layoutPlace(ctx, next)];
       if (was === undefined || is === undefined || was.join("\n") !== is.join("\n")) return tidy(source, next);
       const layout = valueAt(source.viewModels, was);
@@ -379,6 +391,7 @@ function opsOf(ctx: EditContext, changes: readonly Change[], brought: readonly s
         applied(
           left.map((model) => ({ path: model.split("."), before: undefined, value: undefined })),
           kept,
+          past,
         ),
       );
     },
@@ -424,7 +437,7 @@ export type PageTextReader = (text: string) => PageTextReading;
  * for ONESELF: what a widget reads and does is everybody's, and there is nothing here that would write only one's own.
  */
 export function pageTextReader(input: PageTextInput): PageTextReader {
-  const { ctx, shown, saved, first, checks } = input;
+  const { ctx, shown, past, saved, first, checks } = input;
   if (ctx.target === "user") return () => refused({ kind: "not-yours" });
   const { registry, layoutEngines, page, naming } = ctx;
   const role = roleOf(ctx.target);
@@ -527,8 +540,16 @@ export function pageTextReader(input: PageTextInput): PageTextReader {
     const brought = changes.flatMap(({ model }) =>
       model !== undefined && getPath(shown.viewModels, model) === undefined ? [model] : [],
     );
-    const { op, beside } = opsOf(ctx, changes, [...new Set(brought)]);
-    const next = op(shown);
+    const typed = changes.map((change): Change => {
+      const { path, before, value: now } = change;
+      if (sameContent(valueAt(saved.viewModels, path), now)) return { ...change, again: "saved" };
+      const again = before === undefined && now !== undefined && sameContent(lastSaid(past, path), now);
+      return again ? { ...change, again: "taken-out" } : change;
+    });
+    // The text is of the page, wherever in it somebody is.
+    const view = shownView(shown.viewModels, layersOf(ctx, shown), page);
+    const { op, beside } = opsOf({ ...ctx, at: undefined, view }, typed, [...new Set(brought)]);
+    const next = op(shown, past);
 
     if (role !== undefined) {
       const others = changes.find(
@@ -560,7 +581,7 @@ export function pageTextReader(input: PageTextInput): PageTextReader {
     return {
       change: {
         op,
-        beside: sameContent(beside(shown).viewModels, shown.viewModels) ? undefined : beside,
+        beside: sameContent(beside(shown, past).viewModels, shown.viewModels) ? undefined : beside,
         added: [...new Set(added)],
         ...(changes.some(({ path: [part, , , , key] }) => role !== undefined && part === "roles" && key === "view")
           ? { chose: true as const }

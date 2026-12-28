@@ -288,8 +288,7 @@ save is for the host's server.
   takes it back, Discard drops it, and nobody has it before Save — the
   strip says so. Choosing the engine of an empty layout in an edit waits
   for Save the same way. A container added so is on the page like any other
-  widget; "Edit content" is the way into it, which saves first and asks
-  (ADR-0009).
+  widget; "Edit content" is the way into it, in the same edit (ADR-0009).
 - **Edited for everyone, a page's own layout has no palette**: it is the
   application's configuration.
 - **The BUILDER page** has no session, so nobody there holds a role: its

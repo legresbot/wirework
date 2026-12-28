@@ -68,7 +68,7 @@ export interface PlaceLabels {
   conditionWords: string;
   appears: string;
   disappears: string;
-  inside: string;
+  holdsLayout: string;
   oneOf: string;
   trueOrFalse: string;
   aNumber: string;
@@ -190,7 +190,7 @@ export const DEFAULT_STRUCTURE_LABELS: Omit<StructureLabels, keyof TextLabels> &
   conditionWords: "The condition in words, with “and”, “or”, “not” and brackets.",
   appears: "How it comes when its condition begins to hold: {names}.",
   disappears: "How it goes when its condition no longer holds: {names}.",
-  inside: "The widgets inside it, and where they stand.",
+  holdsLayout: "The widgets inside it, and where they stand.",
   oneOf: "One of: {names}.",
   trueOrFalse: "true or false.",
   aNumber: "A number.",

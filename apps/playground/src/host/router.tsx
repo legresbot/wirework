@@ -15,15 +15,17 @@ import { createBrowserRouter, redirect, useLoaderData, type RouteObject } from "
 import { App } from "../App";
 import { PageVisitView } from "../components/page-visit-view";
 import { boot, type PageVisit } from "./boot";
+import type { InsideHistory } from "./inside-history";
 import { DEMO_HOME, PAGE_ROUTES } from "./routes";
 
 /** The route's element: the view of the visit its loader opened. Keyed — a new visit starts all UI state over. */
-function PageRouteElement({ playground }: { playground: ReturnType<typeof boot> }) {
+function PageRouteElement({ playground, inside }: { playground: ReturnType<typeof boot>; inside: InsideHistory }) {
   const visit = useLoaderData<PageVisit>();
-  return <PageVisitView key={visit.id} playground={playground} visit={visit} />;
+  return <PageVisitView key={visit.id} playground={playground} visit={visit} inside={inside} />;
 }
 
-export function createPlaygroundRouter() {
+/** `inside`: what stands before the router for the browser's Back within a page — created before it (inside-history.ts). */
+export function createPlaygroundRouter(inside: InsideHistory) {
   const playground = boot({
     // Called from actions, long after the router below exists.
     navigator: { go: (to) => void router.navigate(to) },
@@ -38,7 +40,7 @@ export function createPlaygroundRouter() {
       };
       return page === "builder" ? playground.openBuilder(route) : playground.openDemoPage(page, route);
     },
-    element: <PageRouteElement playground={playground} />,
+    element: <PageRouteElement playground={playground} inside={inside} />,
   }));
 
   const router = createBrowserRouter([
@@ -54,5 +56,6 @@ export function createPlaygroundRouter() {
       ],
     },
   ]);
+  router.subscribe(inside.look);
   return router;
 }

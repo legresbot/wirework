@@ -1,15 +1,16 @@
 /**
- * The question before a step that SAVES on its way (doc/ADR/0026-customization-ux.md): the layout inside a widget is
- * edited by itself, and going there or back up commits what was changed so far (doc/ADR/0009-containers.md). The bar
- * says "Nothing is kept until you save", so with changes waiting the person is asked — and told once it is saved.
+ * The words around Save and Discard — and the question before a step that SAVES on its way
+ * (doc/ADR/0026-customization-ux.md), for a host in which each layout is an edit of its own (`useLayoutNavigation`'s
+ * `save`, doc/ADR/0009-containers.md): going into a widget or back up commits what was changed so far. The bar says
+ * "Nothing is kept until you save", so with changes waiting the person is asked — and told once it is saved.
  *
- * Exported on its own: the bar's breadcrumbs ask with it, and so does the host's "Edit content" on the page.
+ * Exported on its own: the bar's way back asks with it, and so does such a host's "Edit content" on the page.
  */
 import { createElement, Fragment, useCallback, type ReactNode } from "react";
 import { message, Modal, type ModalFuncProps } from "antd";
 import type { MessageInstance } from "antd/es/message/interface";
-import type { AudienceOption, PageToolbarState, PageViewsState } from "@wirework/builder";
-import { counted, filled, forAudience, type CustomizeTexts } from "./customize-texts";
+import type { AudienceOption, LayoutCrumb, PageToolbarState, PageViewsState } from "@wirework/builder";
+import { counted, filled, forAudience, placesText, type CustomizeTexts } from "./customize-texts";
 import { TOAST } from "./widget-words";
 
 /** Who the page is customized for, as the host lists them — or, for a role nobody listed, by the choice itself. */
@@ -24,15 +25,31 @@ type Saving = Pick<PageToolbarState, "audience"> & Partial<Pick<PageToolbarState
 /** A question before something is thrown away has the keyboard on the button that keeps it: one Enter too many loses nothing. */
 export const KEEPS = { focusable: { autoFocusButton: "cancel" } } satisfies ModalFuncProps;
 
-/** The question before unsaved changes are thrown away, whoever asks it. `undefined`: how many is not said (see `counted`). */
-export const discardQuestion = (unsaved: number | undefined, { labels }: CustomizeTexts): ModalFuncProps => ({
-  ...KEEPS,
-  title: counted(unsaved, labels.discardTitle, labels.discardTitleMany),
-  content: labels.discardText,
-  okText: labels.discardOk,
-  okButtonProps: { danger: true },
-  cancelText: labels.keepEditing,
-});
+/**
+ * The question before unsaved changes are thrown away, whoever asks it. `undefined`: how many is not said (see
+ * `counted`). `places`: the layouts they are in, where that needs saying (the toolbar's `changedIn`).
+ */
+export function discardQuestion(
+  unsaved: number | undefined,
+  texts: CustomizeTexts,
+  places: readonly LayoutCrumb[] = [],
+): ModalFuncProps {
+  const { labels } = texts;
+  const title =
+    places.length === 0
+      ? counted(unsaved, labels.discardTitle, labels.discardTitleMany)
+      : filled(counted(unsaved, labels.discardTitleIn, labels.discardTitleManyIn), {
+          places: placesText(places, texts),
+        });
+  return {
+    ...KEEPS,
+    title,
+    content: labels.discardText,
+    okText: labels.discardOk,
+    okButtonProps: { danger: true },
+    cancelText: labels.keepEditing,
+  };
+}
 
 /** The other roles an edit reaches, by name: as their sentence in `alsoRoles`, or nothing. */
 function ofRoles(words: string, { alsoRoles = [] }: Saving): string | undefined {

@@ -39,8 +39,9 @@ ww-<name>` in the host's stylesheet.
 - `WidgetPreview` (`WidgetPreviewProps`) — a live, non-interactive render of
   a widget from its preview seed, for palettes and catalogs.
 - `CellChrome` (`CellChromeProps`) — the Edit / Remove actions an engine
-  places per cell in edit mode; for a container, "Edit content" per layout
-  it holds (`onEditLayout(cellId, layoutPath)`), and a host's wrap action
+  places per cell in edit mode; for a container, "Edit content" — or
+  "Edit “Runs”" for each of several layouts, by its label —
+  (`onEditLayout(cellId, layoutPath)`), and a host's wrap action
   (`WrapCell`: `{ label, onWrap }`, `PageView.wrapCell`), which on a narrow
   cell is the sign of a card instead of the label.
 - `NestedLayout` (`NestedLayoutProps`: `template`, `path`) — a layout INSIDE

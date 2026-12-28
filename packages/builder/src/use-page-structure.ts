@@ -20,13 +20,15 @@ import { cellBaseSchema } from "@wirework/schema";
 import type { FilePath } from "@wirework/engine";
 import type { StructureChange, StructureReading } from "./page-structure";
 import type { PageTextReading } from "./page-text";
-import type { SaveOutcome, usePageEditing, WidgetInHand } from "./use-page-editing";
+import type { PagePlace, SaveOutcome, usePageEditing, WidgetInHand } from "./use-page-editing";
 
 /** The edit session the text is of: what `usePageEditing` returns. */
 export type StructureSession = Pick<
   ReturnType<typeof usePageEditing>,
   | "editing"
   | "session"
+  | "layoutPage"
+  | "place"
   | "pendingChanges"
   | "changesBeside"
   | "settingsBeside"
@@ -51,8 +53,7 @@ export type StructureSession = Pick<
   | "wholePage"
   | "wholePageLock"
   | "loadWholePage"
-  | "changesUnfinished"
-  | "isStored"
+  | "withPageText"
   | "reaches"
   | "widgetInHand"
   | "takeInHand"
@@ -64,10 +65,12 @@ export type StructureSaveOutcome = SaveOutcome;
 /** What the text is of: the shown layout, or the page with every widget's details. */
 export type StructureView = "layout" | "page";
 
-/** A text somebody changed: in which session, which text, and what the page's own was when they began. */
+/** A text somebody changed: in which session, which text, of which layout, and what the page's own was when they began. */
 interface Draft {
   session: number;
   view: StructureView;
+  /** The one shown when it was begun: the text of the whole page is the same in every one of them. */
+  layout: string;
   text: string;
   from: string | undefined;
 }
@@ -92,6 +95,8 @@ function widgetAt(text: string, path: FilePath): WidgetInHand | undefined {
 export function usePageStructure({
   editing,
   session,
+  layoutPage,
+  place,
   pendingChanges,
   changesBeside,
   settingsBeside,
@@ -116,8 +121,7 @@ export function usePageStructure({
   wholePage,
   wholePageLock,
   loadWholePage,
-  changesUnfinished,
-  isStored,
+  withPageText,
   reaches,
   widgetInHand,
   takeInHand,
@@ -146,8 +150,13 @@ export function usePageStructure({
     setDraft(undefined);
     setUndone(undefined);
   }
-  // … and another that followed at once has a text of its own.
-  const draft = changed?.session === session && changed.view === view ? changed : undefined;
+  // … and another that followed at once has a text of its own, as another layout of the page has.
+  const mine = useCallback(
+    (one: Draft | undefined) =>
+      one?.session === session && (one.view === "page" || one.layout === layoutPage) ? one : undefined,
+    [session, layoutPage],
+  );
+  const draft = changed?.view === view ? mine(changed) : undefined;
   /** The page's own text, and the same as it is saved. */
   const [pageText, savedPageText] =
     view === "page" ? [wholePage?.text, wholePage?.savedText] : [layoutText, savedLayoutText];
@@ -229,12 +238,15 @@ export function usePageStructure({
       const back = backTo();
       const atOnce = back !== undefined && !losesForm(back.parted);
       if (atOnce) changeWhole(back);
-      setDraft(atOnce || text === from || text === pageText ? undefined : { session, view, text, from });
+      setDraft(
+        atOnce || text === from || text === pageText ? undefined : { session, view, layout: layoutPage, text, from },
+      );
     },
     [
       draft,
       session,
       view,
+      layoutPage,
       wholePage,
       pageText,
       savedPageText,
@@ -290,9 +302,10 @@ export function usePageStructure({
     setDraft(undefined);
   }, [draft, revision, undoChange]);
   const textOf = (one: StructureView) => (one === "page" ? wholePage?.text : layoutText);
+  const undoneHere = mine(undone?.draft);
   const textUndone =
-    undone?.draft.session === session && undone.revision === revision && undone.draft.from === textOf(undone.draft.view)
-      ? undone.draft
+    undoneHere !== undefined && undone?.revision === revision && undoneHere.from === textOf(undoneHere.view)
+      ? undoneHere
       : undefined;
   const redo = useCallback(() => {
     if (draft !== undefined) return;
@@ -304,12 +317,25 @@ export function usePageStructure({
     show();
   }, [draft, canRedo, redoChange, textUndone, show]);
 
+  /** What the edit is with the changed text of the whole page in it: that one may undo what was changed before. */
+  const withText = useMemo(() => (last === undefined ? undefined : withPageText(last)), [last, withPageText]);
+  // The text's change is one of the layout it is of — the whole page's is the page's. One that is of a layout which is
+  // not there any more went with it.
+  const textChanges = !restored && (last !== undefined || problem !== undefined);
+  const textLost = changed?.session === session && changed.view === "layout" && changed.layout !== layoutPage;
+  const here = view === "page" ? place.levels[0] : place.levels.at(-1);
+  const wholePlace = useMemo<PagePlace>(() => {
+    if (withText !== undefined) return withText.place;
+    const { changedIn, lost } = place;
+    const listed = !textChanges || here === undefined || changedIn.some((level) => level.at === here.at);
+    const withHere = listed ? changedIn : here.at === undefined ? [here, ...changedIn] : [...changedIn, here];
+    return { ...place, changedIn: withHere, lost: lost + (textLost ? 1 : 0) };
+  }, [withText, place, here, textChanges, textLost]);
+
   const text = draft?.text ?? pageText ?? "";
   const savedText = savedPageText ?? "";
   /** The trees with the text's change in them. */
-  const shownTrees = useMemo(() => wouldSave(last), [last, wouldSave]);
-  const waiting = pendingChanges + (last === undefined && problem === undefined ? 0 : 1);
-  const undoneByHand = view === "page" && last !== undefined && isStored(shownTrees);
+  const shownTrees = useMemo(() => withText?.trees ?? wouldSave(last), [withText, last, wouldSave]);
   return {
     /** The text is what the open session shows, in the page's place. */
     open,
@@ -348,7 +374,9 @@ export function usePageStructure({
     /** The id of the element that says it: the bar's words, the editor's description. */
     problemId,
     /** The session's unsaved changes, the text's among them: none of the layout's once the text is the saved one again. */
-    pendingChanges: restored ? changesBeside : undoneByHand ? changesUnfinished : waiting,
+    pendingChanges: restored ? changesBeside : (withText?.pendingChanges ?? pendingChanges + (textChanges ? 1 : 0)),
+    /** Where one is on the page, and where the edit changed something, the text's change among it. */
+    place: wholePlace,
     /** What is unsaved beside the text are the settings of widgets, and nothing else. */
     settingsBeside,
     /** The trees with the text's change in them: what a copy of the shown view is made of (usePageViews' `shownTrees`). */
@@ -371,7 +399,7 @@ export function usePageStructure({
 function changeOf({ change }: Extract<PageTextReading, { problem?: undefined }>): StructureChange | undefined {
   if (change === undefined) return undefined;
   const { op, parted, ...whole } = change;
-  return { op, parted, whole };
+  return { op, parted, whole: { ...whole, whole: true } };
 }
 
 export type PageStructureState = ReturnType<typeof usePageStructure>;

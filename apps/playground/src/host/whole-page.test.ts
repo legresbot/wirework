@@ -83,6 +83,7 @@ describe("the whole page as text", () => {
         const read = pageTextReader({
           ctx: { ...ctx, migrations },
           shown: trees,
+          past: [trees],
           saved: trees,
           first: { view },
           checks,
@@ -118,6 +119,7 @@ describe("a name with a letter less", () => {
     const input = {
       ctx: { ...ctx, naming: DEFAULT_BUILDER_NAMING },
       shown: trees,
+      past: [trees],
       saved: trees,
       first: { view },
       checks: { actions, predicates, appearances, migrations, pieces: application.pieces },

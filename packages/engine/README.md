@@ -145,7 +145,8 @@ registered — part of `contractProblems`, given `ResolveInput.appearances`.
 doc/ADR/0009-containers.md: a container's template holds a page template in
 a setting its definition names in `contains`. `layoutsOf(definition,
 viewModel)` lists the layouts held (`{ path, template }` — `content`, or
-`tabs.0.content` for an item of a list); `innerCellKey`, `innerOverlay` and
+`tabs.0.content` for an item of a list); `layoutPart(viewModel, path)` says
+which of several one is, by its number and its label; `innerCellKey`, `innerOverlay` and
 `innerOverlays` give the overlay layers as the cells inside see them
 (`card-1/button`);
 `chainSteps(at)` reads a chain of containers; `layoutPathAt(layoutEngines,

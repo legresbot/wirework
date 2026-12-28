@@ -260,7 +260,10 @@ function detailsPart({ value, way }: DetailsSpot, kind: CatalogWidget | undefine
   if (setting === undefined) return none(field);
   return said(
     field,
-    sentences(fieldSays(setting, labels), kind?.contains.includes(String(field)) === true ? labels.inside : undefined),
+    sentences(
+      fieldSays(setting, labels),
+      kind?.contains.includes(String(field)) === true ? labels.holdsLayout : undefined,
+    ),
   );
 }
 

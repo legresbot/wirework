@@ -1,16 +1,17 @@
 /**
  * Moving between a page and the layouts inside its containers
- * (doc/ADR/0009-containers.md): every move saves the open session first,
- * "Edit content" opens the layout inside in edit mode, a placed container
- * opens at once, and widgets are added inside a container on the shared
- * page only.
+ * (doc/ADR/0009-containers.md), for a host whose layouts are each an edit of
+ * their own (`save`): every move saves the open session first, "Edit
+ * content" opens the layout inside in edit mode, a placed container opens at
+ * once, and widgets are added inside a container on the shared page only.
+ * One edit for all of them (`session`) is one-edit.test.tsx.
  */
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { EditTarget } from "../page-edits";
 import { useLayoutNavigation, type LayoutNavigationInput } from "../use-layout-navigation";
 
-function navigation(input: Partial<LayoutNavigationInput> = {}) {
+function navigation(input: Partial<Extract<LayoutNavigationInput, { save: () => unknown }>> = {}) {
   const order: string[] = [];
   const calls = {
     onAt: vi.fn((at: string | undefined) => void order.push(`at:${at ?? "page"}`)),

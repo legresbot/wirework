@@ -147,12 +147,10 @@ Feature: Flex rows — a layout engine that speaks Tailwind's flex classes
     When I disable the user overlay
     And I edit the page
     And I edit the content of the cell "card-profile"
-    Then the breadcrumb reads "flexlayout › card-profile"
+    Then the breadcrumb reads "FlexLayout › Profile in flex rows"
     And the page layout uses the "flex-rows" engine
     And the page has 3 rows
     When I set the flex classes of the cell "switch-profile-refresh" to "shrink-0 self-start"
     And I save the page
-    Then the cell "switch-profile-refresh" has the flex classes "shrink-0 self-start"
-    When I follow the breadcrumb "flexlayout"
     Then the page layout uses the "flexlayout" engine
     And the page has 3 cells

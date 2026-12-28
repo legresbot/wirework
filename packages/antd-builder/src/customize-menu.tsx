@@ -16,7 +16,7 @@ import {
   ToolOutlined,
 } from "@ant-design/icons";
 import { Button, Dropdown, type MenuProps } from "antd";
-import type { PageToolbarState, PageViewsState } from "@wirework/builder";
+import type { EveryVersion, PageToolbarState, PageViewsState } from "@wirework/builder";
 import { forAudience, type CustomizeTexts } from "./customize-texts";
 import type { CustomizeUi } from "./use-customize-ui";
 
@@ -48,12 +48,12 @@ export interface CustomizeMenuProps {
   admin: Items;
 }
 
-/**
- * The layout inside a widget is changed for EVERYONE: it is the widget's own, the same in every version of the page
- * (doc/ADR/0009-containers.md). The version it was changed in would have the change as well as the new one.
- */
-const changesEveryVersion = ({ editing, crumbs, audience }: PageToolbarState): boolean =>
-  editing && crumbs.length > 1 && audience.value === "everyone";
+/** What an edit for everyone changed that every version has (the builder's `EveryVersion`), and the words that say so. */
+const WHY_NO_VERSION = {
+  here: "sharedContent",
+  inside: "sharedContentChanged",
+  taken: "sharedContentTaken",
+} as const satisfies Record<EveryVersion, keyof CustomizeTexts>;
 
 /**
  * "Save as a new version…": in this menu, and behind the arrow beside Save, where a line under it says what becomes of
@@ -61,13 +61,13 @@ const changesEveryVersion = ({ editing, crumbs, audience }: PageToolbarState): b
  */
 export function saveAsItem(
   toolbar: PageToolbarState,
-  { editLock, canShare, sharedInside }: PageViewsState,
+  { editLock, canShare }: PageViewsState,
   texts: CustomizeTexts,
   ui: CustomizeUi,
   { testId, hint }: { testId: string; hint?: string },
 ): Items[number] {
-  // In the whole page's text it can be changed too, alone or with the version's own layout (doc/ADR/0033).
-  const inEveryVersion = changesEveryVersion(toolbar) || sharedInside === "alone" ? texts.sharedContent : undefined;
+  const { everyVersion } = toolbar;
+  const inEveryVersion = everyVersion === undefined ? undefined : texts[WHY_NO_VERSION[everyVersion]];
   const noView = canShare ? undefined : texts.problems["no-view"];
   const lock = editLock !== undefined ? texts.editLocks[editLock] : (noView ?? inEveryVersion);
   return {

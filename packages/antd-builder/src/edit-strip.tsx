@@ -86,7 +86,11 @@ function versionText({ shown, chosen, views }: PageViewsState, audience: Audienc
  * How many changes wait. Over the text no number is said — what differs is counted beside it, and these are the edit's,
  * which may be more or fewer —, but what is not in the text is: the settings of a widget.
  */
-function changesText(pending: number, structure: PageStructureState | undefined, { labels }: CustomizeTexts): string {
+export function changesText(
+  pending: number,
+  structure: PageStructureState | undefined,
+  { labels }: CustomizeTexts,
+): string {
   const { noChanges, samePage, unsavedBeside, unsaved, unsavedMany } = labels;
   if (structure?.open !== true) return pending === 0 ? noChanges : counted(pending, unsaved, unsavedMany);
   if (pending === 0) return structure.differs ? samePage : noChanges;
@@ -148,6 +152,9 @@ export function EditStrip({
   const alsoEveryone = audience.kind === "role" && toolbar.reachesEveryone;
   const problem = structure?.problem;
   const inText = structure?.open === true;
+  const ofPage = inText && structure.view === "page";
+  /** Inside a widget: what it is called. The text of the whole page is of the page, wherever somebody asked for it. */
+  const inside = toolbar.crumbs.length > 1 && !ofPage ? (toolbar.crumbs.at(-1)?.label ?? "") : undefined;
   const version = views === undefined ? undefined : versionText(views, audience, texts);
   const apart = audience.kind === "everyone" ? (views?.rolesApart ?? []) : [];
   // Taken out of the only layout that has them: until Save they are under "Hidden" like the others, then nowhere.
@@ -170,12 +177,20 @@ export function EditStrip({
     >
       <div className="ww-customize-banner-text">
         <span>
-          <EditOutlined className="ww-customize-banner-icon" /> <strong>{forAudience(texts.changing, audience)}</strong>{" "}
+          <EditOutlined className="ww-customize-banner-icon" />{" "}
+          <strong>
+            {inside === undefined
+              ? forAudience(texts.changing, audience)
+              : filled(forAudience(texts.changingInside, audience), { name: inside })}
+          </strong>{" "}
           {forAudience(texts.whoSees, audience)}
+          {inside !== undefined && toolbar.otherTemplate
+            ? ` ${filled(forAudience(texts.otherForm, audience), { name: inside })}`
+            : null}
           {apart.length === 0 ? null : ` ${filled(labels.rolesApart, { roles: apart.join(", ") })}`}
           {alsoEveryone ? ` ${texts.alsoEveryone.whoSees}` : null}
           {alsoRoles.length === 0 ? null : ` ${filled(texts.alsoRoles.whoSees, { roles: alsoRoles.join(", ") })}`}
-          {views?.sharedInside === undefined ? null : ` ${texts.sharedContentChanged}`}
+          {ofPage && toolbar.everyVersion === "inside" ? ` ${texts.insideChanged}` : null}
           {alsoPages.length === 0
             ? null
             : ` ${filled(texts.alsoPages, { pages: alsoPages.map((page) => pageTitle?.(page) ?? page).join(", ") })}`}
@@ -188,16 +203,21 @@ export function EditStrip({
           <span className="ww-customize-quiet">
             {!inText ? (
               labels.dragHint
-            ) : structure.view === "page" ? (
+            ) : ofPage ? (
               <span className="ww-structure-wide">{labels.wholePageHint}</span>
-            ) : (
+            ) : inside === undefined ? (
               labels.textHint
+            ) : (
+              filled(labels.textHintInside, { name: inside })
             )}
             {/* Said only where it is so: a host that adds widgets at once does not give its session. */}
             {session === undefined ? null : ` ${labels.saveHint}`}
             {gone.length === 0 ? null : ` ${filled(labels.goneHint, { names: gone.join(", ") })}`}
           </span>
         </span>
+        {toolbar.lostChanges === 0 ? null : (
+          <span data-testid="lost-changes">{counted(toolbar.lostChanges, labels.lostChange, labels.lostChanges)}</span>
+        )}
       </div>
       <div className="ww-customize-banner-tools">
         {structure === undefined ? null : inText ? (

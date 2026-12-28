@@ -347,22 +347,16 @@ describe("whom Save reaches", () => {
     expect(strip()).toContain("A widget you changed is on other pages too and changes there: All runs, spare.");
   });
 
-  it("is every version, for what is inside a card: that alone is no new version, and with the layout it is said", async () => {
-    await open({ trees: withCard(), containers: true });
+  it("is every version, for what is inside a card: the strip says so, and there is no new version of it", async () => {
+    await open({ trees: withCard(), cards: true });
     show("Whole page");
     write('"label": "Orders"', '"label": "Sales"');
     expect(strip()).not.toContain("inside a card");
     write('"id": "visits"', '"id": "guests"');
     expect(strip()).toContain("What you changed inside a card changes in every version.");
     const item = await saveAs();
-    expect(item.textContent).toContain("What is inside a card is the same in every version for everyone. Use Save.");
+    expect(item.textContent).toContain("That is the same in every version for everyone. Use Save.");
     expect(locked(item)).toBe(true);
-    write('"id": "orders"', '"id": "sales"');
-    const offered = screen.getByTestId("save-as-new");
-    expect(offered.textContent).toContain(
-      "What you set in a widget, and what is inside a card, changes in every version.",
-    );
-    expect(locked(offered)).toBe(false);
   });
 });
 
@@ -547,7 +541,7 @@ describe("a mistake in the whole page", () => {
   it("is a widget or an action that another page made for itself", async () => {
     const scopeOf = (sort: string, name: string) =>
       sort === "widgets" && name === "panels" ? { page: "runs" } : undefined;
-    await open({ containers: true, pieces: { entries: [], scopeOf } });
+    await open({ cards: true, pieces: { entries: [], scopeOf } });
     show("Whole page");
     write('"widget": "counter"', '"widget": "panels"');
     expect(atLine()?.textContent).toBe("“panels” is only for the page “runs”.");

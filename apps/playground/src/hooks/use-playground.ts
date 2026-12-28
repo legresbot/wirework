@@ -43,14 +43,15 @@ import {
   type AddLock,
   type EditLock,
   type EditTarget,
+  type LayoutLevel,
   type OverlayLock,
   type SaveTrees,
 } from "@wirework/builder";
 import { DEMO_ROLES, samplePeople, type DemoRole } from "@wirework/view-data-models-examples";
-import { AI_HAND_BACK, DEFAULT_CUSTOMIZE_TEXTS, cellTitle, useSaveGuard, type CellTitle } from "@wirework/antd-builder";
+import { AI_HAND_BACK, cellTitle, levelTitle, type CellTitle } from "@wirework/antd-builder";
 import { RECIPES, applicationCatalog } from "../ai/application";
 import type { PageVisit, Playground } from "../host/boot";
-import { PAGE_ROUTES } from "../host/routes";
+import { PAGE_ROUTES, pageTitle } from "../host/routes";
 import { builderStateSections, demoStateSections } from "../state-sections";
 import { useDemoBridge } from "./use-demo-bridge";
 
@@ -230,6 +231,10 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     migrations,
     page,
     at,
+    // Undo leads to the layout a change was made in; a widget that is gone, and the end of the edit, lead back up.
+    onAt: setAt,
+    // Widgets are added to the builder's page, inside a card too, with no edit open: Save leaves one where one builds.
+    staysInside: page === BUILDER_PAGE,
     target: wanted,
     roles: wantedRoles,
     trees,
@@ -345,15 +350,15 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
   /**
    * Moving between the page and the layouts inside its containers is the
    * builder's (`useLayoutNavigation`, doc/ADR/0009-containers.md): "Edit
-   * content" opens the layout inside in edit mode, a breadcrumb leads back,
-   * a container just placed opens at once — each saving the page first, as
-   * Save page does — and widgets are added inside a container on the shared
-   * page only. This host says what only it knows: where `at` is kept, what
-   * Save page does here, that the page loads again after an Add, and that
-   * the builder page's own layout takes widgets.
+   * content" opens the layout inside, a breadcrumb leads back, both within
+   * the one edit of the page; a container just placed opens at once — and
+   * widgets are added inside a container on the shared page only. This host
+   * says what only it knows: where `at` is kept, that the page loads again
+   * after an Add, and that the builder page's own layout takes widgets.
    */
   const {
     goTo,
+    held,
     editLayout,
     onAdded,
     adding: takesWidgets,
@@ -361,8 +366,8 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
   } = useLayoutNavigation({
     at,
     onAt: setAt,
-    save: savePage,
-    savedId: editing.savedId,
+    session: editing,
+    structure,
     startEditing,
     target,
     // The builder's page takes widgets — and so does any page while it is edited FOR A ROLE: the widget's cell goes
@@ -435,10 +440,22 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
   /** A choice only while the layout is empty — also of what the open session has put into it. */
   const shownEngineLock = engineLock ?? (editing.cells.length > 0 ? "widgets-placed" : undefined);
 
+  /** A placed widget by what it says on the page — its own words, or the data in the store that takes their place. */
+  const nameOf = useCallback<CellTitle>((id, cell) => cellTitle(id, cell, (path) => store.get(path)), [store]);
+  const titleOf = useCallback((cell: ResolvedCell) => nameOf(cell.key, cell), [nameOf]);
+  /** The page and the inside of a widget by those names, for the way back. */
+  const levelName = useCallback(
+    (level: LayoutLevel) => (level.cell === undefined ? pageTitle(page) : levelTitle(level, nameOf)),
+    [page, nameOf],
+  );
+
   const toolbar = usePageToolbar({
     page,
     at,
     onGoTo: goTo,
+    held,
+    place: structure.place,
+    titleOf: levelName,
     engines: layoutEngines.keys(),
     engine: editing.engine,
     // A demo page's engine is its configuration; the builder's — and an empty layout inside a container — is a choice.
@@ -464,16 +481,6 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     onAddRole: (role) => store.set("app.lists.roles", [...(knownRoles ?? []), role]),
   });
 
-  /** "Edit content" saves the page on its way (doc/ADR/0009-containers.md): with changes unsaved it asks first. */
-  const { holder: saveQuestion, guarded: savingFirst } = useSaveGuard(toolbar, DEFAULT_CUSTOMIZE_TEXTS);
-  const openLayout = useCallback<typeof editLayout>(
-    (cellId, layoutPath) => savingFirst(() => editLayout(cellId, layoutPath)),
-    [savingFirst, editLayout],
-  );
-
-  /** A placed widget by what it says on the page — its own words, or the data in the store that takes their place. */
-  const nameOf = useCallback<CellTitle>((id, cell) => cellTitle(id, cell, (path) => store.get(path)), [store]);
-  const titleOf = useCallback((cell: ResolvedCell) => nameOf(cell.key, cell), [nameOf]);
   const { goesForGood } = editing;
   const removeLabel = useCallback((cellId: string) => (goesForGood(cellId) ? "Remove" : "Hide"), [goesForGood]);
 
@@ -587,8 +594,11 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     addWidget,
     /** There the form goes with the edit, so a widget set up in it is one of the edit's changes; the builder's page keeps it. */
     onSetUp: inApplication ? editing.setUnplaced : undefined,
-    openLayout,
-    saveQuestion,
+    editLayout,
+    /** Where one is in the page, the step to another level of it, and whether there is one inside to go to: on the builder's page always, elsewhere while it is edited. */
+    at,
+    goTo,
+    goesInside: page === BUILDER_PAGE || editing.editing,
     wrapInCard,
     nameOf,
     titleOf,

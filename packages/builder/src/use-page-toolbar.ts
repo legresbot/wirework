@@ -13,7 +13,10 @@ import { ROLE_NAME } from "@wirework/schema";
 import { chainSteps } from "@wirework/engine";
 import type { EditLock, EngineLock, OverlayLock } from "./locks";
 import { roleOf, type EditTarget } from "./page-edits";
+import type { LayoutLevel } from "./page-levels";
 import type { Reach } from "./page-reach";
+import type { HeldMove } from "./use-layout-navigation";
+import type { EveryVersion, PagePlace } from "./use-page-editing";
 
 /** Why a role name typed in the toolbar cannot be added yet — or nothing, when it can (doc/ADR/0012-roles.md). */
 export function roleNameProblem(name: string, known: readonly string[]): string | undefined {
@@ -46,17 +49,35 @@ export const audienceOf = (target: EditTarget): Audience =>
 
 /** One step of the breadcrumb from the page down to the layout shown: the page, then a container per step. */
 export interface LayoutCrumb {
+  /** What the host calls it (`titleOf`), else its id. */
   label: string;
   /** What to show when it is followed: the page itself (undefined) or the chain down to this step. */
   at: string | undefined;
+}
+
+/** The id of the page, or of the container on the last step of the chain, with the layout inside it where it is not the one content. */
+function idOf(page: string, at: string | undefined): string {
+  const step = at === undefined ? undefined : chainSteps(at).at(-1);
+  if (step === undefined) return page;
+  return step.layoutPath === "content" ? step.cell : `${step.cell} · ${step.layoutPath}`;
 }
 
 export interface PageToolbarInput {
   /** The page shown, and — when the layout shown sits inside its containers (doc/ADR/0009-containers.md) — the chain to it. */
   page: string;
   at?: string | undefined;
-  /** Show the page itself (undefined) or the layout at a chain: following a breadcrumb. It saves the edit first and may answer as `onSave` does. */
+  /** Show the page itself (undefined) or the layout at a chain: following a breadcrumb (`useLayoutNavigation().goTo`). */
   onGoTo?: ((at: string | undefined) => unknown) | undefined;
+  /**
+   * Where one is on the page, and where the open edit changed something (`usePageStructure().place`, or
+   * `usePageEditing().place`). A host that gives it keeps ONE edit for the page and all that is inside its widgets, and
+   * a step to another layout asks nothing. Without it a step is taken to save the edit first, so the person is asked.
+   */
+  place?: PagePlace | undefined;
+  /** What the page and the inside of a widget are called on screen: undefined for one whose id is to stand there. */
+  titleOf?: ((level: LayoutLevel) => string | undefined) | undefined;
+  /** Why the last step to another layout was not made (`useLayoutNavigation().held`). */
+  held?: HeldMove | undefined;
   /** The layout engines a builder may choose from while the page is empty. */
   engines: readonly string[];
   /** The engine of the shown template — undefined while the page does not resolve. */
@@ -115,6 +136,9 @@ export function usePageToolbar({
   page,
   at,
   onGoTo,
+  place,
+  titleOf,
+  held,
   engines,
   engine,
   engineLock,
@@ -146,16 +170,18 @@ export function usePageToolbar({
     onAddRole(roleName);
     setRoleName("");
   };
-  /** The page, then one crumb per container down to the layout shown: `builder › card-1`. */
-  const crumbs: LayoutCrumb[] = [
-    { label: page, at: undefined },
-    ...(at === undefined
-      ? []
-      : chainSteps(at).map((step) => ({
-          label: step.layoutPath === "content" ? step.cell : `${step.cell} · ${step.layoutPath}`,
-          at: step.at,
-        }))),
-  ];
+  const crumbOf = (level: LayoutLevel): LayoutCrumb => ({
+    label: titleOf?.(level) ?? idOf(page, level.at),
+    at: level.at,
+  });
+  /** The page, then one crumb per container down to the layout shown: `Builder / Runs`. */
+  const crumbs = [undefined, ...(at === undefined ? [] : chainSteps(at).map((step) => step.at))].map((step) =>
+    crumbOf(place?.levels.find((level) => level.at === step) ?? { at: step }),
+  );
+  const changedIn = place?.changedIn ?? [];
+  const elsewhere = changedIn.some((level) => level.at !== at);
+  // A host that keeps an edit for each layout tells no place: inside a widget its edit is of what every version has.
+  const insideOne: EveryVersion | undefined = at === undefined || !editing || target !== "base" ? undefined : "here";
   // The role edited for is always on offer — also one the host no longer lists: the list shows what is chosen.
   const chosenRole = roleOf(target);
   const roleOptions =
@@ -188,6 +214,21 @@ export function usePageToolbar({
   return {
     crumbs,
     goTo: onGoTo,
+    /** Whether a step to another layout keeps the open edit; else it saves it on the way, and the person is asked before. */
+    keepsEdit: place !== undefined,
+    /** Why the last step was not made. */
+    held,
+    /** The layouts with unsaved changes, the page first — none where all of them are in the one shown, which needs no saying. */
+    changedIn: elsewhere ? changedIn.map(crumbOf) : [],
+    /** Changes that Save leaves out, because somebody else took the widget they are inside of off the page. */
+    lostChanges: place?.lost ?? 0,
+    /** Why the edit for everyone cannot be saved as a new version: what it changed is the same in every one of them. */
+    everyVersion: place === undefined ? insideOne : place.everyVersion,
+    /** The page is seen with another template of the widget than the one whose inside is shown. */
+    otherTemplate: place?.levels.at(-1)?.otherTemplate === true,
+    /** The layout one was in is not there any more: what it was called; a new object each time. */
+    gone: place?.gone,
+    goneTitle: place?.gone === undefined ? undefined : crumbOf(place.gone.level).label,
     /** Who the page is customized for: the one choice a person makes, in place of the overlay and the role (ADR-0026). */
     audience: { value: audienceOf(target), options: audienceOptions, choose: chooseAudience },
     /** The engine is still a free choice: the names to offer and the one chosen so far. Absent once locked. */

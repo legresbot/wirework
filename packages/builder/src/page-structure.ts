@@ -35,7 +35,9 @@ export interface StructureInput {
   ctx: EditContext;
   /** The trees as the session shows them: what the text is an edit of. */
   shown: EditableTrees;
-  /** The trees without the layout's changes: what a cell the session took out, and the text puts back, comes back with. */
+  /** Those before the session's first change and after each: what a cell it took out, and the text puts back, comes back with. */
+  past: readonly EditableTrees[];
+  /** The trees without the layout's changes: what is wrong there already may come back. */
   saved: EditableTrees;
   /** The shown layout, resolved. */
   plan: ResolvedPage;
@@ -150,7 +152,7 @@ export interface StructureChange {
   op: Op | undefined;
   parted: readonly string[];
   /** The text is the WHOLE PAGE's (page-text.ts), and this is what its change says of itself. */
-  whole?: Pick<ChangeNote, "beside" | "added" | "chose">;
+  whole?: Pick<ChangeNote, "whole" | "beside" | "added" | "chose">;
 }
 
 /**
@@ -170,7 +172,7 @@ export function structureIn(
 }
 
 export function readStructure(text: string, input: StructureInput): StructureReading {
-  const { ctx, shown, saved, plan, checks } = input;
+  const { ctx, shown, past, saved, plan, checks } = input;
   const { registry, layoutEngines } = ctx;
   const parsed = parse(text);
   if ("problem" in parsed) return parsed;
@@ -198,7 +200,7 @@ export function readStructure(text: string, input: StructureInput): StructureRea
 
   const op = replaceLayoutOp(ctx, read.template, saved);
   // The page as it would be: a cell that is broken already may stay so, and no other may become it.
-  const next = planOf(ctx, op(shown), registry, checks);
+  const next = planOf(ctx, op(shown, past), registry, checks);
   if (next.problem !== undefined) return { problem: { kind: "invalid-layout", detail: next.problem } };
   // What the engine finds fault with — a tab without a cell, a cell without a place — is refused as Import refuses it.
   const fault = next.warnings.find((warning) => !already("faults", warning));

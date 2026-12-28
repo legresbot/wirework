@@ -109,10 +109,11 @@ const ADMIN: Session = { target: { role: "admin" }, first: { view: "admin", role
 const MANAGER: Session = { target: { role: "manager" }, first: { view: "default" } };
 
 function opened({ target = "base", first = { view: "default" }, saved = trees(), shown = saved }: Session) {
-  const input = { ctx: contextOf(target, first.view), shown, saved, first, checks };
+  const past = shown === saved ? [saved] : [saved, shown];
+  const input = { ctx: contextOf(target, first.view), shown, past, saved, first, checks };
   const text = wholePageText(input.ctx, shown, first) ?? "";
   const read = pageTextReader(input);
-  return { input, text, read, shown };
+  return { input, text, read, shown, past };
 }
 
 /** The page's text with something done to what it says. */
@@ -125,11 +126,11 @@ const changedText = (text: string, edit: (file: Loose) => void): string => {
 const inText = (layout: Loose, id: string): Loose => layout.cells.find((cell: { id: string }) => cell.id === id);
 
 function edited(session: Session, edit: (file: Loose) => void) {
-  const { read, text, shown } = opened(session);
+  const { read, text, shown, past } = opened(session);
   const reading = read(changedText(text, edit));
   if (reading.problem !== undefined) throw new Error(JSON.stringify(reading.problem));
   const { change } = reading;
-  return { change, next: change === undefined ? shown : change.op(shown) };
+  return { change, next: change === undefined ? shown : change.op(shown, past) };
 }
 const problemOf = (session: Session, edit: (file: Loose) => void) => {
   const { read, text } = opened(session);

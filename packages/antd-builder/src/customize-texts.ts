@@ -10,6 +10,7 @@ import type {
   AudienceOption,
   CustomizedPage,
   EditLock,
+  LayoutCrumb,
   OverlayLock,
   PageTextFault,
   PageViewChoice,
@@ -38,6 +39,9 @@ export interface CustomizeTexts {
   /** The strip while the page is changed: whose page it is, and who will see it. */
   changing: ByAudience;
   whoSees: ByAudience;
+  /** The same inside a widget, whose name fills `{name}` — and that the page is shown with another form of the widget than the one that is changed. */
+  changingInside: ByAudience;
+  otherForm: ByAudience;
   /** Save, which says once more for whom — and what is said when it is done. */
   saveFor: ByAudience;
   saved: ByAudience;
@@ -79,8 +83,12 @@ export interface CustomizeTexts {
   notOwnView: string;
   /** Why an edit for everyone of what is INSIDE a widget is not saved as a new version: there is one such layout, for every version. */
   sharedContent: string;
-  /** Said in the strip once such a layout is among what an edit changed. */
+  /** Said in the text of the whole page once such a layout is among what it changed. */
+  insideChanged: string;
+  /** … back on the page, once something inside a widget was changed. */
   sharedContentChanged: string;
+  /** … when a widget's form took away one of the layouts inside it, a tab. */
+  sharedContentTaken: string;
   /** What was just done, said for a moment; `{name}` is filled in. */
   done: Record<PageViewDone["kind"], string>;
   copied: string;
@@ -142,8 +150,6 @@ export interface CustomizeTexts {
     /** The arrow beside Save — its name for a screen reader —, and what "Save as a new version…" behind it says of the version shown. */
     saveOthers: string;
     saveAsHint: string;
-    /** … where something inside a card was changed as well. */
-    saveAsHintInside: string;
     rename: string;
     share: string;
     importView: string;
@@ -173,10 +179,14 @@ export interface CustomizeTexts {
     unsavedMany: string;
     samePage: string;
     unsavedBeside: string;
-    /** What can be done here — in the text, on the page —; that Save is what keeps it; and which widgets taken out cannot be shown again then. */
+    /** Changes that Save leaves out: the widget they were made inside of is not on the page any more. */
+    lostChange: string;
+    lostChanges: string;
+    /** What can be done here — in the text (of the page, of what is inside a widget), on the page —; that Save is what keeps it; and which widgets taken out cannot be shown again then. */
     textHint: string;
     /** … while the text is the whole page, in which the widgets can be set up too. */
     wholePageHint: string;
+    textHintInside: string;
     dragHint: string;
     saveHint: string;
     goneHint: string;
@@ -205,6 +215,17 @@ export interface CustomizeTexts {
     dropFormTitle: string;
     dropFormText: string;
     dropFormOk: string;
+    /**
+     * Inside a widget: that one is there, for a screen reader; the button to the layout above; the names on the way down
+     * and those in the middle of a long one, for a screen reader. Why a step to another layout was not made — a text with
+     * a mistake —, and that the widget one was inside of is gone.
+     */
+    inside: string;
+    backTo: string;
+    levels: string;
+    levelsBetween: string;
+    textHolds: string;
+    levelGone: string;
     /** The question before a step that saves: to the layout inside a widget, or back up. */
     saveFirstTitle: string;
     saveFirstText: string;
@@ -215,6 +236,12 @@ export interface CustomizeTexts {
     /** The questions asked before anything is lost. */
     discardTitle: string;
     discardTitleMany: string;
+    /** The same where changes are in several layouts, or in another one than is shown: `{places}` is each of them, on the page or inside a widget. */
+    discardTitleIn: string;
+    discardTitleManyIn: string;
+    placePage: string;
+    placeInside: string;
+    placesAnd: string;
     discardText: string;
     discardOk: string;
     keepEditing: string;
@@ -278,6 +305,16 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     me: "You are changing this page for yourself.",
     everyone: "You are changing this page for everyone.",
     role: "You are changing this page for everybody with the {role} role.",
+  },
+  changingInside: {
+    me: "You are changing what is inside “{name}” for yourself.",
+    everyone: "You are changing what is inside “{name}” for everyone.",
+    role: "You are changing what is inside “{name}” for everybody with the {role} role.",
+  },
+  otherForm: {
+    me: "Your page shows another form of “{name}”: what you change here is not seen there.",
+    everyone: "The page shows another form of “{name}”: what you change here is not seen there.",
+    role: "The {role} role sees another form of “{name}”: what you change here is not seen there.",
   },
   whoSees: {
     me: "Nobody else will see it.",
@@ -402,7 +439,9 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
   },
   notOwnView: "Only versions made for this audience can be renamed or deleted — save a copy to change this one",
   sharedContent: "What is inside a card is the same in every version for everyone. Use Save.",
-  sharedContentChanged: "What you changed inside a card changes in every version.",
+  insideChanged: "What you changed inside a card changes in every version.",
+  sharedContentChanged: "You changed what is inside a card. That is the same in every version for everyone. Use Save.",
+  sharedContentTaken: "You took a tab or a panel away. It would be gone in every version for everyone. Use Save.",
   done: {
     "save-as": "Saved the version “{name}”",
     rename: "Renamed the version to “{name}”",
@@ -466,8 +505,6 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     saveAs: "Save as a new version…",
     saveOthers: "Other ways to save",
     saveAsHint: "You give it a name. “{name}” keeps its layout. What you set in a widget changes in every version.",
-    saveAsHintInside:
-      "You give it a name. “{name}” keeps its layout. What you set in a widget, and what is inside a card, changes in every version.",
     rename: "Rename…",
     share: "Share as a file…",
     importView: "Import a version…",
@@ -486,11 +523,14 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     noChanges: "No changes yet.",
     unsaved: "{count} change, not saved yet.",
     unsavedMany: "{count} changes, not saved yet.",
+    lostChange: "{count} change cannot be saved: the widget it was made in is not on the page any more.",
+    lostChanges: "{count} changes cannot be saved: the widgets they were made in are not on the page any more.",
     samePage: "The text differs, the page does not.",
     unsavedBeside: "Settings of a widget, not saved yet.",
     textHint: "Below is what the page is made of. To move, resize or set up its widgets, choose “Visual editor”.",
     wholePageHint:
       "Below is the whole page, with what its widgets are set to. To change it by sight, choose “Visual editor”.",
+    textHintInside: "Below is what is inside “{name}”. To move, resize or set up its widgets, choose “Visual editor”.",
     dragHint: "Drag a widget by its name to move it, by the mark in its corner to resize it.",
     saveHint: "Nothing is kept until you save.",
     goneHint: "After that, this cannot be shown again: {names}.",
@@ -514,6 +554,12 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     dropFormText:
       "The text removes this widget or makes another of it. What you typed in its settings is not finished, so it would be lost.",
     dropFormOk: "Close the settings",
+    inside: "Inside “{name}”",
+    backTo: "Back to {name}",
+    levels: "Where you are on this page",
+    levelsBetween: "The levels between",
+    textHolds: "The text has a mistake. Correct it, or undo it, before you go on.",
+    levelGone: "“{name}” is not on this page any more. You are back on “{to}”.",
     saveFirstTitle: "Save what you changed before you go on?",
     saveFirstText: "Each layout is saved by itself, and you are about to leave this one.",
     unplacedTitle: "Leave the new widget out?",
@@ -521,6 +567,11 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
     unplacedOk: "Leave it out",
     discardTitle: "Discard {count} unsaved change?",
     discardTitleMany: "Discard {count} unsaved changes?",
+    discardTitleIn: "Discard {count} unsaved change {places}?",
+    discardTitleManyIn: "Discard {count} unsaved changes {places}?",
+    placePage: "on {name}",
+    placeInside: "inside “{name}”",
+    placesAnd: "{places} and {last}",
     discardText: "You are changing this page. Save first to keep what you changed.",
     discardOk: "Discard changes",
     keepEditing: "Keep editing",
@@ -618,6 +669,15 @@ export const counted = (count: number | undefined, one: string, many: string): s
   const some = many.replace(/\{count\}\s*/, "");
   return some.charAt(0).toUpperCase() + some.slice(1);
 };
+
+/** The layouts with unsaved changes as a question names them: "on Settings and inside “Preferences”". */
+export function placesText(places: readonly LayoutCrumb[], { labels }: CustomizeTexts): string {
+  const names = places.map(({ at, label }) =>
+    filled(at === undefined ? labels.placePage : labels.placeInside, { name: label }),
+  );
+  const last = names.at(-1) ?? "";
+  return names.length < 2 ? last : filled(labels.placesAnd, { places: names.slice(0, -1).join(", "), last });
+}
 
 /** A text for the audience given, its role filled in. */
 export const forAudience = (words: ByAudience, { kind, role }: Pick<AudienceOption, "kind" | "role">): string =>

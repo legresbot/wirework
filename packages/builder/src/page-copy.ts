@@ -5,24 +5,17 @@
  * the page's, and is written with it: also the page's other views, where the text of the whole page changed them
  * (doc/ADR/0033-page-structure-as-text.md).
  */
+import { deletePath, getPath, setPath, type PageViewModel, type WidgetUserViewModel } from "@wirework/schema";
 import {
-  deletePath,
-  getPath,
-  isPlainObject,
-  setPath,
-  type PageViewModel,
-  type WidgetUserViewModel,
-} from "@wirework/schema";
-import {
-  foldViewCells,
-  layoutsUnder,
+  layoutsOf,
   putPageTemplate,
   putUserPageTemplate,
   putUserViewCells,
   shownView,
+  widgetTemplates,
 } from "@wirework/engine";
 import { layoutIn } from "./page-cells";
-import { layersOf, overlayTargetOf, referencedModels, type EditContext } from "./page-edits";
+import { cellsOfPage, layersOf, overlayTargetOf, referencedModels, type EditContext } from "./page-edits";
 import { sameContent } from "./same-content";
 import type { EditableTrees } from "./use-commit";
 
@@ -56,45 +49,35 @@ export const reachesPage = (where: CopyContext, stored: EditableTrees, edited: E
     return now !== undefined && !sameContent(getPath(stored.viewModels, model), now);
   });
 
-/** The layouts in what a widget is set to: a card's, each tab's. */
-const layoutsInside = (details: unknown): unknown[] =>
-  isPlainObject(details)
-    ? Object.keys(details)
-        .flatMap((setting) => layoutsUnder(setting, details))
-        .filter(({ template }) => isPlainObject(template) && typeof template["engine"] === "string")
-        .map(({ path, template }) => [path, template])
-    : [];
-
-/**
- * What a copy would NOT have for itself: what is inside a card is the card's, and with it every version's
- * (doc/ADR/0009-containers.md). `also`: it was changed beside what the copy keeps. `alone`: the shown version is as it
- * is stored, so that a copy of it and the version it is made from would be the same.
- */
-export type SharedInside = "also" | "alone";
-
-export function sharedInside(
-  where: CopyContext,
+/** The layouts inside the widgets that an edit leaves on the page: before it and after, with where each of them is. */
+const layoutsInside = (
+  where: Pick<EditContext, "registry" | "layoutEngines" | "page">,
   stored: EditableTrees,
   edited: EditableTrees,
-): SharedInside | undefined {
-  if (stored.viewModels === edited.viewModels) return undefined;
-  const changed = [...referencedModels(where, stored)].some((model) => {
-    const [was, is] = [getPath(stored.viewModels, model), getPath(edited.viewModels, model)];
-    if (!isPlainObject(was) || !isPlainObject(is)) return false;
-    return Object.keys({ ...was, ...is }).some(
-      (name) => !sameContent(layoutsInside(was[name]), layoutsInside(is[name])),
-    );
+) =>
+  cellsOfPage(where, stored).flatMap(({ widget, model }) => {
+    const definition = where.registry.get(widget);
+    if (definition?.contains === undefined) return [];
+    const held = (details: unknown) => layoutsOf(definition, details).filter((layout) => layout.template !== undefined);
+    return Object.entries(widgetTemplates(stored.viewModels, model) ?? {}).flatMap(([name, was]) => {
+      const now = widgetTemplates(edited.viewModels, model)?.[name];
+      return now === undefined ? [] : [{ was: held(was), now: held(now) }];
+    });
   });
-  if (!changed) return undefined;
-  /** What is the shown version's alone: its layout, and what a role's or a person's has inside its cards. */
-  const versionIn = (source: EditableTrees) => {
-    const at = { ...where, at: undefined };
-    const layers = layersOf(at, source);
-    const name = shownView(source.viewModels, layers, where.page);
-    return [layoutIn(at, source)?.template, name === undefined ? {} : (foldViewCells(layers, where.page, name) ?? {})];
-  };
-  return sameContent(versionIn(stored), versionIn(edited)) ? "alone" : "also";
-}
+
+/**
+ * Whether an edit took a layout out of a widget that stays, or put another in its place: a tab taken away in the
+ * widget's form. What a widget holds is every view's (doc/ADR/0009-containers.md), so the views that stay would lose it
+ * with the new one. A widget that is gone itself takes nothing from them (`withCopy`).
+ */
+export const takesLayouts = (...edit: Parameters<typeof layoutsInside>): boolean =>
+  layoutsInside(...edit).some(({ was, now }) =>
+    was.some(({ path, template }) => !now.some((one) => one.path === path && sameContent(one.template, template))),
+  );
+
+/** … or whether it changed anything there, a new layout with the others: in the text of the whole page that is one change. */
+export const changesLayouts = (...edit: Parameters<typeof layoutsInside>): boolean =>
+  layoutsInside(...edit).some(({ was, now }) => !sameContent(was, now));
 
 /** The views as an edit leaves them, but for the one it was of: that is as it is stored, or not there at all. */
 function withStored<T>(of: string | undefined, stored: Record<string, T> = {}, edited: Record<string, T> = {}) {

@@ -482,9 +482,9 @@ describe("saved as a new version", () => {
   /** What is inside the card of the page's text; the page's own cells are said before it. */
   const inCard = (said: Loose) => said.templates.default.cells[1].templates.default.content;
 
-  it("tells what is inside a card from what a version has for itself: alone, or beside it", async () => {
-    const { begin, type, structure, result } = setup();
-    const shared = () => result.current.views.sharedInside;
+  it("tells what is inside a card, which every version has, from what a version has for itself", async () => {
+    const { begin, type, structure, editing } = setup();
+    const shared = () => structure().place.everyVersion;
     await begin();
     expect(shared()).toBeUndefined();
     type((said) => (labelOf(said).label = "Two"));
@@ -493,9 +493,14 @@ describe("saved as a new version", () => {
     expect(shared()).toBeUndefined();
     type((said) => inCard(said).cells.push(cell({ id: "again", model: "widgets.demo.inside" })));
     expect(structure().problem).toBeUndefined();
-    expect(shared()).toBe("alone");
+    expect(shared()).toBe("inside");
     type((said) => said.templates.default.cells.reverse());
-    expect(shared()).toBe("also");
+    expect(shared()).toBe("inside");
+    // … and so it is once it is a change of the edit, until that is taken back.
+    act(() => structure().showView("layout"));
+    expect(editing().place.everyVersion).toBe("inside");
+    act(() => structure().undo());
+    expect(shared()).toBeUndefined();
   });
 
   it("… and a card that is new or taken off is the version's own, with what is in it", async () => {
@@ -509,7 +514,7 @@ describe("saved as a new version", () => {
     taken.type((said) => said.templates.default.cells.pop());
     expect(taken.structure().problem).toBeUndefined();
     expect((taken.structure().shownTrees?.viewModels.widgets as Loose).custom?.card).toBeUndefined();
-    expect(taken.result.current.views.sharedInside).toBeUndefined();
+    expect(taken.structure().place.everyVersion).toBeUndefined();
     const added = setup();
     await added.begin();
     added.type((said) =>
@@ -519,7 +524,7 @@ describe("saved as a new version", () => {
       }),
     );
     expect(added.structure().problem).toBeUndefined();
-    expect(added.result.current.views.sharedInside).toBeUndefined();
+    expect(added.structure().place.everyVersion).toBeUndefined();
   });
 
   it("… for a role: what it has inside a card for itself is its version's, what everybody has is not", async () => {
@@ -532,14 +537,14 @@ describe("saved as a new version", () => {
     await own.begin();
     own.type((said) => (said.roles.admin.viewCells.admin.card.settings.default.content = empty));
     expect(own.structure().problem).toBeUndefined();
-    expect(own.result.current.views.sharedInside).toBeUndefined();
+    expect(own.structure().place.everyVersion).toBeUndefined();
     const all = setup({ ...ADMIN, trees: stored });
     await all.begin();
     all.type((said) => (said.roles.admin.templates.admin.cells[1].templates.default.content = empty));
     expect(all.structure().problem).toBeUndefined();
-    expect(all.result.current.views.sharedInside).toBe("alone");
+    expect(all.structure().place.everyVersion).toBe("inside");
     all.type((said) => (said.roles.admin.viewCells.admin.card.settings.default.content = empty));
-    expect(all.result.current.views.sharedInside).toBe("also");
+    expect(all.structure().place.everyVersion).toBe("inside");
   });
 
   it("keeps what the text changed in other versions and roles; the version it was of stays as it was", async () => {

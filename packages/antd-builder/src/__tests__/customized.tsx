@@ -1,13 +1,14 @@
 /**
  * The bar over a page on LIVE hooks, for the suites and the stories: a page with two counters, edited for somebody,
  * whose commits land in local state as they would in a store. Its engine draws nothing, so what a person does ON the
- * page — taking a widget off — is a plain button per cell here.
+ * page — taking a widget off, going into a card's content — is a plain button per cell here.
  */
 import { useMemo, useState } from "react";
 import {
   DEFAULT_BUILDER_NAMING,
   personalDocumentLock,
   roleOf,
+  useLayoutNavigation,
   usePageEditing,
   usePageStructure,
   usePageToolbar,
@@ -16,6 +17,7 @@ import {
   type EditableTrees,
   type EditLock,
   type EditTarget,
+  type LayoutLevel,
   type SaveOutcome,
 } from "@wirework/builder";
 import { createAppearances, createPredicates, describeCatalog } from "@wirework/engine";
@@ -25,10 +27,11 @@ import { CustomizeBar, type CustomizeBarProps } from "../customize-bar";
 import { PageStructure } from "../page-structure";
 import { WidgetBuilder } from "../widget-builder";
 import { WidgetEditor } from "../widget-editor";
-import { actions, contracts, counter, layoutEngines, panels, registryWith } from "./fixtures";
+import { levelTitle } from "../widget-words";
+import { actions, card, contracts, counter, layoutEngines, panels, registryWith } from "./fixtures";
 
 const counters = registryWith(counter);
-const withPanels = registryWith(counter, panels);
+const withCards = registryWith(counter, card, panels);
 const engines = layoutEngines();
 const noActions = actions();
 const noContracts = contracts();
@@ -58,8 +61,32 @@ export const twoCounters = (own: EditableTrees["userViewModels"] = {}): Editable
   userViewModels: own,
 });
 
+/** The page "demo": the counter "Visits", and a card in a card in a card, each with a counter beside the next one in it. */
+export const nestedCards = (own: EditableTrees["userViewModels"] = {}): EditableTrees => {
+  const inside = (...cells: object[]) => ({ engine: "list", cells });
+  const holding = (id: string) => ({ ...placed(id), widget: "card" });
+  const titled = (title: string, ...cells: object[]) => ({ default: { title, content: inside(...cells) } });
+  return {
+    viewModels: {
+      pages: { demo: { default: { engine: "list", cells: [placed("visits"), holding("team")] } } },
+      widgets: {
+        visits: saying("Visits"),
+        team: titled("Team", placed("orders"), holding("numbers")),
+        orders: saying("Orders"),
+        numbers: titled("Numbers", placed("sum"), holding("details")),
+        sum: saying("Sum"),
+        details: titled("Details", placed("last")),
+        last: saying("Last"),
+      },
+    },
+    userViewModels: own,
+  };
+};
+
 export interface CustomizedProps {
   trees?: EditableTrees | undefined;
+  /** The application has widgets that hold others, too, and the page is one of cards in cards (`nestedCards`). */
+  cards?: boolean | undefined;
   /** What somebody else saves while the edit is open, at the press of a button. */
   theirs?: EditableTrees | undefined;
   target?: EditTarget | undefined;
@@ -77,8 +104,6 @@ export interface CustomizedProps {
   rewires?: boolean | undefined;
   /** An administrator's too: the text can be the whole page. */
   wholePage?: boolean | undefined;
-  /** The application has a widget that holds others, too. */
-  containers?: boolean | undefined;
   /** With the forms of a page: Edit on each widget opens its own, and one adds a new widget. */
   forms?: boolean | undefined;
   /** Which page each action was made for. */
@@ -86,13 +111,14 @@ export interface CustomizedProps {
   /** The write path writes nothing, and says so. */
   refuses?: boolean | undefined;
   onCommit?: ((change: unknown) => void) | undefined;
-  /** As a layout inside a widget: the bar leads up from it with a breadcrumb. */
+  /** As a layout inside a widget that is an edit of its own: the bar leads up from it, and saves on the way. */
   goUp?: (() => unknown) | undefined;
   bar?: Partial<CustomizeBarProps> | undefined;
 }
 
 export function Customized({
   trees: given,
+  cards = false,
   theirs,
   target: first = "user",
   editLock: ownersLock,
@@ -104,7 +130,6 @@ export function Customized({
   answers,
   rewires = false,
   wholePage = false,
-  containers = false,
   forms = false,
   pieces,
   refuses = false,
@@ -112,8 +137,8 @@ export function Customized({
   goUp,
   bar,
 }: CustomizedProps) {
-  const registry = containers ? withPanels : counters;
-  const [trees, setTrees] = useState<EditableTrees>(() => given ?? twoCounters());
+  const [trees, setTrees] = useState<EditableTrees>(() => given ?? (cards ? nestedCards() : twoCounters()));
+  const registry = cards ? withCards : counters;
   const [wanted, setTarget] = useState<EditTarget>(first);
   // Another target given later is a session that says somebody else is signed in now, as a host takes it; other trees
   // are what somebody else saved meanwhile.
@@ -133,7 +158,10 @@ export function Customized({
     setTrees((current) => ({ ...current, ...change }));
     return true;
   };
+  const [at, setAt] = useState<string | undefined>(undefined);
   const editing = usePageEditing({
+    at,
+    onAt: setAt,
     commit,
     canEdit: editLock === undefined,
     registry,
@@ -152,9 +180,25 @@ export function Customized({
   const { target, roles } = editing.context;
   const structure = usePageStructure(editing);
   const save = text ? structure.save : editing.save;
+  const layout = useLayoutNavigation({
+    at,
+    onAt: setAt,
+    session: editing,
+    structure: text ? structure : undefined,
+    startEditing: editing.startEditing,
+    target,
+    addsToPage: false,
+  });
+  const inside = {
+    at,
+    onGoTo: layout.goTo,
+    held: layout.held,
+    place: text ? structure.place : editing.place,
+    titleOf: (level: LayoutLevel) => (level.at === undefined ? "The page" : levelTitle(level)),
+  };
   const toolbar = usePageToolbar({
     page: "demo",
-    ...(goUp === undefined ? {} : { at: "card-1", onGoTo: goUp }),
+    ...(goUp === undefined ? inside : { at: "card-1", onGoTo: goUp }),
     engines: ["list"],
     engine: "list",
     engineLock: "configured",
@@ -225,6 +269,11 @@ export function Customized({
           <button type="button" onClick={() => editing.removeCellById(cell.key)}>
             Take off {cell.key}
           </button>
+          {editing.editing && cell.widget === "card" ? (
+            <button type="button" onClick={() => layout.editLayout(cell.key, "content")}>
+              Edit content of {cell.key}
+            </button>
+          ) : null}
           {forms ? (
             <button type="button" onClick={() => editing.selectCell(cell.key)}>
               Edit {cell.key}

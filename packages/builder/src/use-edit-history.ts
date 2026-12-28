@@ -24,7 +24,9 @@ export interface ChangeNote {
   wires?: { model: string; template: string };
   /** The ids of the widgets it added: chosen then, and perhaps somebody else's by the time it is saved (page-ids.ts). */
   added?: readonly string[];
-  /** What it does beside the shown layout, when that is not all it does: the page changed as text (page-text.ts). */
+  /** The page was changed as text, with all that is inside its widgets (page-text.ts). */
+  whole?: true;
+  /** … and what that does beside the page's own layout, when it does more than change it. */
   beside?: Op | undefined;
   /**
    * The opening of a widget's form it was typed in (use-open-editor.ts): what is typed there becomes a change when
@@ -53,7 +55,7 @@ interface History {
 
 const STARTED: History = { done: [], undone: [], revision: 0 };
 
-const joined = (first: Step, op: Op): Step => ({ ...first, op: (trees) => op(first.op(trees)) });
+const joined = (first: Step, op: Op): Step => ({ ...first, op: (trees, past) => op(first.op(trees, past), past) });
 
 /**
  * The person's presses — a pointer put down, a key —, counted before anything on the page hears of them; and what the
@@ -189,6 +191,9 @@ export function useEditHistory() {
     /** The revision that the change came with which Undo would take back, and the one that Redo would bring. */
     lastDone: history?.done.at(-1)?.revision,
     lastUndone: history?.undone.at(-1)?.revision,
+    /** The layouts those two were made in. */
+    undoAt: history?.done.at(-1)?.at,
+    redoAt: history?.undone.at(-1)?.at,
     canUndo: (history?.done.length ?? 0) > 0,
     canRedo: (history?.undone.length ?? 0) > 0,
     begin,
