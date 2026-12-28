@@ -287,9 +287,12 @@ are kept.
   `staysInside`, where widgets are added with no edit open. `place` says where
   one is: `levels` from the page down (`LayoutLevel`: the widget, and which of
   its tabs), `changedIn` (the levels with unsaved changes), `lost` (changes in
-  a layout that is gone, which Save would have written and now leaves out) and
-  `gone`, a new object each time one was led up. Give it to `usePageToolbar`. Without `onAt` nothing leads
-  anywhere, and a host saves or cancels before it changes `at`.
+  a layout that is gone, which Save would have written and now leaves out),
+  `gone`, a new object each time one was led up, and `everyVersion`: why what an
+  edit for everyone changed cannot be a new version's alone (`here`, inside a
+  container; `inside`, a layout in one was changed; `taken`, a tab was taken
+  away). Give it to `usePageToolbar`. Without `onAt` nothing leads anywhere, and
+  a host saves or cancels before it changes `at`.
 - `usePageStructure` — the shown layout as text (doc/ADR/0033-page-structure-as-text.md):
   given what `usePageEditing` returns, `edit` opens the session on the
   layout's JSON (`open`, `text`; `savedText` is the same layout as it is

@@ -26,10 +26,10 @@ import { PageStructure } from "../page-structure";
 import { WidgetBuilder } from "../widget-builder";
 import { WidgetEditor } from "../widget-editor";
 import { levelTitle } from "../widget-words";
-import { actions, card, contracts, counter, layoutEngines, registryWith } from "./fixtures";
+import { actions, card, contracts, counter, layoutEngines, panels, registryWith } from "./fixtures";
 
 const counters = registryWith(counter);
-const withCards = registryWith(counter, card);
+const withCards = registryWith(counter, card, panels);
 const engines = layoutEngines();
 const noActions = actions();
 const noContracts = contracts();

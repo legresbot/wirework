@@ -63,6 +63,7 @@ import {
   type Op,
 } from "./page-edits";
 import { hiddenCells, lastingCells, layoutIn, newWidget, placeOf, placeWidgetOp, restoreCellOp } from "./page-cells";
+import { takesLayouts } from "./page-copy";
 import { asEdited, asSaved, idAsSaved, placedIds, takenMeanwhile } from "./page-ids";
 import { levelsTo, wholePage, type LayoutLevel } from "./page-levels";
 import {
@@ -113,7 +114,16 @@ export interface PagePlace {
   lost: number;
   /** The layout one was in that is not there any more; a new object each time. */
   gone: { level: LayoutLevel } | undefined;
+  /** Why what an edit for EVERYONE changed is no new version's alone (`EveryVersion`); undefined when it can be. */
+  everyVersion: EveryVersion | undefined;
 }
+
+/**
+ * What is inside a widget is the same in every version of the shared page (doc/ADR/0009-containers.md), so the version
+ * an edit began with would change with the new one: one is INSIDE a widget now (`here`), a layout inside one was changed
+ * (`inside`), or a widget's form took one away with what is in it (`taken`) — a tab.
+ */
+export type EveryVersion = "here" | "inside" | "taken";
 
 /** Up from `from` to `to`: the container on the way that `to` shows. Undefined where that is no way up. */
 function cameUp(from: string | undefined, to: string | undefined): ArrivedCell | undefined {
@@ -562,7 +572,17 @@ export function usePageEditing({
       return known ?? { at: place };
     });
   }, [now, typed, setUp, at, states, levelsIn]);
-  const place = useMemo<PagePlace>(() => ({ levels, changedIn, lost, gone }), [levels, changedIn, lost, gone]);
+  const everyVersion = useMemo<EveryVersion | undefined>(() => {
+    if (!inSession || target !== "base") return undefined;
+    const everyones = (place: string | undefined) => place !== undefined;
+    if (everyones(at)) return "here";
+    if (changedIn.some((level) => everyones(level.at))) return "inside";
+    return takesLayouts(ctx, base, withTyped) ? "taken" : undefined;
+  }, [inSession, target, at, changedIn, ctx, base, withTyped]);
+  const place = useMemo<PagePlace>(
+    () => ({ levels, changedIn, lost, gone, everyVersion }),
+    [levels, changedIn, lost, gone, everyVersion],
+  );
   /** To the layout a change was made in, before it is taken back or brought again. */
   const goWhere = useCallback(
     (made: string | undefined) => {

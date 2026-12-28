@@ -11,6 +11,7 @@ import { layoutChain, layoutsOf, resolvePage, type ResolvedCell } from "@wirewor
 import { chained, plannedInput, type EditTarget } from "../page-edits";
 import type { EditableTrees } from "../use-commit";
 import { layoutIn } from "../page-cells";
+import { withCopy } from "../page-copy";
 import { engines, host, nested, noActions, registry, rolesOf, TARGETS } from "./nested-host";
 
 type Host = ReturnType<typeof host>;
@@ -305,4 +306,33 @@ describe("somebody else edits the page and saves while the edit is open", () => 
     },
     60_000,
   );
+});
+
+describe("Save as a new version, for everyone", () => {
+  it("where it is not locked the new one is the page that is shown, and the old one keeps every layout, also inside its widgets", () => {
+    let copied = 0;
+    for (let seed = 301; seed <= 300 + 8 * SEEDS; seed += 1) {
+      const page = host({ target: "base", trees: built() });
+      const rolls = dice(seed);
+      page.begin();
+      const did = Array.from({ length: 3 + (seed % 6) }, (_, number) => step(page, rolls, number));
+      const { structure, stored } = page.now();
+      const where = { registry, layoutEngines: engines, page: "demo", target: "base" as const, roles: [] };
+      const template = layoutIn({ ...where, at: undefined }, structure.shownTrees)?.template;
+      if (structure.place.everyVersion === undefined && template !== undefined) {
+        copied += 1;
+        const what = `seed ${seed}: ${did.join("; ")}`;
+        const both = withCopy(where, stored, structure.shownTrees, { name: "short", template });
+        const old = new Map(layouts(both));
+        // A tab that was added is in both: that is said, and takes nothing away.
+        const kept = layouts(stored).map(([at]) => [at, old.get(at)]);
+        expect(kept, what).toEqual(layouts(stored));
+        const short = both.viewModels.pages["demo"]?.["short"] ?? template;
+        const alone = { ...both, viewModels: { ...both.viewModels, pages: { demo: { default: short } } } };
+        expect(JSON.stringify(seen(alone, "base"), null, 1), what).toBe(shown(page, "base"));
+      }
+      page.leave();
+    }
+    expect(copied).toBeGreaterThan(20);
+  }, 60_000);
 });

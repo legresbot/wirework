@@ -65,6 +65,8 @@ export interface CustomizeTexts {
   notOwnView: string;
   /** Why an edit for everyone of what is INSIDE a widget is not saved as a new version: there is one such layout, for every version. */
   sharedContent: string;
+  /** … when a widget's form took away one of the layouts inside it, a tab. */
+  sharedContentTaken: string;
   /** What was just done, said for a moment; `{name}` is filled in. */
   done: Record<PageViewDone["kind"], string>;
   copied: string;
@@ -368,6 +370,7 @@ export const DEFAULT_CUSTOMIZE_TEXTS: CustomizeTexts = {
   },
   notOwnView: "Only versions made for this audience can be renamed or deleted — save a copy to change this one",
   sharedContent: "What is inside a card is the same in every version for everyone. Use Save.",
+  sharedContentTaken: "You took a tab or a panel away. It would be gone in every version for everyone. Use Save.",
   done: {
     "save-as": "Saved the version “{name}”",
     rename: "Renamed the version to “{name}”",

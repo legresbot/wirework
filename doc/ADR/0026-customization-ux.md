@@ -245,10 +245,12 @@ with `data-audience`, stands in the line's place:
   word, its place and its effect as before.
   The arrow is locked when Save is, for the same reason, and while there is
   nothing to save. An unfinished form comes first, as with Save. In an edit for
-  EVERYONE the entry is locked, here and in the three dots (`sharedContent`),
-  inside a card and on the page once something inside one was changed: that
-  layout is the card's own, the same in every version (ADR-0009), so the old
-  version would have the change as well. What stands behind it is a list
+  EVERYONE the entry is locked, here and in the three dots, where the old
+  version would have the change as well, for what is inside a widget is the
+  same in every version (ADR-0009): inside a card and on the page once
+  something inside one was changed (`sharedContent`), and once
+  a widget's form took a tab or a panel away (`sharedContentTaken`). The line
+  under it says which. What stands behind the arrow is a list
   (`save-button.tsx`): another way to save would be one entry more. A host that
   gives the bar no `views` has Save alone.
 

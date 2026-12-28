@@ -10,7 +10,7 @@ import { EditorView } from "@codemirror/view";
 import { ConfigProvider } from "antd";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { getPath } from "@wirework/schema";
-import { reactionFieldId } from "../widget-form";
+import { itemFieldId, reactionFieldId } from "../widget-form";
 import { Customized, nestedCards, type CustomizedProps } from "./customized";
 
 /** The editor and the dialogs are loaded when they are first shown: once here, so that no test waits for the code. */
@@ -35,6 +35,7 @@ function open(props: CustomizedProps = {}) {
   fireEvent.click(screen.getByTestId("page-edit"));
   return view;
 }
+const placed = (id: string) => ({ id, widget: "counter", model: `widgets.${id}`, template: "default" });
 const goInto = (...ids: string[]) => ids.forEach((id) => press(`Edit content of ${id}`));
 
 /** The page as somebody else saves it: without the card one can go into. */
@@ -42,7 +43,7 @@ const withoutTheCard = () => {
   const trees = nestedCards();
   const page = trees.viewModels.pages["demo"]?.["default"];
   Object.assign(page ?? {}, {
-    cells: [{ id: "visits", widget: "counter", model: "widgets.visits", template: "default" }],
+    cells: [placed("visits")],
   });
   return trees;
 };
@@ -336,25 +337,61 @@ describe("Save as a new version, of a page changed inside a widget too", () => {
     },
   );
 
+  /** Why it cannot be chosen; nothing where it can. */
+  const locked = async ([behind, testId]: (typeof WAYS)[number]) => {
+    press(behind);
+    const entry = await screen.findByTestId(testId);
+    press(behind);
+    const isLocked = entry.closest("[role=menuitem]")?.getAttribute("aria-disabled") === "true";
+    return isLocked ? screen.getByTestId(`${testId}-reason`).textContent : undefined;
+  };
+
   it("for everyone is locked and says why, also back on the page: what is inside the card is every version's", async () => {
     open({ target: "base" });
-    const locked = async ([behind, testId]: (typeof WAYS)[number]) => {
-      press(behind);
-      const entry = (await screen.findByTestId(testId)).closest("[role=menuitem]");
-      press(behind);
-      const why = entry?.textContent?.includes("What is inside a card is the same in every version for everyone.");
-      return [entry?.getAttribute("aria-disabled") === "true", why];
-    };
     press("Take off visits");
+    expect(await locked(WAYS[0])).toBeUndefined();
     goInto("team");
     press("Take off orders");
+    for (const way of WAYS) {
+      expect(await locked(way)).toBe("What is inside a card is the same in every version for everyone. Use Save.");
+    }
     press("Back to The page");
-    for (const way of WAYS) expect(await locked(way)).toEqual([true, true]);
+    for (const way of WAYS) {
+      expect(await locked(way)).toBe("What is inside a card is the same in every version for everyone. Use Save.");
+    }
     // Taken back, nothing inside is changed any more; what was changed on the page still is.
     press(/Undo/);
     press("Back to The page");
     expect(pending()).toBe("1 change, not saved yet.");
-    expect(await locked(WAYS[0])).toEqual([false, false]);
+    expect(await locked(WAYS[0])).toBeUndefined();
+  });
+
+  it("regression: for everyone is locked, too, once a tab or a panel is taken away in the form of its widget", async () => {
+    const trees = nestedCards();
+    const holds = (id: string) => ({ engine: "list", cells: [placed(id)] });
+    trees.viewModels.pages["demo"] = {
+      default: { engine: "list", cells: [placed("visits"), { ...placed("lists"), widget: "panels" }] },
+    };
+    trees.viewModels.widgets["lists"] = {
+      default: {
+        panels: [
+          { key: "runs", label: "Runs", content: holds("orders") },
+          { key: "more", label: "More", content: holds("sum") },
+        ],
+      },
+    };
+    open({ target: "base", forms: true, trees });
+    press("Edit lists");
+    fireEvent.change(screen.getByTestId(itemFieldId("panels", "label")), { target: { value: "All runs" } });
+    expect(await locked(WAYS[0])).toBeUndefined();
+    fireEvent.click(screen.getByTestId(itemFieldId("panels", "remove")));
+    const why = "You took a tab or a panel away. It would be gone in every version for everyone. Use Save.";
+    for (const way of WAYS) expect(await locked(way)).toBe(why);
+    fireEvent.click(screen.getByTestId("widget-save"));
+    for (const way of WAYS) expect(await locked(way)).toBe(why);
+    press(/Undo/);
+    press("Take off lists");
+    expect(await locked(WAYS[0])).toBeUndefined();
   });
 
   it("leaves out what has no place any more, as Save does", async () => {

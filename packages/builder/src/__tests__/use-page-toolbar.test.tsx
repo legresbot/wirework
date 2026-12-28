@@ -71,7 +71,7 @@ describe("usePageToolbar — where one is", () => {
       }),
     ).result.current;
   const at = "card-1/tabs-1/tabs.0.content";
-  const place = { levels, changedIn: [], lost: 0, gone: undefined };
+  const place = { levels, changedIn: [], lost: 0, gone: undefined, everyVersion: undefined };
 
   it("names the steps by id for a host that says no more, and is asked to save on the way", () => {
     const { crumbs, keepsEdit, changedIn } = toolbar({ at });
@@ -99,6 +99,14 @@ describe("usePageToolbar — where one is", () => {
     expect(both.changedIn.map(({ label }) => label)).toEqual(["demo", "card-1"]);
     const above = toolbar({ place: { ...place, changedIn: [card] } });
     expect(above.changedIn.map(({ label }) => label)).toEqual(["card-1"]);
+  });
+
+  it("says that what is edited is every version's: as the edit says it, and inside a widget for a host that tells no place", () => {
+    const why = (more: Partial<PageToolbarInput>) => toolbar({ target: "base", ...more }).everyVersion;
+    expect(why({ place: { ...place, everyVersion: "taken" } })).toBe("taken");
+    expect(why({ at, place })).toBeUndefined();
+    expect([why({ at }), why({})]).toEqual(["here", undefined]);
+    expect([why({ at, editing: false }), why({ at, target: "user" })]).toEqual([undefined, undefined]);
   });
 });
 

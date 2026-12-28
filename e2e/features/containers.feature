@@ -451,6 +451,24 @@ Feature: Containers — a card that holds other widgets
     Then the breadcrumb reads "Builder › Tabs 1: More"
     And the page has 0 cells
 
+  Scenario: A tab taken away would be gone in every version for everyone, with what is in it, so that makes no new one
+    Given I open the "builder" page
+    When I choose the "antd-tabs" widget
+    And I name entry 1 of the setting "tabs" "Runs"
+    And I add an entry to the setting "tabs"
+    And I name entry 2 of the setting "tabs" "History"
+    And I add the widget
+    And I choose the "antd-label" widget
+    And I set the setting "text" to "The latest runs"
+    And I add the widget
+    And I follow the breadcrumb "Builder"
+    And I edit the page
+    And I edit the cell "custom-1"
+    And I remove entry 1 of the setting "tabs"
+    And I save the widget
+    Then "Save as a new version…" behind the arrow beside Save is locked: "You took a tab or a panel away. It would be gone in every version for everyone. Use Save."
+    And the edit banner counts 1 change
+
   Scenario: Wrap in a card puts a placed widget into a new card, with its wiring intact
     Given I open the "builder" page
     When I choose the "antd-counter" widget

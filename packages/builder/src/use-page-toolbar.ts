@@ -15,7 +15,7 @@ import type { EditLock, EngineLock, OverlayLock } from "./locks";
 import { roleOf, type EditTarget } from "./page-edits";
 import type { LayoutLevel } from "./page-levels";
 import type { HeldMove } from "./use-layout-navigation";
-import type { PagePlace } from "./use-page-editing";
+import type { EveryVersion, PagePlace } from "./use-page-editing";
 
 /** Why a role name typed in the toolbar cannot be added yet — or nothing, when it can (doc/ADR/0012-roles.md). */
 export function roleNameProblem(name: string, known: readonly string[]): string | undefined {
@@ -173,6 +173,8 @@ export function usePageToolbar({
   );
   const changedIn = place?.changedIn ?? [];
   const elsewhere = changedIn.some((level) => level.at !== at);
+  // A host that keeps an edit for each layout tells no place: inside a widget its edit is of what every version has.
+  const insideOne: EveryVersion | undefined = at === undefined || !editing || target !== "base" ? undefined : "here";
   // The role edited for is always on offer — also one the host no longer lists: the list shows what is chosen.
   const chosenRole = roleOf(target);
   const roleOptions =
@@ -213,6 +215,8 @@ export function usePageToolbar({
     changedIn: elsewhere ? changedIn.map(crumbOf) : [],
     /** Changes that Save leaves out, because somebody else took the widget they are inside of off the page. */
     lostChanges: place?.lost ?? 0,
+    /** Why the edit for everyone cannot be saved as a new version: what it changed is the same in every one of them. */
+    everyVersion: place === undefined ? insideOne : place.everyVersion,
     /** The page is seen with another template of the widget than the one whose inside is shown. */
     otherTemplate: place?.levels.at(-1)?.otherTemplate === true,
     /** The layout one was in is not there any more: what it was called; a new object each time. */

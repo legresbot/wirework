@@ -46,6 +46,7 @@ import {
   setPath,
   settingFields,
   type AnyLayoutEngine,
+  type CellBase,
   type PageViewModel,
   type UserViewModels,
   type ViewModels,
@@ -393,22 +394,26 @@ export const pageOp =
     return overlay.write(source, (entry) => intoOwn(entry, edited));
   };
 
+type WholePage = Pick<EditContext, "registry" | "layoutEngines" | "page">;
+
 /**
- * Every widget template a cell of the page references — in any view of the layers, all of them unless told, down into
- * its containers, and in what a layer puts inside those. The user's document counts as it is stored, refused or not: it
- * is read here to KEEP a template, never to show anything.
+ * Every cell of the page — in any view of the layers, all of them unless told, down into its containers, and in what a
+ * layer puts inside those. The user's document counts as it is stored, refused or not: it is read here to KEEP a
+ * template, never to show anything.
  */
-export const referencedModels = (
-  { registry, layoutEngines, page }: Pick<EditContext, "registry" | "layoutEngines" | "page">,
+export const cellsOfPage = (
+  { registry, layoutEngines, page }: WholePage,
   source: EditableTrees,
   layers: Overlays = [...Object.values(source.viewModels.roles ?? {}), source.userViewModels],
-): Set<string> =>
-  new Set(
-    [
-      ...Object.values(pageTemplates(source.viewModels, layers, page) ?? {}),
-      ...layers.flatMap((layer) => layoutsSetInside(layer.pages?.[page])),
-    ].flatMap((raw) => cellsWithin(registry, layoutEngines, source.viewModels, raw).map((cell) => cell.model)),
-  );
+): CellBase[] =>
+  [
+    ...Object.values(pageTemplates(source.viewModels, layers, page) ?? {}),
+    ...layers.flatMap((layer) => layoutsSetInside(layer.pages?.[page])),
+  ].flatMap((raw) => cellsWithin(registry, layoutEngines, source.viewModels, raw));
+
+/** Every widget template a cell of the page references (`cellsOfPage`). */
+export const referencedModels = (where: WholePage, source: EditableTrees, layers?: Overlays): Set<string> =>
+  new Set(cellsOfPage(where, source, layers).map((cell) => cell.model));
 
 /**
  * Whether a widget template, as it is stored, is anybody's but the ROLE's that is edited for: the wiring in it is then

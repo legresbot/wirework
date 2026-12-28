@@ -55,7 +55,7 @@ export type { EditContext, EditLocation, EditTarget, Op, OverlayTarget } from ".
 export { hiddenCells, lastingCells, newWidget, placeOf, placeWidgetOp, restoreCellOp } from "./page-cells";
 export type { HiddenCell, NewWidget } from "./page-cells";
 export { usePageEditing } from "./use-page-editing";
-export type { PageEditingInput, PagePlace, SaveOutcome, TemplateChoice } from "./use-page-editing";
+export type { EveryVersion, PageEditingInput, PagePlace, SaveOutcome, TemplateChoice } from "./use-page-editing";
 export type { LayoutLevel } from "./page-levels";
 
 // The page's structure as text: what "Customize" opens on (doc/ADR/0033-page-structure-as-text.md).

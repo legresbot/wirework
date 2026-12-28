@@ -759,6 +759,82 @@ describe("somebody else saves while a widget is out, or was put back by the text
   );
 });
 
+describe("what every version of the shared page has, and no new one can have alone", () => {
+  type Page = ReturnType<typeof host>;
+  const why = ({ now }: Page) => now().structure.place.everyVersion;
+  const begun = (target: HostProps["target"] = "base") => {
+    const page = host({ target, roles: rolesOf(target) });
+    page.begin();
+    return page;
+  };
+  const tabs = ({ now }: Page, change: (tabs: unknown[]) => unknown[], typed = false) => {
+    act(() => now().editing.selectCell("shelf"));
+    const open = now().editing.editingCell;
+    const settings = { tabs: change(getPath(open?.viewModel, "tabs") as unknown[]) };
+    const bindings = { inputs: {}, on: {} };
+    act(() => {
+      if (typed) open?.typed?.({ bindings, settings, rewired: false });
+      else if (open !== undefined) now().editing.saveWidget(open, bindings, settings);
+    });
+  };
+
+  it("is what is inside a widget: there, and on the page once it was changed — until that is taken back", () => {
+    const page = begun();
+    expect(why(page)).toBeUndefined();
+    page.change(list(placed("outer", "box"), placed("shelf", "shelf")));
+    expect(why(page)).toBeUndefined();
+    page.into("outer");
+    expect(why(page)).toBe("here");
+    page.up();
+    expect(why(page)).toBeUndefined();
+    page.into("outer");
+    page.change(list(placed("middle")));
+    page.up();
+    expect(why(page)).toBe("inside");
+    act(() => page.now().structure.undo());
+    page.up();
+    expect(why(page)).toBeUndefined();
+    page.save();
+    expect(why(page)).toBeUndefined();
+  });
+
+  it.each<[string, (tabs: unknown[]) => unknown[], "taken" | undefined]>([
+    ["taken away", (all) => all.slice(1), "taken"],
+    ["taken away, an empty one", (all) => all.slice(0, 1), "taken"],
+    ["in another order", (all) => [...all].reverse(), "taken"],
+    ["added", (all) => [...all, { label: "More" }], undefined],
+    ["called something else", ([first, ...others]) => [{ ...(first as object), label: "Said" }, ...others], undefined],
+  ])("regression: is what is in a tab, on the page itself: a tab %s", (_, change, said) => {
+    const page = begun();
+    tabs(page, change);
+    expect(page.names()).toEqual(["the page"]);
+    expect(why(page)).toBe(said);
+    act(() => page.now().structure.undo());
+    expect(why(page)).toBeUndefined();
+    // … and while it is only typed in the form.
+    tabs(page, change, true);
+    expect(why(page)).toBe(said);
+  });
+
+  it("is not a widget that is taken off the page with all that is in it: another version keeps it", () => {
+    const page = begun();
+    act(() => page.now().editing.removeCellById("shelf"));
+    expect(why(page)).toBeUndefined();
+  });
+
+  it.each(TARGETS.filter(([, target]) => target !== "base"))(
+    "is nothing %s: each version keeps its own",
+    (_, target) => {
+      const page = begun(target);
+      page.into("outer");
+      page.change(list());
+      expect(why(page)).toBeUndefined();
+      page.up();
+      expect(why(page)).toBeUndefined();
+    },
+  );
+});
+
 describe("the end of the edit shows the page", () => {
   const inside = (props: Partial<HostProps> = {}) => {
     const all = host(props);
