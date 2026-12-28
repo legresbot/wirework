@@ -379,11 +379,11 @@ Feature: The menu — a widget at the edge of the application whose width is the
     When I press "ArrowLeft" on the edge of the menu
     Then the menu is collapsed to its icons
 
-  Scenario: The menu stays in view, as tall as the window, while the page scrolls under it
+  Scenario: The menu stays in view, from the bar to the window's bottom, while the page scrolls beside it
     Given I open the "pagination" page
-    Then the menu is as tall as the window and at its top
+    Then the menu stands between the bar and the bottom of the window
     When I scroll the page down 600 pixels
-    Then the menu is as tall as the window and at its top
+    Then the menu stands between the bar and the bottom of the window
     And the current item of the menu is "pagination"
 
   Scenario: An item opened in another tab is the browser's — the page stays where it is

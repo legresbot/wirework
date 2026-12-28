@@ -4,7 +4,8 @@
  * Read after `pnpm --filter playground build`. The text editor and the text
  * comparison are registered with `load` (doc/ADR/0034-text-editor-widgets.md),
  * and the customize bar's editor — the same one — and its dialogs are asked
- * for when they are first shown, the forms of a widget when an edit begins.
+ * for when they are first shown, the forms of a widget when an edit begins, the
+ * list of a breadcrumb's choice when a line has one.
  * So CodeMirror is in a chunk that all of its users share, and the dialogs and
  * the forms are in ones of their own — and one careless import
  * (the component's module from a contract file, from the registration, from
@@ -25,6 +26,8 @@ const LAZY = [
   { name: "the customize bar's dialogs", mark: "page-export-panel" },
   // packages/antd-builder/src/widget-forms.ts, through its widget-form.tsx
   { name: "the form of a widget", mark: "widget-conditions-always" },
+  // packages/antd-widgets/src/widgets/crumb-choice-list.tsx, through its crumb-choice.tsx
+  { name: "the list of a breadcrumb's choice", mark: "breadcrumb-choices" },
 ];
 /** What every visitor downloads, at most — today's entry plus room to breathe. Lower it when the entry shrinks. */
 const ENTRY_BUDGET_KB = 2400;
