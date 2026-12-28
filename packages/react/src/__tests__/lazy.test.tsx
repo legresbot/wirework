@@ -6,18 +6,25 @@
  * condition hides is not asked for until it shows; a lazy renderer and the
  * widgets under it are asked for together.
  */
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentType } from "react";
-import { NO_EVENTS, widgetBindingsSchema, type AnyWidgetDefinition, type WidgetProps } from "@wirework/schema";
-import { createLayoutEngines } from "@wirework/engine";
+import {
+  NO_EVENTS,
+  widgetBindingsSchema,
+  type AnyLayoutEngine,
+  type AnyWidgetDefinition,
+  type WidgetProps,
+} from "@wirework/schema";
+import { createLayoutEngines, layoutEngineProblems } from "@wirework/engine";
 import { createEventBus } from "@wirework/events";
 import { createStore } from "@wirework/store";
-import type { LayoutRendererProps } from "../layout";
+import { defineLayoutEngine, type LayoutRendererProps } from "../layout";
+import type { LayoutPlacesOf } from "../LayoutPlaces";
 import { lazyComponent, loadingOf } from "../lazy";
 import { PageView, type PageViewProps } from "../PageView";
 import { preloadPage } from "../usePreload";
-import { cell, echo, layoutEngines, listEngine, registryWith, viewModels } from "./fixtures";
+import { cell, echo, layoutEngines, listEngine, registryWith, viewModels, type ListTemplate } from "./fixtures";
 
 function Heavy() {
   return <span data-testid="heavy">here</span>;
@@ -187,5 +194,78 @@ describe("a page's code, asked for at once", () => {
     expect(load).toHaveBeenCalledTimes(1);
     expect(loadingOf(definition.component)?.snapshot().status).toBe("loading");
     expect(loadingOf(echo.component)).toBeUndefined();
+  });
+});
+
+describe("a layout engine whose library is late", () => {
+  const { renderer: _drawnBy, ...rules } = listEngine;
+  const places = (template: ListTemplate): LayoutPlacesOf => ({
+    height: `${template.cells.length * 50}px`,
+    cells: template.cells.map(({ id }, at) => ({
+      id,
+      left: "0px",
+      top: `${at * 50}px`,
+      width: "100%",
+      height: "50px",
+    })),
+  });
+  function lateEngine() {
+    const code = loader<LayoutRendererProps<ListTemplate, ListTemplate>>(listEngine.renderer);
+    const engines = createLayoutEngines();
+    engines.register(defineLayoutEngine({ ...rules, load: code.load, places }));
+    return { ...code, engines };
+  }
+  const open = (engines: ReturnType<typeof createLayoutEngines>, props: Partial<PageViewProps> = {}) =>
+    renderPage(heavy(vi.fn()), { layoutEngines: engines, viewModels: models([cell(), cell({ id: "c2" })]), ...props });
+
+  it("shows where the widgets will stand, then the widgets", async () => {
+    const { engines, arrive } = lateEngine();
+    open(engines);
+    expect(screen.getByTestId("page").getAttribute("data-loading")).toBe("true");
+    const waiting = screen.getByTestId("layout-loading");
+    expect(waiting.getAttribute("aria-busy")).toBe("true");
+    expect(waiting.querySelectorAll(".ww-layout-place")).toHaveLength(2);
+    expect(waiting.querySelector<HTMLElement>(".ww-layout-places")?.style.height).toBe("100px");
+    expect(screen.queryByTestId("echo")).toBeNull();
+
+    await arrive();
+    expect(screen.queryByTestId("layout-loading")).toBeNull();
+    expect(screen.getAllByTestId("echo")).toHaveLength(2);
+    expect(screen.getByTestId("page").hasAttribute("data-loading")).toBe(false);
+  });
+
+  it("says in one sentence that it did not arrive, tells the host once, and asks again at a press", async () => {
+    const { engines, load, arrive, fail } = lateEngine();
+    const onError = vi.fn();
+    open(engines, { onError });
+    await fail();
+    const problem = screen.getByTestId("layout-error");
+    expect(problem.textContent).toBe("The layout could not be loaded. Load again");
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError.mock.calls[0]?.[0]).toMatchObject({ in: "layout", engine: "list", error: { message: "offline" } });
+
+    fireEvent.click(screen.getByTestId("layout-load-again"));
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId("layout-loading")).toBeTruthy();
+    await arrive();
+    expect(screen.getAllByTestId("echo")).toHaveLength(2);
+  });
+
+  it("asks again by itself when the page is opened again", async () => {
+    const { engines, load, arrive, fail } = lateEngine();
+    open(engines);
+    await fail();
+    cleanup();
+    open(engines);
+    expect(load).toHaveBeenCalledTimes(2);
+    await arrive();
+    expect(screen.getAllByTestId("echo")).toHaveLength(2);
+  });
+
+  it("is checked, and edited, without the library", () => {
+    const { engines, load } = lateEngine();
+    expect(engines.get("list")?.cells({ engine: "list", cells: [cell()] })).toHaveLength(1);
+    expect(layoutEngineProblems(engines.get("list") as AnyLayoutEngine)).toEqual([]);
+    expect(load).not.toHaveBeenCalled();
   });
 });
