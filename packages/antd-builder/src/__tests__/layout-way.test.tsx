@@ -357,7 +357,9 @@ describe("Save as a new version, of a page changed inside a widget too", () => {
     }
     press("Back to The page");
     for (const way of WAYS) {
-      expect(await locked(way)).toBe("What is inside a card is the same in every version for everyone. Use Save.");
+      expect(await locked(way)).toBe(
+        "You changed what is inside a card. That is the same in every version for everyone. Use Save.",
+      );
     }
     // Taken back, nothing inside is changed any more; what was changed on the page still is.
     press(/Undo/);

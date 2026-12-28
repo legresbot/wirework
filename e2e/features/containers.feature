@@ -99,7 +99,7 @@ Feature: Containers — a card that holds other widgets
     And the edit banner counts 1 change
     # Back on the page the change inside is still in the edit.
     When I go back with the button "Back to Settings"
-    Then "Save as a new version…" behind the arrow beside Save is locked: "What is inside a card is the same in every version for everyone. Use Save."
+    Then "Save as a new version…" behind the arrow beside Save is locked: "You changed what is inside a card. That is the same in every version for everyone. Use Save."
     When I save the page
     Then a toast says "Saved. This is now everyone's page."
     And the cell "select-page-size" is placed at x 6 y 0 w 4 h 2

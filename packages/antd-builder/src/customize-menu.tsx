@@ -51,7 +51,7 @@ export interface CustomizeMenuProps {
 /** What an edit for everyone changed that every version has (the builder's `EveryVersion`), and the words that say so. */
 const WHY_NO_VERSION = {
   here: "sharedContent",
-  inside: "sharedContent",
+  inside: "sharedContentChanged",
   taken: "sharedContentTaken",
 } as const satisfies Record<EveryVersion, keyof CustomizeTexts>;
 
