@@ -1,10 +1,9 @@
 {
   "namespaces": ["archive", "filters", "nav", "runs", "user"],
-  "retired": [],
+  "retired": ["demo-code-editor"],
   "legacy": [
     "clear-selected-run",
     "copy",
-    "demo-code-editor",
     "drop",
     "failed-only",
     "log-event",

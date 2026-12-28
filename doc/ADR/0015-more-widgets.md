@@ -5,12 +5,12 @@
 
 ## 1. Decision
 
-Of Ant Design's about sixty components, **eight are widget kinds and two
-are settings**; the rest are skipped until a page asks. Kinds: `number`,
-`date`, `date-range`, `descriptions`, `result`, `dialog`, `steps`,
-`timeline`. Settings: `input.rows` and `button.confirm`. All are built,
-each with a place on a demo page and a scenario (story WW-34). The
-repeater — a layout per record — is a design of its own, not yet made.
+Ant Design has about sixty components. Eight of them become widgets:
+`number`, `date`, `date-range`, `descriptions`, `result`, `dialog`,
+`steps` and `timeline`. Two become settings: `input.rows` for a long
+text and `button.confirm` for a question before a click counts. The
+others wait until a page needs one. All ten are built. The repeater, a
+layout for each record of a list, still needs a design of its own.
 
 ## 2. Problem
 
@@ -47,171 +47,122 @@ history out of plain text labels.
 
 Most of antd's components are not widgets:
 
-- **Composition primitives** (Flex, Space, Grid, Layout, Splitter, Icon,
-  Tooltip, Popover) — a layout engine or a setting does their job.
-- **Imperative feedback** (message, notification, Modal.confirm) — nothing
-  is placed, something is CALLED; that is the engine's feedback for
-  failing actions and requests (WW-18).
-- **The host's shell** (Anchor, Affix, FloatButton, ConfigProvider, App,
-  Tour, Watermark) — a page does not draw its own navigation. Two parts of
-  it are widgets all the same, the menu (ADR-0025) and the breadcrumbs
-  (ADR-0035): the host mounts them itself, outside its pages.
-- **Wrappers** (Badge, Spin, Skeleton) — a container or a setting.
-
-What is left: data entry the pages lacked (a number, a date, a range of
-dates, a long text), display the pages faked with hand-laid labels (a
-record as a fact sheet, a pipeline, a history, an outcome), and feedback a
-page places (a dialog, a confirmation before a destructive click).
+- Building blocks (Flex, Space, Grid, Layout, Splitter, Icon, Tooltip,
+  Popover). A layout engine or a setting does their work.
+- Messages that are called and not placed (message, notification,
+  Modal.confirm).
+- The frame around the pages (Anchor, Affix, FloatButton, ConfigProvider,
+  App, Tour, Watermark). It is the host's, the application that uses
+  Wirework. Two parts of it are widgets the host can show itself: a menu
+  (ADR-0025) and breadcrumbs (ADR-0035).
+- Wrappers (Badge, Spin, Skeleton). A container or a setting does.
 
 ## 3. Details
 
 ### Eight kinds
 
-Each kind is a contract in `packages/widget-contracts/src/<kind>.ts`, a
-hook with the logic and a render-only component in `packages/antd-widgets`,
-a conformance set by role and name, a playground story, a place on a demo
-page and a scenario. Store values stay JSON — a date is a string, never a
-`Date` — because the store, the page file, the overlay and the event log
-are JSON and the server decides what a date means.
+Each has a contract in `packages/widget-contracts/src/<kind>.ts`, with
+all its ports, events and settings (ADR-0004), an antd component, and a
+place on a demo page.
 
-| Kind           | antd                   | Ports                                                                                  | Events                                              | Settings                                                                                                                     | Role                                                  |
-| -------------- | ---------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `number`       | InputNumber            | `value` — a finite number or `null` (empty), default `null`                            | `changed { value }`, writes back                    | `label`, `min`, `max`, `step`, `precision`, `prefix`, `suffix`, `placeholder`                                                | spinbutton named by the label                         |
-| `date`         | DatePicker             | `value` — `"YYYY-MM-DD"`, or an ISO date-time with offset when `withTime`; `""` = none | `changed { value }`, writes back                    | `label`, `withTime`, `picker` (date / week / month / year), `format` (display only), `allowClear`                            | combobox named by the label; typing the text picks it |
-| `date-range`   | DatePicker.RangePicker | `value` — `[from, to]` in the same strings, `["", ""]` = none                          | `changed { value }`, writes back                    | `label`, `withTime`, `format`, `allowClear`                                                                                  | group named by the label holding two comboboxes       |
-| `descriptions` | Descriptions           | `record` — an object, default `{}`; optional `loading`                                 | `link-clicked { href, property, record }`           | `title`, `items: [{ label, property, cell? }]` (the table's `cell` kinds), `columns`, `size`, `bordered`                     | term / definition pairs (antd renders th / td)        |
-| `result`       | Result                 | optional `title`, optional `detail` — strings replacing the static ones                | `clicked { label }` when the action is pressed      | `status` (success / error / info / warning / not-found / forbidden / failed), `title`, `detail`, `action` (a label, or none) | role=status (alert for error / forbidden / failed)    |
-| `dialog`       | Drawer / Modal         | `open` — boolean, default `false`                                                      | `changed { open: false }` on close, writes back     | `title`, `as` (drawer / modal), `placement` (drawer), `width`, `inline`, `content` (a layout — `contains`)                   | dialog named by the title                             |
-| `steps`        | Steps                  | `current` — a number or a step's key; `failed`                                         | `changed { current }` when `clickable`, writes back | `items: [{ key, label }]`, `direction`, `size`, `clickable`                                                                  | list named by the label, `aria-current` on the step   |
-| `timeline`     | Timeline               | `items` — `[{ label?, title?, text, tone?, time? }]`, default `[]`                     | none                                                | `mode` (left / right / alternate), `reverse`, `pending` (the text of an open last item, or none)                             | list; one listitem per entry, the tone as `data-tone` |
+- `number` holds a number or `null`. `null` is "empty", because 0 and
+  "nothing" are different answers to a form.
+- `date` holds text, `"2026-11-09"`, or a date and time with its offset
+  when `withTime` is on. `""` is nothing. What is stored never changes
+  with `format`, which says how it is shown.
+- `date-range` holds two such texts, `[from, to]`. It has no ready
+  choices: "Last 7 days" is a button with a `set`.
+- `descriptions` shows one record as a fact sheet: one row of a table as
+  fields. Its `items` are the table's columns without filter and
+  sorting, and the host's own cells work in both
+  (`createAntdDescriptions({ cells })`).
+- `result` shows an outcome, with one button if wanted. It stands under
+  a condition like any widget and knows nothing of requests.
+  `not-found`, `forbidden` and `failed` are antd's pictures for 404, 403
+  and 500, named by what they mean.
+- `dialog` holds a layout (ADR-0009) and shows it as a drawer or a
+  modal, by the setting `as`. It is one kind, because ports, events and
+  content are the same. Its port `open` says whether it is open. A
+  button opens it with a `set`; closing it writes the port back. While a
+  page is edited it is shown open and in its place on the page, because
+  a window over the page has no place in a grid. The setting `inline`
+  does the same for previews.
+- `steps` (Steps): `current` — a number or a step's key; `failed`;
+  `changed { current }` when `clickable`, writes back;
+  `items: [{ key, label, description? }]`, `direction`, `small`,
+  `clickable`; list named by the label, `aria-current` on the step. The
+  items are a setting only, so the builder names them as it names tabs.
+  A port for them waits for a page that needs one. `failed` is a port,
+  because the server's state decides.
+- `timeline` shows a history. Its entries are data at a port; each has a
+  text and may have a time, a title and a colour by meaning.
 
-Notes:
-
-- `number`: `null` is "empty", because `0` and "nothing" are different
-  answers to a form.
-- `date` and `date-range` convert at the edge only — two one-liners,
-  `toDayjs(value)` and `toIso(dayjs, withTime)`, in `hooks/dates.ts`;
-  `dayjs` is a declared peer of the antd package. `format` is what the
-  user SEES; the stored string never varies with it, and a test proves it.
-  No timezone arithmetic in the widget. `date-range` has no presets: "Last
-  7 days" is a button with a `set`.
-- `descriptions` is "one row of a table shown as fields": its `items` are
-  `tableColumnSchema` without `filter` and `sortable`; it shares the cell
-  helpers `cellText` / `cellTone` / `cellHref` (`table-cell.ts`), the
-  table's `clicked` decision and its `TableCell` renderer. The antd
-  implementation is a factory, `createAntdDescriptions({ cells })`, taking
-  the same host renderers as `createAntdTable` — a host's "copy" cell
-  works in both.
-- `result` carries an optional action, is placed under a `when` like any
-  widget and does not know about requests. `not-found`, `forbidden` and
-  `failed` are antd's 404 / 403 / 500 pictures by their meaning.
-- `dialog` is a CONTAINER with a port: `contains: ["content"]` and
-  `io.inputs.open` on one contract. A button opens it with the `set`
-  action on the `open` path; the close icon, the mask and Escape emit
-  `changed { open: false }`, written back by the default reaction. One
-  kind for drawer and modal — `as` is a look. On a page it is a cell like
-  any other and takes a slot. The builder's "Edit content" opens its
-  layout as the page, like a card's; in edit mode it is shown open and
-  inline. The `inline` setting renders it in place
-  (`getContainer={false}` in a positioned box) for the palette preview and
-  the stories, since a closed dialog has nothing to show.
-- `steps`: items are `{ key, label }`, so the builder's named-list form
-  adds and names them like tabs; they are a setting only — a port waits
-  for a page that needs one. `failed` is a port, not a setting: the
-  server's state decides.
-- `timeline` takes its items as DATA at a port; an entry has `title` (a
-  heading) beside `text`. The contract's `left` / `right` are mapped to
-  antd 6's `start` / `end`.
+A date is always text, never a `Date`: the store, the page file and the
+event log are JSON. The server decides what a date means. The widget
+stores what the user picked and calculates no time zones.
 
 ### Two settings
 
-- `input.rows` (integer, optional): above one the field is a textarea with
-  that many rows; the ports, `validation`, `pattern` and the alert stay.
-- `button.confirm` (string, optional): the text of a confirmation shown on
-  the click (antd Popconfirm); `clicked` fires only on OK.
+- `input.rows`: above one, the field is a text area with that many rows.
+  Everything else about the field stays.
+- `button.confirm`: a question asked on the click. `clicked` is emitted
+  only on OK.
 
 ### A date range filters a table
 
-The table-view loader reads `<into>.filterBetween` from the store like
-`filterIn` and `filterLike`. A `date-range` bound to
-`<view>.filterBetween.<column>` filters the table with no reaction but
-"back to page 1, ask again". A range with both ends empty is not sent.
+The table-view loader sends `<into>.filterBetween` to the server;
+`<into>` is where the page keeps the table's data. A `date-range` bound
+to `<into>.filterBetween.<column>` filters the table. The page adds only
+"back to page 1, ask again". An empty range is not sent.
 
 ### What is skipped, and why
 
-- `segmented` — `radio-group` with `buttons` is the same control.
-- `time` — a `date` with time is the same value.
+- `segmented`: `radio-group` with `buttons` is the same.
+- `time`: a `date` with a time is the same.
 - `autocomplete`, `cascader`, `tree-select`, `transfer`, `mentions`,
-  `color-picker`, `tree`, `calendar` — controlled contracts in the same
-  shape, each a few hours, each waiting for a page that needs one.
-- `upload` — a file is not JSON; a design of its own (the host's upload
-  endpoint, the store holding the server's receipt).
-- `list`, a card per record, antd's Card grid — the repeater.
-- `badge`, `avatar`, `tooltip`, `image` — a badge is a tabs setting (a
-  count per tab from a path), a tooltip a `hint` setting any widget could
-  carry, an avatar a `descriptions` cell kind; an image widget (`src`
-  port) is cheap and has no page asking for it.
-- `dropdown` — a row of buttons shows the choices; back when a page has
-  more actions than room.
-- `spin`, `skeleton` — a `busy` port on `card` serves the dashboard case;
-  weighed with WW-18.
-- `message`, `notification`, `modal.confirm` — the engine's feedback for
-  failing actions and requests (WW-18), not widgets.
+  `color-picker`, `tree`, `calendar`: each a few hours of work, each
+  waiting for a page that needs it.
+- `upload`: a file is not JSON. It needs a design of its own, with the
+  host's address for uploads and the server's receipt in the store.
+- `list`, a card for each record: the repeater.
+- `badge`: a count on a tab, as a setting of `tabs`. `tooltip`: a
+  setting `hint` on any widget. `avatar`: a kind of cell. `image`:
+  cheap, but no page asks for it.
+- `dropdown`: a row of buttons shows the choices. It comes back when a
+  page has more actions than room.
+- `spin`, `skeleton`: a port `busy` on `card` would do.
+- `message`, `notification`, `modal.confirm`: these are called, not
+  placed on a page. They belong to how the engine tells of actions and
+  requests that failed.
 
-### In the demo
+### How it is tested
 
-Every kind stands on a demo page with a scenario — the palette alone is
-not a feature.
-
-- **Run page**: the pipeline as `steps` (`run.pipeline`, which `run/load`
-  derives from the state — widgets never compute, actions do); the run as
-  a `descriptions` fact sheet; its history as a `timeline`; "no such run"
-  as a `result` under a `when`; Retry opening a `dialog` with a three-line
-  Reason (`input.rows`).
-- **Pagination page**: a `date-range` "Started between" writing
-  `pagination.filterBetween.started`; Delete asks "Delete this run?"
-  (`button.confirm`).
-- **Settings card**: a `number` on `app.settings.refreshSeconds` and a
-  `date` on `app.settings.reportDay`.
-
-Proven by `run-page.feature`, `more-widgets.feature`, `roles.feature` (the
-confirmation), the eight conformance sets, the input's `MultiLine` and the
-button's `Confirms` / `CancelsConfirm` stories, the loader's
-`filterBetween` test and the engine's standard-contracts test. The
-conformance sets go by role, never antd's class names; a date is picked by
-TYPING it and pressing Enter, never by a calendar click.
+By `run-page.feature` and `more-widgets.feature`, and each kind's shared
+stories. A test types a date and presses Enter. A click in a calendar is
+the least stable step a test can have.
 
 ### Not built
 
-- **The repeater**: a layout repeated over the rows at a port, in the
-  shape of containers — a template per record, each copy's paths scoped to
-  its record. Still to be designed; nothing built depends on it.
-- Each when a page asks: `upload`, `image`, `dropdown`, the remaining
-  controlled kinds.
-- With WW-18: a `hint` setting on every widget (Tooltip), a count per tab
-  (Badge), a `busy` port on `card` (Spin / Skeleton), feedback for failing
-  actions and requests (message / notification, in the engine).
+- The repeater: a layout repeated for the rows at a port, with each
+  copy's paths limited to its record. It would work as the containers do
+  (ADR-0009). Nothing built depends on it.
+- When a page asks: `upload`, `image`, `dropdown` and the other skipped
+  fields.
+- Together with the messages about failed actions and requests: `hint`
+  on every widget, a count on a tab, `busy` on `card`.
 
 ## 4. Options weighed
 
-| Option                                    | Verdict                                                                                                                                                                                          |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A. Everything antd has, one contract each | Rejected. A palette of sixty cards is a worse builder; half are primitives; every contract is a conformance set and a story to maintain. A kind is extracted when a concrete consumer needs it.  |
-| B. Data entry first                       | Chosen: `number` (`input` with `type: number` emits a string), `date`, `date-range`. Controlled widgets in the shape of `switch` and `slider` — a `value` port, `changed` written back.          |
-| C. Display that replaces hand-laid labels | Chosen: `descriptions` (a record in the table's cell kinds — one widget, one config, a known vocabulary), `result` (the face WW-18 needs for "what failed and a way back"), `steps`, `timeline`. |
-| D. Settings, not kinds                    | Chosen wherever the ports do not change: a textarea is `input.rows`, a confirmation is `button.confirm`, segmented is `radio-group` with `buttons`, a time picker a `date` with time.            |
-| E. A repeater                             | Not in this set. The hard half of a dashboard is a LAYOUT PER RECORD, and a cell is not data-driven; that is a design of its own, in the shape of containers.                                    |
-| F. One generic "field" widget by `type`   | Rejected: one kind per thing, each file readable in thirty seconds.                                                                                                                              |
-
-One kind for drawer and modal because the ports, the events and the
-content are the same. `steps`, `timeline` and `dialog` exist because the
-run page needs them.
-
-Risks that shaped the edges:
-
-- **Dates and timezones.** The server owns what a date means; the widget
-  stores what the user typed, a local day or an ISO string.
-- **The dialog in edit mode** is shown inline, never as a portal — a
-  portal has no place in a grid.
-- **A calendar click** is the flakiest step a suite can have: a date is
-  picked by typing.
+- Everything antd has. Dropped. A list of sixty widgets makes the
+  builder worse, half of them are building blocks, and each must be kept
+  working. A kind is made when a page needs it.
+- Fields first: `number`, `date`, `date-range`. Chosen. A text field of
+  the type `number` emits text, so it does not do.
+- Widgets for what pages faked with labels: `descriptions`, `result`,
+  `steps`, `timeline`. Chosen, with `dialog`. The run page needs them.
+- A setting instead of a kind. Chosen wherever the ports stay the same:
+  a long text, a confirmation, a time.
+- The repeater. Not in this set. A cell is not made from data; a layout
+  for each record is a design of its own.
+- One "field" widget with a `type`. Dropped. One kind for each thing
+  keeps each file readable in half a minute.

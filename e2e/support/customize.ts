@@ -6,6 +6,7 @@
  * does, not where it is.
  */
 import { expect, type Locator, type Page } from "@playwright/test";
+import { settledBox } from "./grid";
 
 /** A line of an open action menu, by the test id of what it says. */
 const menuLine = (page: Page, testId: string): Locator =>
@@ -38,6 +39,17 @@ async function inSubmenu(page: Page, title: string, then: () => Promise<void>): 
   }).toPass();
 }
 
+/**
+ * Press a line of an open menu — once it stands still. A menu opens with a motion, and a submenu for longer than its
+ * title takes to say that it is open. Pressing a line in motion, Playwright tries again until it holds still, and on
+ * those later tries it scrolls the page first: the submenu is then put in another place, and the press lands beside
+ * the line. One press, and what it does is the step's to check: a line that was pressed and did nothing is a fault.
+ */
+async function pressLine(line: Locator, wait?: typeof SOON): Promise<void> {
+  await settledBox(line);
+  await line.click(wait);
+}
+
 const ADMIN = "view-admin";
 
 /** Open the menu behind the three dots — and its "Admin" submenu for an action of the page — and do `then` in it. */
@@ -58,7 +70,7 @@ async function pressAction(page: Page, of: ActionOf, testId: string): Promise<vo
   await inActions(page, of, async () => {
     await expect(line).toBeVisible(wait);
     await expect(line).not.toHaveAttribute("aria-disabled", "true", wait);
-    await line.click(wait);
+    await pressLine(line, wait);
   });
 }
 
@@ -123,7 +135,7 @@ export async function chooseAudience(page: Page, label: string): Promise<void> {
   const line = menuLine(page, `see-as-${audience}`);
   await inSubmenu(page, "page-see-as", async () => {
     await expect(line).not.toHaveAttribute("aria-disabled", "true", SOON);
-    await line.click(SOON);
+    await pressLine(line, SOON);
   });
   await expect(page.getByTestId("edit-target")).toHaveAttribute("data-audience", audience);
 }

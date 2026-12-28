@@ -1,5 +1,3 @@
-import { unifiedMergeView } from "@codemirror/merge";
-import { EditorView } from "@codemirror/view";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent as events, waitFor, within } from "storybook/test";
 import type { EditableTrees } from "@wirework/builder";
@@ -163,6 +161,9 @@ export const WhatChangedIsMarked: Story = {
     await expect(said(canvas)).toHaveTextContent("3 differences from the saved layout");
     await expect(marked(text, "changed")).toEqual(['      "id": "uno",']);
     await expect(characters(text)).toEqual(["uno"]);
+    // The look of the marks is another package's, and comes with this one's stylesheet: a host imports no other.
+    const sign = text.querySelector('[data-change="changed"]') ?? document.body;
+    await expect(getComputedStyle(sign, "::before").content).toBe('"~"');
     await expect(marked(text, "added")).toHaveLength(6);
     await expect(marked(text, "removed").join()).toContain('"id": "one"');
     await expect(marked(text, "removed").join()).toContain('"id": "two"');
@@ -258,33 +259,6 @@ export const OpensOnTheFirstDifference: Story = {
     await expect(bottom).toBeLessThan(scroller.bottom);
     // How many there are, and the way to them, stand above the text.
     await expect(said(canvas).getBoundingClientRect().bottom).toBeLessThanOrEqual(scroller.top);
-  },
-};
-
-/** Another CodeMirror on the page is the host's: nothing of ours is seen in it, neither in its lines nor in its own marks. */
-export const AnotherEditorOnThePage: Story = {
-  args: { trees: fourCells },
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /Customize for everyone/ }));
-    await write(await field(canvas), CHANGED);
-    await waitFor(() => expect(undoButtons(canvas)).toHaveLength(3));
-    const theirs = new EditorView({
-      parent: canvasElement,
-      doc: "const a = 1;\nconst b = 2;",
-      extensions: unifiedMergeView({ original: "const a = 0;\nconst b = 2;" }),
-    });
-    const styleOf = (selector: string, pseudo?: string) => {
-      const element = theirs.dom.querySelector(selector);
-      if (element === null) throw new Error(`there is no ${selector}`);
-      return getComputedStyle(element, pseudo);
-    };
-    // The library's own room before a line and before what was removed, and no sign in it.
-    await expect(styleOf(".cm-line").paddingLeft).toBe("6px");
-    await expect(styleOf(".cm-line").position).toBe("static");
-    await expect(styleOf(".cm-deletedChunk").paddingLeft).toBe("6px");
-    await expect(styleOf(".cm-deletedLine").paddingLeft).toBe("0px");
-    await expect(styleOf(".cm-deletedLine", "::before").content).toBe("none");
-    theirs.destroy();
   },
 };
 
@@ -507,7 +481,7 @@ export const SideBySideStaysLevel: Story = {
     await userEvent.click(compareButton(canvas));
     const { inside, saved, now } = await comparison();
     await waitFor(() => expect(undoButtons(inside)).toHaveLength(2));
-    const height = () => now.querySelector(".ww-structure-changed")?.getBoundingClientRect().height ?? 0;
+    const height = () => now.querySelector(".ww-text-changed")?.getBoundingClientRect().height ?? 0;
     const before = height();
     const sides: unknown = now.closest(".ww-compare-sides");
     if (!(sides instanceof HTMLElement)) throw new Error("no sides");

@@ -19,6 +19,7 @@ without writing code, and a host application decides where pages are kept.
 | `@wirework/widget-contracts`                                                                 | The standard widget kinds (label, button, input, table, …) as contracts without components.        |
 | `@wirework/antd-widgets`                                                                     | The standard kinds implemented on Ant Design.                                                      |
 | `@wirework/ag-grid`                                                                          | A table on AG Grid's community edition: the infinite table and a filters menu. Lazy.               |
+| `@wirework/text-editor`                                                                      | A text to write, and two texts to read side by side, on CodeMirror. Two widgets. Lazy.             |
 | `@wirework/table-view`                                                                       | Actions for a table the server describes (the view table API).                                     |
 | `@wirework/engine-react-grid-layout`, `-gridstack`, `-flexlayout`, `-flex-rows`, `-css-grid` | Layout engine plugins.                                                                             |
 | `@wirework/engine-grid`                                                                      | The column grid the two grid engines share: placements, cells, the pure operations.                |
@@ -55,11 +56,12 @@ pnpm dev          # the playground, port 5173
 pnpm check        # typecheck, lint, format check, build, publint, unit tests (with the stories), e2e — everything, in one command
 ```
 
-The stories of `@wirework/antd-widgets` and `@wirework/antd-builder` run in
-Microsoft Edge as part of the unit tests, and the e2e suite drives the
-playground in it — the installed Edge, through Playwright's `msedge`
-channel (`pnpm --filter e2e exec playwright install msedge` where it is
-missing). Edge is the one approved browser.
+The stories of `@wirework/antd-widgets`, `@wirework/ag-grid`,
+`@wirework/text-editor` and `@wirework/antd-builder` run in Microsoft Edge as
+part of the unit tests, and the e2e suite drives the playground in it — the
+installed Edge, through Playwright's `msedge` channel (`pnpm --filter e2e exec
+playwright install msedge` where it is missing). Edge is the one approved
+browser.
 
 `playwright-core` carries one patch (`patches/`, applied by `pnpm install`):
 Playwright waits for a closed browser's stdio pipes, and Edge's crash
