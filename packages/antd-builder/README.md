@@ -136,8 +136,9 @@ widget), `layout-back`, `layout-crumbs`, `layout-crumb`,
 `edit-lock-reason` (its reason when locked, the button's
 `aria-describedby`), `edit-banner` (with `data-audience`: `me`, `everyone`
 or `role`), `edit-banner-note`, `page-save`, `save-others` (the arrow beside
-it, where the bar is given `views`) with `save-as-new` behind it (locked
-inside a container in an edit for everyone, `save-as-new-reason` saying why),
+it, where the bar is given `views`) with `save-as-new` behind it (in an edit
+for everyone locked inside a container, and on the page once something inside
+one was changed, `save-as-new-reason` saying why),
 `save-lock-reason` (why both are locked while changes wait), `page-cancel`, `pending-changes`, `page-undo`,
 `page-redo`, `page-hidden`, `hidden-widget` (with `data-cell`),
 `page-add-widget`, `page-structure`, `page-structure-text` (the editor's text

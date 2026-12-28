@@ -216,7 +216,8 @@ Feature: Containers — a card that holds other widgets
     And the server has had time to answer
     When I edit the page
     And I edit the content of the cell "card-preferences"
-    And the browser window is 400 pixels tall
+    # As tall as this, the strip's buttons come to be behind the line when the page is only scrolled to them.
+    And the browser window is 500 pixels tall
     And I scroll to the end of the page
     Then nothing has the focus behind the line of the way back, going up the page with the keyboard
 
