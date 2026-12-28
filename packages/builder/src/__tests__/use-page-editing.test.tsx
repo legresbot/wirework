@@ -385,12 +385,14 @@ describe("usePageEditing — the ops", () => {
   it("a session survives a change of location: every op lands where it was made", () => {
     const { result, rerender, initialProps } = setup({ trees: treesWithBoxedCounter() });
     act(() => result.current.startEditing());
-    const boxOnly = [cell({ id: "custom-2", widget: "box", model: "widgets.custom.custom-2" })];
-    act(() => result.current.changeLayout({ engine: "list", cells: boxOnly }));
+    const boxTwice = ["custom-2", "custom-3"].map((id) =>
+      cell({ id, widget: "box", model: "widgets.custom.custom-2" }),
+    );
+    act(() => result.current.changeLayout({ engine: "list", cells: boxTwice }));
     rerender({ ...initialProps, at: "custom-2" });
     act(() => result.current.changeLayout(emptyList));
     expect(result.current.pendingChanges).toBe(2);
-    expect(result.current.shownViewModels.pages["demo"]?.["default"]).toMatchObject({ cells: [{ id: "custom-2" }] });
+    expect(result.current.shownViewModels.pages["demo"]?.["default"]).toMatchObject({ cells: boxTwice });
     expect(result.current.shownViewModels.widgets["custom"]).toMatchObject({
       "custom-2": { default: { content: emptyList } },
     });

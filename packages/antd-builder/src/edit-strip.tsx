@@ -76,7 +76,11 @@ function versionText({ shown, chosen, views }: PageViewsState, audience: Audienc
  * How many changes wait. Over the text no number is said — what differs is counted beside it, and these are the edit's,
  * which may be more or fewer —, but what is not in the text is: the settings of a widget.
  */
-function changesText(pending: number, structure: PageStructureState | undefined, { labels }: CustomizeTexts): string {
+export function changesText(
+  pending: number,
+  structure: PageStructureState | undefined,
+  { labels }: CustomizeTexts,
+): string {
   const { noChanges, samePage, unsavedBeside, unsaved, unsavedMany } = labels;
   if (structure?.open !== true) return pending === 0 ? noChanges : counted(pending, unsaved, unsavedMany);
   if (pending === 0) return structure.differs ? samePage : noChanges;
@@ -135,6 +139,8 @@ export function EditStrip({
   const { labels } = texts;
   const { pendingChanges } = toolbar;
   const alsoEveryone = audience.kind === "role" && toolbar.reachesEveryone;
+  /** Inside a widget: what it is called. */
+  const inside = toolbar.crumbs.length > 1 ? (toolbar.crumbs.at(-1)?.label ?? "") : undefined;
   const problem = structure?.problem;
   const inText = structure?.open === true;
   const version = views === undefined ? undefined : versionText(views, audience, texts);
@@ -159,8 +165,16 @@ export function EditStrip({
     >
       <div className="ww-customize-banner-text">
         <span>
-          <EditOutlined className="ww-customize-banner-icon" /> <strong>{forAudience(texts.changing, audience)}</strong>{" "}
+          <EditOutlined className="ww-customize-banner-icon" />{" "}
+          <strong>
+            {inside === undefined
+              ? forAudience(texts.changing, audience)
+              : filled(forAudience(texts.changingInside, audience), { name: inside })}
+          </strong>{" "}
           {forAudience(texts.whoSees, audience)}
+          {inside !== undefined && toolbar.otherTemplate
+            ? ` ${filled(forAudience(texts.otherForm, audience), { name: inside })}`
+            : null}
           {apart.length === 0 ? null : ` ${filled(labels.rolesApart, { roles: apart.join(", ") })}`}
           {alsoEveryone ? ` ${texts.alsoEveryone.whoSees}` : null}
           {version === undefined ? null : <span data-testid="edit-banner-note"> {version}</span>}
@@ -170,12 +184,19 @@ export function EditStrip({
             {changesText(pendingChanges, structure, texts)}
           </strong>{" "}
           <span className="ww-customize-quiet">
-            {inText ? labels.textHint : labels.dragHint}
+            {!inText
+              ? labels.dragHint
+              : inside === undefined
+                ? labels.textHint
+                : filled(labels.textHintInside, { name: inside })}
             {/* Said only where it is so: a host that adds widgets at once does not give its session. */}
             {session === undefined ? null : ` ${labels.saveHint}`}
             {gone.length === 0 ? null : ` ${filled(labels.goneHint, { names: gone.join(", ") })}`}
           </span>
         </span>
+        {toolbar.lostChanges === 0 ? null : (
+          <span data-testid="lost-changes">{counted(toolbar.lostChanges, labels.lostChange, labels.lostChanges)}</span>
+        )}
       </div>
       <div className="ww-customize-banner-tools">
         {structure === undefined ? null : inText ? (

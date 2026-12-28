@@ -5,9 +5,9 @@
  * the page's, and is written with it.
  */
 import { deletePath, getPath, setPath, type PageViewModel, type WidgetUserViewModel } from "@wirework/schema";
-import { putPageTemplate, putUserPageTemplate, putUserViewCells } from "@wirework/engine";
+import { layoutsOf, putPageTemplate, putUserPageTemplate, putUserViewCells, widgetTemplates } from "@wirework/engine";
 import { layoutIn } from "./page-cells";
-import { overlayTargetOf, referencedModels, type EditContext } from "./page-edits";
+import { cellsOfPage, overlayTargetOf, referencedModels, type EditContext } from "./page-edits";
 import { sameContent } from "./same-content";
 import type { EditableTrees } from "./use-commit";
 
@@ -39,6 +39,26 @@ export const reachesPage = (where: CopyContext, stored: EditableTrees, edited: E
   [...referencedModels(where, stored)].some((model) => {
     const now = getPath(edited.viewModels, model);
     return now !== undefined && !sameContent(getPath(stored.viewModels, model), now);
+  });
+
+/**
+ * Whether an edit of the SHARED page took a layout out of a widget that stays, or put another in its place: a tab taken
+ * away in the widget's form. What a widget holds is every view's (doc/ADR/0009-containers.md), so the views that stay
+ * would lose it with the new one. A widget that is gone itself takes nothing from them (`withCopy`).
+ */
+export const takesLayouts = (
+  where: Pick<EditContext, "registry" | "layoutEngines" | "page">,
+  stored: EditableTrees,
+  edited: EditableTrees,
+): boolean =>
+  cellsOfPage(where, stored).some(({ widget, model }) => {
+    const definition = where.registry.get(widget);
+    if (definition?.contains === undefined) return false;
+    return Object.entries(widgetTemplates(stored.viewModels, model) ?? {}).some(([name, was]) => {
+      const now = widgetTemplates(edited.viewModels, model)?.[name];
+      const held = now === undefined ? [] : layoutsOf(definition, was);
+      return held.some(({ path, template }) => template !== undefined && !sameContent(getPath(now, path), template));
+    });
   });
 
 /** The trees with the view added, made of what an edit shows: `stored` without the edit, `edited` with it. */

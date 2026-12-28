@@ -145,26 +145,75 @@ depth: a layout nested deeper than four is an error at boot, and
 `innerOverlay`. `resolvePage` is unchanged: each inner layout resolves
 when its container renders.
 
-### Editing: one layout at a time
+### Editing: one layout shown, one edit of the page
 
-There are no nested edit sessions. A container's content is edited as a
-layout, shown AS the page:
+A container's content is edited as a layout, shown AS the page. The page and
+every layout inside its containers are ONE edit:
 
 - The builder's location is `at`, a chain under the page, on
   `usePageEditing` and `useBuilder`. `layoutPathAt` turns it into the dot
   path of the layout in the view models
   (`widgets.custom.custom-1.default.content`). Every op is the same op,
-  writing where the location says.
-- `at` is visit state, not an address. The toolbar shows a breadcrumb
-  (`usePageToolbar` `crumbs` / `goTo`): `builder › custom-1`. The rules
-  for moving between a page and the layouts inside it are the builder's
-  `useLayoutNavigation`; the host keeps the `at` state and its Save page.
-- A session is ONE layout's. "Edit content" and a breadcrumb SAVE the
-  page first, as Save does — and with changes unsaved they ASK first
-  (`useSaveGuard`, ADR-0026): the strip says that nothing is kept until
-  Save. "Edit content" then opens the layout inside in edit mode, with a
-  session of its own; a breadcrumb opens the layout above in view mode. A
-  save that is refused opens nothing: the edit stays, with its changes.
+  writing where the location says. `at` is the host's state, not an
+  address. The rules for moving are the builder's `useLayoutNavigation`.
+- **Going in and out saves nothing and asks nothing.** What is typed in a
+  widget's form, or changed in the text, comes along. Two things hold a
+  step, and the bar says why: a text with a mistake, and a form that is not
+  finished. One Save writes the changes of every layout, one Discard drops
+  them all, and then the whole page is shown. On a page where widgets are added with no
+  edit open (the builder's, `staysInside`) Save leaves one inside.
+- **Each layout is counted against itself as it is saved**
+  (`session-changes.ts`), and the strip says the sum. The question before
+  Discard names the layouts when one does not see them all: "Discard 2
+  unsaved changes on Settings and inside “Preferences”?".
+- **What Save writes is the page that is shown.** The steps in a layout that
+  is the saved one again, and those inside a container the edit added and took
+  away, are left out of Save only while the page, with every layout inside its
+  widgets, is the same without them. Another step may have had a hand in it: a
+  tab before it is gone, or its card is wrapped or reset.
+- **A new widget never gets an id that the saved page has, on any level, or
+  that the edit has given.** Its settings are kept under its id, so it would
+  come with those of the widget that was taken out.
+- **Undo and Redo lead to the layout the change was made in.** Undo of the
+  container one is inside of leads one level up.
+- **A layout that is gone leads up** to the nearest one that is there, and a
+  toast says so: somebody else took the container off, or another version
+  hides it. The changes made inside cannot be saved then. The strip counts
+  those that Save would have written, and Save keeps the others.
+- For whom the edit is stays fixed for all its layouts (ADR-0012). On every
+  level a person's own copy takes only what the page gives there (ADR-0019).
+
+### The way back
+
+- Inside a container a line stands above the strip and stays at the top of
+  the window however far the page is scrolled. It has a button that names
+  where it leads, **Back to Settings**, and the way down as antd's
+  Breadcrumb, untouched: "Settings / Preferences". The names are the
+  widgets' own, and a tab has its label: "Tabs 1: Runs". From four levels
+  on those in the middle are behind three dots. While the strip is scrolled
+  away, the line also says how many changes wait. A long name is cut with
+  "…" and whole in its title, so the line has two rows at most.
+- On the way in the line takes the keyboard, and the window shows it. On the
+  way back the widget is shown, with the keyboard on the button that led in.
+- What the keyboard comes to while the line is there is scrolled to under it,
+  not behind it.
+- The strip says whose inside is changed ("You are changing what is inside
+  “Preferences” for yourself."). When whoever it is for is shown another
+  template of the container, it says that what is changed is not seen there.
+- **The browser's Back** leads one level up, and Forward in again, while the
+  edit is open. At the page itself Back leaves the page, with the question
+  about unsaved changes. The packages know no history. They offer `goUp` and
+  `goTo`, and a host joins them to its own: the demo's
+  `host/inside-history.ts` keeps one entry of the browser's history for each
+  level and lets its router hear of none, because every navigation the
+  router knows of opens the page anew. Loaded again inside a container, the
+  page opens at its start, as after any reload.
+- Opening the page that is shown once more, by its own entry in the demo's
+  menu, starts it over and ends the edit, so it asks first too: inside a
+  container that entry looks like the way back.
+
+### A layout's engine
+
 - A layout's engine is chosen in the bar while the layout is empty
   and locked once a widget is placed. A card may hold a gridstack grid on
   a react-grid-layout page; there is no conversion between engines.
@@ -179,7 +228,7 @@ layout, shown AS the page:
   widget, the paths of its layouts), and on a page that saves an added
   widget at once — the builder's — the host opens a placed container at
   once, so the next Add goes inside it. Added in an edit it is not saved
-  yet (ADR-0012), and "Edit content" is the way in.
+  yet (ADR-0012), and "Edit content" is the way in, in the same edit.
 - **Tabs and panels are named and added in the form.** `settingFields`
   reports an array of entries with a `key` and a `label` as a setting of
   kind `items` (an entry's other primitive fields, such as a panel's
@@ -229,18 +278,17 @@ layout, shown AS the page:
 ### Tests
 
 `nesting.test.ts`, `NestedLayout.test.tsx`, the builder's
-`use-page-editing.test.tsx` and `use-builder.test.tsx`, the `antd-card` /
+`one-edit.test.tsx`, `use-page-editing.test.tsx` and `use-builder.test.tsx`,
+the bar's `layout-way.test.tsx`, the demo's `inside-history.test.ts`, the `antd-card` /
 `antd-tabs` / `antd-collapse` stories with their conformance sets
 (`inside()` lends them a list engine), and `containers.feature`.
 
 ### Open to the product owner
 
-- Whether a card's content should be editable IN PLACE some day (a
-  nested session), or stays "a layout edited as a layout".
+- Whether a card's content should be editable IN PLACE some day, or stays
+  "a layout edited as a layout".
 - Whether regions dragged as a whole (option B) are wanted for
   dashboards — a layout engine of its own, independent of this.
-- Leaving a layout SAVES its session without asking. Whether the builder
-  should ask first, or offer to discard.
 
 ## 4. Options weighed
 
@@ -252,8 +300,15 @@ layout, shown AS the page:
 | D. A widget whose template holds a layout (chosen) | The container's layout is a setting of its own template, rendered by the one mechanism that renders layouts.                              | Chosen. One thing to learn answers the card, tabs, panels and the dialog; nothing new at the top of the view models; children resolve, validate, react and load as every layout does.                              |
 | D with the layout as a page of its own             | The card's layout stored as a page template (`pages["settings-card-1"]`).                                                                 | Dropped. A view exports one layout and a user's own view copies one layout, so the cards would ship without their content. Inside the card's template, the content goes wherever the template goes.                |
 
-Why no nested edit sessions: containers are where page builders get into
-trouble — nesting without end, drag between containers, who resolves
-first. Editing one layout at a time, with a breadcrumb, avoids all three
-and needs only a location in the builder. The depth limit of four is for
-the builder's sake more than the engine's.
+Why one layout is shown at a time: containers are where page builders get
+into trouble — nesting without end, drag between containers, who resolves
+first. Editing one layout at a time, with a way back, avoids all three and
+needs only a location in the builder. The depth limit of four is for the
+builder's sake more than the engine's.
+
+Why one edit, and not one for each layout as it was built first: going in
+saved the page and coming back saved the card. A person who only wanted to
+look had saved, and could not take back what they had done one level up. The
+question "Save what you changed before you go on?" made that plain, not
+right. `useLayoutNavigation` still has that way (`save` in place of
+`session`), for a host that cannot keep an edit over several layouts.

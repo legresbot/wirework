@@ -51,7 +51,7 @@ interface History {
 
 const STARTED: History = { done: [], undone: [], revision: 0 };
 
-const joined = (first: Step, op: Op): Step => ({ ...first, op: (trees) => op(first.op(trees)) });
+const joined = (first: Step, op: Op): Step => ({ ...first, op: (trees, past) => op(first.op(trees, past), past) });
 
 /**
  * The person's presses — a pointer put down, a key —, counted before anything on the page hears of them; and what the
@@ -174,6 +174,9 @@ export function useEditHistory() {
     /** The revision that the change came with which Undo would take back, and the one that Redo would bring. */
     lastDone: history?.done.at(-1)?.revision,
     lastUndone: history?.undone.at(-1)?.revision,
+    /** The layouts those two were made in. */
+    undoAt: history?.done.at(-1)?.at,
+    redoAt: history?.undone.at(-1)?.at,
     canUndo: (history?.done.length ?? 0) > 0,
     canRedo: (history?.undone.length ?? 0) > 0,
     begin,

@@ -6,6 +6,7 @@
 /* What the browser itself scrolls into view stops under the bar: the keyboard's place, a cell just added, an anchor. */
 :root {
   --pg-bar-height: 3rem;
+  --ww-way-top: var(--pg-bar-height);
   scroll-padding-top: calc(var(--pg-bar-height) + 0.5rem);
 }
 
@@ -107,11 +108,13 @@
   isolation: isolate;
 }
 
-/* State + diagnostics on the left, the live app on the right. */
+/*
+ * State + diagnostics on the left, the live app on the right — both as tall as the taller one, so that the way back
+ * from inside a widget stays in sight to the end of the page.
+ */
 .pg-columns {
   display: grid;
   gap: 1.5rem;
-  align-items: start;
 }
 
 /* A column is as wide as the grid makes it, never as wide as what is in it: a wide table scrolls inside itself. */

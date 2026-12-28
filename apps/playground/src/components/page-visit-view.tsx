@@ -10,7 +10,9 @@ import { Flex, Select, Typography } from "antd";
 import { PageView } from "@wirework/react";
 import { CustomizeBar, PageStructure, WidgetBuilder, WidgetEditor } from "@wirework/antd-builder";
 import type { PageVisit, Playground } from "../host/boot";
+import type { InsideHistory } from "../host/inside-history";
 import { pageTitle } from "../host/routes";
+import { useInsideHistory } from "../hooks/use-inside-history";
 import { useLeaveGuard } from "../hooks/use-leave-guard";
 import { BUILDER_PAGE, usePlayground } from "../hooks/use-playground";
 import { CollapsibleCard } from "./collapsible-card";
@@ -20,9 +22,10 @@ import { StateInspector } from "./state-inspector";
 export interface PageVisitViewProps {
   playground: Playground;
   visit: PageVisit;
+  inside: InsideHistory;
 }
 
-export function PageVisitView({ playground, visit }: PageVisitViewProps) {
+export function PageVisitView({ playground, visit, inside }: PageVisitViewProps) {
   const {
     registry,
     contracts,
@@ -35,6 +38,9 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
     report,
     rejections,
     page,
+    at,
+    goTo,
+    goesInside,
     stateSections,
     layoutPage,
     target,
@@ -48,8 +54,7 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
     addLock,
     addWidget,
     onSetUp,
-    openLayout,
-    saveQuestion,
+    editLayout,
     wrapInCard,
     nameOf,
     titleOf,
@@ -79,6 +84,8 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
   } = usePlayground(playground, visit);
   // Leaving the page, or signing in as somebody else, with unsaved changes asks first (doc/ADR/0026).
   const leave = useLeaveGuard(toolbar, structure.open);
+  // Inside a widget the browser's Back leads one level up (doc/ADR/0009).
+  useInsideHistory(inside, { visit: visit.id, at, goTo, enters: goesInside, asking: leave.asking });
 
   return (
     /* Left: state tree (editable) + collapsed diagnostics. Right: the live app. */
@@ -149,7 +156,6 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
         {/* The page's customization in one bar (doc/ADR/0026-customization-ux.md): what it is shown as, "Customize for
             me" and the strip of an open edit — and, in its menu, the whole shared page as a file (doc/ADR/0011-pages-as-code.md). */}
         {leave.holder}
-        {saveQuestion}
         <CustomizeBar
           toolbar={toolbar}
           views={views}
@@ -227,7 +233,7 @@ export function PageVisitView({ playground, visit }: PageVisitViewProps) {
             removeLabel={removeLabel}
             arrived={arrived}
             /* A container's content is edited as a layout — the user's own copy with the overlay on; a cell is wrapped in a card on the shared page only. */
-            onEditLayout={openLayout}
+            onEditLayout={editLayout}
             wrapCell={target === "base" ? { label: "Wrap in a card", onWrap: wrapInCard } : undefined}
             /* In a user's or a role's view every container can go back to the layout it had: its own one is dropped. */
             resetLayout={

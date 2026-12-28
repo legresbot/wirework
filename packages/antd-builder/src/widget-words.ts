@@ -3,7 +3,7 @@
  * a widget's name as a person reads it, and what the form still needs, said in the form's own section words.
  */
 import { isPlainObject } from "@wirework/schema";
-import type { AddLock, FormGap } from "@wirework/builder";
+import type { AddLock, FormGap, LayoutLevel } from "@wirework/builder";
 
 /**
  * The class every confirmation toast carries: a toast only TELLS — it has no control of its own —, so it lets the
@@ -49,6 +49,16 @@ export function cellTitle(id: string, { widget, viewModel }: NamedCell, read?: (
   }).find((words): words is string => typeof words === "string" && words.trim() !== "");
   const number = /^[a-z0-9]+-(\d+)$/.exec(id)?.[1];
   return said ?? (number === undefined ? widgetTitle(id) : `${widgetTitle(widget)} ${number}`);
+}
+
+/**
+ * What the inside of a widget is called: the widget's name, and which of its tabs or panels it is — "Preferences",
+ * "Tabs: Runs". Undefined for the page itself, whose title is the host's (`usePageToolbar`'s `titleOf`).
+ */
+export function levelTitle({ cell, part }: LayoutLevel, title: CellTitle = cellTitle): string | undefined {
+  if (cell === undefined) return undefined;
+  const name = title(cell.key, cell);
+  return part === undefined ? name : `${name}: ${part.label ?? String(part.number)}`;
 }
 
 /** Why a widget cannot be added now. */

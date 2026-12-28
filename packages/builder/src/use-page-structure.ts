@@ -13,13 +13,15 @@
  */
 import { useCallback, useId, useMemo, useState } from "react";
 import type { StructureChange, StructureReading } from "./page-structure";
-import type { SaveOutcome, usePageEditing } from "./use-page-editing";
+import type { PagePlace, SaveOutcome, usePageEditing } from "./use-page-editing";
 
 /** The edit session the text is of: what `usePageEditing` returns. */
 export type StructureSession = Pick<
   ReturnType<typeof usePageEditing>,
   | "editing"
   | "session"
+  | "layoutPage"
+  | "place"
   | "pendingChanges"
   | "changesBeside"
   | "settingsBeside"
@@ -46,9 +48,10 @@ export type StructureSession = Pick<
 /** What Save did: the session's outcome — `invalid` also where the text has a problem. */
 export type StructureSaveOutcome = SaveOutcome;
 
-/** A text somebody changed: in which session, and what the page's own text was when they began. */
+/** A text somebody changed: in which session, of which layout, and what the page's own text was when they began. */
 interface Draft {
   session: number;
+  layout: string;
   text: string;
   from: string | undefined;
 }
@@ -56,6 +59,8 @@ interface Draft {
 export function usePageStructure({
   editing,
   session,
+  layoutPage,
+  place,
   pendingChanges,
   changesBeside,
   settingsBeside,
@@ -92,8 +97,12 @@ export function usePageStructure({
     setDraft(undefined);
     setUndone(undefined);
   }
-  // … and another that followed at once has a text of its own.
-  const draft = changed?.session === session ? changed : undefined;
+  // … and another that followed at once has a text of its own, as another layout of the page has.
+  const mine = useCallback(
+    (one: Draft | undefined) => (one?.session === session && one.layout === layoutPage ? one : undefined),
+    [session, layoutPage],
+  );
+  const draft = mine(changed);
 
   const problemId = useId();
   const open = editing && wanted && layoutText !== undefined;
@@ -149,9 +158,20 @@ export function usePageStructure({
       const parted = text === savedLayoutText && text !== layoutText ? (readMeaning(text)?.parted ?? []) : undefined;
       const back = parted !== undefined && !losesForm(parted);
       if (back) changeWhole({ op: undefined, parted });
-      setDraft(back || text === from || text === layoutText ? undefined : { session, text, from });
+      setDraft(back || text === from || text === layoutText ? undefined : { session, layout: layoutPage, text, from });
     },
-    [draft, session, layoutText, savedLayoutText, readMeaning, losesForm, changeWhole, takeTyped, forgetUndone],
+    [
+      draft,
+      session,
+      layoutPage,
+      layoutText,
+      savedLayoutText,
+      readMeaning,
+      losesForm,
+      changeWhole,
+      takeTyped,
+      forgetUndone,
+    ],
   );
   /**
    * To the page itself: what the text changed is a change of the session. A text with a problem is dropped, and so is
@@ -181,10 +201,8 @@ export function usePageStructure({
     setUndone({ draft, revision });
     setDraft(undefined);
   }, [draft, revision, undoChange]);
-  const textUndone =
-    undone?.draft.session === session && undone.revision === revision && undone.draft.from === layoutText
-      ? undone.draft
-      : undefined;
+  const undoneHere = mine(undone?.draft);
+  const textUndone = undone?.revision === revision && undoneHere?.from === layoutText ? undoneHere : undefined;
   const redo = useCallback(() => {
     if (draft !== undefined) return;
     if (canRedo) return redoChange();
@@ -193,6 +211,19 @@ export function usePageStructure({
     setUndone(undefined);
     show();
   }, [draft, canRedo, redoChange, textUndone, show]);
+
+  // The text's change is one of the layout it is of. One that is of a layout which is not there any more went with it.
+  const textChanges = !restored && (last !== undefined || problem !== undefined);
+  const textLost = changed?.session === session && changed.layout !== layoutPage;
+  const here = place.levels.at(-1);
+  const wholePlace = useMemo<PagePlace>(() => {
+    const listed = place.changedIn.some((level) => level.at === here?.at);
+    return {
+      ...place,
+      changedIn: textChanges && !listed && here !== undefined ? [...place.changedIn, here] : place.changedIn,
+      lost: place.lost + (textLost ? 1 : 0),
+    };
+  }, [place, here, textChanges, textLost]);
 
   const text = draft?.text ?? layoutText ?? "";
   const savedText = savedLayoutText ?? "";
@@ -216,7 +247,9 @@ export function usePageStructure({
     /** The id of the element that says it: the bar's words, the editor's description. */
     problemId,
     /** The session's unsaved changes, the text's among them: none of the layout's once the text is the saved one again. */
-    pendingChanges: restored ? changesBeside : pendingChanges + (last === undefined && problem === undefined ? 0 : 1),
+    pendingChanges: restored ? changesBeside : pendingChanges + (textChanges ? 1 : 0),
+    /** Where one is on the page, and where the edit changed something, the text's change among it. */
+    place: wholePlace,
     /** What is unsaved beside the text are the settings of widgets, and nothing else. */
     settingsBeside,
     /** The trees with the text's change in them: what a copy of the shown view is made of (usePageViews' `shownTrees`). */

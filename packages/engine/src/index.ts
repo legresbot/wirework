@@ -39,6 +39,7 @@ export {
   innerOverlay,
   innerOverlays,
   layoutChain,
+  layoutPart,
   layoutPathAt,
   layoutsOf,
   layoutsSetInside,
@@ -46,7 +47,7 @@ export {
   overlaysNamed,
   updateUserLayoutAt,
 } from "./nesting";
-export type { ChainStep, Container, HeldLayout, LocatedLayout } from "./nesting";
+export type { ChainStep, Container, HeldLayout, LayoutPart, LocatedLayout } from "./nesting";
 export { describeCatalog } from "./catalog";
 export type {
   Catalog,

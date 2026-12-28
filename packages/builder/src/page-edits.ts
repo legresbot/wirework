@@ -46,6 +46,7 @@ import {
   setPath,
   settingFields,
   type AnyLayoutEngine,
+  type CellBase,
   type PageViewModel,
   type UserViewModels,
   type ViewModels,
@@ -206,8 +207,16 @@ export function withoutRefusedPages(
   return isRead(good) ? { document: holding(good), pages } : undefined;
 }
 
-/** One pure edit, replayed onto the store's current trees on every render and on Save. */
-export type Op = (trees: EditableTrees) => EditableTrees;
+/**
+ * One pure edit, replayed onto the store's current trees on every render and on Save. `past`: the trees of that replay
+ * before it — the stored ones first, then those after each edit —, for an edit that brings something BACK: it is as it
+ * is stored by now, not as it was when the edit was made.
+ */
+export type Op = (trees: EditableTrees, past?: readonly EditableTrees[]) => EditableTrees;
+
+/** The trees before the first of some edits and after each. */
+export const statesOf = (trees: EditableTrees, edits: readonly { op: Op }[]): EditableTrees[] =>
+  edits.reduce<EditableTrees[]>((past, { op }) => [...past, op(past.at(-1) ?? trees, past)], [trees]);
 
 /** Where the shown layout is read and written from — what every op needs, and nothing else. */
 export interface EditLocation {
@@ -385,22 +394,26 @@ export const pageOp =
     return overlay.write(source, (entry) => intoOwn(entry, edited));
   };
 
+type WholePage = Pick<EditContext, "registry" | "layoutEngines" | "page">;
+
 /**
- * Every widget template a cell of the page references — in any view of the layers, all of them unless told, down into
- * its containers, and in what a layer puts inside those. The user's document counts as it is stored, refused or not: it
- * is read here to KEEP a template, never to show anything.
+ * Every cell of the page — in any view of the layers, all of them unless told, down into its containers, and in what a
+ * layer puts inside those. The user's document counts as it is stored, refused or not: it is read here to KEEP a
+ * template, never to show anything.
  */
-export const referencedModels = (
-  { registry, layoutEngines, page }: Pick<EditContext, "registry" | "layoutEngines" | "page">,
+export const cellsOfPage = (
+  { registry, layoutEngines, page }: WholePage,
   source: EditableTrees,
   layers: Overlays = [...Object.values(source.viewModels.roles ?? {}), source.userViewModels],
-): Set<string> =>
-  new Set(
-    [
-      ...Object.values(pageTemplates(source.viewModels, layers, page) ?? {}),
-      ...layers.flatMap((layer) => layoutsSetInside(layer.pages?.[page])),
-    ].flatMap((raw) => cellsWithin(registry, layoutEngines, source.viewModels, raw).map((cell) => cell.model)),
-  );
+): CellBase[] =>
+  [
+    ...Object.values(pageTemplates(source.viewModels, layers, page) ?? {}),
+    ...layers.flatMap((layer) => layoutsSetInside(layer.pages?.[page])),
+  ].flatMap((raw) => cellsWithin(registry, layoutEngines, source.viewModels, raw));
+
+/** Every widget template a cell of the page references (`cellsOfPage`). */
+export const referencedModels = (where: WholePage, source: EditableTrees, layers?: Overlays): Set<string> =>
+  new Set(cellsOfPage(where, source, layers).map((cell) => cell.model));
 
 /**
  * Whether a widget template, as it is stored, is anybody's but the ROLE's that is edited for: the wiring in it is then
@@ -464,39 +477,58 @@ export const removeCellOp = (ctx: EditContext, cellId: string): Op =>
 
 /**
  * What went with a cell taken off the shared page, brought back with the cell: its template and those of the cells
- * inside it, as they are `saved`, and only where nothing stands in their place.
+ * inside it, each as the replay had it LAST — with what somebody else saved since, and with what this edit had set —,
+ * and only where nothing stands in its place. One that is not stored any more, because somebody else took the cell off
+ * the page, is as the text's writer `knew` it.
  */
-const broughtBack = (
-  { registry, layoutEngines }: EditContext,
+function broughtBack(
+  ctx: EditContext,
   template: PageViewModel,
-  saved: EditableTrees,
+  { past, knew }: { past: readonly EditableTrees[]; knew: EditableTrees },
   source: EditableTrees,
-): EditableTrees =>
-  cellsWithin(registry, layoutEngines, saved.viewModels, template).reduce((next, { model }) => {
-    const was = getPath(saved.viewModels, model);
-    return was === undefined || getPath(next.viewModels, model) !== undefined
-      ? next
-      : { ...next, viewModels: setPath(next.viewModels, model, was) };
-  }, source);
+): EditableTrees {
+  const { registry, layoutEngines } = ctx;
+  const has = (trees: EditableTrees | undefined, model: string) =>
+    trees !== undefined && getPath(trees.viewModels, model) !== undefined;
+  const missing = cellsWithin(registry, layoutEngines, source.viewModels, template).flatMap(({ model }) => {
+    if (has(source, model)) return [];
+    const from = has(past[0], model) ? [...past].reverse().find((trees) => has(trees, model)) : knew;
+    return from !== undefined && has(from, model) ? [[model, getPath(from.viewModels, model)] as const] : [];
+  });
+  if (missing.length === 0) return source;
+  const viewModels = missing.reduce((next, [model, was]) => setPath(next, model, was), source.viewModels);
+  // Its layouts are there now: what is in them comes along.
+  return broughtBack(ctx, template, { past, knew }, { ...source, viewModels });
+}
 
 /**
  * The shown layout REPLACED whole by one its engine has validated — the page's structure edited as text
  * (doc/ADR/0033-page-structure-as-text.md). A cell that is not in it goes as a removed one does. One that the edit had
- * taken out before, and the text puts back, is on the shared page as it was `saved`; in an overlay it never lost anything.
+ * taken out before, and the text puts back, is on the shared page as it is stored (`broughtBack`; `knew`: the trees the
+ * text was written over); in an overlay it never lost anything.
  */
-export function replaceLayoutOp(ctx: EditContext, template: PageViewModel, saved?: EditableTrees): Op {
+export function replaceLayoutOp(ctx: EditContext, template: PageViewModel, knew?: EditableTrees): Op {
   const replace = takingOut(
     ctx,
     pageOp(ctx, () => template),
   );
-  return saved === undefined || ctx.target !== "base"
+  return knew === undefined || ctx.target !== "base"
     ? replace
-    : (source) => broughtBack(ctx, template, saved, replace(source));
+    : (source, past = [source]) => broughtBack(ctx, template, { past, knew }, replace(source));
 }
 
-/** The PAGE's view an edit at a location belongs to — the plan's on the page, the page's own from inside a container. */
-const pageViewOf = (ctx: EditContext, source: EditableTrees): string | undefined =>
-  ctx.at === undefined ? ctx.view : shownView(source.viewModels, layersOf(ctx, source), ctx.page);
+/**
+ * The PAGE's view an edit at a location belongs to — the plan's on the page, the page's own from inside a container. The
+ * plan's may be one that an edit before made, in a layout inside a container, and that edit may be undone by then: the
+ * trees show the one it was made from, and this edit makes the copy.
+ */
+function pageViewOf(ctx: EditContext, source: EditableTrees): string | undefined {
+  const { at, view, page } = ctx;
+  if (at === undefined && view === undefined) return undefined;
+  const layers = layersOf(ctx, source);
+  const there = at === undefined && Object.hasOwn(pageTemplates(source.viewModels, layers, page) ?? {}, view ?? "");
+  return there ? view : shownView(source.viewModels, layers, page);
+}
 
 /**
  * Whether the target's overlay holds a layout of its own inside a container

@@ -1,6 +1,7 @@
 /** The smallest registries the antd builder's components need: a counter widget with a required event and one setting, a list engine. */
 import { z } from "zod";
 import {
+  pageViewModelSchema,
   widgetBindingsSchema,
   type AnyLayoutEngine,
   type AnyWidgetDefinition,
@@ -49,6 +50,19 @@ export const dial: AnyWidgetDefinition = {
   io: counterIo,
   events: dialEvents,
   viewModel: widgetBindingsSchema(counterIo, dialEvents).extend({ label: z.string().default("Level") }),
+  component: () => null,
+};
+
+/** A CONTAINER with a title and one layout. */
+export const card: AnyWidgetDefinition = {
+  type: "card",
+  io: { inputs: {} },
+  events: {},
+  contains: ["content"],
+  viewModel: widgetBindingsSchema({ inputs: {} }, {}).extend({
+    title: z.string().optional(),
+    content: pageViewModelSchema.optional(),
+  }),
   component: () => null,
 };
 
