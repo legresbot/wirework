@@ -1,0 +1,244 @@
+/*
+ * What opens over the grid: a head's menu, the list of what can go into an area or a slot, a widget's box. On a narrow
+ * page each is a sheet at the window's bottom, as wide as the grid — what stands beside that is the host's — and what it is
+ * about stands above it (measure.ts: where the sheets lie).
+ */
+.ww-css-grid-menu {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  max-width: calc(100vw - 4rem);
+  padding: 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: var(--ww-color-text, var(--ant-color-text, #1f1f1f));
+  background: var(--ww-css-grid-paper);
+  border: 1px solid var(--ww-css-grid-rim);
+  border-radius: 0.5rem;
+  box-shadow: var(--ww-css-grid-shadow);
+  scroll-margin: calc(var(--ww-css-grid-unpadded, 0px) + 3.25rem) 0 4rem;
+}
+
+/* They take the focus only so that a press on their words does not lose it. */
+:is(.ww-css-grid-menu, .ww-css-grid-panel):focus {
+  outline: none;
+}
+
+.ww-css-grid-menu-title {
+  display: block;
+  padding: 0 0.5rem 0.25rem;
+}
+
+.ww-css-grid-menu > hr {
+  margin: 0.375rem 0;
+  border: 0;
+  border-top: 1px solid var(--ww-css-grid-rim);
+}
+
+.ww-css-grid-menu-item {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.3125rem 0.5rem;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+
+.ww-css-grid-menu-item:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--ww-css-grid-pale);
+}
+
+.ww-css-grid-menu-item:disabled {
+  color: var(--ww-color-disabled, var(--ant-color-text-disabled, #9ca3af));
+  cursor: default;
+}
+
+.ww-css-grid-menu-note {
+  margin: 0;
+  padding: 0 0.5rem 0.25rem;
+  font-size: 0.75rem;
+  color: var(--ww-css-grid-quiet);
+}
+
+/* ---- a head's menu ---- */
+
+.ww-css-grid-head > .ww-css-grid-menu {
+  top: calc(100% + 0.25rem);
+  left: 0;
+  width: 23.5rem;
+}
+
+.ww-css-grid-head > .ww-css-grid-menu[data-end] {
+  right: 0;
+  left: auto;
+}
+
+.ww-css-grid-head[data-head="row"] > .ww-css-grid-menu {
+  top: 0;
+  right: auto;
+  left: calc(100% + 0.25rem);
+}
+
+.ww-css-grid-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0 0.5rem;
+  border-radius: 0.375rem;
+}
+
+.ww-css-grid-choice[data-chosen] {
+  padding-block: 0.25rem;
+  background: color-mix(in srgb, var(--ww-css-grid-pale) 60%, var(--ww-css-grid-paper));
+}
+
+.ww-css-grid-choice > label {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+  cursor: pointer;
+}
+
+.ww-css-grid-choice input[type="radio"] {
+  margin: 0;
+  accent-color: var(--ww-css-grid-deep);
+}
+
+.ww-css-grid-choice > :is(code, .ww-css-grid-choice-note) {
+  color: var(--ww-css-grid-quiet);
+}
+
+.ww-css-grid-choice > code {
+  font-size: 0.75rem;
+}
+
+.ww-css-grid-choice-means {
+  box-sizing: border-box;
+  flex: 1 0 100%;
+  margin: 0;
+  padding: 0.25rem 0 0 1.25rem;
+}
+
+/* ---- the list of what can go into an area or a slot ---- */
+
+.ww-css-grid-asked {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+
+.ww-css-grid-list {
+  top: calc(50% + 1rem);
+  left: 2rem;
+  width: 16rem;
+  pointer-events: auto;
+}
+
+.ww-css-grid-list[data-end] {
+  right: 0;
+  left: auto;
+}
+
+.ww-css-grid-list > [role="group"] + [role="group"],
+.ww-css-grid-list-last {
+  margin-top: 0.375rem;
+  padding-top: 0.375rem;
+  border-top: 1px solid var(--ww-css-grid-rim);
+  border-radius: 0;
+}
+
+.ww-css-grid-list summary {
+  list-style: none;
+  color: var(--ww-css-grid-quiet);
+
+  &::after {
+    content: " ▾";
+  }
+}
+
+.ww-css-grid-list details[open] > summary {
+  display: none;
+}
+
+/* ---- a widget's box: the core's buttons and the grid's own, one below the other ---- */
+
+.ww-css-grid-box[data-open] {
+  position: absolute;
+  top: calc(100% + 0.125rem);
+  right: 0;
+  z-index: 1;
+  min-width: 11rem;
+  padding: 0.25rem;
+  background: var(--ww-css-grid-paper);
+  border: 1px solid var(--ww-css-grid-rim);
+  border-radius: 0.5rem;
+  box-shadow: var(--ww-css-grid-shadow);
+}
+
+.ww-css-grid-box[data-open],
+.ww-css-grid-box[data-open] .ww-cell-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  align-items: stretch;
+}
+
+.ww-css-grid-box[data-open] .ww-cell-action {
+  padding: 0.375rem 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border-color: transparent;
+}
+
+.ww-css-grid-box[data-open] .ww-cell-action:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--ww-css-grid-pale);
+}
+
+/* ---- narrow: a sheet ---- */
+
+.ww-css-grid-root[data-narrow] {
+  .ww-css-grid-head > .ww-css-grid-menu,
+  .ww-css-grid-list,
+  .ww-css-grid-box[data-open] {
+    position: fixed;
+    inset: auto auto 0.5rem var(--ww-css-grid-left, 0px);
+    box-sizing: border-box;
+    width: var(--ww-css-grid-wide, auto);
+    max-width: none;
+    max-height: 60vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .ww-css-grid-box[data-open] + .ww-css-grid-more {
+    display: none;
+  }
+
+  /* There is room to scroll what it is about above it, on the shortest page. */
+  &:has(.ww-css-grid-menu, .ww-css-grid-box[data-open]) {
+    padding-bottom: 60vh;
+  }
+
+  :has(> .ww-css-grid-menu) {
+    scroll-margin-bottom: 62vh;
+  }
+}
+
+@media (pointer: coarse) {
+  .ww-css-grid-choice,
+  .ww-css-grid-menu-item,
+  .ww-css-grid-box[data-open] .ww-cell-action {
+    min-height: 2.75rem;
+  }
+}
