@@ -57,6 +57,13 @@ export function useCrumbChoice(crumb: Crumb, onChoose: (option: OfferedOption) =
   const onButtonKeyDown = useCallback(
     (event: KeyboardEvent) => {
       finger.current = false;
+      if (open && event.key === "Tab") {
+        // Nothing is in the list, so the keyboard is still here: the browser goes on from the crumb. The dropdown
+        // around the list would take this Tab for itself.
+        setOpen(false);
+        event.stopPropagation();
+        return;
+      }
       if (open || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
       event.preventDefault();
       change(true);

@@ -149,6 +149,8 @@ When("I type {string} to find it in the breadcrumbs' list", async ({ page }, wor
 
 Then("the list of the breadcrumbs is closed", async ({ page }) => {
   await expect(choices(page)).toHaveCount(0);
+  // Nor is anything in its place: a word that it is on its way, or could not be loaded.
+  await expect(breadcrumbsOf(page).locator('[aria-expanded="true"]')).toHaveCount(0);
 });
 
 Then("the {string} of the breadcrumbs holds the keyboard's focus", async ({ page }, name: string) => {

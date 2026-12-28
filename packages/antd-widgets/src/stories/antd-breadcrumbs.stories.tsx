@@ -279,6 +279,37 @@ export const ShortListClosedByEscape: Story = {
   },
 };
 
+/** regression: with nothing in the list the keyboard is on the crumb, and the first Tab was lost there. It closes the list and goes on, as from a list with options. */
+export const TabWithNothingInTheList: Story = {
+  render: () => (
+    <>
+      {[undefined, []].map((applications, index) => (
+        <div key={index} data-testid={`line-${index}`}>
+          {story(`tab-${index}`, { seed: { applications }, showStore: false })}
+        </div>
+      ))}
+    </>
+  ),
+  play: async ({ canvas }) => {
+    for (const [index, note] of ["Loading…", "Nothing to choose from"].entries()) {
+      const line = within(canvas.getByTestId(`line-${index}`));
+      for (const [keys, next] of [
+        ["{Tab}", "Runs"],
+        ["{Shift>}{Tab}{/Shift}", "Applications"],
+      ] as const) {
+        choiceOf(line).focus();
+        await userEvent.keyboard("{Enter}");
+        await waitFor(() => expect(page().getByText(note)).toBeVisible());
+        await expect(choiceOf(line)).toHaveFocus();
+        await userEvent.keyboard(keys);
+        await expect(line.getByRole("link", { name: next })).toHaveFocus();
+        await expect(choiceOf(line)).toHaveAttribute("aria-expanded", "false");
+        await waitFor(() => expect(page().queryByText(note)).toBeNull());
+      }
+    }
+  },
+};
+
 /** regression: opened again while it still fades away, the list is the same element — and takes the keyboard all the same. */
 export const OpenedAgainAtOnce: Story = {
   render: () => story("again"),

@@ -124,8 +124,10 @@ Feature: The breadcrumbs — where one is, in a bar across the window, and a cru
     When I go to the "Application" of the breadcrumbs with the keyboard
     And I press "Enter" with the keyboard
     Then in place of the breadcrumbs' list it says "The list could not be loaded."
+    When I press "Tab" with the keyboard
+    Then the list of the breadcrumbs is closed
+    And the link "Runs" of the breadcrumbs holds the keyboard's focus
     When the code of the breadcrumbs' list arrives again
-    And I press "Escape" with the keyboard
     And I open the "Application" of the breadcrumbs with the keyboard
     And I type "shop" to find it in the breadcrumbs' list
     And I press "Enter" with the keyboard
