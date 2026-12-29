@@ -4,7 +4,7 @@
  * Engine packages (@wirework/engine-*) build plugins with `defineLayoutEngine`.
  */
 import type { ComponentType, ReactNode } from "react";
-import type { LayoutEngine, PageViewModel } from "@wirework/schema";
+import type { LayoutEngine, NewCellPlace, PageViewModel } from "@wirework/schema";
 import type { ResolvedCell } from "@wirework/engine";
 
 export interface LayoutRendererProps<T extends PageViewModel = PageViewModel, C = unknown> {
@@ -23,7 +23,23 @@ export interface LayoutRendererProps<T extends PageViewModel = PageViewModel, C 
   renderChrome?: ((cell: ResolvedCell) => ReactNode) | undefined;
   /** A cell's name as a person reads it — on its handle, its tab —, where the host has one; the cell's id otherwise. */
   titleOf?: ((cellId: string) => string | undefined) | undefined;
+  /**
+   * A new widget is asked for at a place of the page. Absent where the host adds none, and the engine then offers none:
+   * whether a person may add is the host's to know.
+   */
+  onNewWidget?: ((asked: NewWidgetAsked) => void) | undefined;
 }
+
+/** Where a new widget is asked for: the place as the engine takes it back (`appendCell`), and where that is in the window. */
+export interface NewWidgetAsked {
+  place: NewCellPlace;
+  beside: Beside;
+  /** What it was asked for with: it gets the keyboard back when no widget is added. */
+  opener?: HTMLElement;
+}
+
+/** A rectangle of the window something opens beside, in pixels. */
+export type Beside = Pick<DOMRectReadOnly, "left" | "top" | "right" | "bottom">;
 
 export type ReactLayoutEngine<T extends PageViewModel = PageViewModel, C = unknown> = LayoutEngine<
   T,

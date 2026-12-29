@@ -1,5 +1,6 @@
 /**
- * The LIST of what can go into an area or a slot: the widgets off the grid first, then those on it, in reading order.
+ * The LIST of what can go into an area or a slot: a new widget, where the host adds any, then the widgets off the grid,
+ * then those on it, in reading order.
  * It opens under what was drawn and takes no focus from the mouse, so the next area can be drawn at once; opened with the
  * keyboard its first line has the focus, and the arrows go from line to line. Render-only.
  */
@@ -45,13 +46,15 @@ export interface WidgetListProps {
   end: boolean;
   takesFocus: boolean;
   onPick: (id: string) => void;
+  /** Asks the host for a new widget here: absent where it adds none. */
+  onNew?: (() => void) | undefined;
   /** An empty slot can become an area without anything in it. */
   onKeep?: (() => void) | undefined;
   /** What one can do instead of choosing. */
   note?: string | undefined;
 }
 
-export function WidgetList({ title, offGrid, placed, end, takesFocus, onPick, onKeep, note }: WidgetListProps) {
+export function WidgetList({ title, offGrid, placed, end, takesFocus, onPick, onNew, onKeep, note }: WidgetListProps) {
   const list = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     const { current } = list;
@@ -83,6 +86,17 @@ export function WidgetList({ title, offGrid, placed, end, takesFocus, onPick, on
       onKeyDown={onListKey}
     >
       <b className="ww-css-grid-menu-title">{title}</b>
+      {onNew === undefined ? null : (
+        <button
+          type="button"
+          className="ww-css-grid-menu-item ww-css-grid-list-new"
+          data-testid="css-grid-new"
+          aria-haspopup="dialog"
+          onClick={onNew}
+        >
+          {words.PICK.fresh}
+        </button>
+      )}
       {offGrid.length === 0 ? null : (
         <div role="group" aria-label={words.PICK.offGrid}>
           <p className="ww-css-grid-menu-note">{words.PICK.offGrid}</p>
@@ -104,7 +118,9 @@ export function WidgetList({ title, offGrid, placed, end, takesFocus, onPick, on
           )}
         </div>
       )}
-      {offGrid.length + placed.length === 0 ? <p className="ww-css-grid-menu-note">{words.PICK.none}</p> : null}
+      {offGrid.length + placed.length === 0 && onNew === undefined ? (
+        <p className="ww-css-grid-menu-note">{words.PICK.none}</p>
+      ) : null}
       {onKeep === undefined ? null : (
         <button
           type="button"

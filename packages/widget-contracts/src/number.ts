@@ -47,6 +47,7 @@ export const numberContract = defineContract({
       message: "min must be below max",
       path: ["max"],
     }),
+  asksFirst: { settings: ["label"], inputs: ["value"] },
   preview: {
     seed: { preview: { seconds: 30 } },
     viewModel: { inputs: { value: "preview.seconds" }, label: "Refresh every", suffix: "s", min: 1 },

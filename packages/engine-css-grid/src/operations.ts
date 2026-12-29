@@ -1,11 +1,12 @@
 /**
- * The css-grid operations, PURE (hosts replay them): a cell appended — into
- * the empty area drawn last, or as a row of its own —, a cell removed with
+ * The css-grid operations, PURE (hosts replay them): a cell appended — where
+ * it was asked for (spots.ts), into the empty area drawn last, or as a row of
+ * its own —, a cell removed with
  * its slots emptied, one put back where another layout has it, a change
  * applied, and what `validate` says about the picture and the tracks
  * (areas.ts).
  */
-import type { CellBase, CellSize } from "@wirework/schema";
+import type { CellBase, CellSize, NewCellPlace } from "@wirework/schema";
 import {
   areasOf,
   claimed,
@@ -23,6 +24,7 @@ import {
   unplaced,
 } from "./areas";
 import type { CssGridChange, CssGridPage } from "./schema";
+import { drawnIn, spotOf } from "./spots";
 
 const DEFAULT_ROW = "auto";
 
@@ -37,19 +39,30 @@ function withEmptyAreas(template: CssGridPage, emptyAreas: readonly string[]): C
 }
 
 /**
- * The cell in the empty area drawn last, where there is one: it was drawn for something to come. Otherwise in a row of
- * its own across every column — two rows for a cell that holds a layout (a card).
+ * The cell where it was asked for: in an empty area, or in slots, where whoever they were asked over makes room as for a
+ * resize. Asked for nowhere, it goes into the empty area drawn last, where there is one: that was drawn for something to
+ * come. Otherwise into a row of its own across every column — two rows for a cell that holds a layout (a card).
  */
-export function appendCssGridCell(template: CssGridPage, cell: CellBase, size: CellSize = "default"): CssGridPage {
+export function appendCssGridCell(
+  template: CssGridPage,
+  cell: CellBase,
+  size: CellSize = "default",
+  place?: NewCellPlace,
+): CssGridPage {
   const tokens = tokensOf(template.areas);
   const cells = [...template.cells, cell];
-  const drawn = emptyAreasOf(tokens, idsOf(template.cells), template.emptyAreas);
-  // One that has the cell's own name is the cell's: there cannot be two areas of one name.
-  const into = drawn.includes(cell.id) ? cell.id : drawn.at(-1);
+  const drawn = drawnIn(template);
+  const spot = spotOf(template, place);
+  // An area that has the cell's own name is the cell's: there cannot be two of one name.
+  const into = drawn.includes(cell.id) ? cell.id : spot?.area;
   if (into !== undefined) {
     const areas = areasOf(swapped(tokens, cell.id, into));
     const left = drawn.filter((id) => id !== into);
     return withEmptyAreas({ ...template, areas, cells }, left);
+  }
+  if (spot?.slots !== undefined) {
+    const next = claimed(tokens, cell.id, spot.slots);
+    return withEmptyAreas({ ...template, areas: areasOf(next), cells }, emptyAreasOf(next, idsOf(cells), drawn));
   }
   // A page without a picture may have the columns' sizes left of the one it had: as many columns it gets.
   const width = Math.max(1, tokens.length === 0 ? spelledOut(template.columns ?? []).length : columnCount(tokens));

@@ -122,6 +122,47 @@ describe("one edit of the page and all that is inside its widgets", () => {
     expect(waiting()).toBe(1);
   });
 
+  it.each(["up", "in"] as const)(
+    "regression: waits to be told before a widget that is set up and not on the page yet is left behind (%s)",
+    (way) => {
+      const { now, begin, into, up } = host();
+      const go = () => (way === "up" ? up() : into("deep"));
+      begin();
+      into("outer");
+      act(() => now().editing.setUnplaced(true));
+      go();
+      expect(now().at).toBe("outer");
+      const held = now().layout.held;
+      if (held?.because !== "unplaced") throw new Error("nothing says why it stays");
+      // Asked for again it is asked again: a new object each time.
+      go();
+      expect(now().layout.held).not.toBe(held);
+      act(() => held.goOn());
+      expect(now().at).toBe(way === "up" ? undefined : "outer/deep");
+      expect(now().layout.held).toBeUndefined();
+    },
+  );
+
+  it("asks one thing after the other: the widget that is left out, and the one the text takes away", () => {
+    const { now, begin, into, up } = host();
+    begin();
+    into("outer");
+    act(() => now().editing.selectCell("middle"));
+    act(() => now().editing.editingCell?.typed?.("unfinished"));
+    act(() => now().editing.setUnplaced(true));
+    act(() => now().structure.show());
+    act(() => now().structure.change(JSON.stringify(list(placed("deep", "box")))));
+    up();
+    const asked: string[] = [];
+    for (let held = now().layout.held; held !== undefined; held = now().layout.held) {
+      asked.push(held.because);
+      if (!("goOn" in held)) break;
+      act(held.goOn);
+    }
+    expect(asked).toEqual(["unplaced", "form-lost"]);
+    expect(now().at).toBeUndefined();
+  });
+
   it("begins an edit on going in where none is open, and leads nowhere up from the page", () => {
     const { now, into, up } = host();
     up();

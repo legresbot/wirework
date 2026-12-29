@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { NO_EVENTS, defineContract, type PageViewModel } from "@wirework/schema";
+import { NO_EVENTS, defineContract, type CellBase, type NewCellPlace, type PageViewModel } from "@wirework/schema";
 import { createActions, createContracts, createLayoutEngines, createRegistry, layoutEngineProblems } from "../index";
 import { createNamedRegistry, RegistrationError } from "../named-registry";
 import { counter, listEngine, plain } from "./fixtures";
@@ -85,6 +85,18 @@ describe("widget registry", () => {
     expect(() =>
       registry.register({ ...counter, io: { inputs: { value: { value: z.number(), suggestedName: "data" } } } }),
     ).not.toThrow();
+  });
+
+  it("regression: is asked first only for what it has: a misspelled name would be left out without a word", () => {
+    const refused = (asksFirst: unknown) => () =>
+      // Boundary cast: what a host writes without types.
+      createRegistry().register({ ...counter, asksFirst: asksFirst as never });
+    expect(refused({ inputs: ["value"], events: ["changed"] })).not.toThrow();
+    expect(refused({ inputs: ["valeu"] })).toThrow(/asks first for "valeu", which is not one of its inputs/);
+    expect(refused({ settings: ["value"] })).toThrow(/asks first for "value", which is not one of its settings/);
+    expect(refused({ event: ["changed"] })).toThrow(/asks first for "event", which is none of/);
+    expect(refused({ events: "changed" })).toThrow(/`asksFirst.events` that is not a list of names/);
+    expect(refused(["value"])).toThrow(/`asksFirst` that is not \{ settings, inputs, events \}/);
   });
 
   describe("with the contract registry", () => {
@@ -174,6 +186,16 @@ describe("layoutEngineProblems", () => {
         "removeCell: an unknown id changed the cells",
       ]),
     );
+  });
+
+  it("holds an engine to its cells also where it is given a place it does not know", () => {
+    const losing = {
+      ...listEngine,
+      name: "losing",
+      appendCell: (template: PageViewModel, cell: CellBase, _size?: unknown, place?: NewCellPlace) =>
+        place === undefined ? (listEngine.appendCell(template, cell) as PageViewModel) : template,
+    };
+    expect(layoutEngineProblems(losing)).toEqual(["appendCell: a place it does not know changed what is added"]);
   });
 
   it("holds an engine that places a cell again to the cell's old place", () => {

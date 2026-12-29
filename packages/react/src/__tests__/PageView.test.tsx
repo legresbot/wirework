@@ -7,11 +7,21 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UserViewModels } from "@wirework/schema";
-import { createPredicates } from "@wirework/engine";
+import { createLayoutEngines, createPredicates } from "@wirework/engine";
 import { createEventBus } from "@wirework/events";
 import { createStore } from "@wirework/store";
+import type { LayoutRendererProps } from "../layout";
 import { PageView, type PageViewProps } from "../PageView";
-import { cell, crasher, echo, layoutEngines, registryWith, viewModels } from "./fixtures";
+import {
+  cell,
+  crasher,
+  echo,
+  layoutEngines,
+  listEngine,
+  registryWith,
+  viewModels,
+  type ListTemplate,
+} from "./fixtures";
 
 const echoModels = (cells = [cell()]) => viewModels(cells, { echo: { default: { inputs: { value: "demo.text" } } } });
 
@@ -247,6 +257,25 @@ describe("PageView", () => {
     fireEvent.click(screen.getByTestId("cell-edit"));
     expect(onEditCell).toHaveBeenCalledWith("c1");
     expect(screen.queryByTestId("cell-remove")).toBeNull();
+  });
+
+  it("hands the layout engine the way to a new widget only while the page is edited, and only where the host adds any", () => {
+    const given: unknown[] = [];
+    const engines = createLayoutEngines();
+    engines.register({
+      ...listEngine,
+      renderer: ({ onNewWidget }: LayoutRendererProps<ListTemplate>) => {
+        given.push(onNewWidget);
+        return null;
+      },
+    });
+    const onNewWidget = vi.fn();
+    const { rerender } = renderPage({ layoutEngines: engines, onNewWidget });
+    expect(given.at(-1)).toBeUndefined();
+    rerender({ editable: true });
+    expect(given.at(-1)).toBe(onNewWidget);
+    rerender({ editable: true, onNewWidget: undefined });
+    expect(given.at(-1)).toBeUndefined();
   });
 
   describe("one widget alone (doc/ADR/0027-one-widget-alone.md)", () => {

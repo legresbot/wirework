@@ -30,6 +30,7 @@ export const switchContract = defineContract({
     onText: z.string().optional().describe("Text inside the switch while on"),
     offText: z.string().optional().describe("Text inside the switch while off"),
   }),
+  asksFirst: { settings: ["label"], inputs: ["checked"] },
   preview: {
     seed: { preview: { on: true } },
     viewModel: { inputs: { checked: "preview.on" }, label: "Notifications" },

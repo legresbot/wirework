@@ -17,6 +17,7 @@ import type { ReadableStore } from "@wirework/schema";
 import type { PageStructureState } from "@wirework/builder";
 import { textsOf, type CustomizeTextsInput } from "./customize-texts";
 import type { CustomizeSession } from "./edit-strip";
+import { PageUnseen } from "./page-unseen";
 import { useTextGuard } from "./use-text-guard";
 import { cellTitle as titleOfCell, type CellTitle } from "./widget-words";
 
@@ -69,7 +70,7 @@ export function PageStructure(props: PageStructureProps) {
         </section>
       ) : null}
       <div className={open ? "ww-structure-page" : ""} inert={open} data-testid="page-structure-page">
-        {children}
+        <PageUnseen value={open}>{children}</PageUnseen>
       </div>
     </>
   );

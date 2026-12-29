@@ -27,6 +27,7 @@ export const checkboxContract = defineContract({
   settings: z.object({
     label: z.string().default("Checkbox").describe("Caption, also the accessible name"),
   }),
+  asksFirst: { settings: ["label"], inputs: ["checked"] },
   preview: {
     seed: { preview: { checked: true } },
     viewModel: {

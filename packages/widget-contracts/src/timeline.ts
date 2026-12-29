@@ -44,6 +44,7 @@ export const timelineContract = defineContract({
     reverse: z.boolean().default(false).describe("The latest entry first"),
     pending: z.string().optional().describe("Text of an open last entry (something still going on); none when absent"),
   }),
+  asksFirst: { inputs: ["items"] },
   preview: {
     seed: {
       preview: {

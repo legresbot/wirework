@@ -19,10 +19,13 @@ import type { WidgetIO } from "./io";
 import { widgetBindingsSchema } from "./reactions";
 import { RESERVED_VIEW_MODEL_KEYS } from "./settings";
 import type { CellSize } from "./layout-engine";
-import type { WidgetPreviewSpec, WidgetProps } from "./widget";
+import type { AsksFirst, WidgetPreviewSpec, WidgetProps } from "./widget";
 
 /** The settings object, plain or with a rule of its own on top (`.refine()`, `.superRefine()`). */
 export type SettingsSchema<S extends z.ZodRawShape> = z.ZodObject<S> | z.ZodEffects<z.ZodObject<S>>;
+
+/** The names a declaration has. They only check a list of names: a name in the list declares nothing. */
+type NameIn<Declared> = NoInfer<Extract<keyof Declared, string>>;
 
 export interface WidgetContractInput<IO extends WidgetIO, E extends WidgetEvents, S extends z.ZodRawShape> {
   /** Kebab-case kind name ("label", "button", "input", ...). */
@@ -39,6 +42,8 @@ export interface WidgetContractInput<IO extends WidgetIO, E extends WidgetEvents
   contains?: readonly string[];
   /** The room a builder gives a new cell with it (`WidgetDefinition.cellSize`). */
   cellSize?: CellSize;
+  /** What a builder asks for first (`WidgetDefinition.asksFirst`): names of its own settings, inputs and events only. */
+  asksFirst?: AsksFirst<NameIn<S>, NameIn<IO["inputs"]>, NameIn<E>>;
 }
 
 /**
@@ -73,7 +78,11 @@ export function defineContract<IO extends WidgetIO, E extends WidgetEvents, S ex
           if (!checked.success) for (const issue of checked.error.issues) context.addIssue(issue);
         })
       : bindings;
-  return { ...input, viewModel };
+  const { asksFirst, ...declared } = input;
+  // Checked against the declaration where they are written, they are names like any other from here on: two contracts
+  // that ask for different things first are still of one type.
+  const first: { asksFirst?: AsksFirst } = asksFirst === undefined ? {} : { asksFirst };
+  return { ...declared, ...first, viewModel };
 }
 
 export type WidgetContract<

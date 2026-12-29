@@ -48,6 +48,7 @@ export const dateContract = defineContract({
     format: z.string().optional().describe("How the date is SHOWN (dayjs format); what is stored never changes"),
     allowClear: z.boolean().default(true).describe("Let the user clear the date"),
   }),
+  asksFirst: { settings: ["label"], inputs: ["value"] },
   preview: {
     seed: { preview: { day: "2026-11-09" } },
     viewModel: { inputs: { value: "preview.day" }, label: "Report day" },

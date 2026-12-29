@@ -47,6 +47,7 @@ export const inputContract = defineContract({
     // A long text is the same field with more lines: the ports and the rules do not change, so the kind does not.
     rows: z.number().int().min(2).optional().describe("Lines of a multi-line field; a single line when absent"),
   }),
+  asksFirst: { settings: ["label"], inputs: ["value"] },
   preview: {
     seed: { preview: { text: "Sample" } },
     viewModel: {

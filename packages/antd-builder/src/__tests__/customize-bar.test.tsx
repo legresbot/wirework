@@ -17,9 +17,12 @@ import { reactionFieldId, settingFieldId } from "../widget-form";
 import { cellTitle, levelTitle } from "../widget-words";
 import { Customized, twoCounters } from "./customized";
 import { counter } from "./fixtures";
+import { findQuestion } from "./in-dialog";
 
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
+/** The answer to "Close without applying the changes?" that lets them go. */
+const letGo = async () => fireEvent.click(within(await findQuestion()).getByRole("button", { name: "Close" }));
 const cells = () => within(screen.getByTestId("shown-cells")).queryAllByRole("button");
 const said = async (text: string) => {
   await waitFor(() => expect(screen.getByText(text)).toBeTruthy());
@@ -304,12 +307,17 @@ describe("the strip while the page is changed", () => {
     expect(within(strip).getByRole("button", { name: "Discard" })).toBeTruthy();
   });
 
-  it("offers Add a widget while the host has a form for it", () => {
+  it("regression: offers Add a widget while the host has a form for it: at the button, and under all of the strip", () => {
     const onAddWidget = vi.fn();
     render(<Customized target="base" bar={{ onAddWidget }} />);
     press(/Customize for everyone/);
+    const opener = screen.getByTestId("page-add-widget");
+    // In a narrow window the strip has more lines than the one its button is in.
+    opener.getBoundingClientRect = () => new DOMRect(300, 20, 120, 32);
+    screen.getByTestId("edit-banner").getBoundingClientRect = () => new DOMRect(0, 10, 680, 90);
     press(/Add a widget/);
-    expect(onAddWidget).toHaveBeenCalledTimes(1);
+    // No place: that is what the strip asks for.
+    expect(onAddWidget.mock.calls).toEqual([[{ opener, beside: { left: 300, right: 420, top: 20, bottom: 100 } }]]);
   });
 });
 
@@ -619,16 +627,17 @@ describe("what is typed in a form and not in the edit yet", () => {
   });
 
   it.each([
-    ["Save widget", "counts it no second time", "2 changes, not saved yet."],
-    ["Cancel", "lets it go, and nothing else", "1 change, not saved yet."],
-  ])("regression: once another change followed, the form's “%s” %s", (name, _what, count) => {
+    ["Apply", "counts it no second time", "2 changes, not saved yet."],
+    ["Close", "asks, and lets it go, and nothing else", "1 change, not saved yet."],
+  ])("regression: once another change followed, the form's “%s” %s", async (name, _what, count) => {
     editWidget("user", /Customize for me/);
     press("Take off orders");
     press(name);
+    if (name === "Close") await letGo();
     expect(waits()).toBe(count);
     expect(screen.queryByTestId(settingFieldId("label"))).toBeNull();
     press("Edit visits");
-    expect(label().value).toBe(name === "Cancel" ? "Visits" : "Guests");
+    expect(label().value).toBe(name === "Close" ? "Visits" : "Guests");
   });
 
   it("regression: not finished, it is what Save, and a copy under a name, wait for", async () => {
@@ -1016,22 +1025,23 @@ describe("the keyboard's place", () => {
     await has("Other ways to save");
   });
 
-  it("regression: is the widget's own button again once its form is closed — unless the person went on elsewhere", () => {
+  it("regression: is the widget's own button again once its form is closed — unless the person went on elsewhere", async () => {
     render(<Customized forms />);
     press(/Customize for me/);
-    for (const close of ["Cancel", "Save widget"]) {
+    for (const close of ["Close", "Apply"]) {
       button("Edit visits").focus();
       press("Edit visits");
       fireEvent.change(screen.getByTestId(settingFieldId("label")), { target: { value: `${close}ed` } });
       button(close).focus();
       press(close);
+      if (close === "Close") await letGo();
       expect(screen.queryByTestId("widget-editor"), close).toBeNull();
       expect(document.activeElement, close).toBe(button("Edit visits"));
     }
     button("Edit visits").focus();
     press("Edit visits");
     button(/Undo/).focus();
-    press("Cancel");
+    press("Close");
     expect(document.activeElement).toBe(button(/Undo/));
   });
 
@@ -1154,6 +1164,21 @@ describe("a step that saves on its way", () => {
     expect(question.textContent).toContain("The widget you set up is not on the page yet");
     fireEvent.click(within(question).getByRole("button", { name: "Keep editing" }));
     expect(goTo).not.toHaveBeenCalled();
+  });
+
+  it("regression: gives the keyboard back to the widget that is set up when the person stays for it", async () => {
+    render(
+      <>
+        <Inside changes={0} goTo={() => undefined} unplaced />
+        <div role="dialog" tabIndex={-1} data-testid="widget-builder" />
+      </>,
+      { wrapper: unmoved },
+    );
+    press("Done");
+    const question = await screen.findByText("The widget you set up is not on the page yet", { exact: false });
+    expect(question).toBeTruthy();
+    fireEvent.click(button("Keep editing"));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("widget-builder")));
   });
 
   it("regression: a breadcrumb promises to save nothing that is locked: it asks whether to let it go", async () => {

@@ -4,7 +4,7 @@
  * chosen widget's card instead — step 2, where the person's next move is. And the card itself takes it when it was
  * asked for: it stands under the button that brought it. While a placed widget is set up: back to it with the form.
  */
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FocusEvent } from "react";
 
 export function usePickFocus(select: (type: string) => void) {
   const chosenRef = useRef<HTMLDivElement>(null);
@@ -24,19 +24,24 @@ export function usePickFocus(select: (type: string) => void) {
 }
 
 /**
- * A form that opened from a button of the page gives the focus back to it when it goes with the focus inside — Cancel,
- * Save widget —, so the keyboard is at the widget it was about. Another place the person went to meanwhile keeps it.
+ * A form that opened from a button of the page gives the focus back to it when it goes with the focus inside — closed,
+ * applied —, so the keyboard is at the widget it was about. Another place the person went to meanwhile keeps it.
+ * `opener` is that button where the focus says it no longer: a list that closed as the form came.
+ *
+ * What it returns is the `onFocus` of the element the form is in, for React tells it of the focus in a dialog on the
+ * body, too, which that element does not contain.
  */
-export function useFocusBack<T extends HTMLElement = HTMLDivElement>() {
-  const ref = useRef<T>(null);
+export function useFocusBack(opener?: HTMLElement) {
+  const inside = useRef<Element>(null);
   useLayoutEffect(() => {
-    const form = ref.current;
-    const from = document.activeElement;
+    const from = opener ?? document.activeElement;
     return () => {
-      if (from instanceof HTMLElement && form?.contains(document.activeElement) === true) from.focus();
+      if (from instanceof HTMLElement && inside.current === document.activeElement) from.focus();
     };
+  }, [opener]);
+  return useCallback((event: FocusEvent) => {
+    inside.current = event.target;
   }, []);
-  return ref;
 }
 
 /**

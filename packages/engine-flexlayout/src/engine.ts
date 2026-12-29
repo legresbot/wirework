@@ -32,6 +32,7 @@ export const flexLayoutEngine = defineLayoutEngine<FlexLayoutPage, FlexLayoutMod
     cells: [...template.cells, cell],
     model: addTab(template.model, cell.id),
   }),
+  spotFor: () => "the first group of tabs",
   removeCell: (template, cellId) => ({
     ...template,
     cells: template.cells.filter((cell) => cell.id !== cellId),

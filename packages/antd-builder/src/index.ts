@@ -3,12 +3,12 @@
  *
  * The UI half of @wirework/builder: a palette of live widget previews, the
  * shared form (input ports, settings, one reaction per event with the
- * chosen action's parameters), and the drawer that edits a placed widget.
+ * chosen action's parameters), and the dialog a widget is added and set up in.
  * Render-only throughout — every piece of state and every derived value
  * comes from the headless package's hooks (doc/guidelines.md).
  *
  * A host that has its own design system uses @wirework/builder directly and
- * writes these six components itself; this package is then the reference
+ * writes these components itself; this package is then the reference
  * implementation of what they must do.
  *
  * Import `@wirework/antd-builder/styles.css` once, after antd's reset and
@@ -23,6 +23,7 @@
 // The forms a widget is set up in: their code comes when an edit begins (doc/ADR/0018-lazy-widgets.md).
 export { WidgetBuilder, WidgetEditor } from "./lazy-widget-forms";
 export type { WidgetBuilderProps } from "./widget-builder";
+export type { WidgetAsked } from "./use-add-dialog";
 export type { WidgetEditorProps } from "./widget-editor";
 
 // The page's customization in one bar: what it is shown as, "Customize for me", the strip of an open edit (doc/ADR/0026).

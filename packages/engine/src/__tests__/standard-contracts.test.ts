@@ -6,7 +6,7 @@
  * a broken preview would show "no preview" in the builder.
  */
 import { describe, expect, it } from "vitest";
-import type { AnyWidgetDefinition } from "@wirework/schema";
+import { settingFields, type AnyWidgetDefinition, type WidgetEvents, type WidgetIO } from "@wirework/schema";
 import { standardContracts } from "@wirework/widget-contracts";
 import { createContracts, createRegistry } from "../index";
 
@@ -47,6 +47,23 @@ describe("standard contracts", () => {
       const implementation: AnyWidgetDefinition = { ...contract, type: `test-${kind}`, component: () => null };
       expect(() => createRegistry({ contracts }).register(implementation)).not.toThrow();
       expect(() => contract.viewModel.parse(contract.preview?.viewModel ?? {})).not.toThrow();
+    },
+  );
+
+  it.each(standardContracts.map((contract) => [contract.kind, contract] as const))(
+    "%s: says what it asks first, and that is little: one or two answers besides what it cannot do without",
+    (_kind, { asksFirst, io, events, viewModel }) => {
+      const required = [
+        ...settingFields(viewModel).flatMap(({ name, required }) => (required ? [name] : [])),
+        ...Object.entries(io.inputs as WidgetIO["inputs"]).flatMap(([name, { required = true }]) =>
+          required ? [name] : [],
+        ),
+        ...Object.entries(events as WidgetEvents).flatMap(([name, { required = false }]) => (required ? [name] : [])),
+      ];
+      const asked = [asksFirst?.settings, asksFirst?.inputs, asksFirst?.events].flatMap((names) => names ?? []);
+      expect(asksFirst).toBeDefined();
+      expect(new Set(asked).size).toBe(asked.length);
+      expect(asked.filter((name) => !required.includes(name)).length).toBeLessThanOrEqual(2);
     },
   );
 });

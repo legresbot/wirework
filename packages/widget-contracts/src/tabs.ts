@@ -29,6 +29,7 @@ export const tabsContract = defineContract({
       .default([{ key: "first", label: "First" }])
       .describe("The tabs, each with its layout"),
   }),
+  asksFirst: { settings: ["tabs"] },
   contains: ["tabs"],
   preview: {
     viewModel: {

@@ -17,6 +17,7 @@ import {
 } from "@wirework/engine";
 import type { AddLock } from "./locks";
 import type { WidgetSettings } from "./form-drafts";
+import { sameContent } from "./same-content";
 import { useWidgetForm } from "./use-widget-form";
 import { useWidgetSearch, type TitleOf } from "./use-widget-palette";
 
@@ -44,6 +45,8 @@ export interface WidgetBuilderInput {
   addLock?: AddLock | undefined;
   /** Told whether a widget is chosen and not added yet — false once the form goes (`usePageEditing().setUnplaced`). */
   onSetUp?: ((settingUp: boolean) => void) | undefined;
+  /** The form is not shown now: what was set up in it is let go. For a dialog that something else may close. */
+  closed?: boolean | undefined;
   /** A widget's name as a person reads it — the UI's words; the search matches it too. The type by default. */
   titleOf?: TitleOf | undefined;
 }
@@ -59,6 +62,7 @@ export function useWidgetBuilder({
   onAdd,
   addLock,
   onSetUp,
+  closed = false,
   titleOf,
 }: WidgetBuilderInput) {
   const [widgetType, setWidgetType] = useState<string>("");
@@ -88,7 +92,7 @@ export function useWidgetBuilder({
   const form = useWidgetForm({ definition, store, actions, predicates, appearances });
   // The stable functions of the form and the search, so the callbacks below
   // depend on what they use — not on objects rebuilt every render.
-  const { reset: resetForm, collect, valid } = form;
+  const { reset: resetForm, collect, valid, missing } = form;
   /** The palette's search and "Show widgets" state lives HERE: adding a widget starts it over. */
   const search = useWidgetSearch(widgetGroups, titleOf);
   const { picked, clear } = search;
@@ -102,9 +106,11 @@ export function useWidgetBuilder({
    * is read from the view models at this moment, so a removed widget frees
    * its name.
    */
+  const [picks, setPicks] = useState(0);
   const selectWidget = useCallback(
     (type: string) => {
       picked();
+      setPicks((count) => count + 1);
       // Picked again — the same widget too — the form starts over: a removed widget may have freed a name, and
       // the suggested paths are worked out anew.
       setWidgetType(type);
@@ -116,9 +122,24 @@ export function useWidgetBuilder({
     [resetForm, picked, registry, store, page],
   );
 
+  /** Whether anything was typed since the pick: what is lost when the form is left. */
+  const content = useMemo(() => ({ ...collect(), missing }), [collect, missing]);
+  const [begun, setBegun] = useState({ picks, content });
+  // State derived from a changed prop, set during render as React has it.
+  if (begun.picks !== picks) setBegun({ picks, content });
+  const touched = definition !== undefined && begun.picks === picks && !sameContent(content, begun.content);
+
+  /** No widget chosen, an empty form, an empty search, the list closed. */
+  const startOver = useCallback(() => {
+    setWidgetType("");
+    resetForm();
+    clear();
+  }, [resetForm, clear]);
+  // Whatever took the form away: nothing is being set up any more.
+  if (closed && widgetType !== "") startOver();
+
   /**
-   * After an add everything starts over: no widget chosen, an empty form, an
-   * EMPTY search, the list closed. Gated HERE, not only on the button: a host
+   * After an add everything starts over. Gated HERE, not only on the button: a host
    * that renders its own control gets the same refusal. Says whether it added —
    * a confirmation follows only a widget that went in.
    */
@@ -126,11 +147,9 @@ export function useWidgetBuilder({
     if (!definition || !valid || addLock !== undefined) return false;
     const { bindings, settings } = collect();
     if (onAdd(definition.type, bindings, settings) === false) return false;
-    setWidgetType("");
-    resetForm();
-    clear();
+    startOver();
     return true;
-  }, [definition, valid, collect, resetForm, clear, onAdd, addLock]);
+  }, [definition, valid, collect, startOver, onAdd, addLock]);
 
   return {
     widgetGroups,
@@ -145,5 +164,8 @@ export function useWidgetBuilder({
     /** …and the host is accepting one: the single answer a control needs. */
     addDisabled: !valid || addLock !== undefined,
     add,
+    touched,
+    /** The form is left without an add. */
+    startOver,
   };
 }

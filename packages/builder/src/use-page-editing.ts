@@ -23,7 +23,7 @@
  * to the nearest one there is, and the end of the edit shows the page.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { CellBase, PageViewModel, Pieces, WidgetBindings } from "@wirework/schema";
+import type { CellBase, NewCellPlace, PageViewModel, Pieces, WidgetBindings } from "@wirework/schema";
 import {
   chainSteps,
   pageTemplates,
@@ -851,20 +851,33 @@ export function usePageEditing({
   );
   /**
    * A NEW widget as a change of the session, like any other: nobody has it before Save, and Undo and Discard drop it.
-   * Its template is everyone's, so a user's own view takes none. Undefined when nothing was placed.
+   * Its template is everyone's, so a user's own view takes none. `at`: where in the layout, as its engine's renderer
+   * said it (`PageView`'s `onNewWidget`). Undefined when nothing was placed.
    */
   const placeWidget = useCallback(
-    (widget: string, bindings: WidgetBindings, settings: WidgetSettings): PlacedWidget | undefined => {
+    (
+      widget: string,
+      bindings: WidgetBindings,
+      settings: WidgetSettings,
+      at?: NewCellPlace,
+    ): PlacedWidget | undefined => {
       const plugin = engine === undefined ? undefined : layoutEngines.get(engine);
       if (!mayEdit || plugin === undefined || target === "user") return undefined;
       const placed = newWidget(ctx, plugin, freeId(), widget, bindings, settings);
       // An editor whose form is not finished stays open beside it.
       if (!unfinished) leaveCell();
       takeInHand(placed.cell);
-      push(placeWidgetOp(ctx, placed), { brings: placed.cell.id, added: [placed.cell.id] });
+      push(placeWidgetOp(ctx, placed, at), { brings: placed.cell.id, added: [placed.cell.id] });
       return { id: placed.cell.id, widget, layouts: placed.layouts };
     },
     [mayEdit, engine, layoutEngines, target, freeId, ctx, unfinished, leaveCell, takeInHand, push],
+  );
+
+  /** What the shown layout calls the spot a new widget would go to; undefined where it has no name for it: at the end. */
+  const spotFor = useCallback(
+    (at?: NewCellPlace): string | undefined =>
+      plan.problem === undefined ? layoutEngines.get(plan.engine)?.spotFor?.(plan.template, at) : undefined,
+    [plan, layoutEngines],
   );
 
   /** The engine of a layout that is still EMPTY, chosen in the session: a change like any other, saved with them. */
@@ -1014,6 +1027,7 @@ export function usePageEditing({
     goesForGood,
     restoreCell,
     placeWidget,
+    spotFor,
     chooseEngine,
     chooseView,
     beganWith,

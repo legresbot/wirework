@@ -51,6 +51,25 @@ export interface WidgetPreviewSpec {
   seed?: Record<string, unknown> | undefined;
   /** View-model template (bindings + settings) to render with; `{}` when absent. */
   viewModel?: Record<string, unknown> | undefined;
+  /**
+   * The settings and inputs that stay as they are here when a builder draws the widget as it is being set up: what
+   * would take it out of the picture — a dialog stands open, in place, not over the page.
+   */
+  keeps?: readonly string[] | undefined;
+}
+
+/**
+ * The names of the settings, inputs and events a builder asks for first, in that order. By kind, for a setting and an
+ * input may share a name: a label's `text` is a setting, and an input that replaces it.
+ */
+export interface AsksFirst<
+  Setting extends string = string,
+  Input extends string = string,
+  Event extends string = string,
+> {
+  settings?: readonly Setting[];
+  inputs?: readonly Input[];
+  events?: readonly Event[];
 }
 
 /** The registration envelope for a widget. */
@@ -84,6 +103,11 @@ export interface WidgetDefinition<VM = unknown, TComponent = unknown, E extends 
    * `contains` a layout has it without saying so. A hint, as the engine's is.
    */
   cellSize?: CellSize;
+  /**
+   * What a builder asks for FIRST: the one or two things that make the widget useful. Everything else waits behind
+   * "More options". Absent: what is required, then a title, a label or a text (doc/ADR/0026-customization-ux.md).
+   */
+  asksFirst?: AsksFirst;
   /**
    * Typed input ports (store values the widget reads). The view model
    * binds port names to store paths under the reserved `inputs` key.

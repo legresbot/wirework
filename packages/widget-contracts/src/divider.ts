@@ -19,5 +19,6 @@ export const dividerContract = defineContract({
     orientation: z.enum(DIVIDER_ORIENTATIONS).default("center").describe("Where the title sits on the line"),
     dashed: z.boolean().default(false).describe("A dashed line"),
   }),
+  asksFirst: { settings: ["text"] },
   preview: { viewModel: { text: "Section" } },
 });

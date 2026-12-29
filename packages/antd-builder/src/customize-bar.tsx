@@ -41,6 +41,7 @@ import { useLazyDialogs, type DialogState } from "./use-lazy-dialogs";
 import { audienceShown } from "./use-save-guard";
 import { ViewSwitcher } from "./view-switcher";
 import { cellTitle as titleOfCell, type CellTitle } from "./widget-words";
+import type { WidgetAsked } from "./use-add-dialog";
 
 /** In place of the dialogs until their code is there — and, when it does not arrive, a problem with "Load again". */
 const CustomizeDialogs = lazyComponent(() => import("./customize-dialogs"), {
@@ -69,8 +70,8 @@ export interface CustomizeBarProps {
    * kept before Save — so give it where every change is the session's, an added widget (`placeWidget`) too.
    */
   session?: CustomizeSession | undefined;
-  /** Show the form that adds a widget: the strip offers "Add a widget" while it is given. */
-  onAddWidget?: (() => void) | undefined;
+  /** A widget is to be added (`WidgetBuilder`'s `asked`): the strip offers "Add a widget" while this is given. */
+  onAddWidget?: ((asked: WidgetAsked) => void) | undefined;
   /** What a hidden widget is called; what it says on the page when absent (`cellTitle`). */
   cellTitle?: CellTitle | undefined;
   /**

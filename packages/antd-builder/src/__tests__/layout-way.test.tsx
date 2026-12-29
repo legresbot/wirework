@@ -12,6 +12,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { getPath } from "@wirework/schema";
 import { itemFieldId, reactionFieldId } from "../widget-form";
 import { Customized, nestedCards, type CustomizedProps } from "./customized";
+import { findQuestion, openStep } from "./in-dialog";
 
 /** The editor and the dialogs are loaded when they are first shown: once here, so that no test waits for the code. */
 beforeAll(() => Promise.all([import("../structure-editor"), import("../customize-dialogs")]));
@@ -265,7 +266,7 @@ describe("a step that cannot be made as it is", () => {
     press(/Text editor/);
     await write(JSON.stringify({ engine: "list", cells: [] }));
     press("Back to The page");
-    const question = await screen.findByRole("dialog");
+    const question = await findQuestion();
     expect(question.textContent).toContain("Close the settings of “Orders”?");
     expect(names()).toEqual(["The page", "Team"]);
     fireEvent.click(within(question).getByRole("button", { name: "Close the settings" }));
@@ -384,6 +385,7 @@ describe("Save as a new version, of a page changed inside a widget too", () => {
     };
     open({ target: "base", forms: true, trees });
     press("Edit lists");
+    openStep("settings");
     fireEvent.change(screen.getByTestId(itemFieldId("panels", "label")), { target: { value: "All runs" } });
     expect(await locked(WAYS[0])).toBeUndefined();
     fireEvent.click(screen.getByTestId(itemFieldId("panels", "remove")));

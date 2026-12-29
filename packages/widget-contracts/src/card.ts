@@ -22,6 +22,7 @@ export const cardContract = defineContract({
     /** The layout inside: a page template. A builder starts it empty on the page's own engine. */
     content: pageViewModelSchema.optional(),
   }),
+  asksFirst: { settings: ["title"] },
   contains: ["content"],
   preview: { viewModel: { title: "Card", content: { engine: "react-grid-layout", cells: [] } } },
 });

@@ -26,5 +26,6 @@ export const buttonContract = defineContract({
     // A destructive click asks first: `clicked` is emitted on OK only — a setting, since the event does not change.
     confirm: z.string().optional().describe("A question asked before the click counts; the click is emitted on OK"),
   }),
+  asksFirst: { settings: ["label"], events: ["clicked"] },
   preview: { viewModel: { label: "Click me" } },
 });

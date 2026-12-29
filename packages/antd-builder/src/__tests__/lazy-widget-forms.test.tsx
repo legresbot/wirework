@@ -96,8 +96,7 @@ describe("the forms of a widget", () => {
     again.focus();
     fireEvent.click(again);
     const form = await screen.findByTestId("widget-editor");
-    expect(document.activeElement).not.toBe(document.body);
-    expect(document.activeElement?.contains(form)).toBe(true);
+    expect(form.contains(document.activeElement)).toBe(true);
     // From then on a press in it is the form's own affair.
     const [field] = within(form).getAllByRole("textbox");
     field?.focus();

@@ -68,6 +68,7 @@ export const textEditorContract = defineContract({
   },
   settings,
   preview,
+  asksFirst: { settings: ["label"], inputs: ["value"] },
   cellSize: "tall",
 });
 
@@ -84,5 +85,6 @@ export const textComparisonContract = defineContract({
   events: NO_EVENTS,
   settings,
   preview,
+  asksFirst: { inputs: ["value", "compareWith"] },
   cellSize: "tall",
 });

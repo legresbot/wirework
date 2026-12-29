@@ -65,6 +65,7 @@ export const descriptionsContract = defineContract({
     size: z.enum(DESCRIPTIONS_SIZES).default("small").describe("How much room each field takes"),
     bordered: z.boolean().default(true).describe("Lines between the fields"),
   }),
+  asksFirst: { settings: ["title"], inputs: ["record"] },
   preview: {
     seed: { preview: { run: { name: "Nightly regression", state: "Success", reference: "REF59456738" } } },
     viewModel: { inputs: { record: "preview.run" }, title: "Run", columns: 1 },

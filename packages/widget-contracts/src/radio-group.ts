@@ -48,6 +48,7 @@ export const radioGroupContract = defineContract({
     options: choiceOptionsSchema.default(SAMPLE_OPTIONS).describe("Options while no options input is bound"),
     buttons: z.boolean().default(false).describe("Show the options as a row of buttons instead of radios"),
   }),
+  asksFirst: { settings: ["label"], inputs: ["options"] },
   preview: {
     seed: { preview: { priority: "medium" } },
     viewModel: { inputs: { value: "preview.priority" }, label: "Priority" },
