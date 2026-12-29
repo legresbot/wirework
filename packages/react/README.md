@@ -18,7 +18,10 @@ import "@wirework/react/styles.css";
   the word — one word, or a function that says it for each cell by its id;
   `arrived` (`ArrivedCell`) is
   the cell the last edit brought: scrolled into view, framed, its tools
-  given the focus (`useCellPlace.ts`, doc/ADR/0026-customization-ux.md); `reloadKey`
+  given the focus (`useCellPlace.ts`, doc/ADR/0026-customization-ux.md);
+  `onNewWidget` (`NewWidgetAsked`: `place`, `beside`, `opener`) is told that a
+  new widget is wanted at a place of the page — given only to who may add one,
+  for a layout engine whose places can be pointed at offers it then; `reloadKey`
   makes the page load again in place; `focusable` gives every cell of the
   page a "Show alone" button that shows that widget alone across the page,
   under a bar with its name and "Show all widgets" (Escape too; never in edit mode —
@@ -37,7 +40,8 @@ import "@wirework/react/styles.css";
   registry a cell's names are checked against) plus its `@keyframes
 ww-<name>` in the host's stylesheet.
 - `WidgetPreview` (`WidgetPreviewProps`) — a live, non-interactive render of
-  a widget from its preview seed, for palettes and catalogs.
+  a widget from its preview seed, for palettes and catalogs. `width="fill"`
+  gives it the width it stands in, `grows` its own height, up to `height`.
 - `CellChrome` (`CellChromeProps`) — the Edit / Remove actions an engine
   places per cell in edit mode; for a container, "Edit content" — or
   "Edit “Runs”" for each of several layouts, by its label —

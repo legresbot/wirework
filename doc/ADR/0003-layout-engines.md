@@ -54,7 +54,8 @@ interface LayoutEngine<T extends PageViewModel, C, TRenderer> {
   name: string; // page templates: { engine: "<name>", ... }
   template: Validator<T>; // the engine OWNS the template shape
   cells(template: T): CellBase[]; // identity + widget binding, stable order
-  appendCell(template: T, cell: CellBase, size?: CellSize): T; // "tall": twice the room
+  appendCell(template: T, cell: CellBase, size?: CellSize, place?: NewCellPlace): T; // "tall": twice the room
+  spotFor?(template: T, place?: NewCellPlace): string | undefined; // where that would be, in words
   removeCell(template: T, cellId: string): T;
   placeCell?(template: T, cellId: string, like: T): T; // the cell put back where `like` has it
   applyChange(template: T, change: C): T; // renderer-reported change, PURE
@@ -73,6 +74,13 @@ interface LayoutEngine<T extends PageViewModel, C, TRenderer> {
   `cellSize: "tall"` in its contract, as a text editor does. The grid
   engines give it twice their rows; an engine whose cells size to content
   ignores it.
+- `appendCell`'s `place` is where a person pointed, in the engine's own form:
+  its editor hands it out (`onNewWidget`) and nothing else reads it. An engine
+  that cannot use it — any more, or at all — puts the cell where it would
+  without.
+- `spotFor` is OPTIONAL: what a person calls the spot `appendCell` would take,
+  for a builder to say before the widget is there. In an engine without it
+  that is after everything else.
 - `placeCell` is OPTIONAL: a cell a person hid and shows again goes back to
   its place and size, and what stands there now makes room (doc/ADR/0026-customization-ux.md,
   "Hidden, not gone"). `like` is another layout of the same engine that has
@@ -87,7 +95,8 @@ The React adapter narrows the renderer slot (`ReactLayoutEngine`,
   onChange?(change: C): void;
   renderCell(cell): ReactNode;            // widget in its boundary, cell-scoped emit, read-only store
   renderChrome?(cell): ReactNode;         // edit-mode Edit/Remove actions — the engine PLACES them
-  titleOf?(cellId): string }              // what a handle or a tab calls the cell; its id when absent
+  titleOf?(cellId): string;               // what a handle or a tab calls the cell; its id when absent
+  onNewWidget?({ place, beside, opener }) } // a new widget is wanted at a place of this engine's
 ```
 
 ### Registry and checks
@@ -105,7 +114,7 @@ The React adapter narrows the renderer slot (`ReactLayoutEngine`,
   tools stay usable.
 - `layoutEngineProblems(engine)` (`@wirework/engine`) checks what the
   operations DO: `empty()` valid and cell-less, `appendCell` keeps identity
-  and order, `removeCell` removes exactly one and ignores unknown ids,
+  and order (at a place it does not know, too), `removeCell` removes exactly one and ignores unknown ids,
   `placeCell` puts a removed cell back as it was, no operation mutates its
   input. Every engine package's unit tests run it.
 
@@ -216,7 +225,8 @@ The host runs ONE session:
 - "Save for …" commits the replayed result; "Discard" drops the ops.
 
 Nothing is written until Save. A widget edit opens the shared widget form in a
-maskless drawer, prefilled from the cell's resolved view model.
+dialog beside the widget (doc/ADR/0026-customization-ux.md, "Adding a widget"),
+prefilled from the cell's resolved view model.
 
 ### Where edits go
 

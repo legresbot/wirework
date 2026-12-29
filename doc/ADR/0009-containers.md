@@ -159,7 +159,8 @@ every layout inside its containers are ONE edit:
 - **Going in and out saves nothing and asks nothing.** What is typed in a
   widget's form, or changed in the text, comes along. Two things hold a
   step, and the bar says why: a text with a mistake, and a form that is not
-  finished. One Save writes the changes of every layout, one Discard drops
+  finished. A new widget that is set up and not added cannot come along — its
+  place is in the layout one leaves —, so that is asked about. One Save writes the changes of every layout, one Discard drops
   them all, and then the whole page is shown. On a page where widgets are added with no
   edit open (the builder's, `staysInside`) Save leaves one inside.
 - **Each layout is counted against itself as it is saved**

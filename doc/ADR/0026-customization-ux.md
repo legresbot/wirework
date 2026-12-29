@@ -494,7 +494,7 @@ asks first when changes are unsaved: "Discard 3 unsaved changes?" ("Discard
 unsaved changes?" over the text) — **Keep editing** / **Discard changes**
 (danger). Delete version says in its own question that the open edit's changes go
 with it. With no changes nothing is asked. Going into a widget and back up ends
-no edit, so it asks nothing (ADR-0009); where some of the changes are in
+no edit, so it asks nothing about the changes (ADR-0009); where some of the changes are in
 another layout than the one shown, the question before Discard says where. A
 host in which each layout is an edit of its own SAVES on that step, and asks
 "Save what you changed before you go on?" (`useSaveGuard`). What cannot be saved
@@ -514,8 +514,8 @@ own Cancel lets go what was typed in it since it was opened, also what became a
 change because another one followed; Undo and Discard let the words go, too.
 Hidden, the widget keeps them; only a form that is not finished goes with it —
 as with a text that takes the widget away, once the person has agreed. A widget
-set up in the form for new ones and not added yet counts too, and Save asks
-"Leave the new widget out?" first (`unplaced`).
+set up in the form for new ones and not added yet counts too. Save, and a step
+into another layout, ask "Leave the new widget out?" first (`unplaced`).
 
 A question before something is thrown away has the keyboard on the button that
 keeps it, and the Enter that chose it in the menu does not go on to answer it.
@@ -543,73 +543,141 @@ toast says who sees it: "Saved. Only you see the page like this."
 
 ### Adding a widget
 
-On a page of an application a widget is added IN an edit: **Add a widget** in
-the strip shows the form, the added widget is a change like any other
-(`placeWidget` of `usePageEditing`) — counted, taken back by Undo, dropped by
-Discard, nobody's before Save —, and the page leads to it and frames it. On a
-page that is a builder and has no edit open, as the playground's `/builder`,
-Add places the widget at once, as it did. The added widget has its id from
-the moment it is added; when somebody else has saved a widget under that id
-by the time the edit is saved, theirs keeps it and the added one is saved
-under a free one, so both are there.
+On a page of an application a widget is added IN an edit. The added widget is
+a change like any other (`placeWidget` of `usePageEditing`) — counted, taken
+back by Undo, dropped by Discard, nobody's before Save —, and the page leads
+to it and frames it. It has its id from the moment it is added. When somebody
+else has saved a widget under that id by the time the edit is saved, theirs
+keeps it and the added one is saved under a free one, so both are there.
 
-Adding a widget is part of the same work, and the review found the same
-faults there: an "Add widget" button beside the search before anything was
-chosen, disabled without a word of why; widgets named by their types
-(`antd-infinite-table`); "Selected: antd-label" as code; one long column of
-engine words ("input: text *", "Emits"). Now `WidgetBuilder` is one card,
-"Add a widget", read top to bottom:
+It is added in a DIALOG beside the place it goes to:
+
+- **Where.** A person points at the place: an area drawn or an empty slot
+  pressed on a css-grid page, then "A new widget…", the first line of the
+  list there (ADR-0013). Or **Add a widget** in the strip, for no place in
+  particular. The dialog says where the widget goes, in the layout engine's
+  own words (`spotFor`, ADR-0003): "Goes into Empty area 1.", "Goes into a new
+  row at the end." — and "Goes to the end." where that has none, which is true
+  inside a widget as well. When that place is taken by the time Add is
+  pressed, it says and takes the next one.
+- **Which.** Six widgets that most pages need, each with a live picture:
+  Label, Button, Table, Card, Statistic, Alert. All the others in groups,
+  closed. Or a word is typed: the best match stands first, and Enter takes it.
+- **What it cannot do without, and what makes it useful** — one or two fields.
+  The widget says itself which (`asksFirst`, ADR-0004): a button its label and
+  what happens when it is pressed. What it cannot work without is asked for,
+  said or not. A picture at the top shows the widget as it will be, while one
+  types.
+- **Add**, from then on, at any moment. Until it can be pressed the line
+  beside it says what is needed (`add-widget-missing`: "Still needed:
+  “Text”").
+- **More options** makes the dialog wider and shows the rest as steps: "How
+  it looks", "Data it shows", "What happens", "When it shows". They have no
+  order and none has to be opened. "Fewer options" leads back. A field that is
+  asked for first is in its step as well, so that a step is the whole of its
+  subject.
+
+A widget that is on the page is set up in the SAME dialog (`WidgetEditor`),
+with Apply at its foot. Whose settings and whose data it changes stands at its
+top, as before.
+
+The dialog is no modal. The page behind it is seen and used:
+
+- It stands beside the place it is about and covers as little of that as it
+  can. Asked for in the strip it stands at the button, as a menu does, and
+  under the whole strip, however many lines that has, so that Undo, Discard and
+  Save stay free. It is no higher than what is left there, and as high when it
+  is dragged away. In a window so low that nothing worth reading is left there,
+  it stands where there is room, over a part of the strip.
+- The pointer or a finger drags it by its title. It is sized at its corner, by
+  the pointer or with the arrow keys. It is as large the next time
+  (`localStorage`: it is about the person's screen, not about the page): one
+  width, a second one while more options are open, and a height each for the
+  list, the first fields and the steps, for these differ. Only the side that
+  was pulled is kept. A double press on the corner gives it its own size back.
+- It stands on the BODY, in a room that begins below the host's bar
+  (`--ww-way-top`). So neither that bar nor a menu of the host covers it, and
+  it cannot be dragged out of sight. A dialog that is higher than its room
+  scrolls inside, with its title and its foot in sight. While a widget is
+  chosen it stays where it came: the list gets longer and shorter with every
+  letter, and the field one types in must not move. While the page is
+  shown as text (ADR-0033) it is out of sight with the page, and keeps what was
+  typed.
+- Escape and × close it — Escape also while the keyboard is on the page, where
+  nothing else answers it: not in a field there, nor while a list, a menu or a
+  question is open. One Escape closes one thing. When something was typed it
+  asks first, with the keyboard on the answer that loses nothing. The keyboard
+  goes back to what opened the dialog, and after Add to the new widget.
+- One press of Enter is one step. Held a little long, it does not go on to add
+  the widget it has just chosen, nor from "Go on" to Add, nor to open again
+  what it has just closed.
+- Two of them may be open: a widget is added while another is set up. The one
+  used last is in front, and Escape on the page is for that one
+  (`dialog-order.ts`). The elements of each form have ids of their own
+  (`form-ids.ts`); the test ids are the same.
+- A step into another layout takes it away, for the place it is about is in
+  the one shown. That is asked about first ("Leave the new widget out?").
+- On a phone it is a sheet from the bottom. The page is seen above it, and
+  scrolled so far that the place the widget goes to is, too — below the way
+  back to the page, which stays at the top inside a widget. In the lowest
+  windows Add is in sight rather than that place. The first field does not
+  take the focus there: the phone's keyboard would cover half of what one came
+  to see.
+
+**On a page that is a builder** and has no edit open, as the playground's
+`/builder`, Add places the widget at once. There `WidgetBuilder` is a card of
+the page, "Add a widget", read from top to bottom:
 
 - **1 · Choose a widget** — the catalog, searched or shown whole; each card
   a live preview under the widget's name in plain words (`widgetTitle`:
   "Infinite table"), its type quieter under it, its accessible name both
   ("Infinite table — antd-infinite-table").
-- **2 · Set it up** — the chosen widget as a card (`widget-selected`: its
-  preview, its name, its type, its kind, what it does) with **Change**
-  (`widget-change`), then the form in plain sections, easiest first:
-  **Settings**, **Data it reads** (a line says a suggested place is filled
-  in), **What happens when it…**, **Show when**.
-- **Add to page** (`add-widget`) at the foot, after the form; while it
-  cannot be pressed the line beside it says what is still needed
-  (`add-widget-missing`: "Choose a widget first." or "Still needed: the
-  setting “text”, what happens on “refresh”"). An added widget is a toast,
-  "Added “Label” to the page" — in an edit with "It is kept when you save" —;
-  the card starts over.
-- A lock is an alert at the top in words (`add-widget-locked`), the
-  overlay's lock in the bar's words: "Choose “Everyone” under ⋯ → See the
-  page as".
-
-- **2 · Set it up** is there before a choice too: a quiet line says the
-  widget's needs are asked there once one is chosen.
-- The card's title and the steps' are HEADINGS (levels 4 and 5); the "still
-  needed" line is always mounted (a polite live region, so a change of it is
-  announced) and is Add's `aria-describedby` — a disabled button takes no
-  focus. A catalog card's accessible name is "Title — type", its description
-  its `aria-describedby`.
+- **2 · Set it up** — the chosen widget as a card (`widget-selected`) with
+  **Change** (`widget-change`), then the whole form, in the parts and the words
+  of the dialog's steps. Before a choice a quiet line says that the widget's
+  needs are asked there.
+- **Add to page** (`add-widget`) at the foot.
 - **A pick closes the catalog at once** — the list is gone and the chosen
   widget's card (step 2) takes the keyboard's focus. The focus the picked
   card held does not keep the list open: a list left standing is between
   the choice and its form, and one that closes later — when the focus moves
   — shifts the form under the pointer between a press and its release, so
-  the first click on the form was lost.
+  the first click on the form is lost.
 - **Change** opens the whole catalog, whatever was typed; a pick clears the
   search, so a query left behind never holds the catalog open over the form.
   Picking a widget again — the same one too — starts its form over: a
   removed widget may have freed a name, and the suggested paths are worked
   out anew.
-- The **widget editor** says the same: "Still needed: …"
-  (`widget-save-missing`, Save's description), and its title names the
-  widget in plain words.
 
-The hooks gained `useWidgetForm`'s `missing` (each gap by kind — `setting`,
-`items`, `input`, `reaction`, `action`, `condition` — and name, in the order
-the form shows them; `valid` is `missing` empty), `useWidgetSearch`'s
-`browse`, `add` saying whether it added, and a `titleOf` the UI gives — the
-headless package makes no words: the type itself unless told. The words are
-antd-builder's `widget-words.ts`: `widgetTitle` ("Infinite table"),
-`gapText` and `stillNeeded`, said in the form's own section words ("where
-“value” comes from (Data it reads)"). `add-widget.feature` (nine scenarios)
-proves it.
+In both:
+
+- An added widget is a toast, "Added “Label” to the page" — in an edit with
+  "It is kept when you save".
+- A lock is an alert at the top in words (`add-widget-locked`), the
+  overlay's lock in the bar's words: "Choose “Everyone” under ⋯ → See the
+  page as".
+- Titles are HEADINGS. The "still needed" line is always mounted (a polite
+  live region, so a change of it is announced) and is Add's
+  `aria-describedby` — a disabled button takes no focus. A catalog card's
+  description is its `aria-describedby`. A field that is needed says so to a
+  screen reader as well: "Text (needed)".
+- A field stands under its name in plain words with what it is for below it,
+  taken from the contract without the words of the code: "a place in the
+  page's data", never "a store path". An action is listed by what it does and
+  found by its name, too. A condition is a row that reads as a sentence: its
+  fields have no names over them, and say them to a screen reader.
+- The **widget editor** says "Still needed: …" the same way
+  (`widget-save-missing`, Apply's description).
+
+The headless half is `@wirework/builder`'s: `useWidgetSteps` (the steps, and
+which fields are asked for first), `widget-catalog.ts` (the six, the groups,
+what a word finds) and `live-preview.ts` (what the picture shows: the form, on
+the page's own data where it reads that). `useWidgetForm`'s `missing` names
+each gap by kind — `setting`, `items`, `input`, `reaction`, `action`,
+`condition` — and name, in the order the form shows them; `valid` is `missing`
+empty. That package makes no words. They are antd-builder's:
+`widget-words.ts` (`widgetTitle`, `gapText`, `stillNeeded`) and
+`field-words.ts` (the steps and the fields). `add-widget.feature` proves it.
 
 ### What the hooks gained
 

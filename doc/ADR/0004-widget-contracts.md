@@ -63,6 +63,13 @@ A widget that shows and changes one value names the port it changes, and
 the engine writes the value back by default (ADR-0002, "Default
 write-back"). A page then only binds the port.
 
+A contract may say what a builder asks for first, `asksFirst: { settings,
+inputs, events }`: the one or two of its own names that make the widget
+useful, such as a button's label and `clicked`. It is for people who add a
+widget (ADR-0026, "Adding a widget") and changes nothing about a page. A
+name the contract does not have is refused by the compiler and at
+registration. What a widget cannot work without is asked for anyway.
+
 ### Implementing
 
 `implementContract(contract, { type, component })` in `@wirework/react`

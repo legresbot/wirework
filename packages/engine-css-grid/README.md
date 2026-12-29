@@ -33,8 +33,11 @@ named nowhere is auto-placed after the grid.
 
 ## Operations
 
-- `appendCell` fills the empty area drawn last; without one the cell gets a
-  row of its own across every column (two for a `"tall"` cell, a card).
+- `appendCell` puts the cell at the `place` that edit mode reported (an empty
+  area, or slots nobody else stands in by now); without one it fills the empty
+  area drawn last, and without that the cell gets a row of its own across every
+  column (two for a `"tall"` cell, a card). `spotFor` says which it will be:
+  "Empty area 1", "row 2, column 2", "a new row at the end".
 - `removeCell` empties the cell's slots and drops the rows it had to itself.
 - `placeCell` puts a cell that was removed back where it was, with its rows.
 - A change is `{ kind: "areas", areas, columns?, rows?, emptyAreas? }`, the
@@ -75,7 +78,10 @@ they do not come, the page stays as it is read, with a line above it.
   in the TRAY (`css-grid-tray`, `data-count`, the warning
   `css-grid-unassigned`). Nothing is refused.
 - Pulled over empty slots, an area is drawn (`css-grid-area`). It stays until
-  a widget is dropped in or chosen from its list (`css-grid-list`).
+  a widget is dropped in or chosen from its list (`css-grid-list`). The list
+  begins with "A new widget…" (`css-grid-new`) where the host gives `PageView`
+  an `onNewWidget`: it is told the place, and adds the widget there with
+  `appendCell`.
 - What will happen is said at the pointer (`css-grid-says`) and marked on
   whoever it touches (`css-grid-mark`) before it does. Escape gives it up.
 - The same with the keyboard, and with a finger: a widget is picked up on its
