@@ -766,6 +766,7 @@ export const tableContract = defineContract({
     ...tableRowActionEvents,
   },
   settings: z.object(tableSettings),
+  asksFirst: { settings: ["title"], inputs: ["rows"] },
   preview: {
     seed: {
       preview: {

@@ -322,6 +322,7 @@ export const breadcrumbsContract = defineContract({
       ),
     placeholder: z.string().min(1).default("Select…").describe("Shown at a choice while nothing is chosen"),
   }),
+  asksFirst: { settings: ["items"] },
   preview: {
     seed: { preview: { at: { application: "billing", run: "123456" } } },
     viewModel: {

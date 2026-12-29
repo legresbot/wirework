@@ -64,6 +64,7 @@ export const refresherContract = defineContract({
     label: z.string().default("Auto-refresh every").describe("Caption of the on/off checkbox"),
     buttonLabel: z.string().default("Refresh").describe("Caption of the manual refresh button"),
   }),
+  asksFirst: { events: ["refresh"] },
   preview: {
     // Off: a preview shows, it never ticks.
     seed: { preview: { schedule: { enabled: false, interval: 30 } } },

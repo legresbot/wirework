@@ -44,6 +44,17 @@ describe("flexLayoutEngine", () => {
   });
 });
 
+describe("spotFor", () => {
+  it("regression: names the group of tabs a new widget goes into, for that is not the end of the page", () => {
+    const group = (id: string) => ({ type: "tabset", children: [{ type: "tab", id, name: id, component: "cell" }] });
+    const model = { global: {}, layout: { type: "row", children: [group("a"), group("b")] } };
+    const template = { ...flexLayoutEngine.empty(), model };
+    const next = flexLayoutEngine.appendCell(template, { id: "c", widget: "w", model: "widgets.c", template: "t" });
+    expect(tabIds(next.model)).toEqual(["a", "c", "b"]);
+    expect(flexLayoutEngine.spotFor?.(template)).toBe("the first group of tabs");
+  });
+});
+
 describe("validate", () => {
   const cell = (id: string) => ({ id, widget: "w", model: `widgets.${id}`, template: "default" });
   const template = (model: FlexLayoutModelJson, ...ids: string[]) => ({

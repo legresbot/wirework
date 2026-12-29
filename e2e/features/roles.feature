@@ -150,7 +150,7 @@ Feature: Roles — one page, different for an admin and for everybody else
     And I choose the "antd-button" widget
     And I set the setting "label" to "Approve"
     And I set the reaction for "clicked" to set "roles.approval"
-    # "Show when": the host's check by its phrase, the role as its value.
+    # "When it shows": the host's check by its phrase, the role as its value.
     And I add a condition
     And I set the condition to "app.user.roles" "has the role" "admin"
     Then the condition reads 'when app.user.roles has the role "admin"'

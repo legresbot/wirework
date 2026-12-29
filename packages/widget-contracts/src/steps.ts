@@ -65,6 +65,7 @@ export const stepsContract = defineContract({
     small: z.boolean().default(true).describe("The compact size"),
     clickable: z.boolean().default(false).describe("Let the user pick a step by clicking it"),
   }),
+  asksFirst: { settings: ["items"], inputs: ["current"] },
   preview: {
     seed: { preview: { stage: "running" } },
     viewModel: {

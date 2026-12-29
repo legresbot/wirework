@@ -50,6 +50,7 @@ export const dialogContract = defineContract({
     /** The layout inside: a page template. A builder starts it empty on the page's own engine. */
     content: pageViewModelSchema.optional(),
   }),
+  asksFirst: { settings: ["title"], inputs: ["open"] },
   contains: ["content"],
   preview: {
     seed: { preview: { open: true } },
@@ -59,5 +60,6 @@ export const dialogContract = defineContract({
       inline: true,
       content: { engine: "react-grid-layout", cells: [] },
     },
+    keeps: ["inline", "open"],
   },
 });

@@ -51,6 +51,8 @@ export function PageVisitView({ playground, visit, inside }: PageVisitViewProps)
     adding,
     askToAdd,
     asked,
+    stopAdding,
+    spot,
     addLock,
     addWidget,
     onSetUp,
@@ -191,6 +193,8 @@ export function PageVisitView({ playground, visit, inside }: PageVisitViewProps)
               onAdd={addWidget}
               onSetUp={onSetUp}
               asked={asked}
+              onClose={stopAdding}
+              spot={spot}
             />
           ) : null}
 
@@ -229,6 +233,8 @@ export function PageVisitView({ playground, visit, inside }: PageVisitViewProps)
             onLayoutChange={changeLayout}
             onEditCell={selectCell}
             onRemoveCell={removeCellById}
+            /* A new widget goes to the place it is asked for at: an area drawn, a slot pressed (doc/ADR/0013-css-grid.md). */
+            onNewWidget={askToAdd}
             /* A widget is called by what it says; taken out of a view of one's own or a role's it is hidden, not gone — unless only that view has it. */
             cellTitle={titleOf}
             removeLabel={removeLabel}

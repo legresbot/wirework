@@ -1,15 +1,20 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, within } from "storybook/test";
+import { expect, fn, screen, within } from "storybook/test";
 import { WidgetEditor } from "../widget-editor";
 import { actions, placedCounter, store } from "./fixtures";
 
 /** The port field's text box — the form holds other comboboxes (a reaction's kind). */
-const portInput = (canvas: ReturnType<typeof within>) =>
-  within(canvas.getByTestId("port-input-value")).getByRole("combobox");
+const portInput = () => within(screen.getByTestId("port-input-value")).getByRole("combobox");
+
+/** A part of the form, opened as a person does. */
+const goTo = async (userEvent: { click: (element: Element) => Promise<void> }, step: string) => {
+  if (screen.queryByTestId("widget-step-first") === null) await userEvent.click(screen.getByTestId("dialog-more"));
+  await userEvent.click(screen.getByTestId(`widget-step-${step}`));
+};
 
 type Args = { bindingsLocked: boolean; onSave: () => void; onCancel: () => void };
 
-/** The editor of a placed cell: the form prefilled from its resolved view model; Save and Cancel land in the Actions panel. */
+/** The dialog that sets a placed widget up: the form prefilled from its resolved view model; Apply and Close land in the Actions panel. */
 const meta = {
   title: "Builder/WidgetEditor",
   args: { bindingsLocked: false, onSave: fn(), onCancel: fn() },
@@ -30,21 +35,24 @@ type Story = StoryObj<typeof meta>;
 
 /** Prefilled from the cell: the port path, the default write-back (not a row of its own), the label. */
 export const Prefilled: Story = {
-  play: async ({ canvas }) => {
-    await expect(portInput(canvas)).toHaveValue("demo.count");
-    await expect(canvas.getByTestId("reaction-incremented-default")).toHaveAttribute("data-path", "demo.count");
-    await expect(canvas.queryByTestId("reaction-incremented-set")).toBeNull();
-    await expect(canvas.getByTestId("setting-label")).toHaveValue("Hits");
+  play: async ({ userEvent }) => {
+    await goTo(userEvent, "inputs");
+    await expect(portInput()).toHaveValue("demo.count");
+    await goTo(userEvent, "events");
+    await expect(screen.getByTestId("reaction-incremented-default")).toHaveAttribute("data-path", "demo.count");
+    await expect(screen.queryByTestId("reaction-incremented-set")).toBeNull();
+    await goTo(userEvent, "settings");
+    await expect(screen.getByTestId("setting-label")).toHaveValue("Hits");
   },
 };
 
 /** A changed setting is what Save reports, for the cell being edited. */
 export const SavesTheChange: Story = {
-  play: async ({ canvas, userEvent, args }) => {
-    const label = canvas.getByTestId("setting-label");
+  play: async ({ userEvent, args }) => {
+    const label = screen.getByTestId("setting-label");
     await userEvent.clear(label);
     await userEvent.type(label, "Total");
-    await userEvent.click(canvas.getByRole("button", { name: "Save widget" }));
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
     await expect(args.onSave).toHaveBeenCalledWith(
       expect.objectContaining({ key: "custom-1" }),
       expect.objectContaining({ inputs: { value: "demo.count" } }),
@@ -58,10 +66,13 @@ export const SavesTheChange: Story = {
 /** A user's own view: settings only — inputs and reactions are read-only, and the form says so. */
 export const BindingsLocked: Story = {
   args: { bindingsLocked: true },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByTestId("bindings-locked")).toBeVisible();
-    await expect(portInput(canvas)).toBeDisabled();
-    await expect(canvas.getByTestId("reaction-incremented-add")).toBeDisabled();
-    await expect(canvas.getByTestId("setting-label")).toBeEnabled();
+  play: async ({ userEvent }) => {
+    await goTo(userEvent, "inputs");
+    await expect(screen.getByTestId("bindings-locked")).toBeVisible();
+    await expect(portInput()).toBeDisabled();
+    await goTo(userEvent, "events");
+    await expect(screen.getByTestId("reaction-incremented-add")).toBeDisabled();
+    await goTo(userEvent, "settings");
+    await expect(screen.getByTestId("setting-label")).toBeEnabled();
   },
 };

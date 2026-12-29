@@ -19,6 +19,7 @@ export const collapseContract = defineContract({
       .default([{ key: "first", label: "First", open: true }])
       .describe("The panels, each with its layout; `open` ones start unfolded"),
   }),
+  asksFirst: { settings: ["panels"] },
   contains: ["panels"],
   preview: {
     viewModel: {

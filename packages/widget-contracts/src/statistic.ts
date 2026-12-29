@@ -26,6 +26,7 @@ export const statisticContract = defineContract({
     suffix: z.string().optional().describe("Shown after the number (a unit)"),
     precision: z.number().int().min(0).max(6).optional().describe("Decimal places; the number's own when absent"),
   }),
+  asksFirst: { settings: ["title"], inputs: ["value"] },
   preview: {
     seed: { preview: { total: 1128 } },
     viewModel: { inputs: { value: "preview.total" }, title: "Active runs" },

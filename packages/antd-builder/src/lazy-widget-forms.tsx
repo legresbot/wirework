@@ -5,7 +5,7 @@
  * host without the bar gets it with the first form it renders; until then, and when it does not arrive, the place of
  * the form says so.
  */
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type FocusEventHandler, type ReactNode } from "react";
 import { lazyComponent, loadingOf } from "@wirework/react";
 import { useFocusBack } from "./use-pick-focus";
 import type { WidgetBuilderProps } from "./widget-builder";
@@ -21,12 +21,22 @@ const LateBuilder = lazyComponent<WidgetBuilderProps>(
 const LateEditor = lazyComponent<WidgetEditorProps>(async () => ({ default: (await forms()).WidgetEditor }), options);
 
 /** The place of a form. "Load again" goes when it is pressed: the keyboard stays here, and so is in the form when that comes. */
-function Place({ of, ref, children }: { of: unknown; ref: RefObject<HTMLDivElement | null>; children: ReactNode }) {
+function Place({
+  of,
+  onFocus,
+  children,
+}: {
+  of: unknown;
+  onFocus?: FocusEventHandler | undefined;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
   const loading = loadingOf(of);
   return (
     <div
       ref={ref}
       tabIndex={-1}
+      onFocus={onFocus}
       onClickCapture={() => {
         if (loading?.snapshot().status === "failed") ref.current?.focus();
       }}
@@ -36,11 +46,14 @@ function Place({ of, ref, children }: { of: unknown; ref: RefObject<HTMLDivEleme
   );
 }
 
-/** Add a widget: widget-builder.tsx. */
+/** Add a widget: widget-builder.tsx. As a dialog it has no place before it is asked for: nothing says that it loads. */
 export function WidgetBuilder(props: WidgetBuilderProps) {
-  const place = useRef<HTMLDivElement>(null);
+  const [isAsked, setAsked] = useState(false);
+  // State derived from a changed prop, set during render as React has it: once there it stays, to say what was added.
+  if (props.asked !== undefined && !isAsked) setAsked(true);
+  if (props.onClose !== undefined && !isAsked) return null;
   return (
-    <Place of={LateBuilder} ref={place}>
+    <Place of={LateBuilder}>
       <LateBuilder {...props} />
     </Place>
   );
@@ -48,9 +61,9 @@ export function WidgetBuilder(props: WidgetBuilderProps) {
 
 /** Set up a widget of the page: widget-editor.tsx. The button that opened it gets the keyboard back, however late the form came. */
 export function WidgetEditor(props: WidgetEditorProps) {
-  const place = useFocusBack();
+  const onFocus = useFocusBack();
   return (
-    <Place of={LateEditor} ref={place}>
+    <Place of={LateEditor} onFocus={onFocus}>
       <LateEditor {...props} />
     </Place>
   );

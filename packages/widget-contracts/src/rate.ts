@@ -31,6 +31,7 @@ export const rateContract = defineContract({
     allowHalf: z.boolean().default(false).describe("Let the user pick half a star"),
     allowClear: z.boolean().default(true).describe("Picking the chosen star again clears the score"),
   }),
+  asksFirst: { settings: ["label"], inputs: ["value"] },
   preview: {
     seed: { preview: { stars: 4 } },
     viewModel: { inputs: { value: "preview.stars" }, label: "Quality" },

@@ -13,10 +13,12 @@ import { WidgetErrorBoundary } from "./WidgetErrorBoundary";
 
 export interface WidgetPreviewProps extends WidgetPreviewSpec {
   definition: AnyWidgetDefinition;
-  /** Frame size in px (the widget renders at 1/scale and is scaled down into it). */
-  width?: number;
+  /** Frame size in px (the widget renders at 1/scale and is scaled down into it); `"fill"`: as wide as the place it is in. */
+  width?: number | "fill";
   height?: number;
   scale?: number;
+  /** As high as the widget is, up to `height`: a line of text takes a line. */
+  grows?: boolean;
 }
 
 export function WidgetPreview({
@@ -26,21 +28,21 @@ export function WidgetPreview({
   width = 240,
   height = 110,
   scale = 0.7,
+  grows = false,
 }: WidgetPreviewProps) {
   const { parsed, emit, readable } = useWidgetPreview(definition, { seed, viewModel });
   const Widget = definition.component as ComponentType<WidgetProps>;
+  const [frame, inside] = width === "fill" ? ["100%", `${100 / scale}%`] : [width, width / scale];
+  // A transform draws small and still takes the full room: what grows is zoomed, so that the frame can go by it.
+  const [outer, inner] = grows
+    ? [{ width: frame, maxHeight: height }, { zoom: scale }]
+    : [
+        { width: frame, height },
+        { transform: `scale(${scale})`, width: inside, height: height / scale },
+      ];
   return (
-    <div
-      className="ww-preview"
-      data-testid="widget-preview"
-      data-widget={definition.type}
-      style={{ width, height }}
-      inert
-    >
-      <div
-        className="ww-preview-scale"
-        style={{ transform: `scale(${scale})`, width: width / scale, height: height / scale }}
-      >
+    <div className="ww-preview" data-testid="widget-preview" data-widget={definition.type} style={outer} inert>
+      <div className="ww-preview-scale" style={inner}>
         {parsed.problem !== undefined ? (
           <div className="ww-preview-empty" title={parsed.problem}>
             no preview

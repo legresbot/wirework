@@ -13,6 +13,7 @@ import { message, Modal, type MenuProps, type ModalFuncProps } from "antd";
 import { freeTemplateName, roleOf } from "@wirework/builder";
 import type { PageStructureState, PageToolbarState, PageViewChoice, PageViewsState } from "@wirework/builder";
 import { counted, filled, originalTexts, viewTitle, type CustomizeTexts } from "./customize-texts";
+import type { Beside } from "@wirework/react";
 import type { CustomizeSession } from "./edit-strip";
 import {
   discardQuestion,
@@ -131,6 +132,8 @@ export interface CustomizeUi {
    * page itself: on at once.
    */
   leaveStructure: (then?: () => void) => void;
+  /** Where a dialog that a button of the strip opens stands: at the button, and under all of the strip, however many lines it has. */
+  underStrip: (button: HTMLElement) => Beside;
   /** Ask for the name of a copy of the shown view, offering one made from what the view is called on screen. */
   saveAs: () => void;
   /** What a new view, saved or imported, will mean for whom it is made. */
@@ -192,10 +195,18 @@ function useStepping(history: EditHistory | undefined) {
   return { undo, redo, undoId, redoId };
 }
 
-/** Whether the focus went with its button — or is still in a dialog that was just answered, or on the entry of the menu it came from. */
+/** The dialog a new widget is set up in. */
+const NEW_WIDGET = '[role="dialog"][data-testid="widget-builder"]';
+
+/**
+ * Whether the focus went with its button — or is still in a question that was just answered, or on the entry of the menu
+ * it came from. The dialog of a widget is none: there somebody is at work.
+ */
 function focusLost(): boolean {
   const focused = document.activeElement;
-  return focused === null || focused === document.body || focused.closest("[role=dialog], [role=menuitem]") !== null;
+  return (
+    focused === null || focused === document.body || focused.closest('[aria-modal="true"], [role="menuitem"]') !== null
+  );
 }
 
 /** The focus to the first of these buttons that takes it: one that is there and not locked. */
@@ -351,10 +362,22 @@ export function useCustomizeUi(
         okText: labels.unplacedOk,
         cancelText: labels.keepEditing,
         onOk: action,
-        ...whenKept(dialogClosed),
+        ...whenKept(() => {
+          // Back to what is being set up, for that is what it was about.
+          if (focusLost()) document.querySelector<HTMLElement>(NEW_WIDGET)?.focus();
+          dialogClosed();
+        }),
       });
     },
     [unplaced, modal, labels, dialogClosed],
+  );
+  const underStrip = useCallback(
+    (button: HTMLElement): Beside => {
+      const { left, right, top, bottom } = button.getBoundingClientRect();
+      const strip = document.getElementById(bannerId)?.getBoundingClientRect();
+      return { left, right, top, bottom: Math.max(bottom, strip?.bottom ?? bottom) };
+    },
+    [bannerId],
   );
   const formLost = structure?.formLost;
   const { closingForm, leavingText } = useTextGuard({ modal, structure, cells: session?.cells, cellTitle, texts });
@@ -378,7 +401,8 @@ export function useCustomizeUi(
     heldSaid.current = held;
     if (held?.because === "text") void toast.error({ content: labels.textHolds, className: TOAST });
     if (held?.because === "form-lost") closingForm(held.goOn);
-  }, [held, toast, labels, closingForm]);
+    if (held?.because === "unplaced") leavingOut(held.goOn);
+  }, [held, toast, labels, closingForm, leavingOut]);
   // The widget one was inside of is not on the page any more: one is led up, and told.
   const to = toolbar.crumbs.at(-1)?.label ?? "";
   const goneSaid = useRef(gone);
@@ -522,6 +546,7 @@ export function useCustomizeUi(
     savingEdit,
     save,
     leaveStructure,
+    underStrip,
     saveAs,
     newView,
     settled,

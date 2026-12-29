@@ -27,5 +27,6 @@ export const labelContract = defineContract({
     text: z.string().describe("Text to display (used when no text input is bound)"),
     tone: z.enum(LABEL_TONES).default("default").describe("Semantic colour role"),
   }),
+  asksFirst: { settings: ["text"] },
   preview: { viewModel: { text: "Sample text", tone: "accent" } },
 });

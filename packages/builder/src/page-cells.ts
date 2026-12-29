@@ -14,6 +14,7 @@ import type {
   AnyLayoutEngine,
   CellBase,
   CellSize,
+  NewCellPlace,
   PageViewModel,
   WidgetBindings,
   WidgetDefinition,
@@ -75,9 +76,12 @@ export function newWidget(
   };
 }
 
-/** The new widget placed: its cell appended to the shown layout, its template under the builder's group. A layout that is gone takes neither. */
-export const placeWidgetOp = (ctx: EditContext, { cell, size, template }: NewWidget): Op => {
-  const place = pageOp(ctx, (engine, shown) => engine.appendCell(shown, cell, size));
+/**
+ * The new widget placed: its cell in the shown layout — at the place asked for, if any —, its template under the
+ * builder's group. A layout that is gone takes neither.
+ */
+export const placeWidgetOp = (ctx: EditContext, { cell, size, template }: NewWidget, at?: NewCellPlace): Op => {
+  const place = pageOp(ctx, (engine, shown) => engine.appendCell(shown, cell, size, at));
   return (source) => {
     const placed = place(source);
     return placed === source

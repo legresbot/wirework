@@ -37,6 +37,7 @@ export const documentContract = defineContract({
       .describe("The name of the file Download saves — a text file, ending .md or .txt"),
     contents: z.boolean().default(true).describe("List the text's sections above it, each a jump to it"),
   }),
+  asksFirst: { settings: ["label"], inputs: ["text"] },
   preview: {
     seed: { preview: { text: "# A title\n\nSome words, with `code` among them.\n\n- one\n- two" } },
     viewModel: { inputs: { text: "preview.text" }, label: "Document", contents: false },

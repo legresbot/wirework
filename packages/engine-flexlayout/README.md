@@ -10,7 +10,8 @@ layoutEngines.register(flexLayoutEngine); // page templates use engine: "flexlay
 ```
 
 The template holds the library's model document; a drag while editing
-reports the whole document as the change. Exports: `flexLayoutEngine`, the
+reports the whole document as the change. An added cell is a new tab of the
+first group of tabs, and `spotFor` says so. Exports: `flexLayoutEngine`, the
 template schema and its types, and the pure tree helpers it is built on —
 `emptyModel`, `addTab`, `removeTab`, `tabIds`, `reconcile`.
 

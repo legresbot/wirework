@@ -39,15 +39,15 @@ describe("widgetTitle and gapText — the words a person reads", () => {
   });
 
   it("says each gap of a form where to fill it, and the whole line only when there is one", () => {
-    expect(gapText({ kind: "input", name: "value" })).toBe("where “value” comes from (Data it reads)");
-    expect(gapText({ kind: "items", name: "tabs" })).toBe("named entries for “tabs”");
+    expect(gapText({ kind: "input", name: "value" })).toBe("where “Value” comes from (Data it shows)");
+    expect(gapText({ kind: "items", name: "tabs" })).toBe("a name for every entry of “Tabs”");
     expect(stillNeeded([])).toBeUndefined();
     expect(
       stillNeeded([
         { kind: "setting", name: "text" },
         { kind: "reaction", name: "refresh" },
       ]),
-    ).toBe("Still needed: the setting “text”, what happens on “refresh”.");
+    ).toBe("Still needed: “Text”, what happens when it asks to refresh.");
   });
 });
 

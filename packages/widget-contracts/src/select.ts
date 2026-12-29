@@ -60,6 +60,7 @@ export const selectContract = defineContract({
     options: choiceOptionsSchema.default(SAMPLE_OPTIONS).describe("Options while no options input is bound"),
     allowClear: z.boolean().default(true).describe("Let the user clear the choice"),
   }),
+  asksFirst: { settings: ["label"], inputs: ["options"] },
   preview: {
     seed: { preview: { choice: "two" } },
     viewModel: {

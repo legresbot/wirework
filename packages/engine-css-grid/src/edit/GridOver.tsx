@@ -90,6 +90,7 @@ export function GridOver({ view, cellById, renderChrome, itemStyle }: GridOverPr
   const { board, areas, tracks, placing, nameOf, offered, asked } = view;
   const { opened, byKeys, open, close } = view.opening;
   const { tokens, cellIds, emptyAreas } = board;
+  const { askNewInto, askNewAt } = areas;
   /** In the right half a list opens towards the left. */
   const isAtEnd = ({ c1 }: Span) => c1 >= board.width / 2;
   const actions = { onStart: areas.startMove, onTap: areas.tap, onNameKey: placing.onNameKey };
@@ -160,6 +161,7 @@ export function GridOver({ view, cellById, renderChrome, itemStyle }: GridOverPr
             end={isAtEnd(span)}
             takesFocus={byKeys}
             onPick={(cell) => areas.fillArea(id, cell)}
+            onNew={askNewInto && (() => askNewInto(id))}
             note={words.PICK.goOn}
           />
         ) : null}
@@ -185,6 +187,7 @@ export function GridOver({ view, cellById, renderChrome, itemStyle }: GridOverPr
             end={isAtEnd(asked)}
             takesFocus={byKeys}
             onPick={(cell) => areas.fillSlots(asked, cell)}
+            onNew={askNewAt && (() => askNewAt(asked))}
             onKeep={() => areas.keepSlots(asked)}
           />
         </div>

@@ -35,6 +35,7 @@ export const sliderContract = defineContract({
       showValue: z.boolean().default(true).describe("Show the number while moving"),
     })
     .refine((settings) => settings.min < settings.max, { message: "min must be below max", path: ["max"] }),
+  asksFirst: { settings: ["label"], inputs: ["value"] },
   preview: {
     seed: { preview: { volume: 40 } },
     viewModel: { inputs: { value: "preview.volume" }, label: "Volume" },

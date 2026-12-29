@@ -4,6 +4,7 @@
  */
 import { isPlainObject, storePathSchema } from "@wirework/schema";
 import type { AddLock, FormGap, LayoutLevel } from "@wirework/builder";
+import { eventTitle, fieldTitle, STEP_TITLES } from "./field-words";
 
 /**
  * The class every confirmation toast carries: a toast only TELLS — it has no control of its own —, so it lets the
@@ -71,24 +72,34 @@ export const DEFAULT_ADD_LOCK_TEXTS: Record<AddLock, string> = {
     "You see your own page — a new widget goes on the page everyone has. Choose “Everyone” under ⋯ → See the page as to add one.",
 };
 
+/** "When it is pressed" inside a sentence. */
+const asPart = (title: string): string => title.charAt(0).toLowerCase() + title.slice(1);
+
 /** One thing still needed, in words that point at where to do it. */
 export function gapText(gap: FormGap): string {
   switch (gap.kind) {
     case "setting":
-      return `the setting “${gap.name}”`;
+      return `“${fieldTitle(gap.name)}”`;
     case "items":
-      return `named entries for “${gap.name}”`;
+      return `a name for every entry of “${fieldTitle(gap.name)}”`;
     case "input":
-      return `where “${gap.name}” comes from (Data it reads)`;
+      return `where “${fieldTitle(gap.name)}” comes from (${STEP_TITLES.inputs})`;
     case "reaction":
-      return `what happens on “${gap.name}”`;
+      return `what happens ${asPart(eventTitle(gap.name))}`;
     case "action":
-      return `the details of the action called on “${gap.name}”`;
+      return `the details of the action that runs ${asPart(eventTitle(gap.name))}`;
     case "condition":
-      return "a condition that is not finished (Show when)";
+      return `a condition that is not finished (${STEP_TITLES.conditions})`;
   }
 }
 
-/** The whole line: "Still needed: the setting “text”, what happens on “refresh”." — undefined when nothing is. */
+/** The whole line: "Still needed: “Text”, what happens when it asks to refresh." — undefined when nothing is. */
 export const stillNeeded = (gaps: readonly FormGap[]): string | undefined =>
   gaps.length === 0 ? undefined : `Still needed: ${gaps.map(gapText).join(", ")}.`;
+
+/**
+ * Where a new widget goes, as the layout engine names the spot ("Empty area 2") — or, where it names none, that it goes
+ * to the end, of the page or of what is inside a widget. One that was not asked for at a place can still be dragged to another.
+ */
+export const placeText = (spot: string | undefined, isAskedFor: boolean): string =>
+  `Goes ${spot === undefined ? "to the end" : `into ${spot}`}.${isAskedFor ? "" : " Drag it where you want it."}`;

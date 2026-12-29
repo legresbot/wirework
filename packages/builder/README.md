@@ -216,6 +216,14 @@ are kept.
   `titleOf` (`TitleOf`) is the UI's name for a widget — the palette shows
   it and the search matches it; this package makes no words, so the type
   itself by default.
+- `useWidgetSteps` — the same form in steps, for a dialog: `first`, the one or
+  two fields that make the widget useful (its `asksFirst`) and whatever it
+  cannot do without, then its four parts, each with how much of it is set and
+  whether something in it is still needed. `catalogOf` is the choice before
+  it: the few widgets most pages need, the others in groups by what they are
+  for, and what a typed word finds, the best match first. `livePreview` is the
+  picture of the form as it stands (`WidgetPreview` of `@wirework/react` draws
+  it). The groups and the steps are names: the words are the UI's.
 - `useWidgetSearch`, `usePalettePress` — the palette's search and card
   presses; `browse` opens the whole catalog whatever was typed (a "Change"
   button), and a pick (`picked`) clears the search and CLOSES the catalog at
@@ -235,7 +243,10 @@ are kept.
   (`placeCell` of the engine, appended without it), `goesForGood(id)` says
   that one cannot be shown again once it is out and saved — of one that is out
   already, that no version of the page has it —, `placeWidget` adds a
-  widget as a change of the session. A new widget never gets an id that the
+  widget as a change of the session, at the place somebody pointed at when
+  there is one (its last argument, from `PageView`'s `onNewWidget`);
+  `spotFor(place)` says beforehand where that will be, in the layout engine's
+  words. A new widget never gets an id that the
   saved page has, on any level, or that the session has given; nor does the
   container of `wrapCell`. An id it gave that somebody else saved a widget
   under meanwhile stays theirs: the added widget is saved under a free one
@@ -343,7 +354,8 @@ are kept.
   `addAt` (`useBuilder`'s `at`). A move keeps the edit: what is typed in a form
   or changed in the text comes along. When it cannot, nothing moves, `goTo`
   answers `"invalid"` and `held` says why (`HeldMove`) — give it to
-  `usePageToolbar`. A host in which each layout is an edit of its own gives its
+  `usePageToolbar`. Where something would be lost (`form-lost`, and `unplaced`:
+  a new widget is set up and not added) it has a `goOn`, for after the question. A host in which each layout is an edit of its own gives its
   Save page as `save` in place of `session`: every move saves first, moves
   nowhere when that was refused or invalid, and is to be asked about before
   (antd-builder's `useSaveGuard`). Widgets are added inside a container on the

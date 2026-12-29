@@ -6,7 +6,8 @@
  * `ResizeObserver` its text areas measure themselves with, which observes
  * nothing — and CodeMirror the places of a stretch of text it measures its
  * lines by, of which there are none — and an element's way into sight, where
- * nothing is out of it.
+ * nothing is out of it — and whether an element is seen at all, which is a
+ * matter of `display` here.
  */
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
@@ -33,6 +34,14 @@ class IdleResizeObserver {
 Object.defineProperty(window, "ResizeObserver", { writable: true, value: IdleResizeObserver });
 Object.defineProperty(Range.prototype, "getClientRects", { writable: true, value: () => [] });
 Object.defineProperty(Element.prototype, "scrollIntoView", { writable: true, value: idle });
+Object.defineProperty(Element.prototype, "checkVisibility", {
+  writable: true,
+  value: function isSeen(this: Element): boolean {
+    return (
+      getComputedStyle(this).display !== "none" && (this.parentElement === null || isSeen.call(this.parentElement))
+    );
+  },
+});
 
 Object.defineProperty(window, "matchMedia", {
   writable: true,

@@ -18,4 +18,5 @@ export const statusBadgeContract = defineContract({
   settings: z.object({
     prefix: z.string().default("").describe("Text shown before the status"),
   }),
+  asksFirst: { settings: ["prefix"], inputs: ["state"] },
 });

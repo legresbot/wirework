@@ -203,7 +203,7 @@ check. The store holds live data.
 
 ### Builder
 
-The form has a section "Show when" under the reactions.
+The form has a part "When it shows" after the reactions.
 
 - Each row has "when" or "unless", a path, a check and a field for its
   value. The check's own validator decides which field that is. Under

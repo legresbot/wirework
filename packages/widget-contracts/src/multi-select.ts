@@ -51,6 +51,7 @@ export const multiSelectContract = defineContract({
     options: choiceOptionsSchema.default(SAMPLE_OPTIONS).describe("Options while no options input is bound"),
     collapseTags: z.boolean().default(true).describe("Collapse chosen values that do not fit into +N"),
   }),
+  asksFirst: { settings: ["label"], inputs: ["options"] },
   preview: {
     seed: { preview: { choices: ["one", "three"] } },
     viewModel: {

@@ -39,6 +39,7 @@ import {
 import { SaveButton } from "./save-button";
 import type { CustomizeUi, EditHistory } from "./use-customize-ui";
 import type { CellTitle } from "./widget-words";
+import type { WidgetAsked } from "./use-add-dialog";
 
 /** What the open edit takes back, hides and shows again, and takes along from an open form: what `usePageEditing` returns. */
 export type CustomizeSession = Pick<
@@ -54,7 +55,7 @@ export interface EditStripProps {
   structure: PageStructureState | undefined;
   session: CustomizeSession | undefined;
   history: EditHistory | undefined;
-  onAddWidget: (() => void) | undefined;
+  onAddWidget: ((asked: WidgetAsked) => void) | undefined;
   cellTitle: CellTitle;
   /** What a page of the application is called, by its name in the view models. */
   pageTitle: ((page: string) => string | undefined) | undefined;
@@ -255,7 +256,13 @@ export function EditStrip({
         )}
         {engine}
         {onAddWidget === undefined ? null : (
-          <Button icon={<PlusOutlined />} data-testid="page-add-widget" onClick={() => ui.leaveStructure(onAddWidget)}>
+          <Button
+            icon={<PlusOutlined />}
+            data-testid="page-add-widget"
+            onClick={({ currentTarget: opener }) =>
+              ui.leaveStructure(() => onAddWidget({ opener, beside: ui.underStrip(opener) }))
+            }
+          >
             {labels.addWidget}
           </Button>
         )}

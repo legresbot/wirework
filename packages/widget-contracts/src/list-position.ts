@@ -141,6 +141,7 @@ export const listPositionContract = defineContract({
         'With mode pages, offer a "Go to" field: a page number typed and entered is where the list goes, however far it is',
       ),
   }),
+  asksFirst: { inputs: ["position", "total"] },
   preview: {
     seed: { preview: { position: 400, visible: 25, total: 2000 } },
     viewModel: {

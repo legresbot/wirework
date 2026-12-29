@@ -48,7 +48,7 @@ import {
   type SaveTrees,
 } from "@wirework/builder";
 import { DEMO_ROLES, samplePeople, type DemoRole } from "@wirework/view-data-models-examples";
-import { AI_HAND_BACK, cellTitle, levelTitle, type CellTitle } from "@wirework/antd-builder";
+import { AI_HAND_BACK, cellTitle, levelTitle, type CellTitle, type WidgetAsked } from "@wirework/antd-builder";
 import { RECIPES, applicationCatalog } from "../ai/application";
 import type { PageVisit, Playground } from "../host/boot";
 import { PAGE_ROUTES, pageTitle } from "../host/routes";
@@ -405,23 +405,25 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
    * `usePageEditing`): nobody has it before Save, Undo takes it back and
    * Discard drops it with the rest — the page loads again so that the new
    * widget asks for its data. The engine of an empty layout, chosen during
-   * an edit, waits for Save the same way. The form that places one comes when it
-   * is asked for ("Add a widget" in the strip), and goes with the session.
+   * an edit, waits for Save the same way. It is asked for in the strip ("Add a widget"), or at a place of the page
+   * ("A new widget…"), and then goes exactly there; the dialog that sets it up goes with the session.
    */
   const mayAdd = takesWidgets && (!inApplication || (editing.editing && isAdmin));
-  /** The press on "Add a widget", a new object each time. */
-  const [asked, setAsked] = useState<object | undefined>(undefined);
-  if (asked !== undefined && !editing.editing) setAsked(undefined);
-  const askToAdd = useCallback(() => setAsked({}), []);
-  const adding = mayAdd && (!inApplication || asked !== undefined);
+  /** What a widget was asked for with, a new object each time; without a place: in the strip. A place is one of the layout shown. */
+  const [asking, setAsking] = useState<{ at: string | undefined; asked: WidgetAsked } | undefined>(undefined);
+  const asked = editing.editing && mayAdd && asking?.at === at ? asking?.asked : undefined;
+  if (asking !== undefined && asked === undefined) setAsking(undefined);
+  const askToAdd = useCallback((wanted: WidgetAsked) => setAsking({ at, asked: wanted }), [at]);
+  const stopAdding = useCallback(() => setAsking(undefined), []);
   const { placeWidget: placeInSession, chooseEngine: chooseInSession } = editing;
   const addWidget = useCallback<typeof placeWidget>(
     (...placed) => {
       if (!inApplication) return placeWidget(...placed);
-      if (placeInSession(...placed) === undefined) return false;
+      const [widget, bindings, settings] = placed;
+      if (placeInSession(widget, bindings, settings, asked?.place) === undefined) return false;
       loadAgain();
     },
-    [inApplication, placeWidget, placeInSession, loadAgain],
+    [inApplication, placeWidget, placeInSession, asked, loadAgain],
   );
   const { changed: textChanged, undo: dropText } = structure;
   const setEngine = useCallback<typeof chooseEngine>(
@@ -586,10 +588,13 @@ export function usePlayground(playground: Playground, visit: PageVisit) {
     people,
     person,
     signInAs,
-    adding,
-    /** "Add a widget" in the strip of an open edit: for who may add one there; and the press that asked for the form. */
+    adding: mayAdd,
+    /** "Add a widget" in the strip of an open edit and "A new widget…" at a place of the page: for who may add one there. */
     askToAdd: inApplication && mayAdd ? askToAdd : undefined,
     asked,
+    /** There the widget is set up in a dialog, which closes; the builder's page keeps its card. */
+    stopAdding: inApplication ? stopAdding : undefined,
+    spot: editing.spotFor(asked?.place),
     addLock,
     addWidget,
     /** There the form goes with the edit, so a widget set up in it is one of the edit's changes; the builder's page keeps it. */

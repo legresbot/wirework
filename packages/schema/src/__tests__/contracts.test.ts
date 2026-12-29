@@ -171,6 +171,23 @@ describe("defineContract", () => {
     expect(settingFields(contract.viewModel).map((field) => field.name)).toEqual(["min", "max"]);
     expect(validatorKeys(contract.viewModel)).toEqual(["inputs", "on", "when", "appear", "disappear", "min", "max"]);
   });
+
+  it("keeps what is asked first, and knows a name the contract does not declare when it is compiled", () => {
+    const settings = z.object({ tone: z.string().optional() });
+    const contract = defineContract({
+      kind: "asking",
+      io,
+      events,
+      settings,
+      asksFirst: { settings: ["tone"], inputs: ["value"], events: ["changed"] },
+    });
+    expect(contract.asksFirst).toEqual({ settings: ["tone"], inputs: ["value"], events: ["changed"] });
+    expect(defineContract({ kind: "silent", io, events, settings })).not.toHaveProperty("asksFirst");
+    // @ts-expect-error — a setting this contract does not have
+    defineContract({ kind: "odd", io, events, settings, asksFirst: { settings: ["tune"] } });
+    // @ts-expect-error — an event this contract does not have
+    defineContract({ kind: "odd", io, events, settings, asksFirst: { events: ["pressed"] } });
+  });
 });
 
 describe("pageBindingsSchema", () => {

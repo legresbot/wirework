@@ -3,7 +3,8 @@
  * engine makes about ANY template, checked from its own empty template:
  *  - `empty()` is a valid template with no cells and no warnings;
  *  - `appendCell` keeps the cell's identity and binding, in order, and the
- *    result is still valid;
+ *    result is still valid; a place it does not know — another engine's, one
+ *    of yesterday's page — loses neither the new cell nor one that is there;
  *  - `removeCell` removes exactly that cell, and ignores an unknown id;
  *  - `placeCell`, where an engine has it, puts a removed cell back exactly
  *    where the other layout has it, and ignores one that is not there;
@@ -57,6 +58,12 @@ export function layoutEngineProblems(engine: AnyLayoutEngine): string[] {
       JSON.stringify(engine.cells(withBoth).map(binding)) === JSON.stringify(SAMPLE_CELLS),
       "appendCell: cells() does not list the appended cells, in order, with their id, widget, model and template",
     );
+
+    const strange = pure(withFirst, "appendCell", () =>
+      engine.appendCell(withFirst, SAMPLE_CELLS[1], "default", { "nobody-knows": "this place" }),
+    );
+    valid(strange, "appendCell at a place it does not know");
+    expect(engine.cells(strange).length === 2, "appendCell: a place it does not know changed what is added");
 
     const removed = pure(withBoth, "removeCell", () => engine.removeCell(withBoth, "first"));
     valid(removed, "removeCell");

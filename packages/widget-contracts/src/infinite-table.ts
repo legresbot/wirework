@@ -229,6 +229,7 @@ export const infiniteTableContract = defineContract({
     },
   },
   settings: z.object(infiniteTableSettings),
+  asksFirst: { settings: ["title"], inputs: ["rows"] },
   preview: {
     seed: {
       preview: {
