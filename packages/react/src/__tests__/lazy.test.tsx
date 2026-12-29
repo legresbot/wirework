@@ -28,6 +28,7 @@ import { lazyComponent, loadingOf } from "../lazy";
 import { NestedLayout } from "../NestedLayout";
 import { PageView, type PageViewProps } from "../PageView";
 import { preloadPage } from "../usePreload";
+import { WidgetPreview } from "../WidgetPreview";
 import { cell, echo, layoutEngines, listEngine, registryWith, viewModels, type ListTemplate } from "./fixtures";
 
 function Heavy() {
@@ -157,6 +158,26 @@ describe("a lazy widget", () => {
     await arrive();
     expect(screen.getByTestId("heavy")).toBeTruthy();
     expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it("regression: is not asked for again by a preview, which is mounted anew with every letter typed beside it", async () => {
+    const { load, fail } = loader<WidgetProps>(Heavy);
+    const onError = vi.fn();
+    const definition = heavy(load);
+    renderPage(definition, { onError });
+    await fail();
+    const { rerender } = render(<WidgetPreview key="d" definition={definition} />);
+    rerender(<WidgetPreview key="de" definition={definition} />);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByTestId("widget-error")).toHaveLength(2);
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it("is asked for by a preview that is the first to show it", async () => {
+    const { load, arrive } = loader<WidgetProps>(Heavy);
+    render(<WidgetPreview definition={heavy(load)} />);
+    await arrive();
+    expect(screen.getByTestId("heavy")).toBeTruthy();
   });
 
   it("is not asked for while a condition hides it, and is when it shows", async () => {

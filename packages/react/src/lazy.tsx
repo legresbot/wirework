@@ -12,7 +12,15 @@
  * however many cells show the component, and may be asked for ahead of the
  * first render (`preload`, usePreload.ts).
  */
-import { useEffect, useRef, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 
 /** What `import("./file")` gives: a module whose default export is the component. */
 export type ComponentLoader<P> = () => Promise<{ default: ComponentType<P> }>;
@@ -54,6 +62,12 @@ export interface Loading<P = never> {
 }
 
 const LOADING = Symbol.for("wirework.loading");
+
+/**
+ * Whether what is shown here asks again by itself for code that did not arrive. A preview does not: it is mounted anew
+ * with every letter typed beside it, and each time every cell of the page with that widget would load and fail again.
+ */
+export const AsksAgain = createContext(true);
 
 export type LazyComponent<P> = ComponentType<P> & { [LOADING]: Loading<P> };
 
@@ -101,10 +115,11 @@ function lazily<P extends object>(load: ComponentLoader<P>, stand: Stand<P>): La
     const loaded = useSyncExternalStore(loading.subscribe, loading.snapshot, loading.snapshot);
     // Shown without anybody having asked ahead (a preview, a widget that just appeared): ask now. Shown AGAIN after its
     // code did not arrive — the person left the page and came back —: ask again, without a press.
+    const asksAgain = useContext(AsksAgain);
     useEffect(() => {
       loading.preload();
-      loading.retry();
-    }, []);
+      if (asksAgain) loading.retry();
+    }, [asksAgain]);
     if (loaded.status === "ready") {
       const Component = loaded.component;
       return <Component {...props} />;

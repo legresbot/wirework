@@ -135,7 +135,8 @@ describe("a cell that arrived", () => {
     expect(marked()).toEqual(["a"]);
   });
 
-  it("is led to once the library that lays the page out is there, however late that is", async () => {
+  /** The page's engine with its library on its way until the test says. */
+  const lateLibrary = () => {
     const { renderer, ...rules } = listEngine;
     let arrive: () => void = () => undefined;
     const library = new Promise<{ default: typeof renderer }>((resolve) => {
@@ -143,15 +144,54 @@ describe("a cell that arrived", () => {
     });
     const late = createLayoutEngines();
     late.register(defineLayoutEngine({ ...rules, load: () => library }));
+    return { late, arrive: () => act(async () => arrive()) };
+  };
+
+  it("is led to once the library that lays the page out is there, however late that is", async () => {
+    const { late, arrive } = lateLibrary();
     // Every frame at once: whoever counted them would have given up long before the library comes.
     vi.stubGlobal("requestAnimationFrame", (next: FrameRequestCallback) => setTimeout(() => next(0), 0));
     render(<Host ids={["a", "b"]} layoutEngines={late} arrived={{ cellId: "b" }} />);
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(scrolled).not.toHaveBeenCalled();
 
-    await act(async () => arrive());
+    await arrive();
     await waitFor(() => expect(marked()).toEqual(["b"]));
     expect(focused()).toBe("cell-edit b");
+  });
+
+  it("regression: is only marked when the library comes while the person is in a dialog or a field by then", async () => {
+    const { late, arrive } = lateLibrary();
+    render(
+      <>
+        <Host ids={["a", "b"]} layoutEngines={late} arrived={{ cellId: "b" }} />
+        <div role="dialog">
+          <button data-testid="in-dialog" />
+        </div>
+      </>,
+    );
+    screen.getByTestId("in-dialog").focus();
+    await arrive();
+    await waitFor(() => expect(marked()).toEqual(["b"]));
+    expect(focused()).toBe("in-dialog");
+    expect(scrolled).not.toHaveBeenCalled();
+  });
+
+  it("is led to when the focus is still where it was as the cell was added, in the dialog that closes", async () => {
+    const { late, arrive } = lateLibrary();
+    const page = (arrived?: { cellId: string }) => (
+      <>
+        <Host ids={["a", "b"]} layoutEngines={late} arrived={arrived} />
+        <div role="dialog">
+          <button data-testid="in-dialog" />
+        </div>
+      </>
+    );
+    const { rerender } = render(page());
+    screen.getByTestId("in-dialog").focus();
+    rerender(page({ cellId: "b" }));
+    await arrive();
+    await waitFor(() => expect(focused()).toBe("cell-edit b"));
   });
 
   it("takes no focus while the page is out of reach: its text is in its place", async () => {

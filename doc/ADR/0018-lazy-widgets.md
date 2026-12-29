@@ -159,11 +159,13 @@ What a page does then:
   cell, nothing shows for the first 200 ms.
 - The widgets are not there yet, so a table asks for its data only then.
 - An edit may begin before the library is there. A widget added meanwhile
-  gets its block, and is led to once it stands.
+  gets its block, and is led to once it stands. A person who is in a dialog
+  or a field by then stays there: the widget is only marked.
 - A library that does not arrive is said in one sentence, with "Load
   again". The rest of the application works, the host hears it through
   `onError`, and opening the page again asks for it again — a lazy
-  widget's code too. A file that a new version replaced never comes: the
+  widget's code too, but not a builder's preview of it, which is mounted
+  anew with every letter. A file that a new version replaced never comes: the
   sentence ends with the advice to reload the page.
 - A card with a layout of its own does the same inside the card. It asks
   when it is mounted.

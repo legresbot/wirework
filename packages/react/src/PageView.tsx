@@ -186,7 +186,7 @@ export function PageView({
   const root = useRef<HTMLDivElement>(null);
   const removeCell = useRemovalFocus(root, planned, onRemoveCell);
   // No cell stands anywhere before the engine's library is there, however long that takes: led to it then.
-  useArrival(root, editable && !loading ? arrived : undefined);
+  useArrival(root, editable ? arrived : undefined, loading);
   const { cells, cellById, titleOf, renderCell, renderChrome, scope } = usePageRenderers({
     plan,
     viewModels,
