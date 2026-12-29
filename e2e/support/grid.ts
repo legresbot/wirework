@@ -67,8 +67,8 @@ export async function dragBetween(page: Page, from: Locator, to: Locator) {
 
 /**
  * Grab `from` at its centre and release with the POINTER over the centre
- * of `to` — for a drop the slot under the pointer decides (css-grid), where
- * a wide handle's preserved offset would carry the pointer past the slot.
+ * of `to` — for a drop where the strip under the pointer decides (flex rows),
+ * and a wide handle's preserved offset would carry the pointer past it.
  */
 export async function dragOnto(page: Page, from: Locator, to: Locator) {
   await dragToPart(page, from, to, 0.5, 0.5);

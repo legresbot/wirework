@@ -1,26 +1,23 @@
-/** The picture's arithmetic: spans, the rectangle rule on the shapes that bite, a drop placed or refused, the grid grown and shrunk, track sizes. */
+/** The picture: spans, the rectangle rule on the shapes that bite, a rectangle placed or claimed, a row opened, the empty areas, track sizes. */
 import { describe, expect, it } from "vitest";
 import {
   claimed,
   cleared,
-  dropped,
+  emptyAreasOf,
   grownTo,
   holderIn,
   isDrawable,
   isRectangle,
   isTrackSize,
+  openedAt,
   placed,
-  resizedSpan,
-  slotNames,
+  rowsOnlyOf,
   spanOf,
   spanText,
+  spelledOut,
   swapped,
   tokensOf,
-  trackParts,
   unplaced,
-  withSlot,
-  withoutColumn,
-  withoutRow,
 } from "../areas";
 
 const T = tokensOf(["a a b", "c d e", "f f f"]);
@@ -47,7 +44,7 @@ describe("spans", () => {
   });
 });
 
-describe("a drop", () => {
+describe("a rectangle placed", () => {
   it("places the rectangle, empties the cell's old slots and grows the grid to hold it", () => {
     expect(placed(T, "b", { r1: 1, c1: 2, r2: 1, c2: 2 })).toEqual(tokensOf(["a a .", "c d b", "f f f"]));
     expect(placed(T, "e", { r1: 0, c1: 3, r2: 0, c2: 3 })).toEqual(tokensOf(["a a b e", "c d . .", "f f f ."]));
@@ -62,49 +59,14 @@ describe("a drop", () => {
     expect(holderIn(T, "a", { r1: 0, c1: 3, r2: 0, c2: 4 })).toBeUndefined();
   });
 
-  it("onto another widget swaps the two places, whatever their sizes", () => {
-    expect(dropped(T, "b", { row: 0, column: 0 })).toEqual(tokensOf(["b b a", "c d e", "f f f"]));
-    expect(dropped(T, "c", { row: 2, column: 1 })).toEqual(tokensOf(["a a b", "f d e", "c c c"]));
+  it("exchanges two rectangles, whatever their sizes, and clears one", () => {
     expect(swapped(T, "a", "f")).toEqual(tokensOf(["f f b", "c d e", "a a a"]));
-  });
-
-  it("onto a free slot keeps the cell's size where it fits, and takes the one slot where it does not", () => {
-    const G = tokensOf(["a a .", ". . .", "b . ."]);
-    // Grabbed by its second slot and let go over row 2 column 3: the rectangle stays under the pointer.
-    expect(dropped(G, "a", { row: 1, column: 2 }, { dr: 0, dc: 1 })).toEqual(tokensOf([". . .", ". a a", "b . ."]));
-    // Never past the edge unless the pointer is: grabbed by its first slot at the last column, it is pushed back in.
-    expect(dropped(G, "a", { row: 1, column: 2 })).toEqual(tokensOf([". . .", ". a a", "b . ."]));
-    // b is in the way of both the grabbed place and the corner: one slot it is.
-    expect(dropped(tokensOf(["a a .", ". b ."]), "a", { row: 1, column: 0 })).toEqual(tokensOf([". . .", "a b ."]));
-    // On its own slots nothing moves.
-    expect(dropped(G, "a", { row: 0, column: 1 }, { dr: 0, dc: 1 })).toEqual(G);
-    // Past the edge — a "+" slot — the grid grows.
-    expect(dropped(tokensOf(["a", "b"]), "b", { row: 0, column: 1 })).toEqual(tokensOf(["a b", ". ."]));
-  });
-
-  it("from the tray takes one free slot, or the place of the widget it lands on — which goes to the tray", () => {
-    const G = tokensOf(["a a .", "b . ."]);
-    expect(dropped(G, "x", { row: 1, column: 1 })).toEqual(tokensOf(["a a .", "b x ."]));
-    const taken = dropped(G, "x", { row: 0, column: 1 });
-    expect(taken).toEqual(tokensOf(["x x .", "b . ."]));
-    expect(unplaced(taken, ["a", "b", "x"])).toEqual(["a"]);
-    expect(cleared(G, "a")).toEqual(tokensOf([". . .", "b . ."]));
+    expect(cleared(tokensOf(["a a .", "b . ."]), "a")).toEqual(tokensOf([". . .", "b . ."]));
   });
 });
 
-describe("a resize", () => {
+describe("a rectangle claimed — a resize", () => {
   const ROW = tokensOf(["a a b"]);
-
-  it("pulls one edge to a slot, never to less than one slot", () => {
-    const span = { r1: 1, c1: 1, r2: 2, c2: 2 };
-    expect(resizedSpan(span, "e", { row: 0, column: 4 })).toEqual({ ...span, c2: 4 });
-    expect(resizedSpan(span, "w", { row: 0, column: 0 })).toEqual({ ...span, c1: 0 });
-    expect(resizedSpan(span, "n", { row: 0, column: 9 })).toEqual({ ...span, r1: 0 });
-    expect(resizedSpan(span, "s", { row: 1, column: 9 })).toEqual({ ...span, r2: 1 });
-    expect(resizedSpan(span, "se", { row: 3, column: 3 })).toEqual({ ...span, r2: 3, c2: 3 });
-    expect(resizedSpan(span, "e", { row: 0, column: 0 })).toEqual({ ...span, c2: 1 });
-    expect(resizedSpan(span, "w", { row: 0, column: 5 })).toEqual({ ...span, c1: 2 });
-  });
 
   it("over a neighbour's only slot leaves the neighbour with none — off the grid", () => {
     const next = claimed(ROW, "a", { r1: 0, c1: 0, r2: 0, c2: 2 });
@@ -125,39 +87,51 @@ describe("a resize", () => {
   });
 });
 
-describe("the slot table", () => {
-  it("offers each widget by its name, and says the id too where two have the same one", () => {
-    const names: Record<string, string> = { a: "Team news", b: "Lunch", c: "Team news" };
-    expect(slotNames(["a", "b", "c"], (id) => names[id] ?? id)).toEqual([
-      { id: "a", name: "Team news (a)" },
-      { id: "b", name: "Lunch" },
-      { id: "c", name: "Team news (c)" },
-    ]);
-  });
-
-  it("fills or empties one slot, growing the grid for a slot past its edge", () => {
-    expect(withSlot(T, 1, 2, "b")).toEqual(tokensOf(["a a b", "c d b", "f f f"]));
-    expect(withSlot(T, 0, 2, undefined)).toEqual(tokensOf(["a a .", "c d e", "f f f"]));
-    expect(withSlot(tokensOf(["a"]), 0, 1, "b")).toEqual(tokensOf(["a b"]));
-  });
-
+describe("rows", () => {
   it("grows by whole rows and columns, every row the same length", () => {
     expect(grownTo(tokensOf(["a", "b b"]), 3, 3)).toEqual(tokensOf(["a . .", "b b .", ". . ."]));
     expect(grownTo([], 1, 1)).toEqual([["."]]);
   });
 
-  it("removes a row or a column unless a cell would lose its only slots", () => {
-    expect(withoutRow(T, 2)).toBeUndefined();
-    expect(withoutRow(tokensOf(["a a", "a a", "b ."]), 0)).toEqual(tokensOf(["a a", "b ."]));
-    expect(withoutRow(tokensOf(["a a", ". ."]), 1)).toEqual(tokensOf(["a a"]));
-    expect(withoutColumn(T, 2)).toBeUndefined();
-    expect(withoutColumn(T, 0)).toBeUndefined();
-    expect(withoutColumn(tokensOf(["a a b", "c c ."]), 0)).toEqual(tokensOf(["a b", "c ."]));
+  it("opens an empty row at a line, and a cell that reaches over the line grows with it", () => {
+    const G = tokensOf(["a b", "a c"]);
+    expect(openedAt(G, 1)).toEqual(tokensOf(["a b", "a .", "a c"]));
+    expect(openedAt(G, 0)).toEqual(tokensOf([". .", "a b", "a c"]));
+    expect(openedAt(G, 2)).toEqual(tokensOf(["a b", "a c", ". ."]));
+    // Two empty slots above one another are no cell that reaches over the line.
+    expect(openedAt(tokensOf([". b", ". b"]), 1)).toEqual(tokensOf([". b", ". b", ". b"]));
+    expect(openedAt([], 0)).toEqual([["."]]);
+  });
+
+  it("knows the rows a cell has to itself: not one it shares, not one that is empty", () => {
+    expect(rowsOnlyOf(tokensOf(["a . .", "a b .", ". . .", "a a ."]), "a")).toEqual([0, 3]);
+    expect(rowsOnlyOf(T, "ghost")).toEqual([]);
+  });
+});
+
+describe("empty areas", () => {
+  const G = tokensOf(["empty-2 a", "empty-10 empty-1"]);
+
+  it("are what the page lists and the picture has, the last one drawn last", () => {
+    expect(emptyAreasOf(G, ["a"], ["empty-1", "empty-10", "empty-2"])).toEqual(["empty-1", "empty-10", "empty-2"]);
+    expect(emptyAreasOf(G, ["a"], ["empty-7", "empty-2", "empty-2", "empty-10", "empty-1"])).toEqual([
+      "empty-2",
+      "empty-10",
+      "empty-1",
+    ]);
+    // A cell of that name is a cell.
+    expect(emptyAreasOf(tokensOf(["empty-1 a"]), ["a", "empty-1"], ["empty-1"])).toEqual([]);
+  });
+
+  it("are still there where an older version of the package has dropped the list, the higher number drawn later", () => {
+    expect(emptyAreasOf(G, ["a"])).toEqual(["empty-1", "empty-2", "empty-10"]);
+    expect(emptyAreasOf(G, ["a"], ["empty-1"])).toEqual(["empty-2", "empty-10", "empty-1"]);
+    expect(emptyAreasOf(tokensOf(["empty a", "empty-0 ghost"]), ["a"])).toEqual([]);
   });
 });
 
 describe("track sizes", () => {
-  it("reads what the browser reads and splits what the form edits", () => {
+  it("reads what the browser reads", () => {
     for (const size of [
       "1fr",
       "2.5fr",
@@ -172,8 +146,43 @@ describe("track sizes", () => {
       expect(isTrackSize(size)).toBe(true);
     }
     for (const size of ["wide", "12", "fr", "1 fr", "minmax("]) expect(isTrackSize(size)).toBe(false);
-    expect(trackParts("12rem")).toEqual({ number: "12", unit: "rem" });
-    expect(trackParts("auto")).toEqual({ keyword: "auto" });
-    expect(trackParts("minmax(8rem, 1fr)")).toBeUndefined();
+  });
+});
+
+describe("sizes", () => {
+  it("are one for each track, also where CSS's own word for several is written", () => {
+    expect(spelledOut(["repeat(2, 1fr 8rem)", "auto"])).toEqual(["1fr", "8rem", "1fr", "8rem", "auto"]);
+    // How many these are, the browser alone knows.
+    expect(spelledOut(["repeat(auto-fill, 8rem)", "repeat(9999, 1fr)"])).toEqual([
+      "repeat(auto-fill, 8rem)",
+      "repeat(9999, 1fr)",
+    ]);
+  });
+
+  it("regression: are one for each track also where a function stands in what is repeated", () => {
+    expect(spelledOut(["repeat(2, minmax(0, 1fr))", "12rem"])).toEqual(["minmax(0, 1fr)", "minmax(0, 1fr)", "12rem"]);
+    expect(spelledOut([" repeat( 2 ,auto  minmax(calc(1rem + 2px), 1fr) ) "])).toEqual([
+      "auto",
+      "minmax(calc(1rem + 2px), 1fr)",
+      "auto",
+      "minmax(calc(1rem + 2px), 1fr)",
+    ]);
+  });
+
+  it("stay as they are written where they are no sizes", () => {
+    const odd = [
+      "repeat(2, minmax(0, 1fr)",
+      "repeat(2, 1fr) repeat(2, 1fr)",
+      "repeat(2, )",
+      "repeat(2 1fr)",
+      "minmax(0, 1fr)",
+    ];
+    expect(spelledOut(odd)).toEqual(odd);
+  });
+
+  it("regression: are read in one pass, whatever is written there", () => {
+    // A pattern that tries every way to share the spaces out needs longer for these than a test may take.
+    const long = ["repeat(2,", "repeat(", "repeat(2, 1fr"].map((begun) => `${begun}${" ".repeat(5000)}(`);
+    expect(spelledOut(long)).toEqual(long);
   });
 });

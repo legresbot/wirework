@@ -6,10 +6,11 @@
  * and the customize bar's editor — the same one — and its dialogs are asked
  * for when they are first shown, the forms of a widget and the text of the
  * whole page when an edit begins, the list of a breadcrumb's choice when a line
- * has one, the library of a layout engine by the first page laid out with it.
+ * has one, the library of a layout engine by the first page laid out with it,
+ * the tools a css-grid page is laid out with when such a page is edited.
  * So CodeMirror is in a chunk that all of its users share, and the dialogs, the
- * forms, that text, that list and each library are in ones of their own — and
- * one careless import (the component's module from a contract file, from the
+ * forms, that text, that list, each library and those tools are in ones of their
+ * own — and one careless import (the component's module from a contract file, from the
  * registration, from anything the entry reaches) puts it back into what every
  * page downloads, with no test of behaviour noticing. This is the test that
  * notices: each one's mark is in exactly one chunk, never the entry, and the
@@ -31,6 +32,8 @@ const LAZY = [
   { name: "the whole page's text", mark: String.raw` cell\[\d+\]` },
   // packages/antd-widgets/src/widgets/crumb-choice-list.tsx, through its crumb-choice.tsx
   { name: "the list of a breadcrumb's choice", mark: "breadcrumb-choices" },
+  // packages/engine-css-grid/src/edit/GridEditor.tsx, through its CssGridView.tsx
+  { name: "the tools of a css-grid page", mark: "css-grid-head-menu" },
   // flexlayout-react's own class, behind packages/engine-flexlayout/src/lazy.ts
   { name: "FlexLayout", mark: "flexlayout__splitter" },
   // gridstack's own class, behind packages/engine-gridstack/src/lazy.ts
