@@ -23,6 +23,13 @@ import type { Validator } from "./widget";
  */
 export type CellSize = "default" | "tall";
 
+/**
+ * A place of a page where a new cell can go, in the engine's own words: its renderer reports it, a builder keeps it and
+ * hands it back to `appendCell`. Whoever carries it never looks inside, and the engine reads it like anything that comes
+ * from outside: one it does not know, or that is taken by now, is no place.
+ */
+export type NewCellPlace = Readonly<Record<string, unknown>>;
+
 export interface LayoutEngine<T extends PageViewModel = PageViewModel, C = unknown, TRenderer = unknown> {
   /** Kebab-case name referenced by page templates as `engine`. */
   name: string;
@@ -32,8 +39,16 @@ export interface LayoutEngine<T extends PageViewModel = PageViewModel, C = unkno
   empty(): T;
   /** Every cell of the template, in a stable order. */
   cells(template: T): CellBase[];
-  /** A new cell placed somewhere sensible (builders append), with the room `size` asks for. */
-  appendCell(template: T, cell: CellBase, size?: CellSize): T;
+  /**
+   * A new cell with the room `size` asks for: at the `place` a person pointed at, else somewhere sensible (builders
+   * append).
+   */
+  appendCell(template: T, cell: CellBase, size?: CellSize, place?: NewCellPlace): T;
+  /**
+   * What a person calls the spot `appendCell` would put a new cell at — "Empty area 2" —, for a builder to say before it
+   * is there. Absent, or undefined: after everything else.
+   */
+  spotFor?(template: T, place?: NewCellPlace): string | undefined;
   removeCell(template: T, cellId: string): T;
   /**
    * The cell that `like` — another layout of this engine — has, put into

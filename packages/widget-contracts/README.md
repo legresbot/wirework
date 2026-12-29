@@ -5,6 +5,10 @@ components. A UI library implements them (`@wirework/antd-widgets`); an
 application defines its own kinds the same way with `defineContract` and
 registers them next to these. Depends on `@wirework/schema` and `zod`.
 
+Each says in `asksFirst` which one or two of its settings, inputs and events
+make it useful: a builder asks for these before all the others
+(doc/ADR/0026-customization-ux.md, "Adding a widget").
+
 ## The kinds
 
 `standardContracts` registers them all; each is also exported with what it

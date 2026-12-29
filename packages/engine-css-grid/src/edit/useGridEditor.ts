@@ -50,7 +50,16 @@ function usePlaces(over: HTMLElement, below: HTMLElement): Places {
   }, [over, below]);
 }
 
-export function useGridEditor({ template, onChange, titleOf, over, below, isShaped, onShape }: GridEditorProps) {
+export function useGridEditor({
+  template,
+  onChange,
+  titleOf,
+  onNewWidget,
+  over,
+  below,
+  isShaped,
+  onShape,
+}: GridEditorProps) {
   const places = usePlaces(over, below);
   const board = useMemo(() => boardOf(template), [template]);
   /** The page as text: an equal one is the same page. */
@@ -70,7 +79,7 @@ export function useGridEditor({ template, onChange, titleOf, over, below, isShap
   const gesture = useGesture(places, subject, () => landing.say(words.OVERTAKEN));
   const placing = usePlacing(places, { grid, subject, land: landing.land, say: landing.say });
   const isFinger = usePress();
-  const areas = useAreas(board, grid, gesture, landing, opening, placing, isFinger);
+  const areas = useAreas(board, grid, gesture, landing, opening, placing, isFinger, over, onNewWidget);
   const tracks = useTracks(places, board, grid, onChange, gesture, landing, opening, look);
   const stopAt = useHeadStops(places);
   const notShown = useNotShown(places, look.look);

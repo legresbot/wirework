@@ -26,6 +26,7 @@ interface Declaration {
   io?: { inputs?: unknown } | null;
   events?: unknown;
   contains?: unknown;
+  asksFirst?: unknown;
 }
 
 /** A layout a widget says it contains must be one of its settings, or the adapter would look for nothing. */
@@ -37,6 +38,25 @@ function containsProblem(contains: unknown, viewModel: unknown): string | undefi
   const keys = validatorKeys(viewModel as Validator<unknown>);
   const missing = keys === undefined ? undefined : contains.find((name: string) => !keys.includes(name));
   return missing === undefined ? undefined : `contains a layout at "${missing}", which is not one of its settings`;
+}
+
+/** What is asked first must be there to be asked: a name nobody declared would be left out without a word. */
+function asksFirstProblem({ asksFirst, viewModel, io, events }: Declaration): string | undefined {
+  if (asksFirst === undefined) return undefined;
+  if (!isPlainObject(asksFirst)) return "has an `asksFirst` that is not { settings, inputs, events }";
+  const declared = new Map<string, readonly string[] | undefined>([
+    ["settings", validatorKeys(viewModel as Validator<unknown>)],
+    ["inputs", Object.keys(io?.inputs ?? {})],
+    ["events", Object.keys(events ?? {})],
+  ]);
+  for (const [kind, names] of Object.entries(asksFirst)) {
+    if (!declared.has(kind)) return `asks first for "${kind}", which is none of settings, inputs and events`;
+    if (!Array.isArray(names)) return `has \`asksFirst.${kind}\` that is not a list of names`;
+    const known = declared.get(kind);
+    const missing = known === undefined ? undefined : names.find((name) => !known.includes(name));
+    if (missing !== undefined) return `asks first for "${missing}", which is not one of its ${kind}`;
+  }
+  return undefined;
 }
 
 function portsProblem(inputs: Record<string, unknown>): string | undefined {
@@ -89,6 +109,7 @@ export const declarationInvariants: readonly Invariant<Declaration>[] = [
       ? "has no events declaration (use NO_EVENTS for none)"
       : eventsProblem(events, (io as { inputs: Record<string, unknown> }).inputs),
   ({ contains, viewModel }) => containsProblem(contains, viewModel),
+  asksFirstProblem,
 ];
 
 export function createContracts(): ContractRegistry {

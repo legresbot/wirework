@@ -13,6 +13,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { getPath } from "@wirework/schema";
 import { reactionFieldId, settingFieldId } from "../widget-form";
 import { Customized, twoCounters, type CustomizedProps } from "./customized";
+import { findQuestion } from "./in-dialog";
 
 /** The editor is loaded when a text is first shown, the dialogs with the first of them: once here, so that no test waits for the code. */
 beforeAll(() => Promise.all([import("../structure-editor"), import("../customize-dialogs")]));
@@ -260,7 +261,7 @@ describe("a form that stands open under the text", () => {
   const needed = () => screen.queryByTestId("widget-save-missing");
   const inText = () => screen.queryByTestId("page-structure") !== null;
   const answer = async (name: string) => {
-    const question = await screen.findByRole("dialog");
+    const question = await findQuestion();
     expect(question.textContent).toContain("Close the settings of “Visits”?");
     expect(question.textContent).toContain("is not finished, so it would be lost");
     fireEvent.click(within(question).getByRole("button", { name }));
@@ -312,7 +313,7 @@ describe("a form that stands open under the text", () => {
     await answer("Keep editing");
     fireEvent.click(button("Back to demo"));
     await answer("Close the settings");
-    const next = await screen.findByRole("dialog");
+    const next = await findQuestion();
     expect(next.textContent).toContain("Save what you changed before you go on?");
     expect(goUp).not.toHaveBeenCalled();
     fireEvent.click(within(next).getByRole("button", { name: "Save for everyone" }));

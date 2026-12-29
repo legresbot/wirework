@@ -344,6 +344,14 @@ export function useWidgetForm({
     [],
   );
 
+  /** The action a row calls, in one answer — where nothing but an action is asked for; none clears it. */
+  const chooseAction = useCallback((event: string, index: number, action: string | undefined) => {
+    setReactions((prev) => ({
+      ...prev,
+      [event]: withRow(prev[event] ?? [], index, (row) => ({ ...row, kind: "call", call: action ?? "" })),
+    }));
+  }, []);
+
   /** Another row under the event, blank, after the ones there. */
   const addReaction = useCallback((event: string) => {
     setReactions((prev) => ({ ...prev, [event]: [...(prev[event] ?? []), EMPTY_REACTION] }));
@@ -514,6 +522,7 @@ export function useWidgetForm({
     setItemValue,
     chooseItemValue,
     setReaction,
+    chooseAction,
     addReaction,
     removeReaction,
     chooseFrom,

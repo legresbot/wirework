@@ -47,6 +47,7 @@ export const resultContract = defineContract({
     detail: z.string().optional().describe("A line of detail while no detail input is bound, or it is empty"),
     action: z.string().optional().describe("Caption of the one action to take next; none when absent"),
   }),
+  asksFirst: { settings: ["title", "status"] },
   preview: {
     viewModel: { status: "success", title: "Saved", detail: "Every change is stored.", action: "Back" },
   },

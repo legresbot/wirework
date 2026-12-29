@@ -44,6 +44,7 @@ export const dateRangeContract = defineContract({
     format: z.string().optional().describe("How the dates are SHOWN (dayjs format); what is stored never changes"),
     allowClear: z.boolean().default(true).describe("Let the user clear the range"),
   }),
+  asksFirst: { settings: ["label"], inputs: ["value"] },
   preview: {
     seed: { preview: { window: ["2026-11-01", "2026-11-09"] } },
     viewModel: { inputs: { value: "preview.window" }, label: "Started between" },

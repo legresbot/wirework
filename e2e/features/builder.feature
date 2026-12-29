@@ -33,7 +33,7 @@ Feature: Widget builder
     When I choose the "antd-refresher" widget
     # The ports come with suggested paths and `changed` writes the schedule
     # back by default; `refresh` is required and still has nothing to do.
-    Then the event "changed" writes "whole payload" back to "builder.refresher.schedule" by default
+    Then the event "changed" writes "everything it says" back to "builder.refresher.schedule" by default
     And the add widget button is disabled
     When I set the reaction for "refresh" to call "log-event"
     Then the add widget button is enabled

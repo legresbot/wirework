@@ -28,5 +28,6 @@ export const tagContract = defineContract({
     text: z.string().default("Tag").describe("Text while no text input is bound, or it is empty"),
     tone: z.enum(TAG_TONES).default("default").describe("Semantic colour role"),
   }),
+  asksFirst: { settings: ["text", "tone"] },
   preview: { viewModel: { text: "Success", tone: "success" } },
 });

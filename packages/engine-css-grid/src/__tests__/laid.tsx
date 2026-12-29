@@ -4,7 +4,7 @@
  */
 import { useState } from "react";
 import type { ResolvedCell } from "@wirework/engine";
-import type { LayoutRendererProps } from "@wirework/react";
+import type { LayoutRendererProps, NewWidgetAsked } from "@wirework/react";
 import { CssGridView } from "../CssGridView";
 import { applyCssGridChange } from "../operations";
 import type { CssGridChange, CssGridPage } from "../schema";
@@ -21,6 +21,8 @@ export interface LaidProps extends Partial<Omit<CssGridPage, "engine" | "cells">
   heights?: Readonly<Record<string, number>> | undefined;
   view?: ((props: LayoutRendererProps<CssGridPage, CssGridChange>) => React.ReactNode) | undefined;
   onChange?: ((change: CssGridChange) => void) | undefined;
+  /** A new widget is asked for: offered only where this is said. */
+  onNewWidget?: ((asked: NewWidgetAsked) => void) | undefined;
   /** Somebody else has saved the page: another one in its place. */
   saved?: CssGridPage | undefined;
 }
@@ -51,6 +53,7 @@ const nothing = () => undefined;
 
 export function Laid(props: LaidProps) {
   const { editable = true, names = {}, notShown = [], heights = {}, view: View = CssGridView, onChange, saved } = props;
+  const { onNewWidget } = props;
   const [template, setTemplate] = useState(() => pageOf(props));
   const [seen, setSeen] = useState(saved);
   if (saved !== seen) {
@@ -66,6 +69,7 @@ export function Laid(props: LaidProps) {
         cellById={resolved}
         editable={editable}
         titleOf={titleOf}
+        onNewWidget={onNewWidget}
         onChange={(change) => {
           onChange?.(change);
           setTemplate((now) => applyCssGridChange(now, change));

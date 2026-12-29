@@ -35,7 +35,7 @@ import type {
 } from "@wirework/engine";
 import { useCellFocus } from "./useCellFocus";
 import { useArrival, useRemovalFocus, type ArrivedCell } from "./useCellPlace";
-import type { LayoutRendererProps } from "./layout";
+import type { LayoutRendererProps, NewWidgetAsked } from "./layout";
 import { PageContext } from "./PageContext";
 import { PageReloadContext } from "./useAnnounce";
 import { usePageLoad } from "./usePageLoad";
@@ -91,6 +91,8 @@ export interface PageViewProps {
   onRemoveCell?: ((cellId: string) => void) | undefined;
   /** A container's "Edit content": open the layout it holds at `layoutPath` (doc/ADR/0009-containers.md). */
   onEditLayout?: ((cellId: string, layoutPath: string) => void) | undefined;
+  /** "A new widget…" at a place of the page, where the layout engine has such places; keep it stable. */
+  onNewWidget?: ((asked: NewWidgetAsked) => void) | undefined;
   /** "Wrap in a card": put the cell into a new container — the host names the button and does the wrapping. */
   wrapCell?: WrapCell | undefined;
   /** "Reset to original" on a container that holds a layout of the viewer's own — the host names the button and resets. */
@@ -147,6 +149,7 @@ export function PageView({
   onEditCell,
   onRemoveCell,
   onEditLayout,
+  onNewWidget,
   wrapCell,
   resetLayout,
   removeLabel,
@@ -290,6 +293,7 @@ export function PageView({
                 renderCell={renderCell}
                 renderChrome={renderChrome}
                 titleOf={titleOf}
+                onNewWidget={editable ? onNewWidget : undefined}
               />
             ) : (
               // The one widget across the page, out of the layout: the others are not drawn at all — their data

@@ -219,6 +219,7 @@ export const menuContract = defineContract({
         "Offer a button at the top of the menu that collapses it to its icons and opens it again; while the menu is collapsed it shows only under the pointer or the keyboard's focus",
       ),
   }),
+  asksFirst: { settings: ["items"] },
   preview: {
     seed: { preview: { page: "runs" } },
     viewModel: {

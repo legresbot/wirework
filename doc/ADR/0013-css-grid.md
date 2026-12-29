@@ -106,9 +106,19 @@ grow.
 
 ### The operations
 
-- A widget that is added fills the empty area drawn last. Without one it
-  gets a new row across all columns; a card gets two. So adding makes a
-  stack, which the author then arranges.
+- A widget that is added goes where a person pointed: into that area, or
+  onto those slots. The page may have changed since they were pointed at.
+  When rows or columns came or went, the slots are followed: the place is
+  kept with the picture it was pointed at in, and a line is told by who
+  stands in it. With as many rows as before they are the same ones: a widget
+  moved to another row takes no row along. Two empty rows one beside the other
+  cannot be told apart. When the area is filled by then, another widget stands
+  in one of the slots, or their row is gone, it is as if nobody had pointed.
+- Added without a place, it fills the empty area drawn last. Without one
+  it gets a new row across all columns; a card gets two. So adding makes
+  a stack, which the author then arranges.
+- `spotFor` says beforehand which of these it will be: "Empty area 1",
+  "row 2, column 2", "a new row at the end".
 - A widget that is removed leaves empty slots, and the rows it had to
   itself go with it. A row that was empty before stays: somebody put it
   there. A widget that is hidden and shown again comes back to its
@@ -168,12 +178,17 @@ While a page is edited, its own grid is the drawing, at its real sizes:
 | Drop a widget from the tray on another | It takes that one's place, and that one goes to the tray                                              |
 | Pull an edge                           | It takes the slots it covers. A neighbour shrinks to the rectangle it has left, or loses its slot     |
 | Pull its corner                        | Its width and its height change: its last column's and its last row's size. It keeps its slots        |
-| Pull over empty slots                  | An empty area, and a list of the widgets that could go in                                             |
+| Pull over empty slots                  | An empty area, and a list of what could go in: a new widget, and the widgets of the page              |
 | Press an empty slot or an empty area   | The same list                                                                                         |
 | Press "+"                              | A row or a column exactly there                                                                       |
 | Press a head                           | Its menu: the size, one more before or after it, and remove                                           |
 | Pull the line between two heads        | Two columns share their width anew; a row gets another height                                         |
 
+- "A new widget…" is the list's first line where a widget may be added.
+  The engine does not know who may: it is there when the host gives
+  `onNewWidget`, and only asks the host for one at that place (ADR-0026,
+  "Adding a widget"). It has the focus when the list opens, so Enter twice
+  on an empty slot asks for a new widget there.
 - A drop never makes a column. The line between two columns lies beside
   every widget's grip and is hit by accident.
 - A row or a column cannot be removed while a widget has its only slots
@@ -304,8 +319,6 @@ playground's run page (`/demo/runs/:runId`) uses the engine.
 - Areas with names of their own and a list that says which widget fills
   which. It could be added on top if a host wants to share skeletons
   between pages.
-- "Add a widget" from the list of an empty slot. The engine is not told
-  who may add one.
 - "Copy as css-grid" from a page of the engine react-grid-layout. The
   project decided against converting between engines (ADR-0003,
   "Choosing an engine"). This is the one pair that would convert without

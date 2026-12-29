@@ -108,4 +108,5 @@ export const gridTableContract = defineContract({
       ),
   }),
   ...(infiniteTableContract.preview === undefined ? {} : { preview: infiniteTableContract.preview }),
+  asksFirst: { settings: ["title"], inputs: ["rows"] },
 });

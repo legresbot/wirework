@@ -61,6 +61,7 @@ export const filterBarContract = defineContract({
     placeholder: z.string().default("any").describe("Shown in a filter while nothing is chosen"),
     emptyText: z.string().default("No filters").describe("Shown while there are no filters"),
   }),
+  asksFirst: { inputs: ["filters"] },
   preview: {
     seed: {
       preview: {

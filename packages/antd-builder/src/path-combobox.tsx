@@ -13,6 +13,8 @@ export interface PathComboboxProps {
   testId: string;
   value: string;
   placeholder?: string;
+  /** Its name, where no label stands over it. */
+  label?: string | undefined;
   disabled?: boolean;
   /** The generated path the field started from; while it is untouched, every compatible path is listed. */
   suggested?: string | undefined;
@@ -25,7 +27,8 @@ export function PathCombobox({
   id,
   testId,
   value,
-  placeholder = "select a store path…",
+  placeholder = "a place in the page's data…",
+  label,
   disabled = false,
   suggested,
   suggestions,
@@ -39,6 +42,7 @@ export function PathCombobox({
       data-testid={testId}
       className="ww-builder-field ww-builder-mono"
       placeholder={placeholder}
+      aria-label={label}
       disabled={disabled}
       value={value}
       options={options}

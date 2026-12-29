@@ -3,6 +3,7 @@
  * heads, the buttons and what is read out afterwards. Rows and columns are counted from 1 here, from 0 everywhere else.
  */
 import type { Span } from "../schema";
+import { placeWords } from "../spots";
 import type { Fault } from "./board";
 import type { RowPulled } from "./outcomes";
 import { isSameSize, sizeOf as slotsOf, type Axis, type Size } from "./redraw";
@@ -19,6 +20,9 @@ import {
   type StaysWide,
 } from "./tracks";
 
+// What a new widget's place is called is said outside of edit mode as well.
+export { emptyArea, emptyBrief, placeWords } from "../spots";
+
 /** "Run, Status and Back" */
 const inARow = (names: readonly string[]): string =>
   names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
@@ -30,12 +34,6 @@ export const sizeWords = (span: Span): string => {
   const { rows, columns } = slotsOf(span);
   return `${count(columns, "column")} wide, ${count(rows, "row")} tall`;
 };
-
-const range = (one: string, first: number, last: number): string =>
-  first === last ? `${one} ${first + 1}` : `${one}s ${first + 1} to ${last + 1}`;
-
-/** "row 3, columns 1 to 2" */
-export const placeWords = ({ r1, c1, r2, c2 }: Span): string => `${range("row", r1, r2)}, ${range("column", c1, c2)}`;
 
 /** Where a line is: "between rows 1 and 2", "above row 1", "below row 6". */
 export function lineWords(axis: Axis, line: number, tracks: number): string {
@@ -115,11 +113,6 @@ export const isGone = (name: string): string => `${name} is gone.`;
 /* ---- areas drawn, and what goes into them ---- */
 
 export const NEW_AREA = "New area";
-const numberOf = (id: string): string => id.slice(id.indexOf("-") + 1);
-/** "empty-2" is "Empty area 2" */
-export const emptyArea = (id: string): string => `Empty area ${numberOf(id)}`;
-/** The same where there is no room for it: "Empty 2" */
-export const emptyBrief = (id: string): string => `Empty ${numberOf(id)}`;
 export const emptySlot = (row: number, column: number): string => `Empty slot, row ${row + 1}, column ${column + 1}`;
 /** Read out where Shift with an arrow has nothing to add or to take away. */
 export const NO_FURTHER = "No further that way. Nothing changed.";
@@ -130,6 +123,7 @@ export const takeAway = (name: string): string => `Take ${name} away`;
 export const PICK = {
   into: (name: string): string => `Put into ${name}`,
   here: "What goes here?",
+  fresh: "A new widget…",
   offGrid: "Off the grid",
   placed: "Move one here",
   more: (count: number): string => `${count} more`,

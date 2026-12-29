@@ -56,6 +56,7 @@ export const paginationContract = defineContract({
       .describe('Offer a "Go to" field: a page number typed and entered is the page shown, however far it is'),
     size: z.enum(PAGINATION_SIZES).default("default").describe("Visual density"),
   }),
+  asksFirst: { inputs: ["page", "total"] },
   preview: {
     seed: { preview: { page: 2, total: 50 } },
     viewModel: {

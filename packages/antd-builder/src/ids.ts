@@ -1,6 +1,6 @@
 /**
- * The widget form's field ids — also its test ids, which a suite drives the
- * builder through. Named here, in one place, because they are part of what
+ * The widget form's test ids, which a suite drives the builder through (the
+ * ids of the elements begin with their form's own: form-ids.ts). Named here, in one place, because they are part of what
  * this form promises anyone who automates it; published on their own
  * (`@wirework/antd-builder/ids`) so a test suite can import them without
  * the components.
@@ -27,7 +27,7 @@ export const reactionFieldId = (event: string, part: string, index = 0): string 
 export const paramFieldId = (event: string, param: string, index = 0): string =>
   reactionFieldId(event, `param-${param}`, index);
 /**
- * The CONDITION rows ("Show when", doc/ADR/0008-conditions.md), numbered like
+ * The CONDITION rows ("When it shows", doc/ADR/0008-conditions.md), numbered like
  * the reactions: `condition-path`, `condition-2-path`, … (`index` from 0);
  * the section's own control is `condition-add`.
  */

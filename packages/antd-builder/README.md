@@ -5,12 +5,12 @@ version of the page that is shown, "Customize for me" and the page as a
 file), a palette of live widget previews, the shared widget form
 (input ports, settings, per event the write-back it does by default and
 its list of reactions, each with the chosen action's parameters, and the
-"Show when" rows of the condition under which the widget shows), and a
-panel that edits a placed widget. Render-only throughout — every piece of
+rows of the condition under which the widget shows), and the dialog a widget
+is added and set up in. Render-only throughout — every piece of
 state comes from `@wirework/builder`'s hooks, which this package is the
 reference implementation of.
 
-Peers: `react`, `antd`, `@ant-design/icons`. Depends on `@wirework/builder`,
+Peers: `react`, `react-dom`, `antd`, `@ant-design/icons`. Depends on `@wirework/builder`,
 `@wirework/react`, `@wirework/engine`, `@wirework/schema` and
 `@wirework/text-editor` (the editor of a page's layout, on CodeMirror).
 
@@ -102,9 +102,23 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   page name, `addLock` (why adding is not offered right now, or
   `undefined`), `lockTexts` (its words, `DEFAULT_ADD_LOCK_TEXTS` unless you
   say otherwise), `onAdd` and, where it goes with an edit, `onSetUp`
-  (`usePageEditing`'s `setUnplaced`: Save then asks before it leaves a widget
-  out that is set up and not added). One card, "Add a widget": **1 · Choose a
-  widget** (the catalog, each widget named in plain words; a pick closes it
+  (`usePageEditing`'s `setUnplaced`: Save, and a step into another layout, then
+  ask before they leave a widget out that is set up and not added).
+  With `onClose` it is a DIALOG beside the place the widget goes to
+  (doc/ADR/0026-customization-ux.md, "Adding a widget"), there while `asked` is:
+  `{ place?, beside?, opener? }`, what `PageView`'s `onNewWidget` says — or,
+  without a `place`, the button that asks for a widget anywhere, as
+  `CustomizeBar`'s `onAddWidget` says it: the dialog stands at that button, under
+  the whole strip —, a new object each time. `spot` is where it goes (`usePageEditing().spotFor(asked.place)`),
+  said at its foot, and `placeWidget(…, asked.place)` puts it there. First which
+  widget, then the one or two fields that make it useful, with a picture of it
+  while one types; More options shows the rest in four steps. It is dragged by
+  its title and sized at its corner, and as large the next time; Escape closes
+  it, on the page too where nothing else answers it, and asks first when
+  something was typed. It stands on the body, below
+  `--ww-way-top`.
+  Without `onClose` it is one card, "Add a widget": **1 · Choose a widget** (the
+  catalog, each widget named in plain words; a pick closes it
   at once and the chosen widget's card takes the focus), **2 · Set it
   up** (the chosen widget as a card with Change, the form in sections), and
   **Add to page** at the foot — while it cannot be pressed it says what is
@@ -120,7 +134,8 @@ import { CustomizeBar, WidgetBuilder, WidgetEditor } from "@wirework/antd-builde
   `wiring` it shows what the widget reads and does locked, with where it can
   be changed (`bindings-locked`), or says that it changes for everyone
   (`wiring-for-everyone`); `bindingsLocked` locks it whatever the cell says.
-  It is a panel the host places above the page, never a drawer over it.
+  It is the same dialog, beside the widget (`data-cell`), wherever the host
+  renders it.
 - The code of `WidgetBuilder` and `WidgetEditor` is a chunk of its own, asked
   for by the bar when an edit begins — without the bar, by the first of them
   that is rendered. Until it is there their place is kept (`cell-loading`),
@@ -188,10 +203,14 @@ of its own, `page-actions`), `page-export-panel`,
 `page-ai-open` (with `page-ai-open-reason`), `page-ai-panel` (with
 `data-all`), `page-ai-text`, `page-ai-all`, `page-ai-copy`,
 `page-ai-download`, `page-ai-close`,
-`widget-builder`, `add-widget`,
+`widget-builder` and `widget-editor` (the dialogs, with `data-sheet` on a
+phone), `dialog-head`, `dialog-corner`, `dialog-close`, `dialog-back`,
+`dialog-more`, `widget-group` (with `data-group`), `widget-look` (the picture),
+`widget-basics` (what is asked first), `widget-step-<first|settings|inputs|events|conditions>`,
+`add-widget`,
 `add-widget-locked`, `add-widget-missing`, `widget-selected` (with
 `data-widget`), `widget-change`, `widget-inputs`, `widget-palette`, `widget-search`,
-`widget-browse`, `widget-card`, `widget-editor`, `cell-template`, `widget-save`,
+`widget-browse`, `widget-card`, `cell-template`, `widget-save`,
 `widget-cancel`, `bindings-locked`, `wiring-for-everyone`, `widget-conditions`,
 `widget-conditions-always`, `widget-condition` (with `data-index`), and per
 field `port-input-<port>`, `setting-<name>` (a named list's entries under

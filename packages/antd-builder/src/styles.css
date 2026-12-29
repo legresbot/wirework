@@ -531,9 +531,438 @@
   border-top: 1px solid var(--ant-color-split, rgba(5, 5, 5, 0.06));
 }
 
-/* Each section of the form a block of its own, a little apart from the next. */
-.ww-form-section {
+/* Each part of the form a block of its own, a little apart from the next. */
+.ww-form-part {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
   padding-top: 0.25rem;
+}
+
+/* What is said under a field, each on a line of its own. */
+.ww-form-extra {
+  display: grid;
+}
+
+.ww-builder .ant-form-item-extra,
+.ww-widget-dialog .ant-form-item-extra {
+  font-size: 0.8125rem;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+/*
+ * ---- the dialog a widget is added and set up in ----
+ *
+ * It stands in a ROOM as large as the window without the host's bar at its top (`--ww-way-top` tall): so it is never
+ * under that, nor out of sight, wherever it is dragged. The room itself lets the pointer through to the page. Above
+ * what a page has of its own, under antd's dialogs and lists (1000 and 1050).
+ */
+.ww-widget-dialog-room {
+  position: fixed;
+  z-index: 900;
+  inset: calc(var(--ww-way-top, 0px) + 0.75rem) 0.75rem 0.75rem;
+  pointer-events: none;
+}
+
+/* It goes out of sight with its page, and keeps its place, its size and what was typed. */
+.ww-widget-dialog-room[data-unseen="true"] {
+  visibility: hidden;
+}
+
+/* Two of them — a widget is added while another is set up —: the one used last is in front. */
+.ww-widget-dialog-room[data-front="true"] {
+  z-index: 901;
+}
+
+.ww-widget-dialog {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  max-height: 100%;
+  border: 1px solid var(--ant-color-border, #d9d9d9);
+  border-radius: var(--ant-border-radius-lg, 8px);
+  background: var(--ant-color-bg-elevated, #ffffff);
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+  font-family: var(--ant-font-family, inherit);
+  font-size: var(--ant-font-size, 14px);
+  line-height: var(--ant-line-height, 1.5714);
+  box-shadow: var(--ant-box-shadow, 0 6px 16px 0 rgba(0, 0, 0, 0.08), 0 9px 28px 8px rgba(0, 0, 0, 0.05));
+  pointer-events: auto;
+}
+
+.ww-widget-dialog:focus-visible {
+  outline: 2px solid var(--ant-color-primary, #1677ff);
+}
+
+.ww-widget-dialog-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  border-bottom: 1px solid var(--ant-color-split, rgba(5, 5, 5, 0.06));
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+
+.ww-widget-dialog-head:has([data-testid="dialog-back"]) {
+  padding-inline-start: 0.5rem;
+}
+
+.ww-widget-dialog-title.ww-widget-dialog-title {
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ww-widget-dialog-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0.875rem 1rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.ww-widget-dialog-body > .ant-alert {
+  margin-bottom: 0.75rem;
+}
+
+/* However long what is above it is, it gives none of its height: Add is there all the time. */
+.ww-widget-dialog-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  padding: 0.5rem 1.25rem 0.5rem 0.5rem;
+  border-top: 1px solid var(--ant-color-split, rgba(5, 5, 5, 0.06));
+}
+
+.ww-widget-dialog-foot > .ant-btn {
+  flex: none;
+}
+
+.ww-widget-dialog-said {
+  flex: 1;
+  padding-inline-start: 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.ww-widget-dialog-said.ww-add-needed {
+  color: var(--ant-red-7, #cf1322);
+}
+
+/* The corner it is pulled at: two strokes, as a window has them. */
+.ww-widget-dialog-corner {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  padding: 0;
+  border: 0;
+  border-end-end-radius: var(--ant-border-radius-lg, 8px);
+  background: linear-gradient(
+    135deg,
+    transparent 55%,
+    var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.45)) 55% 60%,
+    transparent 60% 72%,
+    var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.45)) 72% 77%,
+    transparent 77%
+  );
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.ww-widget-dialog-corner:focus-visible {
+  outline: 2px solid var(--ant-color-primary, #1677ff);
+}
+
+/* Which widget: tiles with a picture, then lines in groups. */
+.ww-chooser {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.ww-chooser ul {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ww-chooser .ww-chooser-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.375rem;
+}
+
+.ww-chooser-tile {
+  position: relative;
+  padding: 0.5rem;
+  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  border-radius: var(--ant-border-radius-lg, 8px);
+}
+
+.ww-chooser-tile > button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* The whole tile is the button. */
+.ww-chooser-tile > button::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+}
+
+.ww-chooser-line {
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  border-radius: var(--ant-border-radius-lg, 8px);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ww-chooser-line {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  padding: 0.375rem 0.5rem;
+  border-color: transparent;
+}
+
+.ww-chooser-line > span {
+  grid-column: 1 / -1;
+  font-size: 0.8125rem;
+}
+
+.ww-chooser-line > kbd {
+  padding-inline: 0.375rem;
+  border: 1px solid var(--ant-color-border, #d9d9d9);
+  border-radius: 0.25rem;
+  font: inherit;
+  font-size: 0.75rem;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.ww-chooser-tile:hover,
+.ww-chooser-tile:has(:focus-visible),
+.ww-chooser-line:hover,
+.ww-chooser-line:focus-visible,
+.ww-chooser-line[data-first="true"] {
+  border-color: var(--ant-color-primary-border, #91caff);
+  background: var(--ant-color-primary-bg, #e6f4ff);
+}
+
+.ww-chooser-tile:has(:focus-visible),
+.ww-chooser-line:focus-visible,
+.ww-chooser-group > summary:focus-visible,
+.ww-set-up-steps > button:focus-visible {
+  outline: 2px solid var(--ant-color-primary, #1677ff);
+}
+
+.ww-chooser-tile .ww-preview,
+.ww-set-up-look .ww-preview {
+  background: none;
+}
+
+.ww-chooser-group {
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--ant-color-split, rgba(5, 5, 5, 0.06));
+}
+
+.ww-chooser-tile > button:focus-visible {
+  outline: none;
+}
+
+.ww-chooser-group > summary {
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+
+.ww-chooser-group > summary > span {
+  float: inline-end;
+}
+
+.ww-chooser-group > ul {
+  padding-top: 0.375rem;
+}
+
+/* The steps at the side stay in sight beside a long one. */
+.ww-set-up {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.ww-set-up-form {
+  flex: 1;
+  min-width: 0;
+}
+
+.ww-set-up-steps {
+  position: sticky;
+  top: 0;
+  display: grid;
+  flex: 0 0 9.5rem;
+  gap: 0.25rem;
+}
+
+.ww-set-up-steps > button {
+  display: grid;
+  padding: 0.4375rem 0.625rem;
+  border: 0;
+  border-radius: var(--ant-border-radius-lg, 8px);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ww-set-up-steps > button > span {
+  font-size: 0.8125rem;
+}
+
+.ww-set-up-steps > button:hover {
+  background: var(--ant-color-fill-tertiary, rgba(0, 0, 0, 0.04));
+}
+
+.ww-set-up-steps > button[aria-current="step"] {
+  background: var(--ant-color-primary-bg, #e6f4ff);
+}
+
+.ww-set-up-steps > button[aria-current="step"] > strong {
+  color: var(--ant-color-primary-text-active, #0958d9);
+}
+
+/* The widget as it would be: at least a few lines high, so that the fields under it stay where they are as one types. */
+.ww-set-up-look {
+  min-height: 4.5rem;
+  margin-bottom: 0.875rem;
+  padding: 0.25rem;
+  overflow: hidden;
+  border: 1px dashed var(--ant-color-border, #d9d9d9);
+  border-radius: var(--ant-border-radius-lg, 8px);
+  background: var(--ant-color-fill-quaternary, rgba(0, 0, 0, 0.02));
+}
+
+.ww-widget-dialog .ant-form-item {
+  margin-bottom: 0.75rem;
+}
+
+.ww-widget-dialog .ant-alert {
+  margin-bottom: 0.75rem;
+}
+
+/* The fields are as wide as the dialog; those that stand in a row share it. */
+.ww-widget-dialog .ant-form-item .ww-builder-field.ww-builder-field {
+  width: 100%;
+}
+
+.ww-widget-dialog .ww-builder-reaction .ww-builder-field.ww-builder-field {
+  flex: 1 1 12rem;
+  width: auto;
+}
+
+.ww-first-event {
+  display: grid;
+  gap: 0.5rem;
+}
+
+/*
+ * On a phone it comes up from the bottom, as wide as the window, and leaves the page over it in sight. (The same width
+ * as in use-dialog-frame.ts.)
+ */
+@media (max-width: 37.5rem) {
+  /* Its margin is what stays at the top of the window: the host's bar, and inside a widget the line with the way back. */
+  .ww-widget-dialog-room {
+    --ww-way: 0rem;
+    inset: auto 0 0;
+    scroll-margin-top: calc(var(--ww-way-top, 0px) + var(--ww-way));
+  }
+
+  :root:has(.ww-way) .ww-widget-dialog-room {
+    --ww-way: 5.5rem;
+  }
+
+  /* Between that and the sheet there is room for the place it is about — but Add is in sight in the lowest window. */
+  .ww-widget-dialog {
+    --ww-below-bar: calc(100dvh - var(--ww-way-top, 0px));
+    position: static;
+    max-height: min(var(--ww-below-bar), max(16rem, min(78dvh, var(--ww-below-bar) - var(--ww-way) - 5rem)));
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+    border-width: 1px 0 0;
+    animation: ww-widget-sheet 0.2s ease-out;
+  }
+
+  .ww-widget-dialog-head {
+    cursor: default;
+    touch-action: auto;
+  }
+
+  .ww-widget-dialog-foot {
+    flex-wrap: wrap;
+    padding: 0.5rem 1rem 0.5rem 0.5rem;
+  }
+
+  .ww-set-up {
+    flex-direction: column;
+  }
+
+  .ww-set-up-form {
+    width: 100%;
+  }
+
+  .ww-set-up-steps {
+    position: static;
+    flex: none;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+}
+
+/*
+ * What it lies over at the page's end can be brought above it: there is as much room after the page. No padding: a body
+ * that is as high as the window (antd's reset says so) has its padding inside, under what stands out of it.
+ */
+@media (max-width: 37.5rem) {
+  body:has(> .ww-widget-dialog-room:not([data-unseen="true"]))::after {
+    display: block;
+    height: 78dvh;
+    content: "";
+  }
+}
+
+@keyframes ww-widget-sheet {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ww-widget-dialog {
+    animation: none;
+  }
 }
 
 /* ---- widget form ---- */
@@ -543,6 +972,36 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+}
+
+/* An entry of a named list: its name and Remove, and under them what else it has, each with its word over it. */
+.ww-setting-item[data-more="true"] {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  border-radius: var(--ant-border-radius-lg, 8px);
+}
+
+.ww-setting-item-name {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.ww-setting-item-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.ww-setting-item-fields label {
+  font-size: 0.8125rem;
+}
+
+.ww-setting-item-fields .ww-builder-field.ww-builder-field {
+  width: 100%;
 }
 
 /* The reactions of one event: a plain list, in the order they run. */
@@ -684,7 +1143,8 @@
   }
 }
 
-/* Seen at its line in the text. */
+/* Only heard: seen at its line in the text, in a list that is looked at. */
+.ww-heard,
 .ww-structure-heard {
   position: absolute;
   width: 1px;

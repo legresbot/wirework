@@ -7,6 +7,8 @@ against, plus the shared path rules. Depends on zod only.
 
 - **Widgets**: `WidgetDefinition` / `AnyWidgetDefinition` (the registration
   envelope), `WidgetProps` (what a component receives), `WidgetPreviewSpec`,
+  `AsksFirst` (which of its settings, inputs and events a builder asks for
+  first),
   `Validator` (the structural validator zod satisfies).
 - **Ports**: `WidgetIO`, `PortDefinition`, `IoBindings`, `ioBindingsSchema`,
   `storePathSchema` / `StorePath`, `NO_IO`.

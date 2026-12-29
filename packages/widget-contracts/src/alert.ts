@@ -29,6 +29,7 @@ export const alertContract = defineContract({
     tone: z.enum(ALERT_TONES).default("info").describe("Severity"),
     showIcon: z.boolean().default(true).describe("Show the severity icon"),
   }),
+  asksFirst: { settings: ["title", "description"] },
   preview: {
     viewModel: { title: "Saved", description: "All changes are stored.", tone: "success" },
   },

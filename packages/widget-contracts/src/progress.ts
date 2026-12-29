@@ -29,6 +29,7 @@ export const progressContract = defineContract({
     tone: z.enum(PROGRESS_TONES).default("default").describe("Semantic colour role"),
     showValue: z.boolean().default(true).describe("Show the percentage next to the bar"),
   }),
+  asksFirst: { settings: ["label"], inputs: ["percent"] },
   preview: {
     seed: { preview: { percent: 60 } },
     viewModel: { inputs: { percent: "preview.percent" }, label: "Upload" },

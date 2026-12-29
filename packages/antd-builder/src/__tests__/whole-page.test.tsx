@@ -10,6 +10,7 @@ import { ConfigProvider } from "antd";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { reactionFieldId } from "../widget-form";
 import { Customized, store, twoCounters, type CustomizedProps } from "./customized";
+import { findQuestion, isAsked } from "./in-dialog";
 
 // The bar, the text editor and the widgets' forms, all of them live: on a busy machine a test takes longer than others.
 vi.setConfig({ testTimeout: 30_000 });
@@ -197,11 +198,11 @@ describe("two texts of one edit", () => {
     press(/Text editor/);
     show("Whole page");
     // Nothing goes with a text that leaves the widget where it is.
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(isAsked()).toBe(false);
     const cells = text().indexOf('"cells": [') + '"cells": ['.length;
     write(text().slice(cells, text().indexOf('"id": "orders"')), "{ ");
     show("Layout");
-    const question = await screen.findByRole("dialog");
+    const question = await findQuestion();
     expect(question.textContent).toContain("Close the settings of “Visits”?");
     fireEvent.click(within(question).getByRole("button", { name: "Close the settings" }));
     await waitFor(() => expect(choice("Layout").checked).toBe(true));

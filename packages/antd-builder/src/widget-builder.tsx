@@ -1,6 +1,8 @@
 /**
- * ADD A WIDGET — render-only (logic in use-widget-builder; doc/ADR/0026-customization-ux.md "Adding a widget"). One
- * card, two steps read top to bottom: **1 · Choose a widget** — a catalog searched or shown whole, each card a live
+ * ADD A WIDGET — render-only (logic in use-widget-builder; doc/ADR/0026-customization-ux.md "Adding a widget"). Where a
+ * host adds widgets while a page is changed it gives `onClose`, and a widget is added in the DIALOG beside its place
+ * (add-widget-dialog.tsx). Without it — a page that is there to add widgets — it is a CARD of the page, two steps read
+ * top to bottom: **1 · Choose a widget** — a catalog searched or shown whole, each card a live
  * preview under the widget's name in plain words, CLOSED AT ONCE by a pick —, then **2 · Set it up** — the chosen widget as a card with
  * Change, and the form in plain sections. At the foot, **Add to page**: while it cannot be pressed the line beside
  * it says what is still needed (and is its description), a lock is an alert at the top in words, and an added
@@ -19,6 +21,8 @@ import type {
 } from "@wirework/engine";
 import { useWidgetBuilder, type AddLock, type WidgetSettings } from "@wirework/builder";
 import { WidgetPreview } from "@wirework/react";
+import { AddWidgetDialog } from "./add-widget-dialog";
+import type { WidgetAsked } from "./use-add-dialog";
 import { WidgetForm } from "./widget-form";
 import { WidgetPalette } from "./widget-palette";
 import { useAskedFocus, usePickFocus } from "./use-pick-focus";
@@ -44,10 +48,18 @@ export interface WidgetBuilderProps {
   /** Told whether a widget is chosen and not on the page yet: `usePageEditing().setUnplaced`, where the form goes with the edit. */
   onSetUp?: ((settingUp: boolean) => void) | undefined;
   /**
-   * Given while the card is there because somebody ASKED for it — "Add a widget" in the strip of an open edit —, a new
-   * object each time: its catalog opens, it takes the keyboard's focus, and what it adds is said to wait for Save.
+   * Given while somebody ASKED for a widget — "Add a widget" in the strip of an open edit, "A new widget…" at a place of
+   * the page (`PageView`'s `onNewWidget`) —, a new object each time. The dialog is open while it is there; the card
+   * opens its catalog and takes the keyboard's focus. What is added is said to wait for Save.
    */
-  asked?: object | undefined;
+  asked?: WidgetAsked | undefined;
+  /**
+   * Given, widgets are added in the DIALOG, which is there while one is `asked` for: told when it closes. Keep this
+   * mounted for as long as the page is changed: it says that a widget was added when the dialog has gone.
+   */
+  onClose?: (() => void) | undefined;
+  /** Where the widget goes, as the layout engine names it (`usePageEditing().spotFor`): said in the dialog. */
+  spot?: string | undefined;
 }
 
 /** A step's title: a heading a screen reader's heading keys find, under the card's own. */
@@ -72,8 +84,10 @@ export function WidgetBuilder({
   onAdd,
   onSetUp,
   asked,
+  onClose,
+  spot,
 }: WidgetBuilderProps) {
-  const { widgetType, selectWidget, form, search, addDisabled, add } = useWidgetBuilder({
+  const builder = useWidgetBuilder({
     registry,
     contracts,
     store,
@@ -84,11 +98,16 @@ export function WidgetBuilder({
     onAdd,
     addLock,
     onSetUp,
+    closed: onClose !== undefined && asked === undefined,
     titleOf: widgetTitle,
   });
+  const { widgetType, selectWidget, form, search, addDisabled } = builder;
   const [toast, toastHolder] = message.useMessage();
   const { chosenRef, pick } = usePickFocus(selectWidget);
-  const cardRef = useAskedFocus(asked, widgetType === "" ? search.browse : undefined);
+  const cardRef = useAskedFocus(
+    onClose === undefined ? asked : undefined,
+    widgetType === "" ? search.browse : undefined,
+  );
   const titleId = useId();
   const chooseId = useId();
   const setupId = useId();
@@ -100,6 +119,36 @@ export function WidgetBuilder({
   /** Why Add cannot be pressed, in one line — the first thing to do about it; the lock says its own. */
   const needed =
     addLock !== undefined ? undefined : chosen === undefined ? "Choose a widget first." : stillNeeded(form.missing);
+
+  /** Adds it, and says whether it went in. */
+  const add = (): boolean => {
+    if (!builder.add()) {
+      void toast.error({ content: "Not added: this page cannot be changed now.", className: TOAST });
+      return false;
+    }
+    const kept = asked === undefined ? "" : ". It is kept when you save";
+    void toast.success({ content: `Added “${title}” to the page${kept}`, className: TOAST });
+    return true;
+  };
+
+  if (onClose !== undefined) {
+    return (
+      <>
+        {toastHolder}
+        {asked === undefined ? null : (
+          <AddWidgetDialog
+            builder={builder}
+            store={store}
+            asked={asked}
+            onAdd={add}
+            onClose={onClose}
+            spot={spot}
+            lockText={lockText}
+          />
+        )}
+      </>
+    );
+  }
 
   return (
     <Card
@@ -179,14 +228,7 @@ export function WidgetBuilder({
               disabled={addDisabled}
               // Its reason: the lock, when there is one — else what is still needed.
               aria-describedby={lockText === undefined ? neededId : lockId}
-              onClick={() => {
-                if (!add()) {
-                  void toast.error({ content: "Not added: this page cannot be changed now.", className: TOAST });
-                  return;
-                }
-                const kept = asked === undefined ? "" : ". It is kept when you save";
-                void toast.success({ content: `Added “${title}” to the page${kept}`, className: TOAST });
-              }}
+              onClick={add}
             >
               Add to page
             </Button>

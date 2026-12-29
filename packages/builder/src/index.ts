@@ -114,7 +114,7 @@ export type { PageImportHookInput, PageImportPanel, PageImportState, PageImportS
 
 export { useWidgetForm } from "./use-widget-form";
 export type { FormGap, WidgetFormInput, WidgetFormState } from "./use-widget-form";
-export { EMPTY_FORM, templateOf, valuesFromViewModel } from "./form-drafts";
+export { EMPTY_FORM, templateOf, valuesFromViewModel, WHOLE_PAYLOAD } from "./form-drafts";
 export type {
   Choice,
   EventField,
@@ -145,6 +145,16 @@ export type {
 
 export { useWidgetBuilder } from "./use-widget-builder";
 export type { WidgetBuilderInput, WidgetGroup } from "./use-widget-builder";
+
+// Setting a widget up step by step: what is asked first, the parts of the form, the widget as it would be.
+export { firstFieldsOf } from "./first-fields";
+export type { FirstFields } from "./first-fields";
+export { useWidgetSteps } from "./use-widget-steps";
+export type { WidgetStep, WidgetStepName, WidgetStepsState } from "./use-widget-steps";
+export { livePreview } from "./live-preview";
+export type { LivePreview } from "./live-preview";
+export { bestFirst, catalogOf } from "./widget-catalog";
+export type { CatalogGroup, CatalogGroupName, WidgetCatalog } from "./widget-catalog";
 
 export { usePalettePress, useWidgetSearch } from "./use-widget-palette";
 export type { PaletteItem, TitleOf, WidgetSearch } from "./use-widget-palette";

@@ -80,6 +80,7 @@ export function implementContract<C extends AnyWidgetContract>(
     ...(preview === undefined ? {} : { preview }),
     ...(contract.contains === undefined ? {} : { contains: contract.contains }),
     ...(contract.cellSize === undefined ? {} : { cellSize: contract.cellSize }),
+    ...(contract.asksFirst === undefined ? {} : { asksFirst: contract.asksFirst }),
     io: contract.io,
     events: contract.events,
     viewModel: contract.viewModel,

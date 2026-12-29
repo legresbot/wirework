@@ -1,20 +1,19 @@
 /**
- * Widget editor — ONLY presentation (logic in use-widget-editor). The
- * shared widget form prefilled from a placed cell, in a panel the host
- * places above the page (it opens from the cell's edit-mode chrome): the
- * page and its toolbar stay visible and reachable — nothing floats over
- * them. "Save widget" reports the collected bindings + settings and the
- * host records them in the page session. Editing for a ROLE
- * (doc/ADR/0012-roles.md) the hook offers the widget's TEMPLATES to pick
- * from: how a role's table gets its own wiring without touching wiring.
+ * SET UP A WIDGET of the page — ONLY presentation (logic in use-widget-editor and use-edit-dialog): the same dialog as
+ * for a new one (doc/ADR/0026-customization-ux.md "Adding a widget"), beside the widget it is about and prefilled from
+ * it. "Apply" reports the collected bindings + settings and the host records them in the page session. Editing for a
+ * ROLE (doc/ADR/0012-roles.md) the hook offers the widget's TEMPLATES to pick from: how a role's table gets its own
+ * wiring without touching wiring.
  */
 import { useId } from "react";
-import { Button, Card, Flex, Form, Select, Typography } from "antd";
+import { Button, Form, Select } from "antd";
 import type { Store, WidgetBindings } from "@wirework/schema";
 import type { ActionRegistry, AppearanceRegistry, PredicateRegistry } from "@wirework/engine";
 import { useWidgetEditor, type EditableCell, type TemplateChoice, type WidgetSettings } from "@wirework/builder";
-import { useAskedFocus, useFocusBack } from "./use-pick-focus";
-import { WidgetForm } from "./widget-form";
+import { useEditDialog } from "./use-edit-dialog";
+import { useAskedFocus } from "./use-pick-focus";
+import { MoreButton, WidgetDialog } from "./widget-dialog";
+import { WidgetSetUp } from "./widget-set-up";
 import { stillNeeded, widgetTitle } from "./widget-words";
 
 export interface WidgetEditorProps {
@@ -49,32 +48,48 @@ export function WidgetEditor({
   onSave,
   onCancel,
 }: WidgetEditorProps) {
-  const { form, canSave, save } = useWidgetEditor({ cell, store, actions, predicates, appearances, onSave });
-  const neededId = useId();
-  const needed = stillNeeded(form.missing);
+  const editor = useWidgetEditor({ cell, store, actions, predicates, appearances, onSave });
+  const { form, canSave, save } = editor;
+  const { dialog, steps, preview } = useEditDialog({ cell, store, editor, onClose: onCancel });
+  const saidId = useId();
   // Something was pressed that takes along what is typed here, and it is not finished: the line that says why comes into sight.
-  const neededRef = useAskedFocus<HTMLSpanElement>(cell.asked);
-  const formRef = useFocusBack();
+  const saidRef = useAskedFocus<HTMLSpanElement>(cell.asked);
 
   return (
-    <Card
-      ref={formRef}
-      size="small"
-      className="ww-builder"
-      data-testid="widget-editor"
-      data-cell={cell.key}
-      title={
-        <Typography.Title level={4} className="ww-add-title">
-          Edit {widgetTitle(cell.widget)} <Typography.Text code>{cell.key}</Typography.Text>
-        </Typography.Title>
+    <WidgetDialog
+      dialog={dialog}
+      testId="widget-editor"
+      cell={cell.key}
+      title={`Set up ${widgetTitle(cell.widget)}`}
+      closeTestId="widget-cancel"
+      foot={
+        <>
+          <MoreButton more={steps.more} onPress={steps.toggleMore} />
+          {/* What is still needed — always there, so a change of it is announced, and Apply's description. */}
+          <span
+            ref={saidRef}
+            tabIndex={-1}
+            id={saidId}
+            className={`ww-widget-dialog-said${cell.asked === undefined ? "" : " ww-add-needed"}`}
+            data-testid="widget-save-missing"
+            aria-live="polite"
+          >
+            {stillNeeded(form.missing) ?? "Kept when you save the page."}
+          </span>
+          <Button type="primary" data-testid="widget-save" disabled={!canSave} aria-describedby={saidId} onClick={save}>
+            Apply
+          </Button>
+        </>
       }
     >
-      <Typography.Paragraph className="ww-add-quiet">
-        Your changes join the layout you are editing — save the layout to keep them.
-      </Typography.Paragraph>
-      <Form layout="vertical" component="div" size="small">
-        <Flex vertical gap="middle">
-          {templates ? (
+      <WidgetSetUp
+        form={form}
+        steps={steps}
+        preview={preview}
+        bindingsLocked={bindingsLocked || cell.wiring === "locked"}
+        wiringIsEveryones={cell.wiring === "everyones"}
+        before={
+          templates ? (
             <Form.Item label="Template">
               <Select
                 data-testid="cell-template"
@@ -84,39 +99,9 @@ export function WidgetEditor({
                 options={templates.names.map((name) => ({ value: name, label: name }))}
               />
             </Form.Item>
-          ) : null}
-          <WidgetForm
-            form={form}
-            bindingsLocked={bindingsLocked || cell.wiring === "locked"}
-            wiringIsEveryones={cell.wiring === "everyones"}
-          />
-          {/* What is still needed — always there, so a change of it is announced, and Save's description. */}
-          <Flex gap="small" justify="end" align="center" wrap className="ww-add-footer">
-            <span
-              ref={neededRef}
-              tabIndex={-1}
-              id={neededId}
-              className={cell.asked === undefined ? "ww-add-quiet" : "ww-add-needed"}
-              data-testid="widget-save-missing"
-              aria-live="polite"
-            >
-              {needed ?? ""}
-            </span>
-            <Button data-testid="widget-cancel" onClick={onCancel}>
-              Cancel
-            </Button>
-            <Button
-              type="primary"
-              data-testid="widget-save"
-              disabled={!canSave}
-              aria-describedby={neededId}
-              onClick={save}
-            >
-              Save widget
-            </Button>
-          </Flex>
-        </Flex>
-      </Form>
-    </Card>
+          ) : undefined
+        }
+      />
+    </WidgetDialog>
   );
 }

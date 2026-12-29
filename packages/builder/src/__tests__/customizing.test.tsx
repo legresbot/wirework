@@ -5,7 +5,15 @@
 import { act, renderHook } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { getPath, type UserViewModels, type WidgetBindings } from "@wirework/schema";
+import {
+  getPath,
+  type AnyLayoutEngine,
+  type CellBase,
+  type NewCellPlace,
+  type PageViewModel,
+  type UserViewModels,
+  type WidgetBindings,
+} from "@wirework/schema";
 import { DEFAULT_BUILDER_NAMING } from "../use-builder";
 import type { Commit, EditableTrees } from "../use-commit";
 import type { EditTarget } from "../page-edits";
@@ -46,7 +54,7 @@ interface Props {
 }
 
 /** The hooks as a host composes them; its administrators may rewire a widget. */
-function customizing(given: EditableTrees, props: Props) {
+function customizing(given: EditableTrees, props: Props, engines = layoutEngines) {
   const committed = vi.fn<Commit>();
   const hook = renderHook(
     ({ target, roles, canEdit = true, at }: Props) => {
@@ -55,7 +63,7 @@ function customizing(given: EditableTrees, props: Props) {
         committed(change);
         setTrees((current) => ({ ...current, ...change }));
       };
-      const page = { registry, layoutEngines, page: "demo", target, roles, trees, commit };
+      const page = { registry, layoutEngines: engines, page: "demo", target, roles, trees, commit };
       const editing = usePageEditing({
         ...page,
         at,
@@ -557,5 +565,40 @@ describe("an administrator's edit for a role: what a widget reads or does is eve
     expect(result.current.editing.editingCell?.wiring).toBe("everyones");
     saveWidget(result, "custom-1", wired("demo.newer"), {});
     expect(result.current.editing.reachesEveryone).toBe(true);
+  });
+});
+
+describe("a new widget at a place somebody pointed at", () => {
+  /** An engine whose places are the numbers of its rows. */
+  const inRows: AnyLayoutEngine = {
+    ...listEngine,
+    appendCell: (template: PageViewModel, cell: CellBase, _size?: unknown, place?: NewCellPlace) => {
+      const row = place?.["row"];
+      const cells = [...listEngine.cells(template)];
+      cells.splice(typeof row === "number" ? row : cells.length, 0, cell);
+      return { ...template, cells };
+    },
+    spotFor: (_template: PageViewModel, place?: NewCellPlace) =>
+      place === undefined ? undefined : `row ${String(place["row"])}`,
+  };
+  const shown = (result: Customizing) => result.current.editing.cells.map(({ key }) => key);
+
+  it("goes there, under the name the layout has for it, and is one change that Undo takes back", () => {
+    const { result } = customizing(treesOf(), { target: "base" }, enginesWith(inRows));
+    act(() => result.current.editing.startEditing());
+    expect(result.current.editing.spotFor({ row: 1 })).toBe("row 1");
+    act(() => void result.current.editing.placeWidget("counter", wired("demo.new"), { label: "New" }, { row: 1 }));
+    expect(shown(result)).toEqual(["a", "custom-1", "b", "card"]);
+    act(() => result.current.structure.undo());
+    expect(shown(result)).toEqual(["a", "b", "card"]);
+    expect(result.current.editing.pendingChanges).toBe(0);
+  });
+
+  it("goes to the end where nobody pointed anywhere, or the layout has no places", () => {
+    const { result } = customizing(treesOf(), { target: "base" });
+    act(() => result.current.editing.startEditing());
+    expect(result.current.editing.spotFor()).toBeUndefined();
+    act(() => void result.current.editing.placeWidget("counter", wired("demo.new"), {}, { row: 1 }));
+    expect(shown(result)).toEqual(["a", "b", "card", "custom-1"]);
   });
 });

@@ -56,11 +56,11 @@ describe("WidgetForm", () => {
   it("marks what is required and describes what has a description", () => {
     render(<Harness />);
     // The data it reads, under its section: the port's name, marked as required.
-    expect(screen.getByText("Data it reads")).toBeTruthy();
-    expect(document.querySelector(`label[for="port-input-value"]`)?.textContent).toMatch(/^value \*/);
-    expect(screen.getByText(/a number/)).toBeTruthy();
+    expect(screen.getByText("Data it shows")).toBeTruthy();
+    expect(document.querySelector(`label[for="port-input-value"]`)?.textContent).toBe("Value * (needed)");
+    expect(screen.getByText(/A number/)).toBeTruthy();
     expect(screen.getByText(/Shown above the number/)).toBeTruthy();
-    expect(screen.getByText(/on changed:/).textContent).toContain("*");
+    expect(screen.getByText(/When it is changed/).textContent).toContain("*");
   });
 
   it("hands a typed reaction path to the form, which then holds everything the widget needs", () => {
@@ -86,7 +86,7 @@ describe("WidgetForm", () => {
     render(<Harness definition={dial} />);
     expect(screen.getByTestId("valid").textContent).toBe("false");
     const fallback = screen.getByTestId(reactionFieldId("turned", "default"));
-    expect(fallback.textContent).toContain("bind it above");
+    expect(fallback.textContent).toContain("once that is set under Data it shows");
     expect(screen.queryByTestId("widget-reaction")).toBeNull();
 
     fireEvent.change(portInput("value"), { target: { value: "demo.level" } });

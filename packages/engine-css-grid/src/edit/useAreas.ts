@@ -4,8 +4,11 @@
  * and outcomes.ts's.
  */
 import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
+import type { NewCellPlace } from "@wirework/schema";
+import type { NewWidgetAsked } from "@wirework/react";
 import { cleared, spanOf } from "../areas";
 import type { Span } from "../schema";
+import { areaPlace, slotsPlace } from "../spots";
 import type { Board } from "./board";
 import { drawing, moving, pulling } from "./gestures";
 import { drawOutcome, inSentences, moveOutcome, resizeOutcome, type Grid, type Outcome } from "./outcomes";
@@ -26,6 +29,8 @@ export function useAreas(
   { opened, open, close }: ReturnType<typeof useOpened>,
   placing: ReturnType<typeof usePlacing>,
   isFinger: IsFinger,
+  over: HTMLElement,
+  onNewWidget: ((asked: NewWidgetAsked) => void) | undefined,
 ) {
   const { tokens, cellIds } = board;
 
@@ -109,7 +114,22 @@ export function useAreas(
     land(id, drawOutcome(grid, id, span));
   };
 
+  /**
+   * A new widget is asked for where the list is open. The list goes, and what opened it gets the keyboard back when the
+   * host's own form is left.
+   */
+  const askNew =
+    onNewWidget &&
+    ((place: NewCellPlace) => {
+      const opener = over.querySelector<HTMLElement>('[aria-expanded="true"]');
+      const beside = (over.querySelector("[data-opened]") ?? over).getBoundingClientRect();
+      close();
+      onNewWidget({ place, beside, ...(opener === null ? {} : { opener }) });
+    });
+
   return {
+    askNewInto: askNew && ((area: string) => askNew(areaPlace(area))),
+    askNewAt: askNew && ((slots: Span) => askNew(slotsPlace(tokens, slots))),
     startMove,
     tap,
     startPull,

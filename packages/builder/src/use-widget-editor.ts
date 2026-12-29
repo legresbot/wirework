@@ -69,9 +69,19 @@ export function useWidgetEditor({ cell, store, actions, predicates, appearances,
     if (valid) onSave(cell, content.bindings, content.settings, content.rewired);
   }, [cell, valid, content, onSave]);
 
-  const { typed } = cell;
-  const touched = content.rewired || !sameContent(content.settings, opened.settings) || valid !== opened.valid;
-  useEffect(() => typed?.(!touched ? undefined : valid ? content : "unfinished"), [typed, touched, valid, content]);
+  /** As the form opened on the widget, whatever the session took along since: what is left by closing it. */
+  const [begun] = useState(() => ({ ...collect(), valid }));
+  const touched = !sameContent({ bindings: content.bindings, settings: content.settings, valid }, begun);
 
-  return { form, canSave: valid, save };
+  const { typed } = cell;
+  const isTyped = content.rewired || !sameContent(content.settings, opened.settings) || valid !== opened.valid;
+  useEffect(() => typed?.(!isTyped ? undefined : valid ? content : "unfinished"), [typed, isTyped, valid, content]);
+
+  return {
+    form,
+    canSave: valid,
+    save,
+    /** Something was changed since the form opened: closing it without a save loses that. */
+    touched,
+  };
 }

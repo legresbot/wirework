@@ -28,7 +28,7 @@ function setup(addLock?: AddLock, widgets: AnyWidgetDefinition[] = [counter]) {
     handler: () => undefined,
   });
   const hook = renderHook(
-    ({ addLock }: { addLock: AddLock | undefined }) =>
+    ({ addLock, closed }: { addLock: AddLock | undefined; closed?: boolean }) =>
       useWidgetBuilder({
         registry: registryWith(...widgets),
         contracts: contracts(),
@@ -38,8 +38,9 @@ function setup(addLock?: AddLock, widgets: AnyWidgetDefinition[] = [counter]) {
         onAdd,
         addLock,
         onSetUp,
+        closed,
       }),
-    { initialProps: { addLock } },
+    { initialProps: { addLock } as { addLock: AddLock | undefined; closed?: boolean } },
   );
   return { onAdd, onSetUp, ...hook };
 }
@@ -143,6 +144,18 @@ describe("useWidgetBuilder", () => {
     act(() => result.current.selectWidget("dial"));
     unmount();
     expect(onSetUp).toHaveBeenLastCalledWith(false);
+  });
+
+  it("regression: starts over when something else took its form away: nothing waits to be added behind a closed dialog", () => {
+    const { result, onSetUp, rerender } = setup(undefined, [dial]);
+    act(() => result.current.selectWidget("dial"));
+    act(() => result.current.form.setSetting("label", "Volume"));
+    rerender({ addLock: undefined, closed: true });
+    expect([result.current.widgetType, result.current.touched]).toEqual(["", false]);
+    expect(onSetUp).toHaveBeenLastCalledWith(false);
+    rerender({ addLock: undefined, closed: false });
+    act(() => result.current.selectWidget("dial"));
+    expect(result.current.form.settings.find(({ name }) => name === "label")?.value).not.toBe("Volume");
   });
 
   it("a widget that writes back by default is complete at once; the default follows the port and is never saved", () => {

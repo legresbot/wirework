@@ -35,7 +35,8 @@ import type { PageStructureState } from "./use-page-structure";
 /** The open edit goes along from layout to layout. */
 interface KeepsEdit {
   /** The edit session (`usePageEditing`): what is typed in the open widget's form becomes a change before the layout moves. */
-  session: Pick<ReturnType<typeof usePageEditing>, "editing" | "leaveCell">;
+  session: Pick<ReturnType<typeof usePageEditing>, "editing" | "leaveCell"> &
+    Partial<Pick<ReturnType<typeof usePageEditing>, "unplaced">>;
   /** The page's structure as text, where the host has it: a text that was changed is taken along, and the next layout is shown as text, too. */
   structure?: Pick<PageStructureState, "open" | "problem" | "formLost" | "goBack" | "show"> | undefined;
   save?: undefined;
@@ -80,10 +81,13 @@ export type LayoutNavigationInput = (KeepsEdit | SavesFirst) & {
 /**
  * Why a step to another layout was not made, for a bar to say; a new object each time. `text`: the text has a mistake,
  * so what was changed in it cannot be taken along. `form`: what is typed in the open widget's form is not finished — the
- * form itself says so, and is shown. `form-lost`: the text takes away the widget whose form is not finished; `goOn`
+ * form itself says so, and is shown. `form-lost`: the text takes away the widget whose form is not finished.
+ * `unplaced`: a new widget is set up and not on the page yet, and its form goes with the layout. After these two `goOn`
  * makes the step all the same, without what was typed there.
  */
-export type HeldMove = { because: "text" | "form" } | { because: "form-lost"; goOn: () => void };
+export type HeldMove = { because: "text" | "form" } | { because: Answered; goOn: () => void };
+/** What a person may let go of, once asked. */
+type Answered = "form-lost" | "unplaced";
 
 export interface LayoutNavigation {
   /** Show the page (undefined) or the layout at a chain — a breadcrumb's step. `"invalid"`: it was not made (`held`). */
@@ -125,13 +129,14 @@ export function useLayoutNavigation({
     latest.current = { save, savedId, session, structure };
   }, [save, savedId, session, structure]);
 
-  /** What is typed, or changed in the text, made changes of the edit; else why it cannot be. `drops`: a form that goes with its widget is let go. */
-  const carry = useCallback((drops: boolean): HeldMove["because"] | undefined => {
+  /** What is typed, or changed in the text, made changes of the edit; else why it cannot be. `letGo`: what was asked about already. */
+  const carry = useCallback((letGo: readonly Answered[]): HeldMove["because"] | undefined => {
     const { session: edit, structure: text } = latest.current;
     if (edit?.editing !== true) return undefined;
     if (text?.problem !== undefined) return "text";
+    if (edit.unplaced === true && !letGo.includes("unplaced")) return "unplaced";
     if (text?.formLost !== undefined) {
-      if (!drops) return "form-lost";
+      if (!letGo.includes("form-lost")) return "form-lost";
     } else if (!edit.leaveCell()) {
       // The form stands on the page, under the text.
       if (text?.open === true) text.goBack();
@@ -154,13 +159,13 @@ export function useLayoutNavigation({
         then?.();
         return outcome;
       }
-      const go = (drops: boolean): unknown => {
-        const because = carry(drops);
+      const go = (letGo: readonly Answered[]): unknown => {
+        const because = carry(letGo);
         setHeld(
           because === undefined
             ? undefined
-            : because === "form-lost"
-              ? { because, goOn: () => void go(true) }
+            : because === "form-lost" || because === "unplaced"
+              ? { because, goOn: () => void go([...letGo, because]) }
               : { because },
         );
         if (because !== undefined) return "invalid";
@@ -168,7 +173,7 @@ export function useLayoutNavigation({
         then?.();
         return undefined;
       };
-      return go(false);
+      return go([]);
     },
     [onAt, carry],
   );
