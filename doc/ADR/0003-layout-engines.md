@@ -111,13 +111,13 @@ The React adapter narrows the renderer slot (`ReactLayoutEngine`,
 
 ### Engines shipped
 
-| Package                              | Template                                                                              | Change payload                                                              | `validate`                                                                            |
-| ------------------------------------ | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `@wirework/engine-react-grid-layout` | `{ engine, cols?, rowHeight?, cells: [{ id, widget, model, template, x, y, w, h }] }` | placements by id                                                            | cells fit the column count                                                            |
-| `@wirework/engine-flex-rows`         | `{ engine, rows: [{ classes?, cells: [{ ..., classes? }] }] }`                        | a cell's or a row's classes, or a cell moved to a row and index             | names unknown classes                                                                 |
-| `@wirework/engine-css-grid`          | `{ engine, areas, columns?, rows?, gap?, cells }`                                     | the whole picture (with the tracks when the grid grew or shrank), or tracks | a non-rectangle, a token that is no cell, a cell with no slot, a size that is not CSS |
-| `@wirework/engine-gridstack`         | `{ engine, cols?, cellHeight?, cells: [{ ..., x, y, w, h }] }`                        | the `change` event's nodes                                                  | —                                                                                     |
-| `@wirework/engine-flexlayout`        | `{ engine, cells, model }`                                                            | the library's whole model document (`onModelChange` → `toJson()`)           | tabs and cells match                                                                  |
+| Package                              | Template                                                                              | Change payload                                                                         | `validate`                                                                                              |
+| ------------------------------------ | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `@wirework/engine-react-grid-layout` | `{ engine, cols?, rowHeight?, cells: [{ id, widget, model, template, x, y, w, h }] }` | placements by id                                                                       | cells fit the column count                                                                              |
+| `@wirework/engine-flex-rows`         | `{ engine, rows: [{ classes?, cells: [{ ..., classes? }] }] }`                        | a cell's or a row's classes, or a cell moved to a row and index                        | names unknown classes                                                                                   |
+| `@wirework/engine-css-grid`          | `{ engine, areas, emptyAreas?, columns?, rows?, gap?, cells }`                        | the whole picture (with the tracks and the empty areas that change with it), or tracks | a non-rectangle, a token that is no cell and no empty area, a cell with no slot, a size that is not CSS |
+| `@wirework/engine-gridstack`         | `{ engine, cols?, cellHeight?, cells: [{ ..., x, y, w, h }] }`                        | the `change` event's nodes                                                             | —                                                                                                       |
+| `@wirework/engine-flexlayout`        | `{ engine, cells, model }`                                                            | the library's whole model document (`onModelChange` → `toJson()`)                      | tabs and cells match                                                                                    |
 
 - **react-grid-layout.** Edit-mode chrome sits in the drag-handle bar; the
   buttons are excluded from the drag through the library's `cancel` selector.
@@ -131,12 +131,12 @@ The React adapter narrows the renderer slot (`ReactLayoutEngine`,
 - **CSS grid** (doc/ADR/0013-css-grid.md). A grid of SLOTS. `areas` is CSS's
   own `grid-template-areas`, one string per row, its tokens the cells' ids and
   `.` an empty slot — the cell's id IS its area. CSS silently drops a picture
-  with a non-rectangle, so the renderer leaves it unset. Edit mode: a ghost
-  per slot as the drop target (the trailing "+" ones grow the grid), a handle
-  bar to drag and resize edges per item; a drop on a slot another widget
-  holds SWAPS the two — nothing is refused. Above the grid a TYPED form: a
-  select per slot, row and column buttons, a number-and-unit field per track.
-  Chrome sits in the handle.
+  with a non-rectangle, so the renderer leaves it unset. `emptyAreas` are the
+  areas drawn before there is a widget for them. Edit mode: the page's own
+  grid with a head per row and column (its menu has the size), a "+" between
+  two heads, and a bar with the chrome and resize edges per item. A drop on
+  another widget SWAPS the two, one on the line between two rows makes a row —
+  nothing is refused. Loaded with the first edit (ADR-0018).
 - **gridstack.** The library OWNS the item DOM: each cell's content (chrome +
   widget) is portalled into the content element gridstack creates (static
   `renderCB`), and `load()` syncs items by id. Written against the contract

@@ -1,12 +1,20 @@
 /**
  * The css-grid layout engine plugin (doc/ADR/0013-css-grid.md): template
- * shape + every layout operation the core delegates. Cells append as a row
- * each; removing a cell empties its slots; edit mode reports the whole
- * picture after a drop or a pick, or a track size (operations.ts).
+ * shape + every layout operation the core delegates. A cell appended fills
+ * the empty area drawn last, or gets a row of its own; removing one empties
+ * its slots, and one that comes back takes them again; edit mode reports the
+ * whole picture after a gesture, or a size (operations.ts).
  */
 import { defineLayoutEngine } from "@wirework/react";
 import { CssGridView } from "./CssGridView";
-import { appendCssGridCell, applyCssGridChange, cssGridProblems, emptyCssGrid, removeCssGridCell } from "./operations";
+import {
+  appendCssGridCell,
+  applyCssGridChange,
+  cssGridProblems,
+  emptyCssGrid,
+  placeCssGridCell,
+  removeCssGridCell,
+} from "./operations";
 import { cssGridChangeSchema, cssGridPageSchema, type CssGridChange, type CssGridPage } from "./schema";
 
 export const cssGridEngine = defineLayoutEngine<CssGridPage, CssGridChange>({
@@ -17,6 +25,7 @@ export const cssGridEngine = defineLayoutEngine<CssGridPage, CssGridChange>({
   cells: (template) => template.cells,
   appendCell: appendCssGridCell,
   removeCell: removeCssGridCell,
+  placeCell: placeCssGridCell,
   applyChange: applyCssGridChange,
   validate: cssGridProblems,
   renderer: CssGridView,

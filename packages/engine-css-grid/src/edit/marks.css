@@ -1,0 +1,227 @@
+/*
+ * The outlines of what would happen: over everything, in nobody's way — they take no room and no press. And the sentence
+ * at the pointer.
+ */
+.ww-css-grid-line-mark {
+  display: contents;
+}
+
+.ww-css-grid-mark,
+.ww-css-grid-line {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  pointer-events: none;
+  /* What is chosen by the arrow keys is scrolled into sight, above the panel. */
+  scroll-margin: calc(var(--ww-css-grid-unpadded, 0px) + 3.25rem) 0 7rem;
+}
+
+.ww-css-grid-mark {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ww-css-grid-blue);
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, var(--ww-css-grid-blue) 16%, transparent);
+}
+
+.ww-css-grid-mark[data-kind="there"] {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--ww-css-grid-blue) 6%, transparent);
+}
+
+.ww-css-grid-mark:is([data-kind="less"], [data-kind="more"], [data-kind="out"]) {
+  border: 2px dashed var(--ww-css-grid-amber);
+  background: color-mix(in srgb, var(--ww-css-grid-amber) 10%, transparent);
+}
+
+.ww-css-grid-mark[data-kind="out"] {
+  border-style: solid;
+  /* It lies under the outline of who takes its place: its words stand below the other's. */
+  place-items: end center;
+}
+
+.ww-css-grid-mark[data-kind="gone"] {
+  border: 2px dashed var(--ww-css-grid-quiet);
+  background: color-mix(in srgb, var(--ww-css-grid-quiet) 12%, transparent);
+}
+
+/* ---- the words on them: a widget can be higher than the window, so they stay where one looks ---- */
+
+.ww-css-grid-label {
+  position: sticky;
+  top: calc(var(--ww-css-grid-covered, 0px) + 3.25rem);
+  bottom: 4rem;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0 0.625rem;
+  overflow: hidden;
+  font-size: 0.75rem;
+  line-height: 1.5rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--ww-css-grid-deep);
+  border-radius: 0.75rem;
+}
+
+/* No room for the name and the words: the words wrap out of sight, the name stays. */
+.ww-css-grid-label:has(> .ww-css-grid-who) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.25rem;
+  justify-content: center;
+  height: 1.5rem;
+}
+
+.ww-css-grid-who {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ww-css-grid-label[data-kind="there"] {
+  color: var(--ww-css-grid-deep);
+  background: var(--ww-css-grid-paper);
+  box-shadow: inset 0 0 0 1px var(--ww-css-grid-blue);
+}
+
+.ww-css-grid-label:is([data-kind="less"], [data-kind="more"], [data-kind="out"]) {
+  background: var(--ww-css-grid-brown);
+}
+
+.ww-css-grid-label[data-kind="gone"] {
+  background: #595959;
+}
+
+/* ---- a line where a row or a column comes, drawn into the gap behind its box (GridMarks) ---- */
+
+.ww-css-grid-line {
+  --ww-css-grid-thick: 2px;
+  z-index: 6;
+  background: var(--ww-css-grid-blue);
+  border-radius: 0.1875rem;
+}
+
+.ww-css-grid-line[data-strong] {
+  --ww-css-grid-thick: 6px;
+}
+
+.ww-css-grid-line[data-axis="row"] {
+  right: 0;
+  bottom: calc(-0.5 * var(--ww-css-grid-thick) - var(--ww-css-grid-half));
+  left: 0;
+  height: var(--ww-css-grid-thick);
+}
+
+.ww-css-grid-line[data-axis="column"] {
+  top: 0;
+  right: calc(-0.5 * var(--ww-css-grid-thick) - var(--ww-css-grid-half));
+  bottom: 0;
+  width: var(--ww-css-grid-thick);
+}
+
+.ww-css-grid-line > .ww-css-grid-label {
+  position: absolute;
+  top: -0.5625rem;
+  bottom: auto;
+  left: 0.75rem;
+  max-width: none;
+}
+
+/* A phone's last column is narrower than the words: they end where the line does, or the page would get wider. */
+.ww-css-grid-root[data-narrow] .ww-css-grid-line[data-axis="row"] > .ww-css-grid-label {
+  right: 0;
+  left: auto;
+}
+
+/* Above the first row stand the columns' heads. */
+.ww-css-grid-line-mark[data-line="0"] > .ww-css-grid-line[data-axis="row"] > .ww-css-grid-label {
+  top: 0;
+}
+
+/* Upright it would hang over the page's edge at the last line: it stands on whichever side has room. */
+.ww-css-grid-line[data-axis="column"] > .ww-css-grid-label {
+  top: 0.75rem;
+  right: 0;
+  left: auto;
+}
+
+.ww-css-grid-line-mark[data-line="0"] > .ww-css-grid-line[data-axis="column"] > .ww-css-grid-label {
+  right: auto;
+  left: 0;
+}
+
+/* The line between two heads while it is pulled. */
+.ww-css-grid-pulled {
+  position: absolute;
+  inset: 0 auto;
+  z-index: 8;
+  width: 3px;
+  margin-left: -1.5px;
+  pointer-events: none;
+  background: var(--ww-css-grid-deep);
+  border-radius: 0.125rem;
+}
+
+.ww-css-grid-pulled[data-axis="row"] {
+  inset: auto 0;
+  width: auto;
+  height: 3px;
+  margin: -1.5px 0 0;
+}
+
+/* ---- the sentence at the pointer ---- */
+
+.ww-css-grid-says {
+  position: fixed;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  max-width: 22rem;
+  padding: 0.375rem 0.625rem;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  pointer-events: none;
+  color: var(--ww-color-text, var(--ant-color-text, #1f1f1f));
+  background: var(--ww-css-grid-paper);
+  border: 1px solid var(--ww-css-grid-blue);
+  border-radius: 0.375rem;
+  box-shadow: var(--ww-css-grid-shadow);
+}
+
+/* A line for the width, one for the height. */
+.ww-css-grid-says > span {
+  white-space: pre-line;
+}
+
+.ww-css-grid-says > b {
+  font-size: 0.8125rem;
+  color: var(--ww-css-grid-deep);
+}
+
+/* What was done is read out, not shown: the page shows it. */
+.ww-css-grid-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- while a gesture lasts: its cursor everywhere, nothing is selected, no widget takes the pointer ---- */
+
+.ww-css-grid-root[data-gesture] {
+  user-select: none;
+
+  &,
+  * {
+    cursor: var(--ww-css-grid-cursor) !important;
+  }
+
+  & > .ww-css-grid > .ww-css-grid-item {
+    pointer-events: none;
+  }
+}
