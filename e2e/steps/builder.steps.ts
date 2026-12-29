@@ -12,6 +12,7 @@ import {
 import { chooseOption, dropdown, isSelect, option } from "../support/antd";
 import { audienceOf, customizeWords } from "../support/customize";
 import { cell, live } from "../support/page";
+import { field, openStep, setUpDialog } from "../support/widget-dialog";
 
 const { When, Then } = createBdd();
 
@@ -47,7 +48,17 @@ When("I open the widget palette", async ({ page }) => {
   await openPalette(page);
 });
 
+/** In the dialog: its name in the search, and a press on what is found. */
+async function chooseInDialog(page: Page, widget: string) {
+  const back = page.getByTestId("dialog-back");
+  if ((await back.count()) > 0) await back.click();
+  await page.getByTestId("widget-search").fill(widget.replace(/^antd-/, "").replaceAll("-", " "));
+  await widgetCard(page, widget).click();
+  await expect(page.getByTestId("widget-basics")).toBeVisible();
+}
+
 When("I choose the {string} widget", async ({ page }, widget: string) => {
+  if ((await setUpDialog(page).count()) > 0) return chooseInDialog(page, widget);
   await openPalette(page);
   // The palette: one card (a button with a live preview) per widget.
   await widgetCard(page, widget).click();
@@ -140,14 +151,14 @@ function portField(section: string, port: string): string {
 }
 
 /** The port field's text box (an autocomplete: the test id is on its wrapper). */
-const portInput = (page: Page, section: string, port: string) =>
-  page.getByTestId(portField(section, port)).getByRole("combobox");
+const portInput = async (page: Page, section: string, port: string) =>
+  (await field(page, "inputs", portField(section, port))).getByRole("combobox");
 
 When("I set the {string} port {string} to {string}", async ({ page }, section: string, port: string, path: string) => {
   // Input ports use the autocomplete: type the path, then take the
   // matching suggestion — or keep what was typed, since a path may name
   // state that does not exist yet.
-  const query = portInput(page, section, port);
+  const query = await portInput(page, section, port);
   await query.click();
   await query.fill(path);
   const exact = option(page, path);
@@ -160,26 +171,28 @@ When("I set the {string} port {string} to {string}", async ({ page }, section: s
 
 /** What an input port's field holds — a suggested path before anybody typed. */
 Then("the {string} port {string} holds {string}", async ({ page }, section: string, port: string, path: string) => {
-  await expect(portInput(page, section, port)).toHaveValue(path);
+  await expect(await portInput(page, section, port)).toHaveValue(path);
 });
 
 /** The field still shows the builder's own proposal, and says so. */
 Then("the {string} port {string} is marked as suggested", async ({ page }, section: string, port: string) => {
+  await field(page, "inputs", portField(section, port));
   await expect(page.getByTestId(`${portField(section, port)}-suggested`)).toBeVisible();
 });
 
 Then("the {string} port {string} is not marked as suggested", async ({ page }, section: string, port: string) => {
+  await expect(await portInput(page, section, port)).toBeVisible();
   await expect(page.getByTestId(`${portField(section, port)}-suggested`)).toHaveCount(0);
 });
 
 When("I clear the {string} port {string}", async ({ page }, section: string, port: string) => {
-  const query = portInput(page, section, port);
+  const query = await portInput(page, section, port);
   await query.fill("");
   await query.blur();
 });
 
 When("I open the {string} port {string} suggestions", async ({ page }, section: string, port: string) => {
-  await portInput(page, section, port).click();
+  await (await portInput(page, section, port)).click();
 });
 
 Then("the path suggestions include {string}", async ({ page }, path: string) => {
@@ -281,7 +294,7 @@ Then("a toast says {string}", async ({ page }, text: string) => {
 /* ------------------------------ settings ------------------------------ */
 
 When("I set the setting {string} to {string}", async ({ page }, name: string, value: string) => {
-  const control = page.getByTestId(settingFieldId(name));
+  const control = await field(page, "settings", settingFieldId(name));
   if (await isSelect(control)) {
     // Enum settings are selects.
     await chooseOption(page, settingFieldId(name), value);
@@ -291,32 +304,34 @@ When("I set the setting {string} to {string}", async ({ page }, name: string, va
 });
 
 Then("the setting {string} holds {string}", async ({ page }, name: string, value: string) => {
-  await expect(page.getByTestId(settingFieldId(name))).toBeVisible();
-  await expect(page.getByTestId(settingFieldId(name))).toHaveValue(value);
+  const control = await field(page, "settings", settingFieldId(name));
+  await expect(control).toBeVisible();
+  await expect(control).toHaveValue(value);
 });
 
 Then("the builder shows a setting {string}", async ({ page }, name: string) => {
-  await expect(page.getByTestId(settingFieldId(name))).toBeVisible();
+  await expect(await field(page, "settings", settingFieldId(name))).toBeVisible();
 });
 
 /* A NAMED LIST (a tabs widget's tabs, a collapse's panels): entries added, named, removed; ordinals from 1. */
 
 When("I add an entry to the setting {string}", async ({ page }, name: string) => {
-  await page.getByTestId(itemFieldId(name, "add")).click();
+  await (await field(page, "settings", itemFieldId(name, "add"))).click();
 });
 
 When(
   "I name entry {int} of the setting {string} {string}",
   async ({ page }, ordinal: number, name: string, label: string) => {
-    await page.getByTestId(itemFieldId(name, "label", ordinal - 1)).fill(label);
+    await (await field(page, "settings", itemFieldId(name, "label", ordinal - 1))).fill(label);
   },
 );
 
 When("I remove entry {int} of the setting {string}", async ({ page }, ordinal: number, name: string) => {
-  await page.getByTestId(itemFieldId(name, "remove", ordinal - 1)).click();
+  await (await field(page, "settings", itemFieldId(name, "remove", ordinal - 1))).click();
 });
 
 Then("the setting {string} has {int} entr(y)(ies)", async ({ page }, name: string, count: number) => {
+  await field(page, "settings", itemFieldId(name, "add"));
   await expect(page.locator(`[data-testid="setting-item"][data-setting="${name}"]`)).toHaveCount(count);
 });
 
@@ -330,19 +345,20 @@ Then("the setting {string} has {int} entr(y)(ies)", async ({ page }, name: strin
  */
 
 async function setReactionPath(page: Page, event: string, path: string, from: string | undefined, index = 0) {
-  await page.getByTestId(reactionFieldId(event, "set", index)).fill(path);
+  await (await field(page, "events", reactionFieldId(event, "set", index))).fill(path);
   if (from === undefined) return;
   const fromControl = page.getByTestId(reactionFieldId(event, "from", index));
   if (await isSelect(fromControl)) {
-    // Object payloads offer their fields; "" means the whole payload.
-    await chooseOption(page, reactionFieldId(event, "from", index), from === "" ? "whole payload" : from);
+    // Object payloads offer their fields; "" means everything the widget says.
+    await chooseOption(page, reactionFieldId(event, "from", index), from === "" ? "everything it says" : from);
   } else {
     await fromControl.fill(from);
   }
 }
 
 async function setReactionCall(page: Page, event: string, action: string, index = 0) {
-  await chooseOption(page, reactionFieldId(event, "kind", index), "call action");
+  await field(page, "events", reactionFieldId(event, "kind", index));
+  await chooseOption(page, reactionFieldId(event, "kind", index), "run an action");
   await chooseOption(page, reactionFieldId(event, "call", index), action, "prefix");
 }
 
@@ -364,7 +380,7 @@ When("I set the reaction for {string} to call {string}", async ({ page }, event:
 
 /** Another row under the event — the first one for an event that writes back by default. */
 When("I add a reaction for {string}", async ({ page }, event: string) => {
-  await page.getByTestId(reactionFieldId(event, "add")).click();
+  await (await field(page, "events", reactionFieldId(event, "add"))).click();
 });
 
 When(
@@ -382,18 +398,18 @@ When(
 );
 
 When("I remove reaction {int} for {string}", async ({ page }, ordinal: number, event: string) => {
-  await page.getByTestId(reactionFieldId(event, "remove", ordinal - 1)).click();
+  await (await field(page, "events", reactionFieldId(event, "remove", ordinal - 1))).click();
 });
 
 Then("the reaction for {string} takes {string} from the payload", async ({ page }, event: string, from: string) => {
-  await expect(page.getByTestId(reactionFieldId(event, "from"))).toHaveText(from);
+  await expect(await field(page, "events", reactionFieldId(event, "from"))).toHaveText(from);
 });
 
 /** What the event does before any row: the write-back its contract declares, following the port's path. */
 Then(
   "the event {string} writes {string} back to {string} by default",
   async ({ page }, event: string, from: string, path: string) => {
-    const fallback = page.getByTestId(reactionFieldId(event, "default"));
+    const fallback = await field(page, "events", reactionFieldId(event, "default"));
     await expect(fallback).toHaveAttribute("data-path", path);
     await expect(fallback).toContainText(from);
   },
@@ -401,10 +417,12 @@ Then(
 
 /** The rows configured under the event (the default write-back is not one of them). */
 Then("the event {string} has {int} more reaction(s)", async ({ page }, event: string, count: number) => {
+  await field(page, "events", reactionFieldId(event, "add"));
   await expect(page.locator(`[data-testid="widget-reaction"][data-event="${event}"]`)).toHaveCount(count);
 });
 
 Then("the widget events list includes {string}", async ({ page }, name: string) => {
+  if ((await setUpDialog(page).count()) > 0) await openStep(page, "events");
   await expect(page.locator(`[data-testid="widget-event"][data-event="${name}"]`)).toBeVisible();
 });
 
@@ -419,7 +437,7 @@ Then("the widget emits no events", async ({ page }) => {
 When(
   "I set the action parameter {string} for {string} to {string}",
   async ({ page }, param: string, event: string, value: string) => {
-    await page.getByTestId(paramFieldId(event, param)).fill(value);
+    await (await field(page, "events", paramFieldId(event, param))).fill(value);
   },
 );
 
@@ -428,20 +446,20 @@ When(
  * on — not set (the action decides) -> yes -> no -> not set.
  */
 When("I click the action parameter {string} for {string}", async ({ page }, param: string, event: string) => {
-  await page.getByTestId(paramFieldId(event, param)).click();
+  await (await field(page, "events", paramFieldId(event, param))).click();
 });
 
 /** "unset", "yes" or "no". */
 Then(
   "the action parameter {string} for {string} is {string}",
   async ({ page }, param: string, event: string, state: string) => {
-    await expect(page.getByTestId(paramFieldId(event, param))).toHaveAttribute("data-state", state);
+    await expect(await field(page, "events", paramFieldId(event, param))).toHaveAttribute("data-state", state);
   },
 );
 
 Then("the action parameters for {string} include {string}", async ({ page }, event: string, params: string) => {
   for (const param of params.split(", ")) {
-    await expect(page.getByTestId(paramFieldId(event, param))).toBeVisible();
+    await expect(await field(page, "events", paramFieldId(event, param))).toBeVisible();
   }
 });
 
@@ -452,14 +470,14 @@ Then("the reaction for {string} asks for no action parameters", async ({ page },
 Then(
   "the action parameter {string} for {string} holds {string}",
   async ({ page }, param: string, event: string, value: string) => {
-    await expect(page.getByTestId(paramFieldId(event, param))).toHaveValue(value);
+    await expect(await field(page, "events", paramFieldId(event, param))).toHaveValue(value);
   },
 );
 
 /* ----------------------------- conditions ----------------------------- */
 
 /**
- * The "Show when" rows (doc/ADR/0008-conditions.md): "the condition" is the
+ * The rows of "When it shows" (doc/ADR/0008-conditions.md): "the condition" is the
  * first row, "condition 2" the next (`conditionFieldId` counts from 0). A
  * check is picked by its PHRASE ("is greater than", "can be retried"), the
  * value typed as text — nothing for a check that takes none.
@@ -474,6 +492,7 @@ async function typePath(page: Page, testId: string, path: string) {
 }
 
 async function setCondition(page: Page, index: number, path: string, phrase: string, value?: string) {
+  await field(page, "conditions", conditionFieldId("path", index));
   await typePath(page, conditionFieldId("path", index), path);
   await chooseOption(page, conditionFieldId("is", index), phrase, "prefix");
   if (value === undefined) return;
@@ -486,7 +505,7 @@ async function setCondition(page: Page, index: number, path: string, phrase: str
 }
 
 When("I add a condition", async ({ page }) => {
-  await page.getByTestId(conditionFieldId("add")).click();
+  await (await field(page, "conditions", conditionFieldId("add"))).click();
 });
 
 When(
@@ -580,16 +599,16 @@ When("I negate condition {int}", async ({ page }, ordinal: number) => {
 });
 
 When("I remove condition {int}", async ({ page }, ordinal: number) => {
-  await page.getByTestId(conditionFieldId("remove", ordinal - 1)).click();
+  await (await field(page, "conditions", conditionFieldId("remove", ordinal - 1))).click();
 });
 
 /** The row read back as a sentence — what the form will save. */
 Then("the condition reads {string}", async ({ page }, sentence: string) => {
-  await expect(page.getByTestId(conditionFieldId("sentence"))).toHaveText(sentence);
+  await expect(await field(page, "conditions", conditionFieldId("sentence"))).toHaveText(sentence);
 });
 
 Then("condition {int} reads {string}", async ({ page }, ordinal: number, sentence: string) => {
-  await expect(page.getByTestId(conditionFieldId("sentence", ordinal - 1))).toHaveText(sentence);
+  await expect(await field(page, "conditions", conditionFieldId("sentence", ordinal - 1))).toHaveText(sentence);
 });
 
 /** Why the first row's value cannot be used. */
@@ -646,12 +665,13 @@ Then("the cell {string} has no edit chrome", async ({ page }, id: string) => {
 });
 
 Then("the widget editor keeps inputs and reactions read-only", async ({ page }) => {
-  await expect(page.getByTestId("bindings-locked")).toBeVisible();
   // No reaction can be added — the one control every event has, rows or not — and no condition either.
+  await openStep(page, "events");
+  await expect(page.getByTestId("bindings-locked")).toBeVisible();
   await expect(page.locator('[data-testid^="reaction-"][data-testid$="-add"]').first()).toBeDisabled();
   const kinds = page.locator('[data-testid^="reaction-"][data-testid$="-kind"]');
   if ((await kinds.count()) > 0) await expect(kinds.first().getByRole("combobox")).toBeDisabled();
-  await expect(page.getByTestId(conditionFieldId("add"))).toBeDisabled();
+  await expect(await field(page, "conditions", conditionFieldId("add"))).toBeDisabled();
 });
 
 /** What the editor says of whom a change of the widget's wiring reaches — or of where it can be made. */
